@@ -7396,15 +7396,29 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       </>}
     </span>
   );
+  // Exportar: formato (horizontal, vertical, cuadrado, panorámico…) y tamaño (Full HD, 4K, 8K por el lado largo)
+  const [expMenu, setExpMenu] = useState(false);
+  const [expCfg, setExpCfg] = useState(() => { try { return { formato: '16:9', tam: 1920, ...JSON.parse(localStorage.getItem('visor3dExport') || '{}') }; } catch { return { formato: '16:9', tam: 1920 }; } });
+  useEffect(() => { try { localStorage.setItem('visor3dExport', JSON.stringify(expCfg)); } catch { /* sin almacenamiento */ } }, [expCfg]);
   const exportarFullHD = async () => {
-    setRenderizando(true);
+    setRenderizando(true); setExpMenu(false);
     try {
-      const u = await renderHDurl({ ancho: 1920, alto: 1080, fmt: 'png' });
-      const meta = metaActual();
-      if (meta.camara) meta.camara = { ...meta.camara, aspect: 1920 / 1080 };
-      const guardadoHD = await guardarRender('hd', u, meta, (titulo || 'Plano') + ' · Full HD');
-      const enlace = document.createElement('a'); enlace.href = u; enlace.download = (titulo || 'plano') + '-Full-HD.png'; enlace.click();
-      if (guardadoHD) { setGalAbierta(true); setAviso('Full HD exportado. Selecciona la imagen y pulsa Editar con IA.'); }
+      const [ra, rb] = String(expCfg.formato || '16:9').split(':').map(Number), largo = Number(expCfg.tam) || 1920;
+      const gl = api3d.current.renderer.getContext(), maxL = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 8192, api3d.current.renderer.capabilities.maxTextureSize || 8192, 8192);
+      let W = ra >= rb ? largo : Math.round(largo * ra / rb), H = ra >= rb ? Math.round(largo * rb / ra) : largo;
+      const k = Math.min(1, maxL / Math.max(W, H)); W = Math.round(W * k / 2) * 2; H = Math.round(H * k / 2) * 2;
+      const grande = Math.max(W, H) > 2600;
+      if (grande) setAviso('Exportando a ' + W + ' × ' + H + ' px… (puede tardar unos segundos)');
+      let u = null;
+      for (let intento = 0; intento < 3 && !u; intento++) { try { u = await renderHDurl({ ancho: W, alto: H, fmt: grande ? 'jpg' : 'png' }); } catch (e) { if (intento === 2) throw e; W = Math.round(W / 1.5 / 2) * 2; H = Math.round(H / 1.5 / 2) * 2; setAviso('Tu tarjeta gráfica no llega: bajo a ' + W + ' × ' + H + ' px'); } }
+      const etiqueta = (largo >= 7680 ? '8K' : largo >= 3840 ? '4K' : 'Full HD') + ' ' + expCfg.formato, meta = metaActual();
+      if (meta.camara) meta.camara = { ...meta.camara, aspect: W / H };
+      // copia para la galería: si es enorme se guarda algo más comprimida (el servidor admite hasta 16 MB)
+      let paraGaleria = u;
+      if (u.length > 20e6) { const im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = u; }); const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(im, 0, 0); for (const q of [0.85, 0.75, 0.65]) { paraGaleria = c.toDataURL('image/jpeg', q); if (paraGaleria.length < 20e6) break; } }
+      const guardadoHD = await guardarRender('hd', paraGaleria, meta, (titulo || 'Plano') + ' · ' + etiqueta);
+      const enlace = document.createElement('a'); enlace.href = u; enlace.download = (titulo || 'plano') + '-' + etiqueta.replace(/[ :]/g, '-') + (grande ? '.jpg' : '.png'); enlace.click();
+      if (guardadoHD) { setGalAbierta(true); setAviso(etiqueta + ' exportado (' + W + ' × ' + H + '). Selecciona la imagen y pulsa Editar con IA.'); }
     } catch (e) { setAviso('No se ha podido exportar Full HD: ' + e.message); }
     finally { setRenderizando(false); }
   };
@@ -7960,7 +7974,21 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         ])}
         <span style={{ flex: 1 }} />
         {!cliente && <>
-          <button style={bTop} disabled={!modoRender || renderizando || estado !== 'listo'} onClick={exportarFullHD} title="Exporta 1920 × 1080 y guarda una copia en la galería">{renderizando ? 'Exportando…' : '3 · Exportar Full HD'}</button>
+          <span style={{ position: 'relative', display: 'inline-flex' }}>
+            <button style={bTop} disabled={!modoRender || renderizando || estado !== 'listo'} onClick={() => setExpMenu(v => !v)} title="Elige formato y tamaño, exporta y guarda una copia en la galería">{renderizando ? 'Exportando…' : '3 · Exportar ' + (Number(expCfg.tam) >= 7680 ? '8K' : Number(expCfg.tam) >= 3840 ? '4K' : 'Full HD') + ' ▾'}</button>
+            {expMenu && <div style={{ position: 'absolute', top: '110%', right: 0, zIndex: 40, background: 'rgba(22,20,18,0.97)', color: '#fff', borderRadius: 8, padding: 10, width: 250, fontSize: 12, boxShadow: '0 6px 20px rgba(0,0,0,0.4)' }}>
+              <div style={{ fontWeight: 700, marginBottom: 6 }}>Formato</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, marginBottom: 8 }}>
+                {[['16:9', 'Horizontal 16:9'], ['3:2', 'Rectangular 3:2'], ['4:3', 'Rectangular 4:3'], ['1:1', 'Cuadrado 1:1'], ['4:5', 'Vertical 4:5'], ['9:16', 'Vertical 9:16'], ['21:9', 'Panorámico 21:9'], ['3:1', 'Panorámico 3:1']].map(([k, n]) => <button key={k} style={{ ...btn, padding: '4px 6px', fontSize: 11, background: expCfg.formato === k ? '#8c8076' : '#333' }} onClick={() => setExpCfg(c => ({ ...c, formato: k }))}>{n}</button>)}
+              </div>
+              <div style={{ fontWeight: 700, marginBottom: 6 }}>Tamaño (lado largo)</div>
+              <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                {[[1920, 'Full HD'], [3840, '4K'], [7680, '8K']].map(([k, n]) => <button key={k} style={{ ...btn, flex: 1, padding: '4px 6px', background: Number(expCfg.tam) === k ? '#8c8076' : '#333' }} onClick={() => setExpCfg(c => ({ ...c, tam: k }))}>{n}</button>)}
+              </div>
+              <div style={{ opacity: 0.6, fontSize: 11, marginBottom: 8 }}>8K da más detalle a la postproducción con IA, pero tarda más y depende de tu tarjeta gráfica (si no llega, baja sola).</div>
+              <button style={{ ...btn, width: '100%', background: '#8c8076', fontWeight: 700 }} onClick={exportarFullHD}>Exportar</button>
+            </div>}
+          </span>
           <button style={{ ...bTop, ...(galAbierta ? bOn : {}) }} onClick={() => { setRenderAbierto(false); setGalAbierta(v => !v); }} title="Selecciona una imagen de la galería y pulsa Editar con IA (otro clic lo cierra)">4 · Postproducción IA</button>
           <button style={bTop} disabled={generandoParada || generando360 || estado !== 'listo'} onClick={() => { setGalAbierta(false); setTourPipeline(true); }}>5 · Crear tour</button>
           <button style={bTop} disabled={generandoParada || generando360 || estado !== 'listo'} onClick={hacer360Directo} title="Saca un panorama 360° del render en tiempo real (hasta 8K, sin IA) desde donde está la cámara. Después puedes mejorarlo entero con IA o retocarlo por vistas">{generando360 ? 'Sacando 360°…' : '🌐 360° directo'}</button>
