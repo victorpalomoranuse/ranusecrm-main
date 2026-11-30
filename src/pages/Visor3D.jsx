@@ -2340,7 +2340,31 @@ function techo(s, i, alto) {
   return mesh;
 }
 
-function maquina(e) {
+// Piezas de la biblioteca que son un rocódromo o unas monkey bars (sin modelo 3D): se dibujan con el modelo de escalada del 3D, no con una caja
+function escaladaDeEquipo(e, altTecho) {
+  const n = String(e.nombre || e.nm || e.n || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const techo = Number(altTecho) || 280;
+  if (/monkey|escalera horizontal|escalera de techo|barras? de mono/.test(n)) {
+    const altBarras = (e.alto || 0) >= 150 ? e.alto : Math.max(170, Math.min(230, techo - 20));
+    return { escalada: { tipo: 'monkey', largo: e.w || e.largo || 360, ancho: Math.min(150, e.d || e.fondo || 70), altBarras, altTecho: Math.max(altBarras + 20, techo), soporte: /suelo|poste|pie/.test(n) ? 'postes' : 'techo' } };
+  }
+  if (/rocodromo|escalada|climb|boulder/.test(n)) {
+    return { escalada: { tipo: 'pared', ancho: e.w || e.largo || 300, alto: (e.alto || 0) >= 150 ? e.alto : techo, colchoneta: true } };
+  }
+  return null;
+}
+function maquina(e, altTecho) {
+  const esc = escaladaDeEquipo(e, altTecho);
+  if (esc) {
+    const g = new THREE.Group(), cont = construirEscalada(esc); g.add(cont);
+    const bb = new THREE.Box3().setFromObject(cont), sz = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
+    // caja invisible para poder seleccionarla y moverla como cualquier máquina
+    const cuerpo = new THREE.Mesh(new THREE.BoxGeometry(Math.max(sz.x, 0.05), Math.max(sz.y, 0.05), Math.max(sz.z, 0.05)), new THREE.MeshStandardMaterial({ visible: false }));
+    cuerpo.position.copy(c); g.add(cuerpo);
+    g.position.set(e.cx * CM, (e.z0 || 0) * CM, e.cy * CM); g.rotation.y = -(e.rot || 0) * Math.PI / 180;
+    g.userData.capa = 'equipos'; g.userData.equipo = e; g.userData.cuerpo = cuerpo; g.userData.escalada = true;
+    return g;
+  }
   const w = (e.w || e.largo || 100) * CM, d = (e.d || e.fondo || 100) * CM, h = (e.alto || 110) * CM;
   const g = new THREE.Group();
   const cuerpo = new THREE.Mesh(
@@ -2397,7 +2421,7 @@ export function planta(m, z0) {
     x.rotation.y = -Math.atan2(dz, dx); x.receiveShadow = true;
     x.userData = { capa: 'muros', zonaParedId: z.id, espejoDeco: true }; g.add(x);
   });
-  (m.equipos || []).filter(e => !e.cesped && !e.rack).forEach(e => g.add(maquina(e)));
+  (m.equipos || []).filter(e => !e.cesped && !e.rack).forEach(e => g.add(maquina(e, m.altura)));
   return g;
 }
 
@@ -4534,7 +4558,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const me0 = modosEq[e.id] || {}, firma = (me0.v3 || '') + '|' + (me0.mod3?.url || '');
       if (g.userData.v3Firma !== undefined && g.userData.v3Firma !== firma) { // cambió lo que se ve en esta copia: se vuelve a la caja y se recarga
         g.children.filter(c => c.userData.modeloEq).forEach(c => { g.remove(c); c.traverse(x => { x.geometry?.dispose(); }); });
-        if (g.userData.cuerpo) { g.userData.cuerpo.material.visible = true; g.userData.cuerpo.castShadow = true; }
+        if (g.userData.cuerpo && !g.userData.escalada) { g.userData.cuerpo.material.visible = true; g.userData.cuerpo.castShadow = true; }
         g.userData.modeloCargado = false;
       }
       g.userData.v3Firma = firma;
