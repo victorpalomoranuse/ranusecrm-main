@@ -205,12 +205,13 @@ router.get('/informe', authenticateToken, requireSetting, async (req, res) => {
     const porCanal = {};
     vAnio.forEach(v => {
       const g = grupoDe(v);
-      porCanal[g] = porCanal[g] || { canal: g, ventas: 0, euros: 0, leads: 0 };
+      porCanal[g] = porCanal[g] || { canal: g, ventas: 0, euros: 0, leads: 0, clientesSet: new Set() };
       porCanal[g].ventas++; porCanal[g].euros += Number(v.valor || 0);
+      porCanal[g].clientesSet.add(claveCliente(v));
     });
     (leads || []).filter(l => delAnio(l.created_at)).forEach(l => {
       const g = GRUPO_CANAL_LEAD[l.canal] || 'Otros';
-      porCanal[g] = porCanal[g] || { canal: g, ventas: 0, euros: 0, leads: 0 };
+      porCanal[g] = porCanal[g] || { canal: g, ventas: 0, euros: 0, leads: 0, clientesSet: new Set() };
       porCanal[g].leads++;
     });
 
@@ -250,8 +251,14 @@ router.get('/informe', authenticateToken, requireSetting, async (req, res) => {
 
     res.json({
       anio,
-      resumen: { total, ventas: vAnio.length, llamadas: llamadas.length, sinLeadEnlazado: vAnio.filter(v => !v.setting_lead_id).length },
-      porCanal: Object.values(porCanal).sort((a, b) => b.euros - a.euros),
+      resumen: {
+        total, ventas: vAnio.length, llamadas: llamadas.length, sinLeadEnlazado: vAnio.filter(v => !v.setting_lead_id).length,
+        leads: (leads || []).filter(l => delAnio(l.created_at)).length,
+        clientes: new Set(vAnio.map(claveCliente)).size,
+        // Clientes nuevos que compraron después de una llamada de venta suya.
+        clientesConLlamada: new Set(vAnio.filter(v => llamadas.some(l => l.setting_lead_id && l.setting_lead_id === v.setting_lead_id)).map(claveCliente)).size,
+      },
+      porCanal: Object.values(porCanal).map(({ clientesSet, ...c }) => ({ ...c, clientes: clientesSet.size })).sort((a, b) => b.euros - a.euros),
       embudos: { prospeccion: embudo(l => l.origen === 'outbound'), ads: embudo(l => l.canal === 'Ads'), organico: embudo(l => GRUPO_CANAL_LEAD[l.canal] === 'Orgánico') },
       meses, recompras, porTipo,
       // Cada línea de negocio por separado, y cómo ha ido cambiando el precio de la Fase 1.

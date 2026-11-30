@@ -78,7 +78,7 @@ export async function sincronizarFathom({ desde } = {}) {
       const { data: ultima } = await supabase.from('llamadas').select('fecha').order('fecha', { ascending: false }).limit(1);
       inicio = ultima?.[0]?.fecha ? new Date(new Date(ultima[0].fecha).getTime() - 3 * 86400000).toISOString() : INICIO;
     }
-    const { data: leads } = await leerTodo('setting_leads', 'id, nombre, telefono, email, instagram, fecha_llamada', q => q.order('id'));
+    const { data: leads } = await leerTodo('setting_leads', 'id, nombre, telefono, email, instagram, fecha_llamada, fecha_venta_1, fecha_venta_2', q => q.order('id'));
     const { data: yaEstan } = await leerTodo('llamadas', 'fathom_id', q => q.order('id'));
     const vistos = new Set((yaEstan || []).map(x => x.fathom_id));
 
@@ -105,6 +105,9 @@ export async function sincronizarFathom({ desde } = {}) {
           // Cuenta de Hernán o la setter: si no es de un lead nuestro, puede ser de otra empresa → no se guarda.
           if (!lead && soloDeLeads) { descartadas++; continue; }
           if (lead) fila.setting_lead_id = lead.id;
+          // Si ya había comprado antes de esta llamada, es una reunión de proyecto, no de venta.
+          const compro = lead && [lead.fecha_venta_1, lead.fecha_venta_2].filter(Boolean).some(f => new Date(f) < new Date(fila.fecha));
+          if (compro) fila.tipo = 'proyecto';
           const { error } = await supabase.from('llamadas').insert(fila);
           if (error) { console.error('Fathom → llamadas:', error.message); continue; }
           nuevas++;

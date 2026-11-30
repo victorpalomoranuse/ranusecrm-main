@@ -72,6 +72,7 @@ export function SectionResumenAnual() {
             ['Pendiente de cobrar', dinero?.pendiente, '#eab308'],
             ['Beneficio previsto', dinero?.beneficioPrevisto, '#a78bfa'],
             ['Beneficio ya cobrado', dinero?.beneficioCobrado, '#22c55e'],
+            ['Beneficio pendiente de cobrar', dinero ? Math.max((dinero.beneficioPrevisto || 0) - (dinero.beneficioCobrado || 0), 0) : 0, '#eab308'],
           ].map(([l, v, c]) => (
             <div key={l} style={card}><div style={label}>{l}</div><div style={{ fontSize: '1.3rem', fontWeight: 700, color: c }}>{dinero ? eur(v) : '…'}</div></div>
           ))}
@@ -105,8 +106,8 @@ export function SectionResumenAnual() {
       <InformeAnual key={`${anio}-${refresco}`} anio={anio} />
 
       <details style={{ ...card, marginTop: '1.25rem' }}>
-        <summary style={{ cursor: 'pointer', fontSize: '0.85rem', fontWeight: 700, color: '#fff' }}>Ver todas las llamadas contadas</summary>
-        <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.45)', margin: '0.5rem 0 0.75rem' }}>Las grabadas en Fathom. Enlaza a su lead las que no se reconocieron solas, y marca "No es de venta" las internas o con proveedores: dejan de contar.</p>
+        <summary style={{ cursor: 'pointer', fontSize: '0.85rem', fontWeight: 700, color: '#fff' }}>Ver las llamadas de venta</summary>
+        <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.45)', margin: '0.5rem 0 0.75rem' }}>Solo las de venta grabadas en Fathom: las reuniones de proyecto, internas y con proveedores no cuentan. Enlaza a su lead las que no se reconocieron solas; si alguna no es de venta, cámbiale el tipo y desaparece.</p>
         <ListaLlamadas anio={anio} onCambio={() => setRefresco(n => n + 1)} />
       </details>
     </div>

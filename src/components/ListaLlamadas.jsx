@@ -4,7 +4,7 @@ import api from '../services/api';
 // Todas las llamadas del año que cuenta el resumen (las grabadas en Fathom), con su lead.
 // Las que no se reconocieron solas se enlazan aquí; las que no son de venta se apartan
 // y dejan de contar.
-const TIPO = { venta: 'De venta', interna: 'No es de venta', proveedor: 'Proveedor' };
+const TIPO = { venta: 'De venta', proyecto: 'Reunión de proyecto', interna: 'Interna', proveedor: 'Proveedor' };
 
 export function ListaLlamadas({ anio, onCambio }) {
   const [llamadas, setLlamadas] = useState(null);
@@ -31,7 +31,8 @@ export function ListaLlamadas({ anio, onCambio }) {
   if (!llamadas) return <p style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.8rem' }}>Cargando llamadas…</p>;
 
   const deVenta = llamadas.filter(l => l.tipo === 'venta');
-  const visibles = llamadas.filter(l => filtro === 'todas' ? true : filtro === 'sin' ? l.tipo === 'venta' && !l.setting_lead_id : filtro === 'apartadas' ? l.tipo !== 'venta' : l.tipo === 'venta' && l.setting_lead_id);
+  // Solo las de venta: las de proyecto, internas y con proveedores no se enseñan ni cuentan.
+  const visibles = deVenta.filter(l => filtro === 'todas' ? true : filtro === 'sin' ? !l.setting_lead_id : !!l.setting_lead_id);
   const boton = (id, txt) => (
     <button type="button" onClick={() => setFiltro(id)}
       style={{ padding: '0.3rem 0.6rem', borderRadius: 6, border: 'none', cursor: 'pointer', fontSize: '0.72rem', background: filtro === id ? 'rgba(255,255,255,0.1)' : 'transparent', color: filtro === id ? '#fff' : 'rgba(255,255,255,0.45)' }}>{txt}</button>
@@ -40,10 +41,9 @@ export function ListaLlamadas({ anio, onCambio }) {
   return (
     <div>
       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: '0.6rem', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: 2, width: 'fit-content' }}>
-        {boton('todas', `Todas (${llamadas.length})`)}
+        {boton('todas', `De venta (${deVenta.length})`)}
         {boton('con', `Con su lead (${deVenta.filter(l => l.setting_lead_id).length})`)}
         {boton('sin', `Sin enlazar (${deVenta.filter(l => !l.setting_lead_id).length})`)}
-        {boton('apartadas', `No son de venta (${llamadas.length - deVenta.length})`)}
       </div>
       <div style={{ overflowX: 'auto', maxHeight: 460, overflowY: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.76rem' }}>

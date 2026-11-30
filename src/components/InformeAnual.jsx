@@ -40,9 +40,12 @@ export function InformeAnual({ anio: anioFijo } = {}) {
   const anio = anioFijo || anioPropio;
   const [d, setD] = useState(null);
   const [error, setError] = useState('');
+  const [ventas, setVentas] = useState([]);
   useEffect(() => {
     setD(null); setError('');
     api.get('/setting/informe', { params: { anio } }).then(r => setD(r.data)).catch(() => setError('No se ha podido calcular el informe.'));
+    // Beneficio de cada venta (previsto y ya cobrado) sale del panel de Ventas.
+    api.get('/ventas').then(r => setVentas((r.data.ventas || []).filter(v => String(v.fecha || '').startsWith(anio)))).catch(() => setVentas([]));
   }, [anio]);
 
   if (error) return <p style={{ color: '#f87171' }}>{error}</p>;
@@ -50,6 +53,23 @@ export function InformeAnual({ anio: anioFijo } = {}) {
   const maxCanal = Math.max(...d.porCanal.map(c => c.euros), 1);
   const maxMesE = Math.max(...d.meses.map(m => m.euros), 1);
   const maxMesL = Math.max(...d.meses.map(m => m.llamadas), 1);
+  const benef = (lista) => {
+    const previsto = lista.reduce((a, v) => a + (Number(v.beneficioPrevisto) || 0), 0);
+    const cobrado = lista.reduce((a, v) => a + (Number(v.beneficioPagado) || 0), 0);
+    return { previsto, cobrado, pendiente: Math.max(previsto - cobrado, 0) };
+  };
+  const r = d.resumen;
+  // Tendencia: cada trimestre comparado con el anterior.
+  const trimestres = [0, 1, 2, 3].map(t => {
+    const ms = d.meses.slice(t * 3, t * 3 + 3);
+    const b = benef(ventas.filter(v => ms.some(m => String(v.fecha).startsWith(m.mes))));
+    return { t: `T${t + 1}`, leads: ms.reduce((a, m) => a + m.leads, 0), llamadas: ms.reduce((a, m) => a + m.llamadas, 0), ventas: ms.reduce((a, m) => a + m.ventas, 0), euros: ms.reduce((a, m) => a + m.euros, 0), beneficio: b.previsto };
+  });
+  const cambio = (act, ant) => {
+    if (!ant) return null;
+    const v = Math.round(((act - ant) / ant) * 100);
+    return <span style={{ color: v >= 0 ? '#22c55e' : '#f87171', fontSize: '0.7rem', marginLeft: 4 }}>{v >= 0 ? '▲' : '▼'}{Math.abs(v)}%</span>;
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginBottom: '1.5rem' }}>
@@ -65,8 +85,13 @@ export function InformeAnual({ anio: anioFijo } = {}) {
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.75rem' }}>
-        {[['Vendido', eur(d.resumen.total)], ['Ventas', d.resumen.ventas], ['Llamadas de venta', d.resumen.llamadas], ['Clientes que repitieron', d.recompras.length]].map(([l, v]) => (
-          <div key={l} style={card}><div style={label}>{l}</div><div style={{ fontSize: '1.3rem', fontWeight: 700, color: '#fff' }}>{v}</div></div>
+        {[
+          ['Vendido', eur(r.total), `beneficio previsto ${eur(benef(ventas).previsto)} (${pct(benef(ventas).previsto, r.total)})`],
+          ['Ventas', r.ventas, `${r.clientes} clientes · ${pct(r.clientes, r.leads)} de los ${r.leads} leads`],
+          ['Llamadas de venta', r.llamadas, r.clientes ? `${(r.llamadas / r.clientes).toLocaleString('es-ES', { maximumFractionDigits: 1 })} llamadas por cliente` : ''],
+          ['Clientes que repitieron', d.recompras.length, `${pct(d.recompras.length, r.clientes)} de los clientes`],
+        ].map(([l, v, nota]) => (
+          <div key={l} style={card}><div style={label}>{l}</div><div style={{ fontSize: '1.3rem', fontWeight: 700, color: '#fff' }}>{v}</div>{nota && <div style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>{nota}</div>}</div>
         ))}
       </div>
 
@@ -75,20 +100,41 @@ export function InformeAnual({ anio: anioFijo } = {}) {
           <p style={h3}>Qué vendemos: cada línea de negocio</p>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem', fontVariantNumeric: 'tabular-nums' }}>
-              <thead><tr style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'left' }}><th>Línea</th><th>Ventas</th><th>Vendido</th><th>% del total</th><th>Ticket medio</th><th>Rango</th></tr></thead>
+              <thead><tr style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'left' }}><th>Línea</th><th>Ventas</th><th>Vendido</th><th>% del total</th><th>Ticket medio</th><th>Beneficio</th><th>Beneficio medio</th><th>Margen</th><th>Benef. pdte. cobrar</th><th>Rango</th></tr></thead>
               <tbody>
-                {d.porCategoria.map(c => (
+                {d.porCategoria.map(c => { const b = benef(ventas.filter(v => v.categoria === c.categoria)); return (
                   <tr key={c.categoria} style={{ borderTop: '1px solid rgba(255,255,255,0.05)', opacity: c.ventas ? 1 : 0.4 }}>
                     <td style={{ padding: '5px 6px 5px 0', color: '#fff' }}>{NOMBRE_LINEA[c.categoria]}</td>
                     <td>{c.ventas}</td><td>{eur(c.euros)}</td><td>{pct(c.euros, d.resumen.total)}</td><td>{c.ventas ? eur(c.ticket) : '—'}</td>
+                    <td style={{ color: '#a78bfa' }}>{c.ventas ? eur(b.previsto) : '—'}</td><td>{c.ventas ? eur(b.previsto / c.ventas) : '—'}</td><td>{c.ventas ? pct(b.previsto, c.euros) : '—'}</td><td style={{ color: b.pendiente ? '#eab308' : 'rgba(255,255,255,0.4)' }}>{c.ventas ? eur(b.pendiente) : '—'}</td>
                     <td style={{ color: 'rgba(255,255,255,0.5)' }}>{c.ventas ? `${eur(c.min)} – ${eur(c.max)}` : '—'}</td>
                   </tr>
-                ))}
+                ); })}
               </tbody>
             </table>
           </div>
+          <p style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.4)', margin: '0.5rem 0 0' }}>Beneficio = previsto en cada venta (valor menos costes). Pendiente de cobrar = la parte de ese beneficio que todavía no ha entrado.</p>
         </div>
       )}
+
+      <div style={card}>
+        <p style={h3}>Tendencia por trimestre</p>
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem', fontVariantNumeric: 'tabular-nums' }}>
+            <thead><tr style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'left' }}><th>Trimestre</th><th>Leads</th><th>Llamadas de venta</th><th>Ventas</th><th>Vendido</th><th>Beneficio</th></tr></thead>
+            <tbody>
+              {trimestres.map((q, i) => { const a = trimestres[i - 1]; return (
+                <tr key={q.t} style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                  <td style={{ padding: '5px 6px 5px 0', color: '#fff' }}>{q.t}</td>
+                  <td>{q.leads}{a && cambio(q.leads, a.leads)}</td><td>{q.llamadas}{a && cambio(q.llamadas, a.llamadas)}</td>
+                  <td>{q.ventas}{a && cambio(q.ventas, a.ventas)}</td><td>{eur(q.euros)}{a && cambio(q.euros, a.euros)}</td><td>{eur(q.beneficio)}{a && cambio(q.beneficio, a.beneficio)}</td>
+                </tr>
+              ); })}
+            </tbody>
+          </table>
+        </div>
+        <p style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.4)', margin: '0.5rem 0 0' }}>▲▼ = cambio frente al trimestre anterior.</p>
+      </div>
 
       <div style={card}>
         <p style={h3}>Qué canal trae el dinero</p>
@@ -96,7 +142,7 @@ export function InformeAnual({ anio: anioFijo } = {}) {
           <div key={c.canal} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.78rem', padding: '4px 0' }}>
             <span style={{ width: 90, color: '#fff' }}>{c.canal}</span>
             <Barra valor={c.euros} max={maxCanal} />
-            <span style={{ width: 210, textAlign: 'right', color: 'rgba(255,255,255,0.7)', fontVariantNumeric: 'tabular-nums' }}>{eur(c.euros)} · {c.ventas} venta{c.ventas === 1 ? '' : 's'} · {c.leads} leads</span>
+            <span style={{ width: 330, textAlign: 'right', color: 'rgba(255,255,255,0.7)', fontVariantNumeric: 'tabular-nums' }}>{eur(c.euros)} ({pct(c.euros, r.total)}) · {c.clientes} de {c.leads} leads compran ({pct(c.clientes, c.leads)})</span>
           </div>
         ))}
       </div>

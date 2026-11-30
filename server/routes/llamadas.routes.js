@@ -6,7 +6,8 @@ import { sincronizarFathom } from '../utils/fathom-sync.js';
 // Llamadas grabadas en Fathom, pegadas a su lead del embudo (ver utils/fathom-sync.js).
 const router = express.Router();
 const requireLeads = requirePermission('leads');
-const TIPOS = ['venta', 'interna', 'proveedor'];
+// venta = con alguien que aún no ha comprado; proyecto = con un cliente que ya pagó (no cuenta como venta).
+const TIPOS = ['venta', 'proyecto', 'interna', 'proveedor'];
 
 router.get('/', authenticateToken, requireLeads, async (req, res) => {
   try {
