@@ -3,6 +3,7 @@ import { supabase } from '../config/supabase.js';
 import { authenticateToken, requireAdminSuperior, requirePermission } from '../middleware/auth.middleware.js';
 import { asignarLlamadaAHernan } from '../utils/agenda-hernan.js';
 import { leerTodo } from '../utils/leer-todo.js';
+import { categoriaDe } from './ventas.routes.js';
 
 const router = express.Router();
 // Misma sección de la que ya disponen los que gestionan Leads (mismo
@@ -181,7 +182,7 @@ router.get('/informe', authenticateToken, requireSetting, async (req, res) => {
     const delAnio = (f) => String(f || '').startsWith(anio);
     const [{ data: leads, error: e1 }, { data: ventas, error: e2 }, llam] = await Promise.all([
       leerTodo('setting_leads', 'id, nombre, canal, origen, estado, created_at, fecha_respuesta, fecha_llamada, fecha_venta_1, fecha_venta_2', q => q.order('id')),
-      supabase.from('ventas').select('id, nombre, cliente_nombre, valor, fecha, canal, tipo_proyecto, setting_lead_id'),
+      supabase.from('ventas').select('*'),
       supabase.from('llamadas').select('fecha, tipo, setting_lead_id'),
     ]);
     if (e1 || e2) throw e1 || e2;
@@ -253,6 +254,14 @@ router.get('/informe', authenticateToken, requireSetting, async (req, res) => {
       porCanal: Object.values(porCanal).sort((a, b) => b.euros - a.euros),
       embudos: { prospeccion: embudo(l => l.origen === 'outbound'), ads: embudo(l => l.canal === 'Ads'), organico: embudo(l => GRUPO_CANAL_LEAD[l.canal] === 'Orgánico') },
       meses, recompras, porTipo,
+      // Cada línea de negocio por separado, y cómo ha ido cambiando el precio de la Fase 1.
+      porCategoria: ['fase_1', 'proyecto_completo', 'reforma_montaje', 'maquinaria', 'extra'].map(c => {
+        const vs = vAnio.filter(v => categoriaDe(v) === c);
+        const e = vs.reduce((s, v) => s + Number(v.valor || 0), 0);
+        return { categoria: c, ventas: vs.length, euros: e, ticket: vs.length ? e / vs.length : 0, min: vs.length ? Math.min(...vs.map(v => Number(v.valor))) : 0, max: vs.length ? Math.max(...vs.map(v => Number(v.valor))) : 0 };
+      }),
+      precioFase1: meses.map(m => { const vs = vAnio.filter(v => categoriaDe(v) === 'fase_1' && String(v.fecha).startsWith(m.mes)); return { mes: m.mes, ventas: vs.length, ticket: vs.length ? vs.reduce((s, v) => s + Number(v.valor || 0), 0) / vs.length : null }; }),
+      cruzado: (() => { const porLead = {}; vAnio.concat(todas.filter(v => !delAnio(v.fecha))).forEach(v => { if (v.setting_lead_id) (porLead[v.setting_lead_id] = porLead[v.setting_lead_id] || new Set()).add(categoriaDe(v)); }); const conF1 = Object.values(porLead).filter(s => s.has('fase_1')); return { fase1: conF1.length, pasaronAMas: conF1.filter(s => [...s].some(c => c !== 'fase_1')).length }; })(),
       // Marcados como venta en Métricas pero sin la venta (el dinero) registrada en Ventas.
       sinVentaRegistrada: (leads || []).filter(l => (delAnio(l.fecha_venta_1) || delAnio(l.fecha_venta_2)) && !conVenta.has(l.id))
         .map(l => ({ id: l.id, nombre: l.nombre, canal: l.canal, fecha: l.fecha_venta_2 || l.fecha_venta_1 })),

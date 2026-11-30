@@ -5,6 +5,7 @@ import api from '../services/api';
 // las ventas enlazadas a su lead y las llamadas de Fathom.
 const eur = (v) => Math.round(Number(v) || 0).toLocaleString('es-ES') + ' €';
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0).toLocaleString('es-ES') + '%';
+const NOMBRE_LINEA = { fase_1: 'Fase 1 · diseño low ticket', proyecto_completo: 'Proyecto completo (sin obra)', reforma_montaje: 'Reforma y montaje', maquinaria: 'Venta de máquinas', extra: 'Extras' };
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const card = { background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '0.85rem 1rem', minWidth: 0 };
 const label = { fontSize: '0.65rem', color: 'rgba(255,255,255,0.4)', textTransform: 'uppercase', letterSpacing: '0.06em' };
@@ -69,6 +70,26 @@ export function InformeAnual({ anio: anioFijo } = {}) {
         ))}
       </div>
 
+      {d.porCategoria && (
+        <div style={card}>
+          <p style={h3}>Qué vendemos: cada línea de negocio</p>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem', fontVariantNumeric: 'tabular-nums' }}>
+              <thead><tr style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'left' }}><th>Línea</th><th>Ventas</th><th>Vendido</th><th>% del total</th><th>Ticket medio</th><th>Rango</th></tr></thead>
+              <tbody>
+                {d.porCategoria.map(c => (
+                  <tr key={c.categoria} style={{ borderTop: '1px solid rgba(255,255,255,0.05)', opacity: c.ventas ? 1 : 0.4 }}>
+                    <td style={{ padding: '5px 6px 5px 0', color: '#fff' }}>{NOMBRE_LINEA[c.categoria]}</td>
+                    <td>{c.ventas}</td><td>{eur(c.euros)}</td><td>{pct(c.euros, d.resumen.total)}</td><td>{c.ventas ? eur(c.ticket) : '—'}</td>
+                    <td style={{ color: 'rgba(255,255,255,0.5)' }}>{c.ventas ? `${eur(c.min)} – ${eur(c.max)}` : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       <div style={card}>
         <p style={h3}>Qué canal trae el dinero</p>
         {d.porCanal.map(c => (
@@ -108,13 +129,14 @@ export function InformeAnual({ anio: anioFijo } = {}) {
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '0.75rem' }}>
         <div style={card}>
-          <p style={h3}>Diseño o ejecución</p>
-          {d.porTipo.map(t => (
-            <div key={t.tipo} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', padding: '4px 0', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
-              <span>{t.tipo === 'con_ejecucion' ? 'Diseño + ejecución' : 'Solo diseño'} · {t.ventas}</span>
-              <span>{eur(t.euros)} · ticket {eur(t.ticket)}</span>
+          <p style={h3}>Precio de la Fase 1, mes a mes</p>
+          {(d.precioFase1 || []).filter(m => m.ventas).map(m => (
+            <div key={m.mes} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', padding: '4px 0', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+              <span>{MESES[+m.mes.slice(5) - 1]} · {m.ventas} venta{m.ventas === 1 ? '' : 's'}</span>
+              <span>ticket medio {eur(m.ticket)}</span>
             </div>
           ))}
+          {d.cruzado && <p style={{ fontSize: '0.75rem', color: 'rgba(255,255,255,0.55)', margin: '0.6rem 0 0' }}>De {d.cruzado.fase1} clientes de Fase 1, {d.cruzado.pasaronAMas} compraron después algo más ({pct(d.cruzado.pasaronAMas, d.cruzado.fase1)}).</p>}
         </div>
         <div style={card}>
           <p style={h3}>Clientes que volvieron a comprar</p>

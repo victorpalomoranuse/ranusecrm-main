@@ -4,6 +4,8 @@ import { TrendingUp, Euro, Hash, ChevronDown, ChevronUp, Target, Plus, X, Users,
 import { ProyectoCompletoModal } from './ProyectoCompleto';
 import './SectionVentas.css';
 
+// Líneas de negocio: cada una se mide por separado en el Resumen del año.
+const CATEGORIAS_VENTA = [['fase_1', 'Fase 1 · diseño low ticket'], ['proyecto_completo', 'Proyecto completo · interiorismo sin obra'], ['reforma_montaje', 'Reforma y montaje'], ['maquinaria', 'Venta de máquinas'], ['extra', 'Extra (algo más a un cliente)']];
 const CANALES = ['instagram','tiktok','whatsapp','web','recomendacion','prospeccion','ads','evento','agente','otro'];
 
 function fmt(n) {
@@ -196,6 +198,13 @@ function VentaModal({ venta, onClose, onSaved }) {
   const [clientProjectId, setClientProjectId] = useState(venta?.clientProjectId || '');
   const [cerrada, setCerrada] = useState(venta?.cerrada || false);
   const [settingLeadId, setSettingLeadId] = useState(venta?.settingLeadId || '');
+  const [categoria, setCategoria] = useState(venta?.categoria || '');
+  // Elegir qué se vendió deja puesto el tipo (con o sin ejecución) que usan las finanzas.
+  const elegirCategoria = (c) => {
+    setCategoria(c);
+    if (['fase_1', 'proyecto_completo'].includes(c)) setTipoProyecto('solo_diseno');
+    if (['reforma_montaje', 'maquinaria'].includes(c)) setTipoProyecto('con_ejecucion');
+  };
   const [leadsEmbudo, setLeadsEmbudo] = useState([]);
   const [empleados, setEmpleados] = useState([]);
   const [cuentasCliente, setCuentasCliente] = useState([]);
@@ -214,6 +223,7 @@ function VentaModal({ venta, onClose, onSaved }) {
     e.preventDefault();
     if (!nombre.trim()) { setError('El nombre de la venta es obligatorio'); return; }
     if (!valor) { setError('Indica el valor de la venta'); return; }
+    if (!categoria) { setError('Elige qué se ha vendido'); return; }
     setError(''); setLoading(true);
     try {
       const payload = {
@@ -224,6 +234,7 @@ function VentaModal({ venta, onClose, onSaved }) {
         comercial_id: comercialId || null, notas: notas || null, cliente_id: clienteId || null,
         client_project_id: clientProjectId || null, cerrada,
         setting_lead_id: settingLeadId || null,
+        categoria: categoria || null,
       };
       if (isEdit) await api.put(`/ventas/${venta.id}`, payload);
       else await api.post('/ventas', payload);
@@ -277,6 +288,12 @@ function VentaModal({ venta, onClose, onSaved }) {
             {!settingLeadId && canal === 'ads' && (
               <div className="ap-field"><label>Campaña</label><input value={campaña} onChange={e => setCampaña(e.target.value)} placeholder="Ej. Verano26_IG" /></div>
             )}
+          </div>
+          <div className="ap-field"><label>Qué se ha vendido *</label>
+            <select className="ap-select" value={categoria} onChange={e => elegirCategoria(e.target.value)}>
+              <option value="">Elige…</option>
+              {CATEGORIAS_VENTA.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
           </div>
           <div className="ap-field"><label>Tipo de proyecto</label>
             <select className="ap-select" value={tipoProyecto} onChange={e => setTipoProyecto(e.target.value)}>
@@ -412,6 +429,8 @@ export function SectionVentas() {
   const [ventaAbierta, setVentaAbierta] = useState(null);
   const [openMes, setOpenMes] = useState(null);
   const [confirmId, setConfirmId] = useState(null);
+  // Por defecto, el año en curso: así estas cifras cuadran con Métricas y con el Resumen del año.
+  const [anio, setAnio] = useState(String(new Date().getFullYear()));
 
   const cargar = useCallback(() => {
     setLoading(true);
@@ -423,13 +442,27 @@ export function SectionVentas() {
     try { await api.delete(`/ventas/${confirmId}`); setConfirmId(null); cargar(); } catch {}
   };
 
-  const { ventas = [], resumen = { total: 0, valorTotal: 0, valorLimpio: 0, valorEjecucion: 0, valorMedio: 0, beneficioPagadoTotal: 0 } } = data || {};
+  const delAnio = (f) => !anio || String(f || '').startsWith(anio);
+  const ventas = (data?.ventas || []).filter(v => delAnio(v.fecha));
+  const sumar = (lista, k) => lista.reduce((s, v) => s + (Number(v[k]) || 0), 0);
+  const valorTotal = sumar(ventas, 'valor');
+  const resumen = {
+    total: ventas.length, valorTotal, valorMedio: ventas.length ? valorTotal / ventas.length : 0,
+    valorEjecucion: sumar(ventas.filter(v => v.tipoProyecto === 'con_ejecucion'), 'valor'),
+    beneficioPagadoTotal: sumar(ventas, 'beneficioPagado'),
+  };
+  const porMes = (data?.porMes || []).filter(m => delAnio(m.mes));
+  const anios = [...new Set((data?.ventas || []).map(v => String(v.fecha || '').slice(0, 4)).filter(Boolean))].sort().reverse();
 
   return (
     <div className="ap-section">
       <div className="ap-section-head">
         <div><h1>Ventas</h1><p>Cada venta con su valor, previsión de coste/beneficio, cobros y pendiente.</p></div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <select className="ap-select" style={{ width: 120 }} value={anio} onChange={e => setAnio(e.target.value)}>
+            {anios.map(a => <option key={a} value={a}>{a}</option>)}
+            <option value="">Todos los años</option>
+          </select>
           <button className={`ap-btn ap-btn-sm ${vista === 'tabla' ? 'ap-btn-primary' : 'ap-btn-ghost'}`} onClick={() => setVista('tabla')}><Hash size={13} /> Todas</button>
           <button className={`ap-btn ap-btn-sm ${vista === 'mes' ? 'ap-btn-primary' : 'ap-btn-ghost'}`} onClick={() => setVista('mes')}><Hash size={13} /> Por mes</button>
           <button className={`ap-btn ap-btn-sm ${vista === 'cliente' ? 'ap-btn-primary' : 'ap-btn-ghost'}`} onClick={() => setVista('cliente')}><Users size={13} /> Por cliente</button>
@@ -469,11 +502,11 @@ export function SectionVentas() {
       ) : vista === 'cliente' ? (
         <PanelClientes />
       ) : vista === 'mes' ? (
-        (data?.porMes || []).length === 0 ? (
+        porMes.length === 0 ? (
           <div className="ap-empty"><p>Todavía no hay ventas registradas.</p></div>
         ) : (
           <div className="vt-meses">
-            {data.porMes.map(m => {
+            {porMes.map(m => {
               const open = openMes === m.mes;
               return (
                 <div key={m.mes} className="vt-mes-card">

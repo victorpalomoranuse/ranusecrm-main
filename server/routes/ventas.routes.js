@@ -27,14 +27,28 @@ async function canalDelLead(id) {
   return data?.canal ? (CANAL_DE_LEAD[data.canal] || 'otro') : null;
 }
 
-// Al registrar una venta enlazada, su lead de Métricas pasa a "Venta" (si no lo estaba): así
-// el embudo y Ventas no se contradicen y nadie tiene que moverlo a mano.
-async function marcarLeadVendido(id, fecha) {
+// Qué se vendió: cada línea de negocio se mide por separado (Resumen del año).
+export const CATEGORIAS = ['fase_1', 'proyecto_completo', 'reforma_montaje', 'maquinaria', 'extra'];
+// Ventas antiguas sin categoría: un diseño barato es Fase 1, uno caro proyecto completo y lo que lleva obra, reforma.
+export const categoriaDe = (v) => v.categoria || (v.tipo_proyecto === 'con_ejecucion' ? 'reforma_montaje' : Number(v.valor) <= 700 ? 'fase_1' : 'proyecto_completo');
+const ES_VENTA_2 = ['proyecto_completo', 'reforma_montaje', 'maquinaria'];
+
+// El lead de Métricas refleja lo que dice Ventas: Fase 1 = "Venta 1", proyecto/reforma/máquinas
+// = "Venta 2" y extras = "Venta extra". Así el % cruzado (1→2) y el resto salen solos.
+async function sincronizarLeadConVentas(id) {
   if (!id) return;
-  const { data: l } = await supabase.from('setting_leads').select('estado, fecha_venta_1, fecha_venta_2').eq('id', id).maybeSingle();
-  if (!l || l.fecha_venta_1 || l.fecha_venta_2) return;
-  const upd = { fecha_venta_1: fecha ? `${String(fecha).slice(0, 10)}T12:00:00+02:00` : new Date().toISOString() };
-  if (!['venta_1', 'venta_2', 'venta_extra'].includes(l.estado)) upd.estado = 'venta_1';
+  const { data: vs } = await supabase.from('ventas').select('*').eq('setting_lead_id', id).order('fecha');
+  if (!vs?.length) return;
+  const primera = (filtro) => { const v = vs.find(filtro); return v ? `${String(v.fecha).slice(0, 10)}T12:00:00+02:00` : null; };
+  const extras = vs.filter(v => categoriaDe(v) === 'extra');
+  const upd = {
+    fecha_venta_1: primera(v => categoriaDe(v) === 'fase_1'),
+    fecha_venta_2: primera(v => ES_VENTA_2.includes(categoriaDe(v))),
+    fecha_venta_extra: primera(v => categoriaDe(v) === 'extra'),
+    extra_importe: extras.length ? extras.reduce((a, v) => a + Number(v.valor || 0), 0) : null,
+    extra_descripcion: extras.length ? extras.map(v => v.nombre).join(', ') : null,
+  };
+  upd.estado = upd.fecha_venta_2 ? 'venta_2' : upd.fecha_venta_1 ? 'venta_1' : 'venta_extra';
   await supabase.from('setting_leads').update(upd).eq('id', id);
 }
 
@@ -111,6 +125,7 @@ router.get('/', authenticateToken, requireVentasOFinanzas, async (req, res) => {
         comercial: v.comercial?.name || null,
         leadId: v.lead_id,
         settingLeadId: v.setting_lead_id || null,
+        categoria: categoriaDe(v),
       };
     });
 
@@ -239,7 +254,7 @@ router.post('/', authenticateToken, requireVentas, async (req, res) => {
   try {
     const {
       nombre, cliente_nombre, cliente_instagram, cliente_email, cliente_telefono,
-      valor, fecha, canal, campaña, tipo_proyecto = 'solo_diseno',
+      valor, fecha, canal, campaña, tipo_proyecto = 'solo_diseno', categoria,
       prevision_ingresos, prevision_gastos, comercial_id, lead_id, notas, cliente_id, client_project_id, setting_lead_id,
     } = req.body;
 
@@ -258,6 +273,7 @@ router.post('/', authenticateToken, requireVentas, async (req, res) => {
         fecha: fecha || new Date().toISOString().slice(0, 10),
         canal: (await canalDelLead(setting_lead_id)) || canal || null,
         setting_lead_id: setting_lead_id || null,
+        categoria: CATEGORIAS.includes(categoria) ? categoria : null,
         campaña: campaña?.trim() || null,
         tipo_proyecto: ['solo_diseno', 'con_ejecucion'].includes(tipo_proyecto) ? tipo_proyecto : 'solo_diseno',
         prevision_ingresos: prevision_ingresos ? parseFloat(prevision_ingresos) : null,
@@ -272,7 +288,7 @@ router.post('/', authenticateToken, requireVentas, async (req, res) => {
       .select('*, comercial:employees(name)')
       .single();
     if (error) throw error;
-    await marcarLeadVendido(data.setting_lead_id, data.fecha).catch(e => console.error('Lead vendido:', e.message));
+    await sincronizarLeadConVentas(data.setting_lead_id).catch(e => console.error('Lead vendido:', e.message));
 
     res.status(201).json({ venta: data });
   } catch (error) {
@@ -286,7 +302,7 @@ router.post('/', authenticateToken, requireVentas, async (req, res) => {
  */
 router.put('/:id', authenticateToken, requireVentas, async (req, res) => {
   try {
-    const campos = ['nombre', 'cliente_nombre', 'cliente_instagram', 'cliente_email', 'cliente_telefono', 'valor', 'fecha', 'canal', 'campaña', 'tipo_proyecto', 'prevision_ingresos', 'prevision_gastos', 'comercial_id', 'notas', 'cliente_id', 'client_project_id', 'cerrada', 'setting_lead_id'];
+    const campos = ['nombre', 'cliente_nombre', 'cliente_instagram', 'cliente_email', 'cliente_telefono', 'valor', 'fecha', 'canal', 'campaña', 'tipo_proyecto', 'prevision_ingresos', 'prevision_gastos', 'comercial_id', 'notas', 'cliente_id', 'client_project_id', 'cerrada', 'setting_lead_id', 'categoria'];
     const updates = {};
     campos.forEach(c => { if (req.body[c] !== undefined) updates[c] = req.body[c]; });
     if (updates.setting_lead_id !== undefined) {
@@ -295,6 +311,7 @@ router.put('/:id', authenticateToken, requireVentas, async (req, res) => {
       if (c) updates.canal = c;
     }
     if (updates.cerrada !== undefined) updates.cerrada = !!updates.cerrada;
+    if (updates.categoria !== undefined && !CATEGORIAS.includes(updates.categoria)) updates.categoria = null;
 
     if (updates.valor !== undefined) updates.valor = parseFloat(updates.valor) || 0;
     if (updates.prevision_ingresos !== undefined) updates.prevision_ingresos = updates.prevision_ingresos === '' || updates.prevision_ingresos === null ? null : parseFloat(updates.prevision_ingresos);
@@ -304,7 +321,7 @@ router.put('/:id', authenticateToken, requireVentas, async (req, res) => {
 
     const { data, error } = await supabase.from('ventas').update(updates).eq('id', req.params.id).select('*, comercial:employees(name)').single();
     if (error) throw error;
-    if (updates.setting_lead_id) await marcarLeadVendido(data.setting_lead_id, data.fecha).catch(e => console.error('Lead vendido:', e.message));
+    await sincronizarLeadConVentas(data.setting_lead_id).catch(e => console.error('Lead vendido:', e.message));
 
     // Al cerrar una venta (o volver a guardarla ya cerrada, ej. tras ajustar
     // un gasto), el coste real pasa a ser la verdad definitiva — así que
