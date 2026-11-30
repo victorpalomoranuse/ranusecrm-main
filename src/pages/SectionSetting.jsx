@@ -72,7 +72,9 @@ const ESTADOS = {
   seguimiento_futuro: { label: 'Seguimiento futuro',       color: '#0ea5e9' },
   no_responde:        { label: 'No responde',              color: '#ef4444' },
 };
-const ORDEN = ['nuevo','interesado','no_califica','contacto_nuevo','pitcheo_agenda','agendado','recolectando_info','prioridad','seguimiento_pago','venta_1','venta_2','venta_extra','rechazo','seguimiento_futuro','no_responde'];
+// En el orden en que avanza un lead: entrada → conversación → llamada → pago → venta;
+// al final, los que quedan aparcados o descartados.
+const ORDEN = ['nuevo','contacto_nuevo','interesado','recolectando_info','pitcheo_agenda','agendado','prioridad','seguimiento_pago','venta_1','venta_2','venta_extra','seguimiento_futuro','no_responde','no_califica','rechazo'];
 // Origen del contacto — las mismas 4 categorías que usa el Asistente Setter,
 // más un par de casos que solo se dan automáticamente (WhatsApp orgánico sin
 // anuncio, y Otro para lo suelto).
@@ -537,14 +539,19 @@ export function SectionSetting() {
     if (!q) return true;
     return [r.nombre, r.telefono, r.instagram, r.email].some(v => (v || '').toLowerCase().includes(q));
   });
-  // Vista de lista: los que tienen llamada agendada primero (antes la más
-  // próxima), el resto detrás por fecha de creación — es la vista que le
-  // interesa a Hernán para ver su agenda de un vistazo.
+  // Vista de lista: primero las llamadas que están por venir (la más próxima
+  // arriba) — la agenda de Hernán —; detrás, el resto por lo último que se
+  // movió. Las llamadas ya pasadas no suben arriba: con los leads antiguos
+  // dentro, si no, la lista empezaba con llamadas de hace meses.
+  const ahora = Date.now();
+  const proxima = (r) => (r.fecha_llamada && new Date(r.fecha_llamada).getTime() >= ahora - 2 * 3600000 ? new Date(r.fecha_llamada).getTime() : null);
+  const movido = (r) => new Date(r.updated_at || r.created_at).getTime();
   const registrosOrdenados = [...registrosFiltrados].sort((a, b) => {
-    if (a.fecha_llamada && b.fecha_llamada) return new Date(a.fecha_llamada) - new Date(b.fecha_llamada);
-    if (a.fecha_llamada) return -1;
-    if (b.fecha_llamada) return 1;
-    return new Date(b.created_at) - new Date(a.created_at);
+    const pa = proxima(a), pb = proxima(b);
+    if (pa && pb) return pa - pb;
+    if (pa) return -1;
+    if (pb) return 1;
+    return movido(b) - movido(a);
   });
 
   if (loading) return <div className="ap-loading">Cargando…</div>;
