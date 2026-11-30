@@ -7402,6 +7402,22 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   useEffect(() => { try { localStorage.setItem('visor3dExport', JSON.stringify(expCfg)); } catch { /* sin almacenamiento */ } }, [expCfg]);
   const exportarFullHD = async () => {
     setRenderizando(true); setExpMenu(false);
+    if (expCfg.formato === '360') { // panorama 360° de toda la sala desde la cámara: se guarda en la galería y se abre en el visor 360 para postproducirlo
+      try {
+        const a = api3d.current, dir = new THREE.Vector3(); a.cam.getWorldDirection(dir);
+        let pos = a.cam.position.clone(); if (pos.y > 2.4 && a.ctrl?.target) { pos = a.ctrl.target.clone(); pos.y = 1.6; }
+        const largo = Number(expCfg.tam) || 1920, et = largo >= 7680 ? '8K' : largo >= 3840 ? '4K' : 'Full HD';
+        setAviso('Sacando el 360° en ' + et + '…'); await new Promise(r => setTimeout(r, 60));
+        let url = null, cubo = Math.max(1024, Math.round(largo / 2 / 256) * 256);
+        for (let i = 0; i < 3 && !url; i++) { try { url = capturarEquirect(a.renderer, a.scene, pos, 0, cubo, [a.gizmoG, a.cotasG, a.nodoG, a.guiaG], cubo >= 4096 ? 0.88 : 0.92); } catch (e) { if (i === 2 || cubo <= 1024) throw e; cubo = Math.round(cubo / 2); } }
+        const meta = metaActual(), r = await guardarRender('360', url, meta, (titulo || 'Plano') + ' · 360° ' + et);
+        const l = document.createElement('a'); l.href = url; l.download = (titulo || 'plano') + '-360-' + et.replace(' ', '-') + '.jpg'; l.click();
+        setPano({ url: r?.url || url, guardado: !!r, id: r?.id, meta, origen: { pos: [pos.x, pos.y, pos.z] }, vista: { lon: Math.PI - Math.atan2(dir.x, dir.z), lat: 0 } });
+        setAviso('360° ' + et + ' exportado (' + (cubo * 2) + ' × ' + cubo + '). Gíralo y usa ✨ Mejorar todo con IA o ✏️ Editar esta vista.');
+      } catch (e) { setAviso('No se ha podido sacar el 360°: ' + (e.message || 'error')); }
+      finally { setRenderizando(false); }
+      return;
+    }
     try {
       const [ra, rb] = String(expCfg.formato || '16:9').split(':').map(Number), largo = Number(expCfg.tam) || 1920;
       const gl = api3d.current.renderer.getContext(), maxL = Math.min(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 8192, api3d.current.renderer.capabilities.maxTextureSize || 8192, 8192);
@@ -7979,7 +7995,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             {expMenu && <div style={{ position: 'absolute', top: '110%', right: 0, zIndex: 40, background: 'rgba(22,20,18,0.97)', color: '#fff', borderRadius: 8, padding: 10, width: 250, fontSize: 12, boxShadow: '0 6px 20px rgba(0,0,0,0.4)' }}>
               <div style={{ fontWeight: 700, marginBottom: 6 }}>Formato</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, marginBottom: 8 }}>
-                {[['16:9', 'Horizontal 16:9'], ['3:2', 'Rectangular 3:2'], ['4:3', 'Rectangular 4:3'], ['1:1', 'Cuadrado 1:1'], ['4:5', 'Vertical 4:5'], ['9:16', 'Vertical 9:16'], ['21:9', 'Panorámico 21:9'], ['3:1', 'Panorámico 3:1']].map(([k, n]) => <button key={k} style={{ ...btn, padding: '4px 6px', fontSize: 11, background: expCfg.formato === k ? '#8c8076' : '#333' }} onClick={() => setExpCfg(c => ({ ...c, formato: k }))}>{n}</button>)}
+                {[['360', '🌐 360° (toda la sala)'], ['16:9', 'Horizontal 16:9'], ['3:2', 'Rectangular 3:2'], ['4:3', 'Rectangular 4:3'], ['1:1', 'Cuadrado 1:1'], ['4:5', 'Vertical 4:5'], ['9:16', 'Vertical 9:16'], ['21:9', 'Panorámico 21:9'], ['3:1', 'Panorámico 3:1']].map(([k, n]) => <button key={k} style={{ ...btn, padding: '4px 6px', fontSize: 11, background: expCfg.formato === k ? '#8c8076' : '#333' }} onClick={() => setExpCfg(c => ({ ...c, formato: k }))}>{n}</button>)}
               </div>
               <div style={{ fontWeight: 700, marginBottom: 6 }}>Tamaño (lado largo)</div>
               <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
