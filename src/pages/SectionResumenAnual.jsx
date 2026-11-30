@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BarChart2 } from 'lucide-react';
 import api from '../services/api';
 import { InformeAnual } from '../components/InformeAnual';
+import { ListaLlamadas } from '../components/ListaLlamadas';
 
 // Resumen del año: una sola pantalla con todo lo comercial medido (dinero, canales,
 // embudos, llamadas, recompras) para revisarlo o enseñarlo sin ir sección por sección.
@@ -36,6 +37,7 @@ export function SectionResumenAnual() {
   const [anio, setAnio] = useState(String(anioActual));
   const [dinero, setDinero] = useState(null);
   const [inf, setInf] = useState(null);
+  const [refresco, setRefresco] = useState(0);
 
   useEffect(() => {
     setDinero(null); setInf(null);
@@ -45,7 +47,7 @@ export function SectionResumenAnual() {
       setDinero({ vendido: suma('valor'), cobrado: suma('cobrado'), pendiente: suma('pendiente'), beneficioPrevisto: suma('beneficioPrevisto'), beneficioCobrado: suma('beneficioPagado') });
     }).catch(() => setDinero(false));
     api.get('/setting/informe', { params: { anio } }).then(r => setInf(r.data)).catch(() => setInf(false));
-  }, [anio]);
+  }, [anio, refresco]);
 
   const ideas = conclusiones(inf);
 
@@ -100,7 +102,13 @@ export function SectionResumenAnual() {
       )}
 
       <p style={{ ...label, margin: '0 0 0.5rem' }}>Embudo comercial</p>
-      <InformeAnual anio={anio} />
+      <InformeAnual key={`${anio}-${refresco}`} anio={anio} />
+
+      <details style={{ ...card, marginTop: '1.25rem' }}>
+        <summary style={{ cursor: 'pointer', fontSize: '0.85rem', fontWeight: 700, color: '#fff' }}>Ver todas las llamadas contadas</summary>
+        <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.45)', margin: '0.5rem 0 0.75rem' }}>Las grabadas en Fathom. Enlaza a su lead las que no se reconocieron solas, y marca "No es de venta" las internas o con proveedores: dejan de contar.</p>
+        <ListaLlamadas anio={anio} onCambio={() => setRefresco(n => n + 1)} />
+      </details>
     </div>
   );
 }

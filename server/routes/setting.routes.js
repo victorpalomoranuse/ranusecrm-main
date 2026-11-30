@@ -109,8 +109,23 @@ router.get('/', authenticateToken, requireSetting, async (req, res) => {
     // % irreal (>100%) en cuanto hay una sola venta sin fecha_llamada
     // registrada (ej. datos antiguos o cargados a mano sin pasar por la
     // llamada agendada).
-    const conLlamada = registros.filter(r => r.fecha_llamada).length;
-    const ventasConLlamada = registros.filter(r => r.fecha_llamada && (r.fecha_venta_1 || r.fecha_venta_2)).length;
+    // Dinero y llamadas salen de Ventas y de Fathom (no de lo que se marque a mano en el tablero),
+    // para que Métricas, Ventas y el Resumen del año digan lo mismo.
+    const idsTodos = new Set(todos.map(r => r.id));
+    const enMes = (f) => !mes || String(f || '').slice(0, 7) === mes;
+    const [{ data: vRows }, llRes] = await Promise.all([
+      supabase.from('ventas').select('valor, fecha, setting_lead_id').not('setting_lead_id', 'is', null),
+      supabase.from('llamadas').select('fecha, tipo, setting_lead_id').eq('tipo', 'venta').not('setting_lead_id', 'is', null),
+    ]);
+    const ventasReg = (vRows || []).filter(v => idsTodos.has(v.setting_lead_id) && enMes(v.fecha));
+    const euros = Math.round(ventasReg.reduce((s, v) => s + Number(v.valor || 0), 0));
+    const numVentas = ventasReg.length;
+    const clientes = new Set(ventasReg.map(v => v.setting_lead_id)).size;
+    const llamadasReg = (llRes.error ? [] : llRes.data || []).filter(l => idsTodos.has(l.setting_lead_id) && enMes(l.fecha));
+    const llamadasGrabadas = llamadasReg.length;
+    const conLlamadaIds = new Set(llamadasReg.map(l => l.setting_lead_id));
+    const conLlamada = registros.filter(r => r.fecha_llamada || conLlamadaIds.has(r.id)).length;
+    const ventasConLlamada = registros.filter(r => (r.fecha_llamada || conLlamadaIds.has(r.id)) && (r.fecha_venta_1 || r.fecha_venta_2)).length;
     const tasaCierreLlamadas = conLlamada > 0 ? Math.round((ventasConLlamada / conLlamada) * 100) : 0;
 
     // Normalizado sin distinguir mayúsculas/minúsculas — el Asistente Setter
@@ -141,6 +156,7 @@ router.get('/', authenticateToken, requireSetting, async (req, res) => {
       metricas: {
         total, activos, ventas, noResponde, noCalifica, rechazo, seguimientoFuturo,
         ventasExtra, importeExtra, tasaCierre, tasaCalificacion, tasaCierreLlamadas, conLlamada, ventasConLlamada,
+        euros, numVentas, clientes, llamadasGrabadas,
         compraron1, compraron2, soloVenta1, soloVenta2, compraronAmbos, tasaCrossSell, tasaVenta1, tasaVenta2,
       },
       porEstado,

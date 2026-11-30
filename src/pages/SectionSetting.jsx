@@ -610,34 +610,42 @@ export function SectionSetting() {
         </div>
       )}
 
-      {metricas && (
-        <div style={{ display:'flex', gap:'0.75rem', flexWrap:'wrap', marginBottom:'1.5rem' }}>
-          {[
-            ['Total', metricas.total],
-            ['Activos', metricas.activos],
-            ['Ventas (1 o 2)', metricas.ventas],
-            ['Solo Venta 1', metricas.soloVenta1],
-            ['Solo Venta 2', metricas.soloVenta2],
-            ['Ventas extra', metricas.ventasExtra ?? 0],
-            ['Importe extra', (metricas.importeExtra || 0).toLocaleString('es-ES') + ' €'],
-            ['Compraron ambos', metricas.compraronAmbos],
-            ['% Venta 1', metricas.tasaVenta1 + '%'],
-            ['% Venta 2', metricas.tasaVenta2 + '%'],
-            ['% cruzado (1→2)', metricas.tasaCrossSell + '%'],
-            ['No responde', metricas.noResponde],
-            ['No califica', metricas.noCalifica],
-            ['Tasa de cierre', metricas.tasaCierre + '%'],
-            ['Llamadas', metricas.conLlamada],
-            ['Cierre en llamada', metricas.tasaCierreLlamadas + '%'],
-            ['Tasa de calificación', metricas.tasaCalificacion + '%'],
-          ].map(([label, val]) => (
-            <div key={label} style={{ background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.08)', borderRadius:10, padding:'0.75rem 1rem', minWidth:110 }}>
-              <div style={{ fontSize:'0.65rem', color:'rgba(255,255,255,0.4)', textTransform:'uppercase', letterSpacing:'0.06em' }}>{label}</div>
-              <div style={{ fontSize:'1.3rem', fontWeight:700, color:'#fff' }}>{val}</div>
-            </div>
-          ))}
-        </div>
-      )}
+      {metricas && (() => {
+        const tarjeta = ([label, val, color, nota]) => (
+          <div key={label} style={{ background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.08)', borderRadius:10, padding:'0.75rem 1rem', minWidth:120 }}>
+            <div style={{ fontSize:'0.65rem', color:'rgba(255,255,255,0.4)', textTransform:'uppercase', letterSpacing:'0.06em' }}>{label}</div>
+            <div style={{ fontSize:'1.3rem', fontWeight:700, color: color || '#fff' }}>{val}</div>
+            {nota && <div style={{ fontSize:'0.62rem', color:'rgba(255,255,255,0.35)', marginTop:2 }}>{nota}</div>}
+          </div>
+        );
+        // Lo importante: de dónde a dónde va el embudo y cuánto dinero deja. Dinero y llamadas
+        // grabadas salen de Ventas y de Fathom, así que cuadran con el Resumen del año.
+        const clave = [
+          ['Leads', metricas.total],
+          ['Con llamada', metricas.conLlamada, null, 'agendada o grabada'],
+          ['Llamadas grabadas', metricas.llamadasGrabadas ?? 0, null, 'en Fathom'],
+          ['Clientes', metricas.clientes ?? metricas.ventas, '#22c55e', 'compraron algo'],
+          ['Ventas', metricas.numVentas ?? 0, '#22c55e', 'registradas en Ventas'],
+          ['Vendido', (metricas.euros || 0).toLocaleString('es-ES') + ' €', '#22c55e', 'según Ventas'],
+          ['Tasa de cierre', metricas.tasaCierre + '%', null, 'clientes / leads'],
+          ['Cierre en llamada', metricas.tasaCierreLlamadas + '%', null, 'de los que tuvieron llamada'],
+        ];
+        const resto = [
+          ['Activos', metricas.activos], ['No responde', metricas.noResponde], ['No califica', metricas.noCalifica],
+          ['Tasa de calificación', metricas.tasaCalificacion + '%'], ['Solo Venta 1', metricas.soloVenta1], ['Solo Venta 2', metricas.soloVenta2],
+          ['Compraron ambos', metricas.compraronAmbos], ['% cruzado (1→2)', metricas.tasaCrossSell + '%'],
+          ['Ventas extra', metricas.ventasExtra ?? 0], ['Importe extra', (metricas.importeExtra || 0).toLocaleString('es-ES') + ' €'],
+        ];
+        return (
+          <div style={{ marginBottom:'1.5rem' }}>
+            <div style={{ display:'flex', gap:'0.75rem', flexWrap:'wrap' }}>{clave.map(tarjeta)}</div>
+            <details style={{ marginTop:'0.6rem' }}>
+              <summary style={{ cursor:'pointer', fontSize:'0.72rem', color:'rgba(255,255,255,0.4)' }}>Ver más métricas</summary>
+              <div style={{ display:'flex', gap:'0.75rem', flexWrap:'wrap', marginTop:'0.6rem' }}>{resto.map(tarjeta)}</div>
+            </details>
+          </div>
+        );
+      })()}
 
       {sinEnlazar.length > 0 && (
         <details style={{ background:'rgba(234,179,8,0.06)', border:'1px solid rgba(234,179,8,0.25)', borderRadius:10, padding:'0.7rem 1rem', marginBottom:'1.5rem' }}>
