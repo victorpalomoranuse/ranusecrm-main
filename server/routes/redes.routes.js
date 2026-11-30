@@ -122,6 +122,11 @@ export async function sincronizarInstagram(max = 300) {
   for (let i = 0; i < lote.length; i += 8) { if (Date.now() - inicio > 230000) { for (const m of lote.slice(i)) conIns.push([m, {}]); break; } const gr = lote.slice(i, i + 8); const rs = await Promise.all(gr.map(m => insightsDe(m, c.token).catch(() => ({})))); gr.forEach((m, k) => conIns.push([m, rs[k]])); }
   for (const [m, ins] of conIns) { media.push({ id: m.id, tipo: m.media_product_type || m.media_type, formato: m.media_type, enlace: m.permalink, fecha: m.timestamp, pie: limpia(m.caption, 600), me_gusta: m.like_count ?? ins.likes ?? null, comentarios: m.comments_count ?? ins.comments ?? null, miniatura: m.thumbnail_url || '', ...ins }); }
   let perfil = {}; try { perfil = await graph('/' + c.ig_id, { fields: 'followers_count,media_count,username' }, c.token); } catch { /* sin perfil */ }
+  await guardaSeguidoresDia(c);
+  // seguidores reales por reel, si Instagram los da para reels (se prueba con uno; si no, se usa la estimación)
+  const reels = media.filter(m => m.tipo === 'REELS');
+  if (reels.length) { let ok = false; try { const t = await graph('/' + reels[0].id + '/insights', { metric: 'follows' }, c.token); ok = Array.isArray(t.data) && t.data.length > 0; } catch { ok = false; }
+    if (ok) for (let i = 0; i < reels.length && Date.now() - inicio < 280000; i += 8) await Promise.all(reels.slice(i, i + 8).map(async m => { try { const r = await graph('/' + m.id + '/insights', { metric: 'follows' }, c.token); const x = r.data?.[0]; const v = x?.values?.[0]?.value ?? x?.total_value?.value; if (v != null) m.follows = Number(v) || 0; } catch { /* sin dato */ } })); }
   await guardarJson(RUTA_IG, { ...c, media, seguidores: perfil.followers_count ?? c.seguidores, publicaciones: perfil.media_count ?? c.publicaciones, ultima_sync: new Date().toISOString() });
   return media;
 }
@@ -147,6 +152,7 @@ export const OBJETIVOS = {
   compartidos: { nombre: 'Compartidos (crecer con gente nueva)', icono: '🚀', que: 'Que se lo manden a otros por mensaje: es la señal que más empuja un reel a gente que no te sigue.', formula: 'Compartidos por cada 1.000 personas alcanzadas.', unidad: 'compartidos / 1.000', f: (m) => n0(m.shares) * 1000 / (base0(m) + K) },
   contactos: { nombre: 'Contactos y clientes (leads)', icono: '🎯', que: 'Que te escriban o pidan tu recurso: comentarios con palabra clave, guardados y compartidos.', formula: 'Comentarios ×5 + guardados ×2 + compartidos ×2, por cada 1.000 personas alcanzadas.', unidad: 'puntos de interés comercial', f: (m) => (n0(m.comentarios) * 5 + n0(m.saved) * 2 + n0(m.shares) * 2) * 1000 / (base0(m) + K) },
   viral: { nombre: 'Viral (compartidos + retención)', icono: '🔥', que: 'Lo que Instagram empuja a desconocidos: que se lo manden a otros y que se vea entero.', formula: 'Compartidos por cada 1.000 alcanzados ×10, más los segundos medios vistos.', unidad: 'puntos virales', f: (m) => n0(m.shares) * 10000 / (base0(m) + K) + n0(m.ig_reels_avg_watch_time) / 1000 },
+  seguidores: { nombre: 'Seguidores que trae', icono: '👥', que: 'Qué publicaciones te hacen ganar más seguidores.', formula: 'Seguidores ganados en los 2 días después de publicarlo (si ese día publicaste varias cosas, se reparten). Es una estimación: Instagram no da los seguidores por reel. Solo hay dato desde que el CRM guarda tu serie diaria (últimos 30 días y en adelante).', unidad: 'seguidores ganados (aprox.)', f: (m) => (m.follows != null ? n0(m.follows) : n0(m.seg_est)) },
   retencion: { nombre: 'Retención (que lo vean entero)', icono: '⏱', que: 'Que la gente se quede viendo el vídeo.', formula: 'Tiempo medio que se ve cada reel, en segundos.', unidad: 'segundos vistos', f: (m) => n0(m.ig_reels_avg_watch_time) / 1000 },
 };
 const RUTA_PREFS = 'crm/redes/preferencias.json';
@@ -181,7 +187,28 @@ const textoObjetivo = (obj) => { const o = OBJETIVOS[obj] || OBJETIVOS.crecimien
 const RUTA_CALIB = 'crm/redes/calibracion.json';
 const RUTA_PRUEBAS = 'crm/redes/pruebas.json';
 const RUTA_PERIODO = 'crm/redes/periodo.json';
+// Seguidores ganados por día (Instagram solo da 30 días: se van guardando para no perderlos)
+const RUTA_SEG_DIA = 'crm/redes/seguidores_dia.json', diaPacifico = (t) => new Date(new Date(t).getTime() - 8 * 3600000).toISOString().slice(0, 10);
+async function guardaSeguidoresDia(c) {
+  try {
+    const ahora = Date.now(), seg = (d) => Math.floor((ahora - d * 86400000) / 1000);
+    const j = await graph('/' + c.ig_id + '/insights', { metric: 'follower_count', period: 'day', since: seg(30), until: seg(0) }, c.token);
+    const mapa = await leerJson(RUTA_SEG_DIA, {});
+    for (const v of (j.data?.[0]?.values || [])) { const dia = new Date(new Date(v.end_time).getTime() - 86400000).toISOString().slice(0, 10); mapa[dia] = Number(v.value) || 0; }
+    const claves = Object.keys(mapa).sort().slice(-1500); await guardarJson(RUTA_SEG_DIA, Object.fromEntries(claves.map(k => [k, mapa[k]])));
+  } catch { /* métrica no disponible */ }
+}
+function repartoSeguidores(media, mapa) {
+  const sig = (d) => new Date(new Date(d + 'T12:00:00Z').getTime() + 86400000).toISOString().slice(0, 10);
+  const ventana = (m) => { const d = diaPacifico(m.fecha); return [d, sig(d)]; };
+  const pubs = media.filter(m => m.tipo !== 'STORY' && m.fecha), cuantos = {};
+  for (const m of pubs) for (const d of ventana(m)) cuantos[d] = (cuantos[d] || 0) + 1;
+  const est = {};
+  for (const m of pubs) { const w = ventana(m); if (!w.every(d => mapa[d] !== undefined)) continue; est[m.id] = Math.round(w.reduce((a, d) => a + mapa[d] / cuantos[d], 0)); }
+  return media.map(m => (est[m.id] !== undefined ? { ...m, seg_est: est[m.id] } : m));
+}
 async function marcaPruebas(media, { ignoraPeriodo = false } = {}) {
+  media = repartoSeguidores(media, await leerJson(RUTA_SEG_DIA, {}));
   const rumboMapa = await leerJson(RUTA_RUMBO_POSTS, {}); media = media.map(m => (rumboMapa[m.id] ? { ...m, rumbo: rumboMapa[m.id] } : m));
   const per = ignoraPeriodo ? { dias: 0 } : await leerJson(RUTA_PERIODO, { dias: 0 }), corte = Number(per.dias) > 0 ? Date.now() - Number(per.dias) * 86400000 : 0;
   const ov = await leerJson(RUTA_PRUEBAS, { si: [], no: [] }), v = media.map(vistasDe).filter(Number.isFinite), med = mediana(v) || 0, umbral = Math.max(150, med * 0.04);
@@ -279,6 +306,7 @@ router.post('/cuenta/salud', async (req, res) => {
     const hist = await leerJson(RUTA_HIST_SEG, []), hoy = new Date().toISOString().slice(0, 10);
     if (perfil.followers_count != null && !hist.some(h => h.dia === hoy)) { hist.push({ dia: hoy, seguidores: perfil.followers_count }); await guardarJson(RUTA_HIST_SEG, hist.slice(-800)); }
     // serie diaria de seguidores de los últimos 30 días (Instagram)
+    guardaSeguidoresDia(c);
     let serie = []; try { const j = await graph('/' + c.ig_id + '/insights', { metric: 'follower_count', period: 'day', since: seg(29), until: seg(0) }, c.token); serie = (j.data?.[0]?.values || []).map(v => ({ dia: String(v.end_time).slice(0, 10), neto: Number(v.value) || 0 })); } catch { /* métrica no disponible */ }
     const total = async (metric, desde, hasta) => { try { const j = await graph('/' + c.ig_id + '/insights', { metric, period: 'day', metric_type: 'total_value', since: seg(desde), until: seg(hasta) }, c.token); return j.data?.[0]?.total_value?.value ?? null; } catch { return null; } };
     const metricas = {}; for (const m of ['reach', 'views', 'accounts_engaged', 'total_interactions', 'profile_views']) metricas[m] = { ahora: await total(m, 28, 0), antes: await total(m, 56, 28) };
