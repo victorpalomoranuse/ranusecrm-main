@@ -73,10 +73,10 @@ function construirPared(E) {
   // panel (grupo inclinado alrededor de su centro; sus hijos usan coordenadas locales)
   const gp = new THREE.Group(); gp.position.set(0, (E.alto / 2) * CM, zc * CM); gp.rotation.x = a;
   const mPanel = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.75, metalness: 0, map: texPanel(E.ancho, L, E.colorPanel) });
-  const p = new THREE.Mesh(new THREE.BoxGeometry(E.ancho * CM, L * CM, 2 * CM), mPanel); p.position.z = -2 * CM; p.castShadow = p.receiveShadow = true; gp.add(p);
+  const p = new THREE.Mesh(new THREE.BoxGeometry(E.ancho * CM, L * CM, 2 * CM), mPanel); p.position.z = -2 * CM; p.castShadow = p.receiveShadow = true; p.userData.zonaEsc = 'panel'; gp.add(p);
   // trasdós: montantes verticales de madera cada ~60 cm
   const mMad = mat('#a67c52', { roughness: 0.8, metalness: 0 }), nm = Math.max(2, Math.round(E.ancho / 60) + 1);
-  for (let i = 0; i < nm; i++) gp.add(caja(4.5, L, 9, mMad, -E.ancho / 2 + 2.25 + (i * (E.ancho - 4.5)) / (nm - 1), 0, -7.5));
+  for (let i = 0; i < nm; i++) { const mo = caja(4.5, L, 9, mMad, -E.ancho / 2 + 2.25 + (i * (E.ancho - 4.5)) / (nm - 1), 0, -7.5); mo.userData.zonaEsc = 'estructura'; gp.add(mo); }
   // presas
   const rnd = azar(E.semilla), n = Math.min(600, Math.round((E.ancho / 100) * (L / 100) * E.densidad));
   const geoPresa = new THREE.IcosahedronGeometry(1, 0);
@@ -85,7 +85,7 @@ function construirPared(E) {
     const col = E.presas === 'multi' ? PALETA[Math.floor(rnd() * PALETA.length)] : E.presas;
     const m = new THREE.Mesh(geoPresa, mat(col, { roughness: 0.6, metalness: 0 }));
     m.scale.set(tam * CM * (0.9 + rnd() * 0.7), tam * CM * (0.7 + rnd() * 0.8), tam * CM * 0.55); m.rotation.z = rnd() * Math.PI * 2;
-    m.position.set(x * CM, y * CM, -1 * CM + tam * 0.25 * CM); m.castShadow = true; gp.add(m);
+    m.position.set(x * CM, y * CM, -1 * CM + tam * 0.25 * CM); m.castShadow = true; m.userData.zonaEsc = 'presas'; gp.add(m);
   }
   g.add(gp);
   // refuerzos en diagonal por detrás cuando hay desplome (de lo alto del panel a la base del muro)
@@ -94,13 +94,13 @@ function construirPared(E) {
     for (let i = 0; i < posiciones; i++) {
       const x = -E.ancho / 2 + 5 + (i * (E.ancho - 10)) / (posiciones - 1), y1 = E.alto - 10, z1 = zb + (y1 / E.alto) * vuelo - 6, y0 = 15, z0 = -Dt / 2 + 3;
       const len = Math.hypot(y1 - y0, z1 - z0), ang = Math.atan2(z1 - z0, y1 - y0);
-      const d = caja(5, len, 8, mMad, x, (y0 + y1) / 2, (z0 + z1) / 2); d.rotation.x = ang; g.add(d);
+      const d = caja(5, len, 8, mMad, x, (y0 + y1) / 2, (z0 + z1) / 2); d.rotation.x = ang; d.userData.zonaEsc = 'estructura'; g.add(d);
     }
   }
   // colchoneta
   if (E.colchoneta) {
     const m = new THREE.Mesh(new THREE.BoxGeometry((E.ancho + 40) * CM, E.grosColch * CM, E.fondoColch * CM), mat(E.colorColch, { roughness: 0.85, metalness: 0 }));
-    m.position.set(0, (E.grosColch / 2) * CM, (-Dt / 2 + GROSOR + E.fondoColch / 2) * CM); m.castShadow = m.receiveShadow = true; g.add(m);
+    m.position.set(0, (E.grosColch / 2) * CM, (-Dt / 2 + GROSOR + E.fondoColch / 2) * CM); m.castShadow = m.receiveShadow = true; m.userData.zonaEsc = 'colchoneta'; g.add(m);
   }
   return g;
 }
@@ -130,6 +130,7 @@ function construirMonkey(E) {
     }));
     [xs[0], xs[xs.length - 1]].forEach(x => g.add(caja(5, 5, A, mT, x, yb - 22, 0)));
   }
+  g.traverse(o => { if (o.isMesh) o.userData.zonaEsc = o.material === mB ? 'barras' : o.material === mT ? 'estructura' : 'placas'; });
   return g;
 }
 

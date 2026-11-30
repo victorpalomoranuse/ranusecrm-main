@@ -759,6 +759,7 @@ router.put('/:id/escena3d', async (req, res) => {
         };
       })() : undefined,
       // Rocódromo (pared de escalada / monkey bars): mismos límites que normalizaEscalada del visor
+      pintura: o.tipo === 'escalada' && o.pintura && typeof o.pintura === 'object' ? Object.fromEntries(Object.entries(o.pintura).filter(([k, v]) => ['todo', 'panel', 'presas', 'estructura', 'colchoneta', 'barras', 'placas'].includes(k) && typeof v === 'string' && /^(#[0-9a-fA-F]{6}|tex:[\w-]{1,80})$/.test(v))) : undefined,
       escalada: o.tipo === 'escalada' && o.escalada && typeof o.escalada === 'object' ? (() => {
         const r = o.escalada, hx = (v, d) => (/^#[0-9a-fA-F]{6}$/.test(v || '') ? v : d), n = (v, d, mn, mx) => Math.max(mn, Math.min(mx, num(v, d)));
         const precios = {}; if (r.precios && typeof r.precios === 'object') Object.keys(r.precios).slice(0, 30).forEach(k => { if (/^[a-z]{2,20}$/.test(k)) precios[k] = n(r.precios[k], 0, 0, 1e6); });

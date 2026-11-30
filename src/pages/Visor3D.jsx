@@ -3578,6 +3578,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           setObjs(prev => prev.map(x => {
             if (x.id !== oid) return x;
             if (u.parte !== undefined && x.tipo === 'bloque') return todos ? { ...x, color: valor, partes: undefined } : { ...x, partes: { ...(x.partes || {}), [u.parte]: valor } };
+            if (x.tipo === 'escalada') { const zE = hit.object.userData.zonaEsc || 'panel'; return todos ? { ...x, pintura: { todo: valor } } : { ...x, pintura: { ...(x.pintura || {}), [zE]: valor } }; }
             if (x.tipo === 'mueble') return todos ? { ...x, color: valor, colorFrente: valor } : (zona === 'frente' ? { ...x, colorFrente: valor } : { ...x, color: valor });
             if (todos || idx === undefined || !['caja', 'prisma', 'bloque'].includes(x.tipo)) return { ...x, color: valor, caras: undefined };
             return { ...x, caras: { ...(x.caras || {}), [idx]: valor } }; // solo esa cara
@@ -3603,7 +3604,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           if (ro) valor = rodapieRef.current.color;
           else {
             let o = hit.object; while (o && !o.userData.oid) o = o.parent; const ob = o && objsRef.current.find(x => x.id === o.userData.oid);
-            if (ob) valor = (u.parte !== undefined && ob.partes?.[u.parte]) || (ob.tipo === 'mueble' && u.zona === 'frente' ? (ob.colorFrente || ob.color) : (hit.face?.materialIndex !== undefined && ob.caras?.[hit.face.materialIndex])) || ob.color;
+            if (ob && ob.tipo === 'escalada') valor = ob.pintura?.[u.zonaEsc] || ob.pintura?.todo || null;
+            else if (ob) valor = (u.parte !== undefined && ob.partes?.[u.parte]) || (ob.tipo === 'mueble' && u.zona === 'frente' ? (ob.colorFrente || ob.color) : (hit.face?.materialIndex !== undefined && ob.caras?.[hit.face.materialIndex])) || ob.color;
           }
         }
       }
@@ -5028,6 +5030,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (o.tipo === 'escalada') {
         const ge = new THREE.Group();
         const cont = construirEscalada(o); cont.position.y = (o.z0 || 0) * CM; ge.add(cont);
+        if (o.pintura && typeof o.pintura === 'object') cont.traverse(x => { const v = x.isMesh && (o.pintura[x.userData.zonaEsc] || o.pintura.todo); if (!v) return; x.material = x.material.clone(); if (x.material.map && !String(v).startsWith('tex:')) x.material.map = null; pintar(x, v, texturas, true, [o.w || 100, o.alto || 100]); });
         const hit = new THREE.Mesh(new THREE.BoxGeometry(o.w * CM, o.alto * CM, o.d * CM), new THREE.MeshBasicMaterial({ visible: false }));
         hit.position.y = (o.alto * CM) / 2 + (o.z0 || 0) * CM; hit.userData.hit = true; ge.add(hit);
         if (selIdsRef.current.has(o.id)) { const l = new THREE.LineSegments(new THREE.EdgesGeometry(hit.geometry), new THREE.LineBasicMaterial({ color: 0x1b6dd6 })); l.position.copy(hit.position); ge.add(l); }
