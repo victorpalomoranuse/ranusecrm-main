@@ -35,18 +35,86 @@ function Embudo({ titulo, e, primero }) {
   );
 }
 
+// Beneficio neto de una venta: lo previsto (valor − costes) menos las comisiones del equipo.
+const netoDe = (v, comisionPct) => (Number(v.beneficioPrevisto) || 0) * (1 - (comisionPct[v.id] || 0) / 100);
+const CATEGORIAS = ['fase_1', 'proyecto_completo', 'reforma_montaje', 'maquinaria', 'extra'];
+
+function LineasNegocio({ d, ventas, onCambio }) {
+  const [abierta, setAbierta] = useState(null);
+  const cp = d.comisionPct || {};
+  const netoTotal = ventas.reduce((a, v) => a + netoDe(v, cp), 0);
+  const cambiar = async (v, categoria) => { try { await api.put(`/ventas/${v.id}`, { categoria }); onCambio(); } catch { /* sin permiso: se queda igual */ } };
+  const td = { padding: '5px 8px 5px 0' };
+  return (
+    <div style={card}>
+      <p style={h3}>Qué vendemos y cuánto nos deja cada línea</p>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem', fontVariantNumeric: 'tabular-nums' }}>
+          <thead><tr style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'left' }}><th>Línea</th><th>Ventas</th><th>Vendido</th><th>Beneficio bruto</th><th>Comisiones</th><th>Beneficio neto</th><th>Margen neto</th><th>% del beneficio</th><th>Neto por venta</th><th>Pdte. cobrar</th></tr></thead>
+          <tbody>
+            {d.porCategoria.map(c => {
+              const vs = ventas.filter(v => v.categoria === c.categoria);
+              const bruto = vs.reduce((a, v) => a + (Number(v.beneficioPrevisto) || 0), 0);
+              const neto = vs.reduce((a, v) => a + netoDe(v, cp), 0);
+              const pdte = Math.max(bruto - vs.reduce((a, v) => a + (Number(v.beneficioPagado) || 0), 0), 0);
+              const abierto = abierta === c.categoria;
+              return [
+                <tr key={c.categoria} onClick={() => c.ventas && setAbierta(abierto ? null : c.categoria)} style={{ borderTop: '1px solid rgba(255,255,255,0.05)', opacity: c.ventas ? 1 : 0.4, cursor: c.ventas ? 'pointer' : 'default' }}>
+                  <td style={{ ...td, color: '#fff' }}>{c.ventas ? (abierto ? '▾ ' : '▸ ') : ''}{NOMBRE_LINEA[c.categoria]}</td>
+                  <td>{c.ventas}</td><td>{eur(c.euros)}</td><td>{eur(bruto)}</td>
+                  <td style={{ color: 'rgba(255,255,255,0.5)' }}>{bruto ? `−${eur(bruto - neto)}` : '—'}</td>
+                  <td style={{ color: '#22c55e', fontWeight: 700 }}>{eur(neto)}</td>
+                  <td>{c.euros ? pct(neto, c.euros) : '—'}</td>
+                  <td style={{ fontWeight: 700 }}>{netoTotal ? pct(neto, netoTotal) : '—'}</td>
+                  <td>{c.ventas ? eur(neto / c.ventas) : '—'}</td>
+                  <td style={{ color: pdte ? '#eab308' : 'rgba(255,255,255,0.4)' }}>{c.ventas ? eur(pdte) : '—'}</td>
+                </tr>,
+                abierto && (
+                  <tr key={c.categoria + '-ventas'}><td colSpan={10} style={{ padding: '0.4rem 0 0.8rem 1rem' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.74rem', background: 'rgba(255,255,255,0.02)' }}>
+                      <thead><tr style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'left' }}><th style={td}>Fecha</th><th>Cliente · proyecto</th><th>Vendido</th><th>Beneficio neto</th><th>Margen</th><th>Comisión</th><th>Línea</th></tr></thead>
+                      <tbody>
+                        {vs.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).map(v => (
+                          <tr key={v.id} style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                            <td style={td}>{new Date(v.fecha).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}</td>
+                            <td><strong style={{ color: '#fff' }}>{v.clienteNombre || v.nombre}</strong> <span style={{ color: 'rgba(255,255,255,0.45)' }}>· {v.nombre}</span></td>
+                            <td>{eur(v.valor)}</td><td style={{ color: '#22c55e' }}>{eur(netoDe(v, cp))}</td>
+                            <td>{v.valor ? pct(netoDe(v, cp), v.valor) : '—'}</td><td style={{ color: 'rgba(255,255,255,0.5)' }}>{cp[v.id] ? `${cp[v.id]}%` : '—'}</td>
+                            <td onClick={e => e.stopPropagation()}>
+                              <select className="ap-select" style={{ fontSize: '0.72rem', padding: '0.2rem 0.4rem' }} value={v.categoria} onChange={e => cambiar(v, e.target.value)}>
+                                {CATEGORIAS.map(k => <option key={k} value={k}>{NOMBRE_LINEA[k]}</option>)}
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </td></tr>
+                ),
+              ];
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.4)', margin: '0.5rem 0 0' }}>Pulsa una línea para ver sus ventas y cambiar de línea la que esté mal. Beneficio bruto = valor − costes previstos. Neto = después de las comisiones del equipo (% sobre el beneficio). Si una venta no tiene costes apuntados, su margen sale más alto de lo real.</p>
+    </div>
+  );
+}
+
 export function InformeAnual({ anio: anioFijo } = {}) {
   const [anioPropio, setAnio] = useState(String(new Date().getFullYear()));
   const anio = anioFijo || anioPropio;
   const [d, setD] = useState(null);
   const [error, setError] = useState('');
   const [ventas, setVentas] = useState([]);
+  const [recarga, setRecarga] = useState(0);
   useEffect(() => {
-    setD(null); setError('');
+    if (!recarga) setD(null);
+    setError('');
     api.get('/setting/informe', { params: { anio } }).then(r => setD(r.data)).catch(() => setError('No se ha podido calcular el informe.'));
     // Beneficio de cada venta (previsto y ya cobrado) sale del panel de Ventas.
     api.get('/ventas').then(r => setVentas((r.data.ventas || []).filter(v => String(v.fecha || '').startsWith(anio)))).catch(() => setVentas([]));
-  }, [anio]);
+  }, [anio, recarga]);
 
   if (error) return <p style={{ color: '#f87171' }}>{error}</p>;
   if (!d) return <div className="ap-loading">Calculando…</div>;
@@ -95,27 +163,7 @@ export function InformeAnual({ anio: anioFijo } = {}) {
         ))}
       </div>
 
-      {d.porCategoria && (
-        <div style={card}>
-          <p style={h3}>Qué vendemos: cada línea de negocio</p>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem', fontVariantNumeric: 'tabular-nums' }}>
-              <thead><tr style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'left' }}><th>Línea</th><th>Ventas</th><th>Vendido</th><th>% del total</th><th>Ticket medio</th><th>Beneficio</th><th>Beneficio medio</th><th>Margen</th><th>Benef. pdte. cobrar</th><th>Rango</th></tr></thead>
-              <tbody>
-                {d.porCategoria.map(c => { const b = benef(ventas.filter(v => v.categoria === c.categoria)); return (
-                  <tr key={c.categoria} style={{ borderTop: '1px solid rgba(255,255,255,0.05)', opacity: c.ventas ? 1 : 0.4 }}>
-                    <td style={{ padding: '5px 6px 5px 0', color: '#fff' }}>{NOMBRE_LINEA[c.categoria]}</td>
-                    <td>{c.ventas}</td><td>{eur(c.euros)}</td><td>{pct(c.euros, d.resumen.total)}</td><td>{c.ventas ? eur(c.ticket) : '—'}</td>
-                    <td style={{ color: '#a78bfa' }}>{c.ventas ? eur(b.previsto) : '—'}</td><td>{c.ventas ? eur(b.previsto / c.ventas) : '—'}</td><td>{c.ventas ? pct(b.previsto, c.euros) : '—'}</td><td style={{ color: b.pendiente ? '#eab308' : 'rgba(255,255,255,0.4)' }}>{c.ventas ? eur(b.pendiente) : '—'}</td>
-                    <td style={{ color: 'rgba(255,255,255,0.5)' }}>{c.ventas ? `${eur(c.min)} – ${eur(c.max)}` : '—'}</td>
-                  </tr>
-                ); })}
-              </tbody>
-            </table>
-          </div>
-          <p style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.4)', margin: '0.5rem 0 0' }}>Beneficio = previsto en cada venta (valor menos costes). Pendiente de cobrar = la parte de ese beneficio que todavía no ha entrado.</p>
-        </div>
-      )}
+      {d.porCategoria && <LineasNegocio d={d} ventas={ventas} onCambio={() => setRecarga(n => n + 1)} />}
 
       <div style={card}>
         <p style={h3}>Tendencia por trimestre</p>

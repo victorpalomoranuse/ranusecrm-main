@@ -261,6 +261,13 @@ router.get('/informe', authenticateToken, requireSetting, async (req, res) => {
       porCanal: Object.values(porCanal).map(({ clientesSet, ...c }) => ({ ...c, clientes: clientesSet.size })).sort((a, b) => b.euros - a.euros),
       embudos: { prospeccion: embudo(l => l.origen === 'outbound'), ads: embudo(l => l.canal === 'Ads'), organico: embudo(l => GRUPO_CANAL_LEAD[l.canal] === 'Orgánico') },
       meses, recompras, porTipo,
+      // % de comisión que se lleva el equipo de cada venta (sobre su beneficio), para el beneficio neto.
+      comisionPct: await (async () => {
+        const { data: cs } = await supabase.from('venta_comisiones').select('venta_id, tipo, valor').in('venta_id', vAnio.map(v => v.id));
+        const m = {};
+        (cs || []).filter(c => c.tipo === 'porcentaje').forEach(c => { m[c.venta_id] = (m[c.venta_id] || 0) + Number(c.valor || 0); });
+        return m;
+      })(),
       // Cada línea de negocio por separado, y cómo ha ido cambiando el precio de la Fase 1.
       porCategoria: ['fase_1', 'proyecto_completo', 'reforma_montaje', 'maquinaria', 'extra'].map(c => {
         const vs = vAnio.filter(v => categoriaDe(v) === c);
