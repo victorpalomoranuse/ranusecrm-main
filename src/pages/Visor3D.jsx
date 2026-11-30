@@ -537,15 +537,16 @@ function regionTriangulos(geo, seed, angDeg) {
   }
   return (cc[ck] = visto);
 }
-function crearOverlay(mesh, tris, valor, texturas, uvEnCm) {
+function crearOverlay(mesh, tris, valor, texturas, uvEnCm, orden = 0) {
   const geo = mesh.geometry, pos = geo.attributes.position, uv = geo.attributes.uv, idx = geo.index; if (!tris.size) return null;
   const P = [], U = [], vi = (t, k) => (idx ? idx.getX(t * 3 + k) : t * 3 + k);
   tris.forEach(t => { for (let k = 0; k < 3; k++) { const i = vi(t, k); P.push(pos.getX(i), pos.getY(i), pos.getZ(i)); if (uv) U.push(uv.getX(i), uv.getY(i)); } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals();
-  const m = new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const m = new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.6, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 - Math.min(orden, 20) * 0.5, polygonOffsetUnits: -3 - Math.min(orden, 20) * 2 });
   const t = String(valor).startsWith('tex:') ? texturas.find(x => 'tex:' + x.id === valor) : null;
   if (t) { const mp = texturaDe(t, uvEnCm).clone(); mp.needsUpdate = true; if (!uvEnCm) { const r = 1; mp.repeat.set(r, r); } m.map = mp; m.color.setHex(0xffffff); }
   else if (/^#/.test(valor)) { m.color.setHex(parseInt(valor.slice(1), 16)); ledEm(m, valor); }
+  else if (/^tinte:#[0-9a-fA-F]{6}$/.test(String(valor))) { const src = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material; if (src?.map) m.map = src.map; m.roughness = src?.roughness ?? 0.6; m.metalness = src?.metalness ?? 0; m.color.set(String(valor).slice(6)); }
   const o = new THREE.Mesh(g, m); o.userData.overlay = true; o.receiveShadow = true; return o;
 }
 function nombreParte(grupo, malla) {
@@ -573,7 +574,8 @@ function aplicarRegiones(raizObj, prefijo, regiones, texturas) {
     if (!x.isMesh || (x.userData.overlay && !x.userData.relleno) || x.userData.hit) return;
     const nombre = x.userData.parte !== undefined ? x.userData.parte : ('i' + (n++)), lista = regiones[prefijo + nombre];
     if (!lista || !lista.length) return;
-    lista.forEach(r => { const ov = crearOverlay(x, regionTriangulos(x.geometry, r.tri, r.ang || 25), r.valor, texturas, !!x.userData.muroId); if (ov) { x.add(ov); creados.push(ov); } });
+    if (!Array.isArray(x.material) && x.material?.visible === false) return; // la caja azul escondida de una máquina no se pinta
+    lista.forEach((r, i) => { const ov = crearOverlay(x, regionTriangulos(x.geometry, r.tri, r.ang || 25), r.valor, texturas, !!x.userData.muroId, i); if (ov) { x.add(ov); creados.push(ov); } });
   });
   return creados;
 }
@@ -3281,7 +3283,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       }
       if (herrRef.current === 'pincel' || herrRef.current === 'gotero') {
         // la caja azul que se dibuja mientras llega el modelo de la máquina se oculta con material.visible=false (el rayo la sigue tocando): se salta para coger el material de la máquina de verdad
-        const h = rayo.intersectObjects([...raiz.children, ...esc.children], true).find(impactoVisible);
+        const h = rayo.intersectObjects([...raiz.children, ...esc.children], true).find(x => impactoVisible(x) && !(x.object.userData.overlay && !x.object.userData.relleno));
         if (h) { if (herrRef.current === 'gotero' || e.altKey) tomarMaterial(h); else aplicarPincel(h, e.shiftKey || modoPincelRef.current === 'todo'); }
         return;
       }
@@ -3558,33 +3560,55 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         setObjs(prev => prev.map(x => (x.id === gRev ? { ...x, color: hx, caras: undefined } : x)));
         return;
       }
-      {
-        const clave = (modoPincelRef.current === 'cara' || modoPincelRef.current === 'pieza') && !todos ? claveRegion(hit) : null;
-        if (clave && (modoPincelRef.current === 'cara' || clave.startsWith('e:'))) {
-          const seed = hit.faceIndex, ang = modoPincelRef.current === 'pieza' ? 181 : angCaraRef.current;
-          setAcab(a => { const reg = { ...(a.regiones || {}) }; reg[clave] = [...(reg[clave] || []).filter(r => r.tri !== seed), { tri: seed, valor, ang }]; return { ...a, regiones: reg }; });
-          return;
-        }
+      // Pincel: CARA = la superficie tocada · PIEZA = la malla entera tocada · ENTERO = todo el objeto o la máquina.
+      // Lo pintado se guarda como capa encima de la malla, así funciona con cualquier objeto o modelo 3D aunque no tenga «color» propio.
+      const modo = todos ? 'todo' : modoPincelRef.current, clave = claveRegion(hit);
+      const piezasDe = (grupo, prefijo) => { const out = []; let n = 0; grupo.traverse(x => { if (!x.isMesh || (x.userData.overlay && !x.userData.relleno) || x.userData.hit) return; const nombre = x.userData.parte !== undefined ? x.userData.parte : ('i' + (n++)); let vis = true; for (let q = x; q && q !== grupo; q = q.parent) if (!q.visible) vis = false; const ms = Array.isArray(x.material) ? x.material : [x.material]; if (vis && ms.some(m0 => m0 && m0.visible !== false)) out.push(prefijo + nombre); }); return [...new Set(out)]; };
+      const quitaPref = (reg, pref) => { Object.keys(reg).forEach(k => { if (k.startsWith(pref)) delete reg[k]; }); return reg; };
+      if (modo === 'cara' && clave) {
+        const seed = hit.faceIndex, ang = angCaraRef.current;
+        setAcab(a => { const reg = { ...(a.regiones || {}) }; reg[clave] = [...(reg[clave] || []).filter(r => r.tri !== seed), { tri: seed, valor, ang }].slice(-60); return { ...a, regiones: reg }; });
+        return;
+      }
+      let gEq = hit.object; while (gEq && !gEq.userData.equipo) gEq = gEq.parent;
+      if (gEq && !u.muroId) {
+        const eid = gEq.userData.equipo.id, pre = 'e:' + eid + ':';
+        if (modo === 'pieza' && clave) { setAcab(a => ({ ...a, regiones: { ...(a.regiones || {}), [clave]: [{ tri: hit.faceIndex, valor, ang: 181 }] } })); return; }
+        const claves = piezasDe(gEq, pre).filter(k => k !== clave || hit.object !== gEq.userData.cuerpo);
+        setAcab(a => { const reg = quitaPref({ ...(a.regiones || {}) }, pre); claves.forEach(k => { reg[k] = [{ tri: 0, valor, ang: 181 }]; }); return { ...a, equipos: { ...(a.equipos || {}), [eid]: valor }, regiones: reg }; });
+        return;
       }
       if (u.muroId) setAcab(a => (todos ? { ...a, muros: {}, todosMuros: valor } : { ...a, muros: { ...a.muros, [u.muroId]: valor } }));
       else if (u.salaKey) setAcab(a => (todos ? { ...a, salas: {}, todosSuelos: valor } : { ...a, salas: { ...a.salas, [u.salaKey]: valor } }));
       else if (u.techoKey) setAcab(a => (todos ? { ...a, techos: {}, todosTechos: valor } : { ...a, techos: { ...a.techos, [u.techoKey]: valor } }));
       else if (u.pilarId) setAcab(a => (todos ? { ...a, pilares: {}, todosPilares: valor } : { ...a, pilares: { ...(a.pilares || {}), [u.pilarId]: valor } }));
       else if (u.hueco && (u.zona === 'marco' || u.zona === 'hoja' || u.zona === 'tapeta' || u.zona === 'cristal')) { const k = u.hueco.id || (u.hueco.muroId + ':' + u.hueco.p); setAcab(a => ({ ...a, huecos: { ...(a.huecos || {}), [k]: { ...((a.huecos || {})[k] || {}), [u.zona]: valor } } })); }
-      else if (u.equipo || (() => { let q = hit.object; while (q && !q.userData.equipo) q = q.parent; return !!q; })()) { let q = hit.object; while (q && !q.userData.equipo) q = q.parent; const eid = q.userData.equipo.id; setAcab(a => ({ ...a, equipos: { ...(a.equipos || {}), [eid]: valor } })); }
-      else if ((() => { let q = hit.object; while (q && q.userData.capa !== 'rodapie') q = q.parent; return !!q; })()) setRodapie(r => ({ ...r, color: valor }));
+      else if ((() => { let q = hit.object; while (q && q.userData.capa !== 'rodapie') q = q.parent; return !!q; })()) setRodapie(r => ({ ...r, color: String(valor).startsWith('tinte:') ? String(valor).slice(6) : valor }));
       else {
         let o = hit.object; while (o && !o.userData.oid) o = o.parent;
-        if (o) {
-          const idx = hit.face?.materialIndex, oid = o.userData.oid, zona = hit.object.userData.zona;
+        const ob = o && objsRef.current.find(x => x.id === o.userData.oid);
+        if (ob) {
+          const idx = hit.face?.materialIndex, oid = ob.id, zona = hit.object.userData.zona, pre = 'o:' + oid + ':';
+          const valorN = String(valor).startsWith('tinte:') ? String(valor).slice(6) : valor, hex = /^#[0-9a-fA-F]{6}$/.test(valorN || '');
+          // objetos que saben pintarse solos (su color se guarda en el propio objeto); el resto se pinta con la capa
+          const nativo = ['bloque', 'caja', 'prisma', 'mueble', 'escalada', 'zona', 'falsotecho', 'barrido', 'logo', 'extr', 'led', 'carril', 'luz'].includes(ob.tipo) || (ob.tipo === 'cortina' && hex);
+          if (!nativo) {
+            if (modo === 'pieza' && clave) { setAcab(a => ({ ...a, regiones: { ...(a.regiones || {}), [clave]: [{ tri: hit.faceIndex, valor, ang: 181 }] } })); return; }
+            const claves = piezasDe(o, pre);
+            setAcab(a => { const reg = quitaPref({ ...(a.regiones || {}) }, pre); claves.forEach(k => { reg[k] = [{ tri: 0, valor, ang: 181 }]; }); return { ...a, regiones: reg }; });
+            return;
+          }
+          // lo pintado antes por caras quedaría encima del color nuevo: se quita (todo el objeto en «Entero», esa malla en «Pieza»)
+          setAcab(a => { const reg = { ...(a.regiones || {}) }; if (modo === 'todo') quitaPref(reg, pre); else if (clave) delete reg[clave]; return { ...a, regiones: reg }; });
           setObjs(prev => prev.map(x => {
             if (x.id !== oid) return x;
-            if (u.parte !== undefined && x.tipo === 'bloque') return todos ? { ...x, color: valor, partes: undefined } : { ...x, partes: { ...(x.partes || {}), [u.parte]: valor } };
-            if (x.tipo === 'cortina' && /^#[0-9a-fA-F]{6}$/.test(valor || '')) { const C0 = normalizaCortina(x); if (todos || hit.object.userData.zonaCort !== 'herraje') C0.color = valor; else C0.colorHerraje = valor; return { ...x, cortina: C0 }; }
-            if (x.tipo === 'escalada') { const zE = hit.object.userData.zonaEsc || 'panel'; return todos ? { ...x, pintura: { todo: valor } } : { ...x, pintura: { ...(x.pintura || {}), [zE]: valor } }; }
-            if (x.tipo === 'mueble') return todos ? { ...x, color: valor, colorFrente: valor } : (zona === 'frente' ? { ...x, colorFrente: valor } : { ...x, color: valor });
-            if (todos || idx === undefined || !['caja', 'prisma', 'bloque'].includes(x.tipo)) return { ...x, color: valor, caras: undefined };
-            return { ...x, caras: { ...(x.caras || {}), [idx]: valor } }; // solo esa cara
+            const ent = modo === 'todo';
+            if (u.parte !== undefined && x.tipo === 'bloque') return ent ? { ...x, color: valorN, partes: undefined } : { ...x, partes: { ...(x.partes || {}), [u.parte]: valor } };
+            if (x.tipo === 'cortina') { const C0 = normalizaCortina(x); if (ent) { C0.color = valorN; C0.colorHerraje = valorN; } else if (hit.object.userData.zonaCort !== 'herraje') C0.color = valorN; else C0.colorHerraje = valorN; return { ...x, cortina: C0 }; }
+            if (x.tipo === 'escalada') { const zE = hit.object.userData.zonaEsc || 'panel'; return ent ? { ...x, pintura: { todo: valorN } } : { ...x, pintura: { ...(x.pintura || {}), [zE]: valorN } }; }
+            if (x.tipo === 'mueble') return ent ? { ...x, color: valorN, colorFrente: valorN } : (zona === 'frente' ? { ...x, colorFrente: valorN } : { ...x, color: valorN });
+            if (ent || idx === undefined || !['caja', 'prisma', 'bloque'].includes(x.tipo)) return { ...x, color: valorN, caras: undefined };
+            return { ...x, caras: { ...(x.caras || {}), [idx]: valorN } }; // solo esa cara
           }));
         }
       }
