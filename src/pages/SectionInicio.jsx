@@ -14,6 +14,7 @@ const DESCRIPCION = {
   trabajos: 'Trabajos que se enseñan en la web',
   leads: 'Listado anterior de leads y su seguimiento',
   setting: 'Métricas del setting: llamadas, cierres y ventas',
+  'resumen-anual': 'Todo el año medido: dinero, canales, embudos y recompras',
   'asistente-setter': 'IA que mete leads y agenda llamadas',
   'mi-agenda': 'Calendario de llamadas',
   ventas: 'Ventas, cobros y objetivos',

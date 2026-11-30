@@ -3,7 +3,6 @@ import { isoAInputMadrid, inputMadridAIso, madridAIso, fmtFechaHoraMadrid } from
 import { Pencil, Trash2, Plus, X, CheckCircle, AlertCircle, Target, Search, LayoutGrid, List as ListIcon, MessageSquarePlus, CalendarClock, Info, CalendarCheck, CalendarDays } from 'lucide-react';
 import api from '../services/api';
 import { CallBigCalendar } from '../components/CallBigCalendar';
-import { InformeAnual } from '../components/InformeAnual';
 
 function useToast() {
   const [toasts, setToasts] = useState([]);
@@ -459,7 +458,6 @@ export function SectionSetting() {
   const [origenFiltro, setOrigenFiltro] = useState(() => { try { return localStorage.getItem('setting_origen') ?? 'inbound'; } catch { return 'inbound'; } });
   const cambiarOrigen = (o) => { setOrigenFiltro(o); try { localStorage.setItem('setting_origen', o); } catch {} };
   const [sinEnlazar, setSinEnlazar] = useState([]);
-  const [verInforme, setVerInforme] = useState(false);
   const [vista, setVista] = useState(() => { try { return localStorage.getItem('setting_vista') || 'kanban'; } catch { return 'kanban'; } });
   const [mostrarInfoMetricas, setMostrarInfoMetricas] = useState(false);
   const cambiarVista = (v) => { setVista(v); try { localStorage.setItem('setting_vista', v); } catch {} };
@@ -581,12 +579,9 @@ export function SectionSetting() {
               <ListIcon size={13}/> Lista
             </button>
           </div>
-          <button className="ap-btn ap-btn-ghost" onClick={() => setVerInforme(v => !v)}>{verInforme ? 'Ocultar informe' : 'Informe del año'}</button>
           <button className="ap-btn ap-btn-primary" onClick={() => setModal('new')}><Plus size={15}/> Nuevo</button>
         </div>
       </div>
-
-      {verInforme && <InformeAnual />}
 
       {metricas && (
         <div style={{ display:'flex', alignItems:'center', gap:6, marginBottom:'0.5rem' }}>

@@ -34,8 +34,9 @@ function Embudo({ titulo, e, primero }) {
   );
 }
 
-export function InformeAnual() {
-  const [anio, setAnio] = useState(String(new Date().getFullYear()));
+export function InformeAnual({ anio: anioFijo } = {}) {
+  const [anioPropio, setAnio] = useState(String(new Date().getFullYear()));
+  const anio = anioFijo || anioPropio;
   const [d, setD] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -52,9 +53,11 @@ export function InformeAnual() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', marginBottom: '1.5rem' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <select className="ap-select" style={{ width: 110 }} value={anio} onChange={e => setAnio(e.target.value)}>
-          {[0, 1, 2].map(i => String(new Date().getFullYear() - i)).map(a => <option key={a} value={a}>{a}</option>)}
-        </select>
+        {!anioFijo && (
+          <select className="ap-select" style={{ width: 110 }} value={anio} onChange={e => setAnio(e.target.value)}>
+            {[0, 1, 2].map(i => String(new Date().getFullYear() - i)).map(a => <option key={a} value={a}>{a}</option>)}
+          </select>
+        )}
         {d.resumen.sinLeadEnlazado > 0 && (
           <span style={{ fontSize: '0.72rem', color: '#eab308' }}>{d.resumen.sinLeadEnlazado} venta{d.resumen.sinLeadEnlazado === 1 ? '' : 's'} sin lead enlazado: su canal sale de lo que se puso en la venta.</span>
         )}

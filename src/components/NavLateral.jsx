@@ -7,7 +7,7 @@ import { ChevronDown, ChevronRight, Star } from 'lucide-react';
 // secciones tiene acceso cada usuario. La pantalla de Inicio usa lo mismo.
 
 export const GRUPOS = [
-  { id: 'comercial', label: 'Comercial', ids: ['leads', 'setting', 'asistente-setter', 'mi-agenda', 'ventas', 'mis-comisiones'] },
+  { id: 'comercial', label: 'Comercial', ids: ['resumen-anual', 'setting', 'asistente-setter', 'mi-agenda', 'ventas', 'mis-comisiones'] },
   { id: 'proyectos', label: 'Proyectos', ids: ['proyectos', 'planos', 'asistente-diseno', 'generador-imagenes', 'clientes', 'trabajos', 'presupuestos', 'asistente', 'pedidos', 'obra', 'tareas'] },
   { id: 'finanzas', label: 'Finanzas', ids: ['finanzas', 'asistente-finanzas'] },
   { id: 'redes', label: 'Redes sociales', ids: ['redes', 'estudio-video'] },
