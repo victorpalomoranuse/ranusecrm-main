@@ -3,6 +3,9 @@
 //
 // Claves: FATHOM_API_KEY (la de Víctor) y, opcional, FATHOM_API_KEYS con las de
 // Hernán, la setter… separadas por comas. Cada clave ve las grabaciones de su dueño.
+// Hernán y la setter también hacen videollamadas para otras empresas: de sus claves solo
+// se guardan las llamadas que se reconocen con seguridad como de un lead del CRM; el resto
+// se descarta sin guardar nada (ni título ni resumen).
 import { supabase } from '../config/supabase.js';
 import { leerTodo } from './leer-todo.js';
 
@@ -11,8 +14,12 @@ const INICIO = '2026-01-01T00:00:00Z';
 // Una llamada agendada a una hora y la grabación de Fathom no empiezan exactamente a la vez.
 const MARGEN_MS = 90 * 60 * 1000;
 
-const claves = () => [...new Set([process.env.FATHOM_API_KEY, ...(process.env.FATHOM_API_KEYS || '').split(',')]
-  .map(c => (c || '').trim()).filter(Boolean))];
+const MARGEN_ESTRICTO_MS = 30 * 60 * 1000;
+const claves = () => {
+  const propia = (process.env.FATHOM_API_KEY || '').trim();
+  const equipo = (process.env.FATHOM_API_KEYS || '').split(',').map(c => c.trim()).filter(c => c && c !== propia);
+  return [...(propia ? [{ clave: propia, soloDeLeads: false }] : []), ...[...new Set(equipo)].map(clave => ({ clave, soloDeLeads: true }))];
+};
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9@. ]+/g, ' ').replace(/\s+/g, ' ').trim();
 const digitos = (s) => String(s || '').replace(/\D/g, '');
@@ -33,7 +40,7 @@ async function pedirPagina(clave, desde, cursor) {
 
 // Busca a quién pertenece una llamada: por email del invitado, por teléfono o nombre en el
 // título o el resumen, y si no, por la hora de una llamada agendada en el CRM.
-export function buscarLead(llamada, leads) {
+export function buscarLead(llamada, leads, { estricto = false } = {}) {
   const emails = (llamada.invitados || []).map(i => norm(i.email)).filter(Boolean);
   const porEmail = leads.find(l => l.email && emails.includes(norm(l.email)));
   if (porEmail) return porEmail;
@@ -50,9 +57,10 @@ export function buscarLead(llamada, leads) {
   if (porIg.length === 1) return porIg[0];
 
   const t = new Date(llamada.fecha).getTime();
-  const porHora = leads.filter(l => l.fecha_llamada && Math.abs(new Date(l.fecha_llamada).getTime() - t) <= MARGEN_MS);
+  const porHora = leads.filter(l => l.fecha_llamada && Math.abs(new Date(l.fecha_llamada).getTime() - t) <= (estricto ? MARGEN_ESTRICTO_MS : MARGEN_MS));
   if (porHora.length === 1) return porHora[0];
 
+  if (estricto) return null; // en cuentas del equipo, un nombre que sale en el resumen no basta
   const enResumen = nombreEn(norm(llamada.resumen));
   if (enResumen.length === 1) return enResumen[0];
   return null;
@@ -74,8 +82,8 @@ export async function sincronizarFathom({ desde } = {}) {
     const { data: yaEstan } = await leerTodo('llamadas', 'fathom_id', q => q.order('id'));
     const vistos = new Set((yaEstan || []).map(x => x.fathom_id));
 
-    let nuevas = 0, enlazadas = 0;
-    for (const clave of lista) {
+    let nuevas = 0, enlazadas = 0, descartadas = 0;
+    for (const { clave, soloDeLeads } of lista) {
       let cursor = null, paginas = 0;
       do {
         const { items, next } = await pedirPagina(clave, inicio, cursor);
@@ -93,7 +101,9 @@ export async function sincronizarFathom({ desde } = {}) {
             resumen: resumenDe(m),
           };
           if (!fila.fecha) continue;
-          const lead = buscarLead(fila, leads || []);
+          const lead = buscarLead(fila, leads || [], { estricto: soloDeLeads });
+          // Cuenta de Hernán o la setter: si no es de un lead nuestro, puede ser de otra empresa → no se guarda.
+          if (!lead && soloDeLeads) { descartadas++; continue; }
           if (lead) fila.setting_lead_id = lead.id;
           const { error } = await supabase.from('llamadas').insert(fila);
           if (error) { console.error('Fathom → llamadas:', error.message); continue; }
@@ -111,7 +121,7 @@ export async function sincronizarFathom({ desde } = {}) {
         paginas++;
       } while (cursor && paginas < 50);
     }
-    return { ok: true, nuevas, enlazadas };
+    return { ok: true, nuevas, enlazadas, descartadas };
   } finally {
     enCurso = false;
   }
