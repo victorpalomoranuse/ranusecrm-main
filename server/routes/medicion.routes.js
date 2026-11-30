@@ -640,7 +640,7 @@ router.put('/:id', async (req, res) => {
 
 // Escena 3D de un plano: objetos que se colocan y modelan en el visor 3D (bloques de la biblioteca y cajas).
 // Se guarda aparte del dibujo 2D para que ninguno de los dos editores pise al otro.
-const TIPOS_OBJ3D = ['bloque', 'caja', 'luz', 'escalera', 'puerta', 'ventana', 'prisma', 'mueble', 'zona', 'falsotecho', 'barrido', 'logo', 'carril', 'led', 'imagen', 'sauna', 'revest', 'extr', 'cubierta', 'cesped', 'rack', 'deco', 'escalada'];
+const TIPOS_OBJ3D = ['bloque', 'caja', 'luz', 'escalera', 'puerta', 'ventana', 'prisma', 'mueble', 'zona', 'falsotecho', 'barrido', 'logo', 'carril', 'led', 'imagen', 'sauna', 'revest', 'extr', 'cubierta', 'cesped', 'rack', 'deco', 'escalada', 'cortina'];
 const BUCKET_TEX = 'project-documents';
 // Las luminarias que se ponen solo en el 3D (focos y colgantes de un carril, y objetos con nombre de lámpara) también se escriben en el plano,
 // en su capa de iluminación. Llevan un id que empieza por «l3_»: cada vez que se guarda la escena 3D se vuelven a calcular.
@@ -759,6 +759,11 @@ router.put('/:id/escena3d', async (req, res) => {
         };
       })() : undefined,
       // Rocódromo (pared de escalada / monkey bars): mismos límites que normalizaEscalada del visor
+      // Cortinas y estores: mismos límites que normalizaCortina del visor
+      cortina: o.tipo === 'cortina' && o.cortina && typeof o.cortina === 'object' ? (() => {
+        const r = o.cortina, hx = (v, d) => (/^#[0-9a-fA-F]{6}$/.test(v || '') ? v : d), n = (v, d, mn, mx) => Math.max(mn, Math.min(mx, num(v, d)));
+        return { tipo: ['cortina', 'enrollable', 'paquete', 'japones', 'veneciana'].includes(r.tipo) ? r.tipo : 'cortina', ancho: n(r.ancho, 200, 30, 1200), alto: n(r.alto, 250, 40, 600), montaje: r.montaje === 'pared' ? 'pared' : 'techo', apertura: n(r.apertura, 0, 0, 100), lado: ['centro', 'izq', 'der'].includes(r.lado) ? r.lado : 'centro', tejido: ['visillo', 'translucido', 'opaco', 'blackout'].includes(r.tejido) ? r.tejido : 'translucido', color: hx(r.color, '#e9e1d3'), colorHerraje: hx(r.colorHerraje, '#2b2b2d'), hojas: Math.round(n(r.hojas, 3, 2, 8)), lama: n(r.lama, 25, 16, 50), giro: n(r.giro, 20, 0, 85) };
+      })() : undefined,
       pintura: o.tipo === 'escalada' && o.pintura && typeof o.pintura === 'object' ? Object.fromEntries(Object.entries(o.pintura).filter(([k, v]) => ['todo', 'panel', 'presas', 'estructura', 'colchoneta', 'barras', 'placas'].includes(k) && typeof v === 'string' && /^(#[0-9a-fA-F]{6}|tex:[\w-]{1,80})$/.test(v))) : undefined,
       escalada: o.tipo === 'escalada' && o.escalada && typeof o.escalada === 'object' ? (() => {
         const r = o.escalada, hx = (v, d) => (/^#[0-9a-fA-F]{6}$/.test(v || '') ? v : d), n = (v, d, mn, mx) => Math.max(mn, Math.min(mx, num(v, d)));

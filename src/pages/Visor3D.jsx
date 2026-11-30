@@ -23,6 +23,7 @@ import { crearProyeccion, cargarRefs, huecoParaCalidad } from '../utils/proyecci
 import { construirRack, rackPorDefecto, normalizaRack, calculosRack, textoRack, dimRack, TIPOS_RACK, TIPOS_BAHIA, ACCESORIOS, PERFILES_RACK, COLORES_RACK, bahiaPorDefecto } from '../components/rack3d';
 import { construirCesped, cespedPorDefecto, normalizaCesped, calculosCesped, textoCesped, PRESETS_CESPED, PRESETS_MARCAJE, aplicaPresetMarcaje, COLORES_CESPED, COLORES_LINEA } from '../components/cesped3d';
 import { construirCubierta, cubiertaPorDefecto, normalizaCubierta, calculosCubierta, textoCubierta, altoCubierta, TIPOS_CUBIERTA, PANELES, COLORES_PANEL } from '../components/cubierta3d';
+import { construirCortina, cortinaPorDefecto, normalizaCortina, dimCortina, textoCortina, TIPOS_CORTINA, TEJIDOS_CORTINA, MONTAJES_CORTINA, COLORES_CORTINA } from '../components/cortinas3d';
 import { construirEscalada, escaladaPorDefecto, normalizaEscalada, calculosEscalada, textoEscalada, dimEscalada, TIPOS_ESCALADA, COLORES_PANEL_ESC, COLORES_PRESAS, SOPORTES_MONKEY, COLORES_BARRAS } from '../components/escalada3d';
 import { construirSauna, saunaPorDefecto, normalizaSauna, calculosSauna, textoMateriales, MADERAS, TIPOS_SAUNA } from '../components/sauna3d';
 import EditorRender from '../components/EditorRender';
@@ -1669,6 +1670,7 @@ const ICONOS = {
   persona: 'M12 3.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z M9 21v-6.5l-2-3.5 2.5-2.5h5L17 11l-2 3.5V21 M12 12v9',
   rack: 'M5 3v18 M19 3v18 M5 7h14 M5 13h14 M5 19h14 M9 7v6 M15 13v6',
   escalada: 'M4 3v18 M20 3v18 M4 8h16 M8 8v4 M12 8v4 M16 8v4 M4 20h16 M8 14l2 3 M14 13l2 4',
+  cortina: 'M3 3h18 M5 3c0 6 2 12 0 18 M9 3c0 6-2 12 0 18 M15 3c0 6 2 12 0 18 M19 3c0 6-2 12 0 18',
   cubierta: 'M2 14l10-8 10 8 M5 13v7 M19 13v7 M2 14h20',
   sauna: 'M4 4h16v16H4z M4 12h9 M4 16h14 M15 7c0-2 2-2 2-4 M11 7c0-2 2-2 2-4',
   mueble: 'M7 4h10v7H7z M5 11h14v3H5z M7 14v6 M17 14v6', logo: 'M4 5h16v14H4z M4 16l5-5 4 4 3-3 4 4', texto: 'M5 6h14 M12 6v13 M9 19h6', imagen: 'M4 5h16v14H4z M8 10a1.5 1.5 0 1 0 0-.01 M4 17l5-5 4 4 3-3 4 4', ideas: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z M18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8z',
@@ -3578,6 +3580,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           setObjs(prev => prev.map(x => {
             if (x.id !== oid) return x;
             if (u.parte !== undefined && x.tipo === 'bloque') return todos ? { ...x, color: valor, partes: undefined } : { ...x, partes: { ...(x.partes || {}), [u.parte]: valor } };
+            if (x.tipo === 'cortina' && /^#[0-9a-fA-F]{6}$/.test(valor || '')) { const C0 = normalizaCortina(x); if (todos || hit.object.userData.zonaCort !== 'herraje') C0.color = valor; else C0.colorHerraje = valor; return { ...x, cortina: C0 }; }
             if (x.tipo === 'escalada') { const zE = hit.object.userData.zonaEsc || 'panel'; return todos ? { ...x, pintura: { todo: valor } } : { ...x, pintura: { ...(x.pintura || {}), [zE]: valor } }; }
             if (x.tipo === 'mueble') return todos ? { ...x, color: valor, colorFrente: valor } : (zona === 'frente' ? { ...x, colorFrente: valor } : { ...x, color: valor });
             if (todos || idx === undefined || !['caja', 'prisma', 'bloque'].includes(x.tipo)) return { ...x, color: valor, caras: undefined };
@@ -5027,6 +5030,17 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         a.esc.add(gk);
         return;
       }
+      if (o.tipo === 'cortina') {
+        const gc2 = new THREE.Group();
+        const cont = construirCortina(o); cont.position.y = (o.z0 || 0) * CM; gc2.add(cont);
+        const hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(o.w, 5) * CM, Math.max(o.alto, 5) * CM, Math.max(o.d, 5) * CM), new THREE.MeshBasicMaterial({ visible: false }));
+        hit.position.y = (o.alto * CM) / 2 + (o.z0 || 0) * CM; hit.userData.hit = true; gc2.add(hit);
+        if (selIdsRef.current.has(o.id)) { const l = new THREE.LineSegments(new THREE.EdgesGeometry(hit.geometry), new THREE.LineBasicMaterial({ color: 0x1b6dd6 })); l.position.copy(hit.position); gc2.add(l); }
+        gc2.position.set(o.cx * CM, 0, o.cy * CM); gc2.rotation.y = -(o.rot || 0) * Math.PI / 180;
+        gc2.userData.oid = o.id; gc2.visible = !ocultas.includes('obj:' + (o.etiqueta || ''));
+        a.esc.add(gc2);
+        return;
+      }
       if (o.tipo === 'escalada') {
         const ge = new THREE.Group();
         const cont = construirEscalada(o); cont.position.y = (o.z0 || 0) * CM; ge.add(cont);
@@ -5563,6 +5577,13 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'escalada', nombre: TIPOS_ESCALADA[tipo].n, etiqueta: 'Rocódromo', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: p.w, d: p.d, alto: p.alto, z0: 0, escalada: p.escalada };
     setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel'); setEscaladaMenu(false);
   };
+  const [cortinaMenu, setCortinaMenu] = useState(false);
+  const crearCortina = (tipo) => {
+    const { ctrl } = api3d.current, p = cortinaPorDefecto(tipo), z0 = p.cortina.montaje === 'pared' ? 70 : 0;
+    const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'cortina', nombre: TIPOS_CORTINA[tipo].n, etiqueta: 'Cortinas', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: p.w, d: p.d, alto: p.alto, z0, cortina: p.cortina };
+    setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel'); setCortinaMenu(false);
+  };
+  const cambiarCortina = (idObj, fn) => setObjs(prev => prev.map(o => { if (o.id !== idObj) return o; const C1 = fn(JSON.parse(JSON.stringify(normalizaCortina(o)))); return { ...o, cortina: C1, nombre: TIPOS_CORTINA[C1.tipo].n, ...dimCortina(C1) }; }));
   const cambiarEscalada = (idObj, fn) => setObjs(prev => prev.map(o => { if (o.id !== idObj) return o; const E1 = fn(JSON.parse(JSON.stringify(normalizaEscalada(o)))); return { ...o, escalada: E1, ...dimEscalada(E1) }; }));
   const cambiarRack = (idObj, fn) => setObjs(prev => prev.map(o => { if (o.id !== idObj) return o; const R1 = fn(JSON.parse(JSON.stringify(normalizaRack(o)))); return { ...o, rack: R1, ...dimRack(R1) }; }));
   const cambiarCesped = (idObj, fn) => setObjs(prev => prev.map(o => { if (o.id !== idObj) return o; const C1 = fn(JSON.parse(JSON.stringify(normalizaCesped(o)))); return { ...o, cesped: C1, d: C1.carriles * C1.anchoCarril, alto: C1.grosor }; }));
@@ -6880,7 +6901,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       L.muros = []; L.mats = []; L.extras = []; if (a.renderer?.shadowMap) a.renderer.shadowMap.needsUpdate = true;
     };
     const cortar = !!axo && zon.corte, zonas = !!axo && zon.on;
-    const verEnZonas = o => { const ob = objsRef.current.find(x => x.id === o.userData.oid); return !!ob && ['bloque', 'mueble', 'sauna', 'rack', 'escalada', 'escalera', 'deco', 'caja'].includes(ob.tipo); }; // lo que se ve en la vista de zonas: mobiliario y muebles reales
+    const verEnZonas = o => { const ob = objsRef.current.find(x => x.id === o.userData.oid); return !!ob && ['bloque', 'mueble', 'sauna', 'rack', 'escalada', 'cortina', 'escalera', 'deco', 'caja'].includes(ob.tipo); }; // lo que se ve en la vista de zonas: mobiliario y muebles reales
     if (!cortar && !zonas) { setZonInfo(null); return; }
     let vivo = true;
     if (cortar) a.raiz.traverse(o => {
@@ -8046,6 +8067,10 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           menuRail(rackMenu, setRackMenu, railBtn(rackMenu, 'rack', 'Racks', 'Estructuras modulares de gimnasio: jaula de 4 patas, media jaula a pared o solo estantería, con bahías de peso libre, dominadas, estantería con accesorios, Smith y poleas', () => setRackMenu(v => !v)), (<>
             <div style={{ opacity: 0.6, fontSize: 11, padding: '2px 8px' }}>Elige la base; luego añades bahías y accesorios en el panel</div>
             {Object.entries(TIPOS_RACK).map(([k, v]) => <div key={k} onClick={() => crearRack(k)} style={itemMenu}>{v.n}</div>)}
+          </>), 290),
+          menuRail(cortinaMenu, setCortinaMenu, railBtn(cortinaMenu, 'cortina', 'Cortinas', 'Cortinas de ondas (riel al techo o barra a pared), estores enrollables y de paquete, paneles japoneses y venecianas', () => setCortinaMenu(v => !v)), (<>
+            <div style={{ opacity: 0.6, fontSize: 11, padding: '2px 8px' }}>Se coloca en el centro de la vista; pégala a la pared o ventana y ajusta medidas, tejido y apertura en el panel</div>
+            {Object.entries(TIPOS_CORTINA).map(([k, v]) => <div key={k} onClick={() => crearCortina(k)} style={itemMenu}>{v.n}</div>)}
           </>), 290),
           menuRail(escaladaMenu, setEscaladaMenu, railBtn(escaladaMenu, 'escalada', 'Rocódromo', 'Pared de escalada vertical (con desplome opcional, presas y colchoneta) y monkey bars colgadas del techo o sobre postes', () => setEscaladaMenu(v => !v)), (<>
             <div style={{ opacity: 0.6, fontSize: 11, padding: '2px 8px' }}>Se coloca en el centro de la vista; medidas, presas y soporte se ajustan en el panel</div>
@@ -10793,6 +10818,33 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                 ))}
                 {K.total > 0 && <div style={{ fontWeight: 700, margin: '4px 0' }}>Total: {f1(K.total)} €</div>}
                 <button style={{ ...btn, marginTop: 4 }} onClick={() => { try { navigator.clipboard.writeText(textoRack(objSel)); setSubiendo('Lista de piezas copiada'); } catch { /* sin portapapeles */ } }}>Copiar lista de piezas</button>
+              </div>
+            );
+          })()}
+          {objSel.tipo === 'cortina' && (() => {
+            const C = normalizaCortina(objSel), id = objSel.id, cam = fn => cambiarCortina(id, c => { fn(c); return c; });
+            const fila = (txt, ctl) => <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}><span style={{ width: 110, opacity: 0.7 }}>{txt}</span>{ctl}</label>;
+            const sel = (v, op, fn) => <select value={v} onChange={e => fn(e.target.value)} style={{ ...btn, flex: 1, padding: '3px 4px' }}>{op.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>;
+            const numIn = (v, fn, min, max) => <input type="number" min={min} max={max} value={v} onChange={e => fn(Math.max(min, Math.min(max, parseFloat(e.target.value) || 0)))} style={{ ...btn, width: 70, padding: '3px 4px' }} />;
+            const pastillas = (actual, fn) => <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, alignItems: 'center', marginBottom: 6 }}>{Object.entries(COLORES_CORTINA).map(([h, n]) => <span key={h} title={n} onClick={() => fn(h)} style={{ width: 22, height: 22, borderRadius: 11, background: h, cursor: 'pointer', border: actual.toLowerCase() === h ? '2px solid #fff' : '1px solid #555' }} />)}<input type="color" value={actual} onChange={e => fn(e.target.value)} title="Otro color" style={{ width: 26, height: 22, padding: 0, border: 'none', background: 'none' }} /></div>;
+            return (
+              <div style={{ borderTop: '1px solid #333', margin: '6px 0', paddingTop: 6 }}>
+                <div style={{ fontWeight: 700, marginBottom: 4 }}>Cortinas y estores</div>
+                {fila('Tipo', sel(C.tipo, Object.entries(TIPOS_CORTINA).map(([k, v]) => [k, v.n]), v => cam(c => { c.tipo = v; })))}
+                {fila('Montaje', sel(C.montaje, Object.entries(MONTAJES_CORTINA), v => cam(c => { c.montaje = v; })))}
+                {fila('Ancho cm', numIn(Math.round(C.ancho), v => cam(c => { c.ancho = v; }), 30, 1200))}
+                {fila('Alto cm', numIn(Math.round(C.alto), v => cam(c => { c.alto = v; }), 40, 600))}
+                <div style={{ fontSize: 11, opacity: 0.65, margin: '-2px 0 6px' }}>Al techo: pon «Altura desde suelo» a 0 y el alto hasta el techo. A pared: sube la altura hasta encima del hueco.</div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}><span style={{ width: 110, opacity: 0.7 }}>Abierta</span><input type="range" min="0" max="100" value={C.apertura} onChange={e => cam(c => { c.apertura = Number(e.target.value); })} style={{ flex: 1 }} /><span style={{ width: 34, textAlign: 'right' }}>{Math.round(C.apertura)}%</span></label>
+                {(C.tipo === 'cortina' || C.tipo === 'japones') && fila('Se recoge hacia', sel(C.lado, C.tipo === 'japones' ? [['izq', 'Izquierda'], ['der', 'Derecha']] : [['centro', 'Los dos lados'], ['izq', 'Izquierda'], ['der', 'Derecha']], v => cam(c => { c.lado = v; })))}
+                {C.tipo === 'japones' && fila('Paneles', numIn(C.hojas, v => cam(c => { c.hojas = v; }), 2, 8))}
+                {C.tipo === 'veneciana' && <>{fila('Lama mm', numIn(C.lama, v => cam(c => { c.lama = v; }), 16, 50))}{fila('Giro lamas °', numIn(C.giro, v => cam(c => { c.giro = v; }), 0, 85))}</>}
+                {C.tipo !== 'veneciana' && fila('Tejido', sel(C.tejido, Object.entries(TEJIDOS_CORTINA), v => cam(c => { c.tejido = v; })))}
+                <div style={{ opacity: 0.7, marginBottom: 2 }}>{C.tipo === 'veneciana' ? 'Color de las lamas' : 'Color del tejido'}</div>
+                {pastillas(C.color, h => cam(c => { c.color = h; }))}
+                <div style={{ opacity: 0.7, marginBottom: 2 }}>Color del riel / barra</div>
+                {pastillas(C.colorHerraje, h => cam(c => { c.colorHerraje = h; }))}
+                <div style={{ fontSize: 11, opacity: 0.6 }}>{textoCortina(objSel)}</div>
               </div>
             );
           })()}
