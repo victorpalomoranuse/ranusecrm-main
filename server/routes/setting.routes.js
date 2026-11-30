@@ -2,6 +2,7 @@ import express from 'express';
 import { supabase } from '../config/supabase.js';
 import { authenticateToken, requireAdminSuperior, requirePermission } from '../middleware/auth.middleware.js';
 import { asignarLlamadaAHernan } from '../utils/agenda-hernan.js';
+import { leerTodo } from '../utils/leer-todo.js';
 
 const router = express.Router();
 // Misma sección de la que ya disponen los que gestionan Leads (mismo
@@ -25,20 +26,22 @@ export const ESTADOS_VALIDOS = ['nuevo', 'interesado', 'no_califica', 'contacto_
 // Origen del contacto — usado tanto en el formulario manual como por el
 // Asistente Setter (que debe preguntar cuál aplica cuando no lo tenga claro,
 // en vez de adivinarlo).
-export const CANALES_VALIDOS = ['Instagram (nos escriben)', 'Instagram (prospección)', 'Ads', 'Referido', 'WhatsApp', 'Otro'];
+export const CANALES_VALIDOS = ['Instagram (nos escriben)', 'Instagram (prospección)', 'Ads', 'Referido', 'WhatsApp', 'TikTok', 'Otro'];
 
 router.get('/', authenticateToken, requireSetting, async (req, res) => {
   try {
-    const { data: todos, error } = await supabase
-      .from('setting_leads')
-      .select('*, empleado:employees(id, name)')
-      .order('created_at', { ascending: false });
+    const { data: todosSinFiltro, error } = await leerTodo('setting_leads', '*, empleado:employees(id, name)', q => q.order('created_at', { ascending: false }).order('id'));
     if (error) throw error;
 
     // Con ?mes=YYYY-MM las métricas y el desglose por canal se calculan solo
     // con los leads creados ese mes (igual que el filtro de mes de la lista);
     // sin mes, con todos. La lista devuelta siempre es la completa.
     const mes = /^\d{4}-\d{2}$/.test(req.query.mes || '') ? req.query.mes : null;
+    // ?origen=inbound|outbound separa los que nos escriben (o Ads) de la prospección en frío,
+    // que desde v99 vive en el mismo embudo y si no taparía las tasas de los entrantes.
+    const origen = ['inbound', 'outbound'].includes(req.query.origen) ? req.query.origen : null;
+    const delOrigen = origen ? todosSinFiltro.filter(r => (r.origen || 'inbound') === origen) : todosSinFiltro;
+    const todos = delOrigen;
     const registros = mes ? todos.filter(r => (r.created_at || '').slice(0, 7) === mes) : todos;
 
     const total = registros.length;
@@ -147,6 +150,97 @@ router.get('/', authenticateToken, requireSetting, async (req, res) => {
   }
 });
 
+// ── Informe del año: todo el embudo medido en un sitio (canal → llamada → venta → recompra).
+// Las ventas cuentan para el canal por el que llegó el cliente la primera vez.
+const GRUPO_CANAL_LEAD = { 'Instagram (prospección)': 'Prospección', 'Ads': 'Ads', 'Referido': 'Referido', 'Instagram (nos escriben)': 'Orgánico', 'WhatsApp': 'Orgánico', 'TikTok': 'Orgánico', 'Instagram': 'Orgánico' };
+const GRUPO_CANAL_VENTA = { prospeccion: 'Prospección', ads: 'Ads', recomendacion: 'Referido', instagram: 'Orgánico', whatsapp: 'Orgánico', tiktok: 'Orgánico' };
+const SIN_RESPUESTA = ['no_responde', 'nuevo', 'contacto_nuevo'];
+
+router.get('/informe', authenticateToken, requireSetting, async (req, res) => {
+  try {
+    const anio = /^\d{4}$/.test(req.query.anio || '') ? req.query.anio : String(new Date().getFullYear());
+    const delAnio = (f) => String(f || '').startsWith(anio);
+    const [{ data: leads, error: e1 }, { data: ventas, error: e2 }, llam] = await Promise.all([
+      leerTodo('setting_leads', 'id, nombre, canal, origen, estado, created_at, fecha_respuesta, fecha_llamada', q => q.order('id')),
+      supabase.from('ventas').select('id, nombre, cliente_nombre, valor, fecha, canal, tipo_proyecto, setting_lead_id'),
+      supabase.from('llamadas').select('fecha, tipo, setting_lead_id'),
+    ]);
+    if (e1 || e2) throw e1 || e2;
+    const llamadas = llam.error ? [] : (llam.data || []).filter(l => l.tipo === 'venta' && delAnio(l.fecha));
+    const leadPorId = Object.fromEntries((leads || []).map(l => [l.id, l]));
+
+    // Ventas agrupadas por cliente (mismo lead, o mismo nombre si no tiene lead) para ver recompras.
+    const claveCliente = (v) => v.setting_lead_id || String(v.cliente_nombre || v.nombre || '').toLowerCase().trim();
+    const todas = [...(ventas || [])].sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    const primera = {};
+    todas.forEach(v => { const k = claveCliente(v); if (!primera[k]) primera[k] = v; });
+    const grupoDe = (v) => {
+      const p = primera[claveCliente(v)];
+      const lead = leadPorId[p.setting_lead_id] || leadPorId[v.setting_lead_id];
+      return (lead && GRUPO_CANAL_LEAD[lead.canal]) || GRUPO_CANAL_VENTA[p.canal] || 'Otros';
+    };
+    const vAnio = todas.filter(v => delAnio(v.fecha));
+    const total = vAnio.reduce((s, v) => s + Number(v.valor || 0), 0);
+
+    const porCanal = {};
+    vAnio.forEach(v => {
+      const g = grupoDe(v);
+      porCanal[g] = porCanal[g] || { canal: g, ventas: 0, euros: 0, leads: 0 };
+      porCanal[g].ventas++; porCanal[g].euros += Number(v.valor || 0);
+    });
+    (leads || []).filter(l => delAnio(l.created_at)).forEach(l => {
+      const g = GRUPO_CANAL_LEAD[l.canal] || 'Otros';
+      porCanal[g] = porCanal[g] || { canal: g, ventas: 0, euros: 0, leads: 0 };
+      porCanal[g].leads++;
+    });
+
+    const meses = Array.from({ length: 12 }, (_, i) => `${anio}-${String(i + 1).padStart(2, '0')}`).map(mes => ({
+      mes,
+      euros: vAnio.filter(v => String(v.fecha).startsWith(mes)).reduce((s, v) => s + Number(v.valor || 0), 0),
+      ventas: vAnio.filter(v => String(v.fecha).startsWith(mes)).length,
+      llamadas: llamadas.filter(l => String(l.fecha).startsWith(mes)).length,
+      leads: (leads || []).filter(l => String(l.created_at).startsWith(mes)).length,
+    }));
+
+    const conVenta = new Set(todas.map(v => v.setting_lead_id).filter(Boolean));
+    const embudo = (filtro) => {
+      const ls = (leads || []).filter(l => delAnio(l.created_at) && filtro(l));
+      return {
+        leads: ls.length,
+        respondieron: ls.filter(l => l.fecha_respuesta || !SIN_RESPUESTA.includes(l.estado) || conVenta.has(l.id)).length,
+        llamada: ls.filter(l => l.fecha_llamada || conVenta.has(l.id)).length,
+        compraron: ls.filter(l => conVenta.has(l.id)).length,
+      };
+    };
+
+    const porCliente = {};
+    vAnio.forEach(v => { const k = claveCliente(v); (porCliente[k] = porCliente[k] || []).push(v); });
+    const recompras = Object.entries(porCliente).map(([k, vs]) => {
+      const p = primera[k];
+      const segundas = vs.filter(v => v.id !== p.id);
+      if (!segundas.length) return null;
+      return { cliente: leadPorId[p.setting_lead_id]?.nombre || p.cliente_nombre || p.nombre, canal: grupoDe(p), primera: delAnio(p.fecha) ? Number(p.valor) : null, primera_fecha: p.fecha, segunda: segundas.reduce((s, v) => s + Number(v.valor || 0), 0) };
+    }).filter(Boolean).sort((a, b) => b.segunda - a.segunda);
+
+    const porTipo = ['solo_diseno', 'con_ejecucion'].map(t => {
+      const vs = vAnio.filter(v => (v.tipo_proyecto || 'solo_diseno') === t);
+      const e = vs.reduce((s, v) => s + Number(v.valor || 0), 0);
+      return { tipo: t, ventas: vs.length, euros: e, ticket: vs.length ? e / vs.length : 0 };
+    });
+
+    res.json({
+      anio,
+      resumen: { total, ventas: vAnio.length, llamadas: llamadas.length, sinLeadEnlazado: vAnio.filter(v => !v.setting_lead_id).length },
+      porCanal: Object.values(porCanal).sort((a, b) => b.euros - a.euros),
+      embudos: { prospeccion: embudo(l => l.origen === 'outbound'), ads: embudo(l => l.canal === 'Ads'), organico: embudo(l => GRUPO_CANAL_LEAD[l.canal] === 'Orgánico') },
+      meses, recompras, porTipo,
+    });
+  } catch (error) {
+    console.error('Error en el informe anual:', error);
+    res.status(500).json({ error: 'Error al calcular el informe' });
+  }
+});
+
 router.get('/:id', authenticateToken, requireSetting, async (req, res) => {
   try {
     const { data, error } = await supabase.from('setting_leads').select('*, empleado:employees(id, name)').eq('id', req.params.id).single();
@@ -159,7 +253,7 @@ router.get('/:id', authenticateToken, requireSetting, async (req, res) => {
 
 router.post('/', authenticateToken, requireSetting, async (req, res) => {
   try {
-    const { nombre, telefono, instagram, email, canal, estado, objetivo, medidas, maquinarias, notas, assigned_to, fecha_llamada, fecha_venta_1, fecha_venta_2, fecha_venta_extra, extra_descripcion, extra_importe, created_at } = req.body;
+    const { nombre, telefono, instagram, email, canal, estado, objetivo, medidas, maquinarias, notas, assigned_to, fecha_llamada, fecha_venta_1, fecha_venta_2, fecha_venta_extra, extra_descripcion, extra_importe, created_at, origen, fecha_respuesta, objecion, proximo_paso } = req.body;
     if (!nombre?.trim()) return res.status(400).json({ error: 'El nombre es requerido' });
 
     const estadoFinal = ESTADOS_VALIDOS.includes(estado) ? estado : 'nuevo';
@@ -186,6 +280,10 @@ router.post('/', authenticateToken, requireSetting, async (req, res) => {
         fecha_venta_extra: fecha_venta_extra || (estadoFinal === 'venta_extra' ? new Date().toISOString() : null),
         extra_descripcion: extra_descripcion?.trim() || null,
         extra_importe: extra_importe !== undefined && extra_importe !== null && extra_importe !== '' ? Number(extra_importe) : null,
+        origen: origen === 'outbound' ? 'outbound' : 'inbound',
+        fecha_respuesta: fecha_respuesta || null,
+        objecion: objecion?.trim() || null,
+        proximo_paso: proximo_paso?.trim() || null,
         // Permite dar de alta un lead con la fecha real en la que entró
         // (ej. datos históricos que se cargan más tarde) en vez de "ahora".
         ...(created_at ? { created_at } : {}),
@@ -204,7 +302,7 @@ router.post('/', authenticateToken, requireSetting, async (req, res) => {
 
 router.put('/:id', authenticateToken, requireSetting, async (req, res) => {
   try {
-    const { nombre, telefono, instagram, email, canal, estado, objetivo, medidas, maquinarias, notas, nota_nueva, assigned_to, fecha_llamada, fecha_venta_1, fecha_venta_2, fecha_venta_extra, extra_descripcion, extra_importe, created_at } = req.body;
+    const { nombre, telefono, instagram, email, canal, estado, objetivo, medidas, maquinarias, notas, nota_nueva, assigned_to, fecha_llamada, fecha_venta_1, fecha_venta_2, fecha_venta_extra, extra_descripcion, extra_importe, created_at, origen, fecha_respuesta, objecion, proximo_paso } = req.body;
     const updates = { updated_at: new Date().toISOString() };
     if (nombre !== undefined) updates.nombre = nombre.trim();
     if (telefono !== undefined) updates.telefono = telefono?.trim() || null;
@@ -236,6 +334,10 @@ router.put('/:id', authenticateToken, requireSetting, async (req, res) => {
     // Fecha de creación editable a mano (ej. para corregir un lead
     // registrado tarde con la fecha real en la que entró de verdad).
     if (created_at) updates.created_at = created_at;
+    if (origen !== undefined && ['inbound', 'outbound'].includes(origen)) updates.origen = origen;
+    if (fecha_respuesta !== undefined) updates.fecha_respuesta = fecha_respuesta || null;
+    if (objecion !== undefined) updates.objecion = objecion?.trim() || null;
+    if (proximo_paso !== undefined) updates.proximo_paso = proximo_paso?.trim() || null;
 
     // nota_nueva: añade una línea con fecha al final del historial en vez de
     // sobrescribir todo el campo "notas" — así Hernán (o quien sea) puede

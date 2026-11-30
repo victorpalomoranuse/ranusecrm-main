@@ -18,6 +18,15 @@ const requireVentasOFinanzas = (req, res, next) => {
   return res.status(403).json({ error: 'Acceso denegado. No tienes permiso para esta sección.' });
 };
 
+// Canal de la venta a partir del lead del embudo (Métricas): así el canal se
+// hereda solo y no depende de que alguien lo elija bien a mano.
+const CANAL_DE_LEAD = { 'Instagram (nos escriben)': 'instagram', 'Instagram (prospección)': 'prospeccion', 'Ads': 'ads', 'Referido': 'recomendacion', 'WhatsApp': 'whatsapp', 'TikTok': 'tiktok', 'Otro': 'otro' };
+async function canalDelLead(id) {
+  if (!id) return null;
+  const { data } = await supabase.from('setting_leads').select('canal').eq('id', id).maybeSingle();
+  return data?.canal ? (CANAL_DE_LEAD[data.canal] || 'otro') : null;
+}
+
 const FASE_LABELS = { 1: 'Diagnóstico', 2: 'Diseño', 3: 'Producción', 4: 'Instalación', 5: 'Entregado' };
 
 /**
@@ -90,6 +99,7 @@ router.get('/', authenticateToken, requireVentasOFinanzas, async (req, res) => {
         fecha: v.fecha,
         comercial: v.comercial?.name || null,
         leadId: v.lead_id,
+        settingLeadId: v.setting_lead_id || null,
       };
     });
 
@@ -219,7 +229,7 @@ router.post('/', authenticateToken, requireVentas, async (req, res) => {
     const {
       nombre, cliente_nombre, cliente_instagram, cliente_email, cliente_telefono,
       valor, fecha, canal, campaña, tipo_proyecto = 'solo_diseno',
-      prevision_ingresos, prevision_gastos, comercial_id, lead_id, notas, cliente_id, client_project_id,
+      prevision_ingresos, prevision_gastos, comercial_id, lead_id, notas, cliente_id, client_project_id, setting_lead_id,
     } = req.body;
 
     if (!nombre?.trim()) return res.status(400).json({ error: 'El nombre de la venta es obligatorio' });
@@ -235,7 +245,8 @@ router.post('/', authenticateToken, requireVentas, async (req, res) => {
         cliente_telefono: cliente_telefono?.trim() || null,
         valor: parseFloat(valor),
         fecha: fecha || new Date().toISOString().slice(0, 10),
-        canal: canal || null,
+        canal: (await canalDelLead(setting_lead_id)) || canal || null,
+        setting_lead_id: setting_lead_id || null,
         campaña: campaña?.trim() || null,
         tipo_proyecto: ['solo_diseno', 'con_ejecucion'].includes(tipo_proyecto) ? tipo_proyecto : 'solo_diseno',
         prevision_ingresos: prevision_ingresos ? parseFloat(prevision_ingresos) : null,
@@ -263,9 +274,14 @@ router.post('/', authenticateToken, requireVentas, async (req, res) => {
  */
 router.put('/:id', authenticateToken, requireVentas, async (req, res) => {
   try {
-    const campos = ['nombre', 'cliente_nombre', 'cliente_instagram', 'cliente_email', 'cliente_telefono', 'valor', 'fecha', 'canal', 'campaña', 'tipo_proyecto', 'prevision_ingresos', 'prevision_gastos', 'comercial_id', 'notas', 'cliente_id', 'client_project_id', 'cerrada'];
+    const campos = ['nombre', 'cliente_nombre', 'cliente_instagram', 'cliente_email', 'cliente_telefono', 'valor', 'fecha', 'canal', 'campaña', 'tipo_proyecto', 'prevision_ingresos', 'prevision_gastos', 'comercial_id', 'notas', 'cliente_id', 'client_project_id', 'cerrada', 'setting_lead_id'];
     const updates = {};
     campos.forEach(c => { if (req.body[c] !== undefined) updates[c] = req.body[c]; });
+    if (updates.setting_lead_id !== undefined) {
+      updates.setting_lead_id = updates.setting_lead_id || null;
+      const c = await canalDelLead(updates.setting_lead_id);
+      if (c) updates.canal = c;
+    }
     if (updates.cerrada !== undefined) updates.cerrada = !!updates.cerrada;
 
     if (updates.valor !== undefined) updates.valor = parseFloat(updates.valor) || 0;

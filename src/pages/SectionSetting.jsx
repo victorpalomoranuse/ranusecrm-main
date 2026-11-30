@@ -3,6 +3,7 @@ import { isoAInputMadrid, inputMadridAIso, madridAIso, fmtFechaHoraMadrid } from
 import { Pencil, Trash2, Plus, X, CheckCircle, AlertCircle, Target, Search, LayoutGrid, List as ListIcon, MessageSquarePlus, CalendarClock, Info, CalendarCheck, CalendarDays } from 'lucide-react';
 import api from '../services/api';
 import { CallBigCalendar } from '../components/CallBigCalendar';
+import { InformeAnual } from '../components/InformeAnual';
 
 function useToast() {
   const [toasts, setToasts] = useState([]);
@@ -76,9 +77,11 @@ const ORDEN = ['nuevo','interesado','no_califica','contacto_nuevo','pitcheo_agen
 // Origen del contacto — las mismas 4 categorías que usa el Asistente Setter,
 // más un par de casos que solo se dan automáticamente (WhatsApp orgánico sin
 // anuncio, y Otro para lo suelto).
-const CANALES = ['Instagram (nos escriben)', 'Instagram (prospección)', 'Ads', 'Referido', 'WhatsApp', 'Otro'];
+const CANALES = ['Instagram (nos escriben)', 'Instagram (prospección)', 'Ads', 'Referido', 'WhatsApp', 'TikTok', 'Otro'];
+// Desde v99 la prospección en frío (antes "Leads antiguo") vive en este mismo embudo.
+const ORIGENES = [['inbound', 'Entrantes'], ['outbound', 'Prospección'], ['', 'Todos']];
 
-const blank = { nombre:'', telefono:'', instagram:'', email:'', canal:'', estado:'nuevo', objetivo:'', medidas:'', maquinarias:'', notas:'', assigned_to:'', fecha_llamada:'', created_at:'', fecha_venta_1:'', fecha_venta_2:'', fecha_venta_extra:'', extra_descripcion:'', extra_importe:'' };
+const blank = { nombre:'', telefono:'', instagram:'', email:'', canal:'', estado:'nuevo', objetivo:'', medidas:'', maquinarias:'', notas:'', assigned_to:'', fecha_llamada:'', created_at:'', fecha_venta_1:'', fecha_venta_2:'', fecha_venta_extra:'', extra_descripcion:'', extra_importe:'', origen:'inbound', objecion:'', proximo_paso:'' };
 
 // Explicación de cada métrica de la cabecera, en el mismo orden en que se
 // muestran — para que cualquiera que abra Setting entienda qué cuenta cada
@@ -208,8 +211,14 @@ function RegistroModal({ registro, registros, empleados, onClose, onSaved, toast
     fecha_venta_extra: isoToDatetimeLocal(registro.fecha_venta_extra),
     extra_descripcion: registro.extra_descripcion || '',
     extra_importe: registro.extra_importe ?? '',
+    origen: registro.origen || 'inbound', objecion: registro.objecion || '', proximo_paso: registro.proximo_paso || '',
   } : blank);
   const [saving, setSaving] = useState(false);
+  const [llamadas, setLlamadas] = useState([]);
+  useEffect(() => {
+    if (!registro?.id) return;
+    api.get('/llamadas', { params: { lead: registro.id } }).then(r => setLlamadas(r.data.llamadas || [])).catch(() => {});
+  }, [registro?.id]);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
   const duplicados = encontrarPosiblesDuplicados(form, registros || [], registro?.id);
 
@@ -278,12 +287,41 @@ function RegistroModal({ registro, registros, empleados, onClose, onSaved, toast
               </select>
             </div>
           </div>
-          <div className="ap-field">
-            <label>Estado</label>
-            <select className="ap-select" value={form.estado} onChange={e=>set('estado',e.target.value)}>
-              {ORDEN.map(e => <option key={e} value={e}>{ESTADOS[e].label}</option>)}
-            </select>
+          <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+            <div className="ap-field" style={{ flex:1, minWidth:140 }}>
+              <label>Estado</label>
+              <select className="ap-select" value={form.estado} onChange={e=>set('estado',e.target.value)}>
+                {ORDEN.map(e => <option key={e} value={e}>{ESTADOS[e].label}</option>)}
+              </select>
+            </div>
+            <div className="ap-field" style={{ flex:1, minWidth:140 }}>
+              <label>Origen</label>
+              <select className="ap-select" value={form.origen} onChange={e=>set('origen',e.target.value)}>
+                <option value="inbound">Entrante (nos escribe / Ads)</option>
+                <option value="outbound">Prospección (le escribimos)</option>
+              </select>
+            </div>
           </div>
+          <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+            <div className="ap-field" style={{ flex:1, minWidth:140 }}><label>Objeción</label><input className="ap-field-input" value={form.objecion} onChange={e=>set('objecion',e.target.value)} placeholder="ej: decide con su pareja, dinero, timing…"/></div>
+            <div className="ap-field" style={{ flex:1, minWidth:140 }}><label>Próximo paso</label><input className="ap-field-input" value={form.proximo_paso} onChange={e=>set('proximo_paso',e.target.value)} placeholder="ej: llamada de 15 min con su pareja"/></div>
+          </div>
+          {llamadas.length > 0 && (
+            <div className="ap-field">
+              <label>Llamadas grabadas ({llamadas.length})</label>
+              <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
+                {llamadas.map(l => (
+                  <details key={l.id} style={{ background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.08)', borderRadius:8, padding:'0.5rem 0.7rem', fontSize:'0.78rem' }}>
+                    <summary style={{ cursor:'pointer', color:'#fff' }}>
+                      {new Date(l.fecha).toLocaleDateString('es-ES', { day:'2-digit', month:'short', year:'numeric' })} · {l.grabado_por || 'Fathom'}
+                      {l.url && <> · <a href={l.url} target="_blank" rel="noreferrer" style={{ color:'#93c5fd' }} onClick={e => e.stopPropagation()}>ver</a></>}
+                    </summary>
+                    <p style={{ whiteSpace:'pre-wrap', color:'rgba(255,255,255,0.6)', margin:'0.4rem 0 0' }}>{l.resumen || 'Sin resumen.'}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          )}
           <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
             <div className="ap-field" style={{ flex:1, minWidth:140 }}>
               <label>Asignado a</label>
@@ -418,16 +456,31 @@ export function SectionSetting() {
   const [asignadoFiltro, setAsignadoFiltro] = useState('');
   const [canalFiltro, setCanalFiltro] = useState('');
   const [estadoFiltro, setEstadoFiltro] = useState('');
+  const [origenFiltro, setOrigenFiltro] = useState(() => { try { return localStorage.getItem('setting_origen') ?? 'inbound'; } catch { return 'inbound'; } });
+  const cambiarOrigen = (o) => { setOrigenFiltro(o); try { localStorage.setItem('setting_origen', o); } catch {} };
+  const [sinEnlazar, setSinEnlazar] = useState([]);
+  const [verInforme, setVerInforme] = useState(false);
   const [vista, setVista] = useState(() => { try { return localStorage.getItem('setting_vista') || 'kanban'; } catch { return 'kanban'; } });
   const [mostrarInfoMetricas, setMostrarInfoMetricas] = useState(false);
   const cambiarVista = (v) => { setVista(v); try { localStorage.setItem('setting_vista', v); } catch {} };
   const { toasts, toast, remove } = useToast();
 
   const cargar = () => {
-    api.get('/setting', { params: mesFiltro ? { mes: mesFiltro } : {} }).then(r => { setRegistros(r.data.registros || []); setMetricas(r.data.metricas || null); setPorCanal(r.data.porCanal || null); setVentasMes(r.data.ventasDelMes || null); }).catch(() => {}).finally(() => setLoading(false));
+    api.get('/llamadas', { params: { sin_enlazar: 'true' } }).then(r => setSinEnlazar(r.data.llamadas || [])).catch(() => {});
+    api.get('/setting', { params: { ...(mesFiltro ? { mes: mesFiltro } : {}), ...(origenFiltro ? { origen: origenFiltro } : {}) } }).then(r => { setRegistros(r.data.registros || []); setMetricas(r.data.metricas || null); setPorCanal(r.data.porCanal || null); setVentasMes(r.data.ventasDelMes || null); }).catch(() => {}).finally(() => setLoading(false));
   };
   useEffect(() => { api.get('/employees').then(r => setEmpleados(r.data.employees || [])).catch(() => {}); }, []);
-  useEffect(() => { cargar(); }, [mesFiltro]);
+  useEffect(() => { cargar(); }, [mesFiltro, origenFiltro]);
+
+  const enlazarLlamada = async (llamada, cambios) => {
+    try {
+      await api.put(`/llamadas/${llamada.id}`, cambios);
+      setSinEnlazar(prev => prev.filter(l => l.id !== llamada.id));
+      toast.success(cambios.setting_lead_id ? 'Llamada enlazada' : 'Llamada apartada');
+    } catch {
+      toast.error('No se pudo guardar');
+    }
+  };
 
   const handleSaved = (registro, wasEdit) => {
     setRegistros(prev => wasEdit ? prev.map(r => r.id === registro.id ? registro : r) : [registro, ...prev]);
@@ -507,9 +560,17 @@ export function SectionSetting() {
       <div className="ap-section-head">
         <div>
           <h1><Target size={20} style={{ verticalAlign:-3, marginRight:6 }}/>Métricas</h1>
-          <p>Embudo de cualificación y agenda — independiente de Leads.</p>
+          <p>Un solo embudo: los que nos escriben, Ads y la prospección en frío.</p>
         </div>
-        <div style={{ display:'flex', gap:8 }}>
+        <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
+          <div style={{ display:'flex', background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.08)', borderRadius:8, padding:2 }}>
+            {ORIGENES.map(([valor, etiqueta]) => (
+              <button key={etiqueta} type="button" onClick={() => cambiarOrigen(valor)}
+                style={{ padding:'0.4rem 0.6rem', borderRadius:6, border:'none', cursor:'pointer', fontSize:'0.72rem', background: origenFiltro===valor ? 'rgba(255,255,255,0.1)' : 'transparent', color: origenFiltro===valor ? '#fff' : 'rgba(255,255,255,0.45)' }}>
+                {etiqueta}
+              </button>
+            ))}
+          </div>
           <div style={{ display:'flex', background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.08)', borderRadius:8, padding:2 }}>
             <button type="button" onClick={() => cambiarVista('kanban')} title="Vista tablero"
               style={{ display:'flex', alignItems:'center', gap:5, padding:'0.4rem 0.6rem', borderRadius:6, border:'none', cursor:'pointer', fontSize:'0.72rem', background: vista==='kanban' ? 'rgba(255,255,255,0.1)' : 'transparent', color: vista==='kanban' ? '#fff' : 'rgba(255,255,255,0.45)' }}>
@@ -520,9 +581,12 @@ export function SectionSetting() {
               <ListIcon size={13}/> Lista
             </button>
           </div>
+          <button className="ap-btn ap-btn-ghost" onClick={() => setVerInforme(v => !v)}>{verInforme ? 'Ocultar informe' : 'Informe del año'}</button>
           <button className="ap-btn ap-btn-primary" onClick={() => setModal('new')}><Plus size={15}/> Nuevo</button>
         </div>
       </div>
+
+      {verInforme && <InformeAnual />}
 
       {metricas && (
         <div style={{ display:'flex', alignItems:'center', gap:6, marginBottom:'0.5rem' }}>
@@ -571,6 +635,29 @@ export function SectionSetting() {
             </div>
           ))}
         </div>
+      )}
+
+      {sinEnlazar.length > 0 && (
+        <details style={{ background:'rgba(234,179,8,0.06)', border:'1px solid rgba(234,179,8,0.25)', borderRadius:10, padding:'0.7rem 1rem', marginBottom:'1.5rem' }}>
+          <summary style={{ cursor:'pointer', fontSize:'0.8rem', color:'#eab308' }}>
+            {sinEnlazar.length} llamada{sinEnlazar.length === 1 ? '' : 's'} de Fathom sin enlazar a un lead
+          </summary>
+          <p style={{ fontSize:'0.72rem', color:'rgba(255,255,255,0.45)', margin:'0.5rem 0' }}>No se ha encontrado solo a quién pertenecen. Elige el lead, o apártala si es interna o con un proveedor (no cuenta como llamada de venta).</p>
+          {sinEnlazar.map(l => (
+            <div key={l.id} style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap', padding:'6px 0', borderTop:'1px solid rgba(255,255,255,0.05)', fontSize:'0.78rem' }}>
+              <span style={{ flex:'1 1 220px', minWidth:0 }}>
+                <strong>{new Date(l.fecha).toLocaleDateString('es-ES', { day:'2-digit', month:'short', year:'numeric' })}</strong>
+                {' · '}{l.titulo || 'Reunión'}{l.invitados?.length ? ` · ${l.invitados.map(i => i.name || i.email).filter(Boolean).join(', ')}` : ''}
+                {l.url && <> · <a href={l.url} target="_blank" rel="noreferrer" style={{ color:'#93c5fd' }}>ver</a></>}
+              </span>
+              <select className="ap-select" style={{ minWidth:180, maxWidth:260 }} defaultValue="" onChange={e => e.target.value && enlazarLlamada(l, { setting_lead_id: e.target.value })}>
+                <option value="">Enlazar a…</option>
+                {[...registros].sort((a, b) => a.nombre.localeCompare(b.nombre)).map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}
+              </select>
+              <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" onClick={() => enlazarLlamada(l, { tipo: 'interna' })}>No es de venta</button>
+            </div>
+          ))}
+        </details>
       )}
 
       {mesFiltro && ventasMes && (

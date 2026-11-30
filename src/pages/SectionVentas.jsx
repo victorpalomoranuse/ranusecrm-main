@@ -195,6 +195,8 @@ function VentaModal({ venta, onClose, onSaved }) {
   const [clienteId, setClienteId] = useState(venta?.clienteId || '');
   const [clientProjectId, setClientProjectId] = useState(venta?.clientProjectId || '');
   const [cerrada, setCerrada] = useState(venta?.cerrada || false);
+  const [settingLeadId, setSettingLeadId] = useState(venta?.settingLeadId || '');
+  const [leadsEmbudo, setLeadsEmbudo] = useState([]);
   const [empleados, setEmpleados] = useState([]);
   const [cuentasCliente, setCuentasCliente] = useState([]);
   const [proyectos, setProyectos] = useState([]);
@@ -205,6 +207,7 @@ function VentaModal({ venta, onClose, onSaved }) {
     api.get('/employees').then(r => setEmpleados(r.data.employees || [])).catch(() => {});
     api.get('/ventas/cuentas-cliente').then(r => setCuentasCliente(r.data.cuentas || [])).catch(() => {});
     api.get('/client-projects').then(r => setProyectos(r.data.projects || [])).catch(() => {});
+    api.get('/setting').then(r => setLeadsEmbudo((r.data.registros || []).slice().sort((a, b) => a.nombre.localeCompare(b.nombre)))).catch(() => {});
   }, []);
 
   const handleSubmit = async (e) => {
@@ -220,6 +223,7 @@ function VentaModal({ venta, onClose, onSaved }) {
         prevision_ingresos: previsionIngresos || null, prevision_gastos: previsionGastos || null,
         comercial_id: comercialId || null, notas: notas || null, cliente_id: clienteId || null,
         client_project_id: clientProjectId || null, cerrada,
+        setting_lead_id: settingLeadId || null,
       };
       if (isEdit) await api.put(`/ventas/${venta.id}`, payload);
       else await api.post('/ventas', payload);
@@ -258,13 +262,19 @@ function VentaModal({ venta, onClose, onSaved }) {
             <div className="ap-field"><label>Valor de venta (€) *</label><input type="number" step="0.01" min="0" value={valor} onChange={e => setValor(e.target.value)} placeholder="0.00" required /></div>
             <div className="ap-field"><label>Fecha</label><input type="date" value={fecha} onChange={e => setFecha(e.target.value)} /></div>
           </div>
+          <div className="ap-field"><label>Lead del embudo <span className="ap-optional">(de Métricas: el canal se pone solo)</span></label>
+            <select className="ap-select" value={settingLeadId} onChange={e => setSettingLeadId(e.target.value)}>
+              <option value="">Sin enlazar</option>
+              {leadsEmbudo.map(l => <option key={l.id} value={l.id}>{l.nombre}{l.canal ? ` · ${l.canal}` : ''}</option>)}
+            </select>
+          </div>
           <div className="fz-field-row">
-            <div className="ap-field"><label>Canal</label>
+            {!settingLeadId && <div className="ap-field"><label>Canal</label>
               <select className="ap-select" value={canal} onChange={e => setCanal(e.target.value)}>
                 {CANALES.map(c => <option key={c} value={c} style={{ textTransform: 'capitalize' }}>{c}</option>)}
               </select>
-            </div>
-            {canal === 'ads' && (
+            </div>}
+            {!settingLeadId && canal === 'ads' && (
               <div className="ap-field"><label>Campaña</label><input value={campaña} onChange={e => setCampaña(e.target.value)} placeholder="Ej. Verano26_IG" /></div>
             )}
           </div>

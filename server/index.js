@@ -57,6 +57,8 @@ import aiBudgetRoutes from './routes/ai-budget.routes.js';
 import aiSetterRoutes from './routes/ai-setter.routes.js';
 import aiFinanzasRoutes from './routes/ai-finanzas.routes.js';
 import settingRoutes from './routes/setting.routes.js';
+import llamadasRoutes from './routes/llamadas.routes.js';
+import { sincronizarFathom } from './utils/fathom-sync.js';
 import memoriaRoutes from './routes/memoria.routes.js';
 import calendarFeedRoutes from './routes/calendar-feed.routes.js';
 import agendaRoutes from './routes/agenda.routes.js';
@@ -166,6 +168,7 @@ app.use('/api/ai-budget', aiBudgetRoutes);
 app.use('/api/ai-setter', aiSetterRoutes);
 app.use('/api/ai-finanzas', aiFinanzasRoutes);
 app.use('/api/setting', settingRoutes);
+app.use('/api/llamadas', llamadasRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/whatsapp-asistente', whatsappAsistenteRoutes);
 app.use('/api/telegram-asistente', telegramAsistenteRoutes);
@@ -205,5 +208,10 @@ enviarRecordatoriosLlamadas(); // primera pasada al arrancar, no hace falta espe
 setInterval(generarSlotsDesdeReglas, 24 * 60 * 60 * 1000);
 import('./routes/redes.routes.js').then(m => { const tick = () => m.sincronizarHistoriasIG().catch(() => {}); setTimeout(tick, 60 * 1000); setInterval(tick, 3 * 60 * 60 * 1000); }).catch(() => {});
 generarSlotsDesdeReglas();
+
+// Llamadas de Fathom de todo el equipo → tabla llamadas, pegadas a su lead (cada 30 min).
+const tickFathom = () => sincronizarFathom().then(r => { if (r?.nuevas) console.log('Fathom:', r); }).catch(e => console.error('Fathom:', e.message));
+setTimeout(tickFathom, 90 * 1000);
+setInterval(tickFathom, 30 * 60 * 1000);
 
 export default app;
