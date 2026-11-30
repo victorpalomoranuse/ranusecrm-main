@@ -280,7 +280,7 @@ function RegistroModal({ registro, registros, empleados, onClose, onSaved, toast
             <div className="ap-field" style={{ flex:1, minWidth:140 }}><label>Email</label><input className="ap-field-input" type="email" value={form.email} onChange={e=>set('email',e.target.value)}/></div>
             <div className="ap-field" style={{ flex:1, minWidth:140 }}>
               <label>Canal</label>
-              <select className="ap-select" value={form.canal} onChange={e=>set('canal',e.target.value)}>
+              <select className="ap-select" value={form.canal} onChange={e=>{ set('canal',e.target.value); set('origen', e.target.value==='Instagram (prospección)' ? 'outbound' : 'inbound'); }}>
                 <option value="">—</option>
                 {CANALES.map(c => <option key={c} value={c}>{c}</option>)}
               </select>

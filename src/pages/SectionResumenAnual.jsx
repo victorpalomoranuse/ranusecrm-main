@@ -85,6 +85,20 @@ export function SectionResumenAnual() {
         </div>
       )}
 
+      {inf?.sinVentaRegistrada?.length > 0 && (
+        <details style={{ background: 'rgba(234,179,8,0.06)', border: '1px solid rgba(234,179,8,0.25)', borderRadius: 10, padding: '0.7rem 1rem', marginBottom: '1.5rem' }}>
+          <summary style={{ cursor: 'pointer', fontSize: '0.8rem', color: '#eab308' }}>
+            {inf.sinVentaRegistrada.length} lead{inf.sinVentaRegistrada.length === 1 ? '' : 's'} marcado{inf.sinVentaRegistrada.length === 1 ? '' : 's'} como venta en Métricas sin la venta registrada en Ventas
+          </summary>
+          <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.45)', margin: '0.5rem 0' }}>Su dinero no cuenta en este resumen. Regístralas en Ventas eligiendo el lead, o corrige el estado en Métricas si no llegaron a comprar.</p>
+          {inf.sinVentaRegistrada.map(l => (
+            <div key={l.id} style={{ fontSize: '0.78rem', padding: '4px 0', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+              <strong>{l.nombre}</strong> <span style={{ color: 'rgba(255,255,255,0.45)' }}>· {l.canal || 'sin canal'} · {new Date(l.fecha).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}</span>
+            </div>
+          ))}
+        </details>
+      )}
+
       <p style={{ ...label, margin: '0 0 0.5rem' }}>Embudo comercial</p>
       <InformeAnual anio={anio} />
     </div>

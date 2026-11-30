@@ -27,6 +27,17 @@ async function canalDelLead(id) {
   return data?.canal ? (CANAL_DE_LEAD[data.canal] || 'otro') : null;
 }
 
+// Al registrar una venta enlazada, su lead de Métricas pasa a "Venta" (si no lo estaba): así
+// el embudo y Ventas no se contradicen y nadie tiene que moverlo a mano.
+async function marcarLeadVendido(id, fecha) {
+  if (!id) return;
+  const { data: l } = await supabase.from('setting_leads').select('estado, fecha_venta_1, fecha_venta_2').eq('id', id).maybeSingle();
+  if (!l || l.fecha_venta_1 || l.fecha_venta_2) return;
+  const upd = { fecha_venta_1: fecha ? `${String(fecha).slice(0, 10)}T12:00:00+02:00` : new Date().toISOString() };
+  if (!['venta_1', 'venta_2', 'venta_extra'].includes(l.estado)) upd.estado = 'venta_1';
+  await supabase.from('setting_leads').update(upd).eq('id', id);
+}
+
 const FASE_LABELS = { 1: 'Diagnóstico', 2: 'Diseño', 3: 'Producción', 4: 'Instalación', 5: 'Entregado' };
 
 /**
@@ -261,6 +272,7 @@ router.post('/', authenticateToken, requireVentas, async (req, res) => {
       .select('*, comercial:employees(name)')
       .single();
     if (error) throw error;
+    await marcarLeadVendido(data.setting_lead_id, data.fecha).catch(e => console.error('Lead vendido:', e.message));
 
     res.status(201).json({ venta: data });
   } catch (error) {
@@ -292,6 +304,7 @@ router.put('/:id', authenticateToken, requireVentas, async (req, res) => {
 
     const { data, error } = await supabase.from('ventas').update(updates).eq('id', req.params.id).select('*, comercial:employees(name)').single();
     if (error) throw error;
+    if (updates.setting_lead_id) await marcarLeadVendido(data.setting_lead_id, data.fecha).catch(e => console.error('Lead vendido:', e.message));
 
     // Al cerrar una venta (o volver a guardarla ya cerrada, ej. tras ajustar
     // un gasto), el coste real pasa a ser la verdad definitiva — así que

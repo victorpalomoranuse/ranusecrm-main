@@ -26,6 +26,9 @@ export const ESTADOS_VALIDOS = ['nuevo', 'interesado', 'no_califica', 'contacto_
 // Origen del contacto — usado tanto en el formulario manual como por el
 // Asistente Setter (que debe preguntar cuál aplica cuando no lo tenga claro,
 // en vez de adivinarlo).
+// Prospección en frío = le escribimos nosotros (outbound); el resto nos escribe o llega por anuncio.
+export const origenDeCanal = (canal) => (canal === 'Instagram (prospección)' ? 'outbound' : 'inbound');
+
 export const CANALES_VALIDOS = ['Instagram (nos escriben)', 'Instagram (prospección)', 'Ads', 'Referido', 'WhatsApp', 'TikTok', 'Otro'];
 
 router.get('/', authenticateToken, requireSetting, async (req, res) => {
@@ -161,7 +164,7 @@ router.get('/informe', authenticateToken, requireSetting, async (req, res) => {
     const anio = /^\d{4}$/.test(req.query.anio || '') ? req.query.anio : String(new Date().getFullYear());
     const delAnio = (f) => String(f || '').startsWith(anio);
     const [{ data: leads, error: e1 }, { data: ventas, error: e2 }, llam] = await Promise.all([
-      leerTodo('setting_leads', 'id, nombre, canal, origen, estado, created_at, fecha_respuesta, fecha_llamada', q => q.order('id')),
+      leerTodo('setting_leads', 'id, nombre, canal, origen, estado, created_at, fecha_respuesta, fecha_llamada, fecha_venta_1, fecha_venta_2', q => q.order('id')),
       supabase.from('ventas').select('id, nombre, cliente_nombre, valor, fecha, canal, tipo_proyecto, setting_lead_id'),
       supabase.from('llamadas').select('fecha, tipo, setting_lead_id'),
     ]);
@@ -234,6 +237,9 @@ router.get('/informe', authenticateToken, requireSetting, async (req, res) => {
       porCanal: Object.values(porCanal).sort((a, b) => b.euros - a.euros),
       embudos: { prospeccion: embudo(l => l.origen === 'outbound'), ads: embudo(l => l.canal === 'Ads'), organico: embudo(l => GRUPO_CANAL_LEAD[l.canal] === 'Orgánico') },
       meses, recompras, porTipo,
+      // Marcados como venta en Métricas pero sin la venta (el dinero) registrada en Ventas.
+      sinVentaRegistrada: (leads || []).filter(l => (delAnio(l.fecha_venta_1) || delAnio(l.fecha_venta_2)) && !conVenta.has(l.id))
+        .map(l => ({ id: l.id, nombre: l.nombre, canal: l.canal, fecha: l.fecha_venta_2 || l.fecha_venta_1 })),
     });
   } catch (error) {
     console.error('Error en el informe anual:', error);
@@ -280,7 +286,7 @@ router.post('/', authenticateToken, requireSetting, async (req, res) => {
         fecha_venta_extra: fecha_venta_extra || (estadoFinal === 'venta_extra' ? new Date().toISOString() : null),
         extra_descripcion: extra_descripcion?.trim() || null,
         extra_importe: extra_importe !== undefined && extra_importe !== null && extra_importe !== '' ? Number(extra_importe) : null,
-        origen: origen === 'outbound' ? 'outbound' : 'inbound',
+        origen: ['inbound', 'outbound'].includes(origen) ? origen : origenDeCanal(canal?.trim()),
         fecha_respuesta: fecha_respuesta || null,
         objecion: objecion?.trim() || null,
         proximo_paso: proximo_paso?.trim() || null,
@@ -308,7 +314,7 @@ router.put('/:id', authenticateToken, requireSetting, async (req, res) => {
     if (telefono !== undefined) updates.telefono = telefono?.trim() || null;
     if (instagram !== undefined) updates.instagram = instagram?.trim().replace(/^@+/, '') || null;
     if (email !== undefined) updates.email = email?.trim() || null;
-    if (canal !== undefined) updates.canal = canal?.trim() || null;
+    if (canal !== undefined) { updates.canal = canal?.trim() || null; if (origen === undefined) updates.origen = origenDeCanal(updates.canal); }
     if (estado !== undefined && ESTADOS_VALIDOS.includes(estado)) {
       updates.estado = estado;
       // Al mover el lead a "venta_1"/"venta_2" se estampa la fecha

@@ -5,6 +5,9 @@ import { callClaude } from '../utils/anthropic.js';
 import { madridToUtcDate } from '../utils/timezone.js';
 import { asignarLlamadaAHernan } from '../utils/agenda-hernan.js';
 
+// Prospección en frío = le escribimos nosotros (outbound); el resto, inbound (ver setting.routes.js).
+const origenDeCanal = (canal) => (canal === 'Instagram (prospección)' ? 'outbound' : 'inbound');
+
 const router = express.Router();
 router.use(authenticateToken, requirePermission('leads'));
 
@@ -193,6 +196,7 @@ async function crearLead(input, userId) {
       instagram: input.instagram?.trim().replace(/^@+/, '') || null,
       email: input.email?.trim() || null,
       canal: input.canal,
+      origen: origenDeCanal(input.canal),
       estado,
       objetivo: input.objetivo?.trim() || null,
       medidas: input.medidas?.trim() || null,
@@ -269,7 +273,7 @@ async function actualizarLead(input) {
   if (input.telefono !== undefined) updates.telefono = input.telefono?.trim() || null;
   if (input.email !== undefined) updates.email = input.email?.trim() || null;
   if (input.instagram !== undefined) updates.instagram = input.instagram?.trim().replace(/^@+/, '') || null;
-  if (input.canal !== undefined) updates.canal = input.canal?.trim() || null;
+  if (input.canal !== undefined) { updates.canal = input.canal?.trim() || null; updates.origen = origenDeCanal(updates.canal); }
   if (input.fecha_llamada !== undefined) {
     if (!input.fecha_llamada) {
       updates.fecha_llamada = null;
