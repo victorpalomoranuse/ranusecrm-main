@@ -113,7 +113,6 @@ export function TourFotos({ datos, id, firma }) {
           </button>
         ))}
       </div>
-      <a href={'/recorrido/' + encodeURIComponent(id) + '/' + encodeURIComponent(firma)} style={{ position: 'absolute', right: 14, top: 14, background: 'rgba(0,0,0,0.55)', color: '#fff', textDecoration: 'none', borderRadius: 20, padding: '8px 14px', fontSize: 13, zIndex: 3 }}>Caminar libremente</a>
     </div>
   );
 }
