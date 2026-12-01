@@ -480,6 +480,45 @@ function VentasPeriodo({ ventas, leads, mes, busqueda }) {
   );
 }
 
+// Resumen de llamadas agendadas (fecha_llamada de cada lead): cuántas hay y las próximas, de un vistazo.
+function LlamadasAgenda({ leads }) {
+  const ahora = Date.now();
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const finHoy = hoy.getTime() + 86400000;
+  const mes = new Date().toISOString().slice(0, 7);
+  const conLlamada = (leads || []).filter(l => l.fecha_llamada);
+  const t = (l) => new Date(l.fecha_llamada).getTime();
+  const proximas = conLlamada.filter(l => t(l) >= ahora - 3600000).sort((a, b) => t(a) - t(b));
+  const cifras = [
+    ['Hoy', conLlamada.filter(l => t(l) >= hoy.getTime() && t(l) < finHoy).length],
+    ['Próximos 7 días', proximas.filter(l => t(l) < ahora + 7 * 86400000).length],
+    ['Agendadas este mes', conLlamada.filter(l => l.fecha_llamada.slice(0, 7) === mes).length],
+    ['Ya hechas este mes', conLlamada.filter(l => l.fecha_llamada.slice(0, 7) === mes && t(l) < ahora).length],
+  ];
+  return (
+    <div style={{ background:'rgba(147,197,253,0.04)', border:'1px solid rgba(147,197,253,0.18)', borderRadius:12, padding:'0.8rem 1rem', marginBottom:'1.25rem' }}>
+      <div style={{ display:'flex', alignItems:'center', gap:'1.5rem', flexWrap:'wrap' }}>
+        <strong style={{ fontSize:'0.82rem', color:'#93c5fd' }}><CalendarClock size={14} style={{ verticalAlign:-2, marginRight:5 }}/>Llamadas agendadas</strong>
+        {cifras.map(([l, n]) => (
+          <span key={l} style={{ fontSize:'0.75rem', color:'rgba(255,255,255,0.5)' }}><strong style={{ fontSize:'1.05rem', color:'#fff', marginRight:4 }}>{n}</strong>{l}</span>
+        ))}
+      </div>
+      {proximas.length > 0 ? (
+        <div style={{ marginTop:'0.6rem', display:'flex', flexDirection:'column' }}>
+          {proximas.slice(0, 6).map(l => (
+            <div key={l.id} style={{ display:'flex', gap:12, flexWrap:'wrap', fontSize:'0.78rem', padding:'4px 0', borderTop:'1px solid rgba(255,255,255,0.05)' }}>
+              <span style={{ width:150, color:'#93c5fd' }}>{fmtFechaLlamada(l.fecha_llamada)}</span>
+              <strong style={{ color:'#fff', minWidth:160 }}>{l.nombre}</strong>
+              <span style={{ color:'rgba(255,255,255,0.45)' }}>{l.canal || 'sin canal'}{l.empleado?.name ? ` · ${l.empleado.name}` : ''}</span>
+            </div>
+          ))}
+          {proximas.length > 6 && <span style={{ fontSize:'0.7rem', color:'rgba(255,255,255,0.4)', marginTop:4 }}>y {proximas.length - 6} más · todas en Mi Agenda</span>}
+        </div>
+      ) : <p style={{ fontSize:'0.75rem', color:'rgba(255,255,255,0.4)', margin:'0.5rem 0 0' }}>No hay llamadas agendadas próximamente.</p>}
+    </div>
+  );
+}
+
 export function SectionSetting() {
   const [registros, setRegistros] = useState([]);
   const [metricas, setMetricas] = useState(null);
@@ -629,6 +668,8 @@ export function SectionSetting() {
           <button className="ap-btn ap-btn-primary" onClick={() => setModal('new')}><Plus size={15}/> Nuevo</button>
         </div>
       </div>
+
+      {modo === 'leads' && <LlamadasAgenda leads={todosRegistros} />}
 
       {modo === 'leads' && origenFiltro && (
         <div style={{ display:'flex', alignItems:'center', gap:8, fontSize:'0.75rem', color:'#93c5fd', background:'rgba(147,197,253,0.06)', border:'1px solid rgba(147,197,253,0.2)', borderRadius:8, padding:'0.45rem 0.75rem', marginBottom:'0.75rem', width:'fit-content' }}>
