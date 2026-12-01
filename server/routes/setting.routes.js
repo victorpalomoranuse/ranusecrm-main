@@ -262,6 +262,12 @@ router.get('/informe', authenticateToken, requirePermission('resumen_anual'), as
       porCanal: Object.values(porCanal).map(({ clientesSet, ...c }) => ({ ...c, clientes: clientesSet.size })).sort((a, b) => b.euros - a.euros),
       embudos: { prospeccion: embudo(l => l.origen === 'outbound'), ads: embudo(l => l.canal === 'Ads'), organico: embudo(l => GRUPO_CANAL_LEAD[l.canal] === 'Orgánico') },
       meses, recompras, porTipo,
+      // Mensajes enviados y recibidos cada mes (de DealMakerIA), para medir cuánto se escribe y cuánto responden.
+      mensajes: await (async () => {
+        const { data: am, error: eam } = await supabase.from('actividad_mensajes').select('fecha, canal, enviados, recibidos').gte('fecha', `${anio}-01-01`).lte('fecha', `${anio}-12-31`);
+        if (eam) return null;
+        return meses.map(m => { const xs = (am || []).filter(a => String(a.fecha).startsWith(m.mes)); return { mes: m.mes, enviados: xs.reduce((s, a) => s + a.enviados, 0), recibidos: xs.reduce((s, a) => s + a.recibidos, 0) }; });
+      })(),
       // % de comisión que se lleva el equipo de cada venta (sobre su beneficio), para el beneficio neto.
       comisionPct: await (async () => {
         const { data: cs } = await supabase.from('venta_comisiones').select('venta_id, tipo, valor').in('venta_id', vAnio.map(v => v.id));

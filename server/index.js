@@ -59,6 +59,7 @@ import aiFinanzasRoutes from './routes/ai-finanzas.routes.js';
 import settingRoutes from './routes/setting.routes.js';
 import llamadasRoutes from './routes/llamadas.routes.js';
 import { sincronizarFathom } from './utils/fathom-sync.js';
+import { sincronizarDealMaker } from './utils/dealmaker-sync.js';
 import memoriaRoutes from './routes/memoria.routes.js';
 import calendarFeedRoutes from './routes/calendar-feed.routes.js';
 import agendaRoutes from './routes/agenda.routes.js';
@@ -213,5 +214,10 @@ generarSlotsDesdeReglas();
 const tickFathom = () => sincronizarFathom().then(r => { if (r?.nuevas) console.log('Fathom:', r); }).catch(e => console.error('Fathom:', e.message));
 setTimeout(tickFathom, 90 * 1000);
 setInterval(tickFathom, 30 * 60 * 1000);
+
+// DealMakerIA (setter con IA de Hernán) → leads, estados y mensajes del CRM, cada 5 min (casi en tiempo real).
+const tickDealMaker = () => sincronizarDealMaker().then(r => { if (r?.eventos) console.log('DealMakerIA:', r); }).catch(e => console.error('DealMakerIA:', e.message));
+setTimeout(tickDealMaker, 2 * 60 * 1000);
+setInterval(tickDealMaker, 5 * 60 * 1000);
 
 export default app;

@@ -222,6 +222,25 @@ export function InformeAnual({ anio: anioFijo } = {}) {
         <Embudo titulo="Nos escriben (orgánico)" e={d.embudos.organico} primero="Leads" />
       </div>
 
+      {(d.mensajes || []).some(m => m.enviados || m.recibidos) && (
+        <div style={card}>
+          <p style={h3}>Mensajes (DealMakerIA)</p>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem', fontVariantNumeric: 'tabular-nums' }}>
+              <thead><tr style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'left' }}><th>Mes</th><th>Enviados (IA y equipo)</th><th>Recibidos (leads)</th><th>Respuestas por cada 100 enviados</th></tr></thead>
+              <tbody>
+                {d.mensajes.filter(m => m.enviados || m.recibidos).map(m => (
+                  <tr key={m.mes} style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+                    <td style={{ padding: '4px 6px 4px 0' }}>{MESES[+m.mes.slice(5) - 1]}</td><td>{m.enviados}</td><td>{m.recibidos}</td>
+                    <td>{m.enviados ? Math.round((m.recibidos / m.enviados) * 100) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       <div style={card}>
         <p style={h3}>Mes a mes</p>
         <div style={{ overflowX: 'auto' }}>
