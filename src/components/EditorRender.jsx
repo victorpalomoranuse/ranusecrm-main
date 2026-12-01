@@ -63,7 +63,7 @@ function procesaAjustes(d, W, H, a, m) {
     if (mk >= 0.996) { d[i] = cl(r) * 255; d[i + 1] = cl(g) * 255; d[i + 2] = cl(b) * 255; } else { d[i] += (cl(r) * 255 - d[i]) * mk; d[i + 1] += (cl(g) * 255 - d[i + 1]) * mk; d[i + 2] += (cl(b) * 255 - d[i + 2]) * mk; }
   }
 }
-export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria = [], onElegir, renderInicial, onPublicar, onBorrar }) {
+export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria = [], onElegir, renderInicial, onPublicar, onBorrar, panorama = false }) {
   const [historia, setHistoria] = useState([{ src: src + (src.startsWith('data:') ? '' : (src.includes('?') ? '&' : '?') + 'cors=1'), guardada: !!renderInicial, render: renderInicial || null }]);
   const [idx, setIdx] = useState(0);
   const [pincel, setPincel] = useState(36);
@@ -192,7 +192,7 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
       const motores = motor === 'ambos' ? ['openai', 'gemini'] : [motor];
       const resultados = await Promise.all(motores.map(async mo => {
         try {
-          const r = await api.post('/render-ia/editar', { imagen, mascara, instruccion: instr, referencias: calidadSola ? [] : refs, calidad: calidadSola, altaResolucion, coherencia, motor: mo }, { timeout: 280000 });
+          const r = await api.post('/render-ia/editar', { imagen, mascara, instruccion: instr, referencias: calidadSola ? [] : refs, calidad: calidadSola, altaResolucion, coherencia, motor: mo, panorama }, { timeout: 280000 });
           const sal = await carga(r.data.imagen);
           // Gemini puede devolver otra proporción o tamaño: siempre se vuelve al tamaño del original
           let url = null;

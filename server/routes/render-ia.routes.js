@@ -268,6 +268,7 @@ router.post('/editar', async (req, res) => {
     const ctx = (Array.isArray(req.body?.contexto) ? req.body.contexto : []).slice(0, 2).map(x => DATA_IMG.exec(String(x || ''))).filter(Boolean);
     const prompt = [
       'Eres un retocador profesional de renders de interiorismo. Edita la primera imagen aplicando SOLO este cambio: «' + texto + '».',
+      req.body?.panorama === true ? 'IMPORTANTE: la primera imagen es un PANORAMA 360° EQUIRRECTANGULAR (proyección esférica, proporción 2:1), no una foto normal. Las líneas rectas del espacio (bordes de techo, tiras LED, marcos, rodapiés) se ven CURVAS por la proyección: es correcto y debe quedar igual; el borde izquierdo y el derecho son el mismo punto y deben seguir empalmando; la franja de arriba es el techo y la de abajo el suelo, estirados. Aplica el cambio pedido con DECISIÓN (que se note claramente, como en un render normal), siguiendo esa misma deformación esférica en cada zona, sin enderezar líneas, sin recortar y sin cambiar el encuadre ni la proporción.' : '',
       mk ? 'El cambio se limita a la zona marcada con la máscara: no toques nada fuera de ella.' : 'Aplica el cambio conservando todo lo demás.',
       'Mantén exactamente la composición, la perspectiva, la iluminación, los materiales y todos los elementos que no se mencionan.',
       refs.length ? 'Las imágenes adicionales son referencias de lo que hay que incorporar (' + refs.length + '): no las pegues tal cual, intégralas con la perspectiva, la escala, la luz y las sombras de la escena.' : '',
