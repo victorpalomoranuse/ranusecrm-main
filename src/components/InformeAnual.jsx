@@ -50,7 +50,16 @@ function LineasNegocio({ d, ventas, onCambio }) {
       <p style={h3}>Qué vendemos y cuánto nos deja cada línea</p>
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem', fontVariantNumeric: 'tabular-nums' }}>
-          <thead><tr style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'left' }}><th>Línea</th><th>Ventas</th><th>Vendido</th><th>Beneficio bruto</th><th>Comisiones</th><th>Beneficio neto</th><th>Margen neto</th><th>% del beneficio</th><th>Neto por venta</th><th>Pdte. cobrar</th></tr></thead>
+          <thead>
+            <tr style={{ fontSize: '0.66rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <th colSpan={3}></th>
+              <th colSpan={2} style={{ color: '#a78bfa', textAlign: 'left', borderBottom: '1px solid rgba(167,139,250,0.3)' }}>Antes de pagar al equipo</th>
+              <th style={{ color: 'rgba(255,255,255,0.5)', textAlign: 'left', borderBottom: '1px solid rgba(255,255,255,0.15)' }}>Equipo</th>
+              <th colSpan={4} style={{ color: '#22c55e', textAlign: 'left', borderBottom: '1px solid rgba(34,197,94,0.3)' }}>Después de pagar al equipo</th>
+              <th></th>
+            </tr>
+            <tr style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'left' }}><th>Línea</th><th>Ventas</th><th>Vendido</th><th>Beneficio</th><th>Margen</th><th>Se lleva</th><th>Beneficio</th><th>Margen</th><th>% del total</th><th>Por venta</th><th>Pdte. cobrar</th></tr>
+          </thead>
           <tbody>
             {d.porCategoria.map(c => {
               const vs = ventas.filter(v => v.categoria === c.categoria);
@@ -61,8 +70,9 @@ function LineasNegocio({ d, ventas, onCambio }) {
               return [
                 <tr key={c.categoria} onClick={() => c.ventas && setAbierta(abierto ? null : c.categoria)} style={{ borderTop: '1px solid rgba(255,255,255,0.05)', opacity: c.ventas ? 1 : 0.4, cursor: c.ventas ? 'pointer' : 'default' }}>
                   <td style={{ ...td, color: '#fff' }}>{c.ventas ? (abierto ? '▾ ' : '▸ ') : ''}{NOMBRE_LINEA[c.categoria]}</td>
-                  <td>{c.ventas}</td><td>{eur(c.euros)}</td><td>{eur(bruto)}</td>
-                  <td style={{ color: 'rgba(255,255,255,0.5)' }}>{bruto ? `−${eur(bruto - neto)}` : '—'}</td>
+                  <td>{c.ventas}</td><td>{eur(c.euros)}</td>
+                  <td style={{ color: '#a78bfa', fontWeight: 700 }}>{eur(bruto)}</td><td>{c.euros ? pct(bruto, c.euros) : '—'}</td>
+                  <td style={{ color: 'rgba(255,255,255,0.5)' }}>{bruto ? `−${eur(bruto - neto)} (${pct(bruto - neto, bruto)})` : '—'}</td>
                   <td style={{ color: '#22c55e', fontWeight: 700 }}>{eur(neto)}</td>
                   <td>{c.euros ? pct(neto, c.euros) : '—'}</td>
                   <td style={{ fontWeight: 700 }}>{netoTotal ? pct(neto, netoTotal) : '—'}</td>
@@ -70,16 +80,18 @@ function LineasNegocio({ d, ventas, onCambio }) {
                   <td style={{ color: pdte ? '#eab308' : 'rgba(255,255,255,0.4)' }}>{c.ventas ? eur(pdte) : '—'}</td>
                 </tr>,
                 abierto && (
-                  <tr key={c.categoria + '-ventas'}><td colSpan={10} style={{ padding: '0.4rem 0 0.8rem 1rem' }}>
+                  <tr key={c.categoria + '-ventas'}><td colSpan={11} style={{ padding: '0.4rem 0 0.8rem 1rem' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.74rem', background: 'rgba(255,255,255,0.02)' }}>
-                      <thead><tr style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'left' }}><th style={td}>Fecha</th><th>Cliente · proyecto</th><th>Vendido</th><th>Beneficio neto</th><th>Margen</th><th>Comisión</th><th>Línea</th></tr></thead>
+                      <thead><tr style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'left' }}><th style={td}>Fecha</th><th>Cliente · proyecto</th><th>Vendido</th><th style={{ color: '#a78bfa' }}>Antes del equipo</th><th>Equipo se lleva</th><th style={{ color: '#22c55e' }}>Después del equipo</th><th>Línea</th></tr></thead>
                       <tbody>
                         {vs.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).map(v => (
                           <tr key={v.id} style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
                             <td style={td}>{new Date(v.fecha).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}</td>
                             <td><strong style={{ color: '#fff' }}>{v.clienteNombre || v.nombre}</strong> <span style={{ color: 'rgba(255,255,255,0.45)' }}>· {v.nombre}</span></td>
-                            <td>{eur(v.valor)}</td><td style={{ color: '#22c55e' }}>{eur(netoDe(v, cp))}</td>
-                            <td>{v.valor ? pct(netoDe(v, cp), v.valor) : '—'}</td><td style={{ color: 'rgba(255,255,255,0.5)' }}>{cp[v.id] ? `${cp[v.id]}%` : '—'}</td>
+                            <td>{eur(v.valor)}</td>
+                            <td style={{ color: '#a78bfa' }}>{eur(v.beneficioPrevisto)} <span style={{ color: 'rgba(255,255,255,0.4)' }}>({v.valor ? pct(v.beneficioPrevisto, v.valor) : '—'})</span></td>
+                            <td style={{ color: 'rgba(255,255,255,0.5)' }}>{cp[v.id] ? `−${eur((Number(v.beneficioPrevisto) || 0) - netoDe(v, cp))} (${cp[v.id]}%)` : '—'}</td>
+                            <td style={{ color: '#22c55e' }}>{eur(netoDe(v, cp))} <span style={{ color: 'rgba(255,255,255,0.4)' }}>({v.valor ? pct(netoDe(v, cp), v.valor) : '—'})</span></td>
                             <td onClick={e => e.stopPropagation()}>
                               <select className="ap-select" style={{ fontSize: '0.72rem', padding: '0.2rem 0.4rem' }} value={v.categoria} onChange={e => cambiar(v, e.target.value)}>
                                 {CATEGORIAS.map(k => <option key={k} value={k}>{NOMBRE_LINEA[k]}</option>)}
@@ -93,10 +105,18 @@ function LineasNegocio({ d, ventas, onCambio }) {
                 ),
               ];
             })}
+            {(() => { const vend = ventas.reduce((a, v) => a + (Number(v.valor) || 0), 0); const br = ventas.reduce((a, v) => a + (Number(v.beneficioPrevisto) || 0), 0); return (
+              <tr style={{ borderTop: '2px solid rgba(255,255,255,0.15)', fontWeight: 700 }}>
+                <td style={{ ...td, color: '#fff' }}>Total</td><td>{ventas.length}</td><td>{eur(vend)}</td>
+                <td style={{ color: '#a78bfa' }}>{eur(br)}</td><td>{pct(br, vend)}</td>
+                <td style={{ color: 'rgba(255,255,255,0.5)' }}>−{eur(br - netoTotal)} ({pct(br - netoTotal, br)})</td>
+                <td style={{ color: '#22c55e' }}>{eur(netoTotal)}</td><td>{pct(netoTotal, vend)}</td><td>100%</td><td>{ventas.length ? eur(netoTotal / ventas.length) : '—'}</td><td></td>
+              </tr>
+            ); })()}
           </tbody>
         </table>
       </div>
-      <p style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.4)', margin: '0.5rem 0 0' }}>Pulsa una línea para ver sus ventas y cambiar de línea la que esté mal. Beneficio bruto = valor − costes previstos. Neto = después de las comisiones del equipo (% sobre el beneficio). Si una venta no tiene costes apuntados, su margen sale más alto de lo real.</p>
+      <p style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.4)', margin: '0.5rem 0 0' }}>Pulsa una línea para ver sus ventas y cambiar de línea la que esté mal. Antes de pagar al equipo = vendido − gastos (materiales, proveedores…). El equipo se lleva su comisión, un % de ese beneficio (también la tuya). Después = lo que le queda a Ranuse. Si una venta no tiene costes apuntados, su margen sale más alto de lo real.</p>
     </div>
   );
 }

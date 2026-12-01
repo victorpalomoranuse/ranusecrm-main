@@ -44,7 +44,7 @@ export function SectionResumenAnual() {
     api.get('/ventas').then(r => {
       const vs = (r.data.ventas || []).filter(v => String(v.fecha || '').startsWith(anio));
       const suma = (k) => vs.reduce((s, v) => s + (Number(v[k]) || 0), 0);
-      setDinero({ vendido: suma('valor'), cobrado: suma('cobrado'), pendiente: suma('pendiente'), beneficioPrevisto: suma('beneficioPrevisto'), beneficioCobrado: suma('beneficioPagado') });
+      setDinero({ vendido: suma('valor'), cobrado: suma('cobrado'), pendiente: suma('pendiente'), beneficioPrevisto: suma('beneficioPrevisto'), beneficioCobrado: suma('beneficioPagado'), lista: vs });
     }).catch(() => setDinero(false));
     api.get('/setting/informe', { params: { anio } }).then(r => setInf(r.data)).catch(() => setInf(false));
   }, [anio, refresco]);
@@ -70,9 +70,10 @@ export function SectionResumenAnual() {
             ['Vendido', dinero?.vendido, '#fff'],
             ['Cobrado', dinero?.cobrado, '#fff'],
             ['Pendiente de cobrar', dinero?.pendiente, '#eab308'],
-            ['Beneficio previsto', dinero?.beneficioPrevisto, '#a78bfa'],
-            ['Beneficio ya cobrado', dinero?.beneficioCobrado, '#22c55e'],
-            ['Beneficio pendiente de cobrar', dinero ? Math.max((dinero.beneficioPrevisto || 0) - (dinero.beneficioCobrado || 0), 0) : 0, '#eab308'],
+            ['Beneficio antes de pagar al equipo', dinero?.beneficioPrevisto, '#a78bfa'],
+            // Después de las comisiones del equipo (% sobre el beneficio de cada venta).
+            ['Beneficio después de pagar al equipo', dinero && inf ? dinero.lista.reduce((a, v) => a + (Number(v.beneficioPrevisto) || 0) * (1 - ((inf.comisionPct || {})[v.id] || 0) / 100), 0) : 0, '#22c55e'],
+            ['Beneficio pendiente de cobrar (antes del equipo)', dinero ? Math.max((dinero.beneficioPrevisto || 0) - (dinero.beneficioCobrado || 0), 0) : 0, '#eab308'],
           ].map(([l, v, c]) => (
             <div key={l} style={card}><div style={label}>{l}</div><div style={{ fontSize: '1.3rem', fontWeight: 700, color: c }}>{dinero ? eur(v) : '…'}</div></div>
           ))}
