@@ -32,6 +32,31 @@ const soloLoCambiado = (base, sal, W0, H0, pintura) => {
   go.drawImage(base, 0, 0, W0, H0); go.drawImage(mk, 0, 0);
   return out.toDataURL('image/jpeg', 0.96);
 };
+// Zona pintada pequeña dentro de una imagen grande (p. ej. un panorama 8K): se recorta esa zona a resolución completa para la IA
+// (que trabaja a ~1536 px) y luego se pega en su sitio, así lo editado no pierde detalle. null si la zona es casi toda la imagen.
+const recorteZona = (pintura, W0, H0) => {
+  const sw = 512, sh = Math.max(8, Math.round(512 * H0 / W0)), c = document.createElement('canvas'); c.width = sw; c.height = sh;
+  const g = c.getContext('2d'); g.drawImage(pintura, 0, 0, sw, sh); const d = g.getImageData(0, 0, sw, sh).data;
+  let x0 = sw, y0 = sh, x1 = -1, y1 = -1;
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) if (d[(y * sw + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return null;
+  const kx = W0 / sw, ky = H0 / sh; let rx = x0 * kx, ry = y0 * ky, rw = (x1 - x0 + 1) * kx, rh = (y1 - y0 + 1) * ky;
+  const mx = Math.max(rw * 0.35, W0 * 0.03), my = Math.max(rh * 0.35, H0 * 0.03); rx -= mx; ry -= my; rw += 2 * mx; rh += 2 * my; // margen: la IA ve el entorno
+  const objetivo = rw / rh > 1.25 ? 1.5 : rw / rh < 0.8 ? 1 / 1.5 : 1; // se ensancha hasta un formato que admita la IA
+  if (rw / rh < objetivo) { const n = rh * objetivo; rx -= (n - rw) / 2; rw = n; } else { const n = rw / objetivo; ry -= (n - rh) / 2; rh = n; }
+  rw = Math.min(rw, W0); rh = Math.min(rh, H0); rx = Math.max(0, Math.min(W0 - rw, rx)); ry = Math.max(0, Math.min(H0 - rh, ry));
+  if (rw * rh > W0 * H0 * 0.5 || Math.max(rw, rh) < 700) return null; // zona grande o imagen pequeña: se manda entera, como siempre
+  return { x: Math.round(rx), y: Math.round(ry), w: Math.round(rw), h: Math.round(rh) };
+};
+const pegaRecorte = (base, sal, W0, H0, r, pintura) => {
+  const out = document.createElement('canvas'); out.width = W0; out.height = H0; const go = out.getContext('2d');
+  const mk = document.createElement('canvas'); mk.width = r.w; mk.height = r.h; const gm = mk.getContext('2d');
+  const pk = pintura.width / W0; gm.filter = 'blur(' + Math.max(2, Math.round(r.w / 300)) + 'px)';
+  gm.drawImage(pintura, r.x * pk, r.y * pk, r.w * pk, r.h * pk, 0, 0, r.w, r.h);
+  gm.filter = 'none'; gm.globalCompositeOperation = 'source-in'; gm.drawImage(sal, 0, 0, r.w, r.h);
+  go.drawImage(base, 0, 0, W0, H0); go.drawImage(mk, r.x, r.y);
+  return out.toDataURL('image/jpeg', 0.96);
+};
 const aDataUrl = (img, ancho, alto, tipo = 'image/png', calidad) => { const c = document.createElement('canvas'); c.width = ancho; c.height = alto; c.getContext('2d').drawImage(img, 0, 0, ancho, alto); return c.toDataURL(tipo, calidad); };
 const leeArchivo = f => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(f); });
 
@@ -177,12 +202,18 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
       // OpenAI trabaja con 1536×1024, 1024×1536 o 1024×1024: se ajusta el formato (con un estirado leve que luego se deshace)
       const altaResolucion = calidadSola && !pintado;
       const kEntrada = Math.min(1, 3840 / Math.max(W0, H0));
-      const [tw, th] = altaResolucion ? [Math.round(W0 * kEntrada), Math.round(H0 * kEntrada)] : asp > 1.25 ? [1536, 1024] : asp < 0.8 ? [1024, 1536] : [1024, 1024];
-      const imagen = aDataUrl(base, tw, th);
+      let rec = null; try { rec = !calidadSola && pintado ? recorteZona(lienzo.current, W0, H0) : null; } catch { rec = null; }
+      const aspE = rec ? rec.w / rec.h : asp;
+      const [tw, th] = altaResolucion ? [Math.round(W0 * kEntrada), Math.round(H0 * kEntrada)] : aspE > 1.25 ? [1536, 1024] : aspE < 0.8 ? [1024, 1536] : [1024, 1024];
+      let imagen;
+      if (rec) { const c = document.createElement('canvas'); c.width = tw; c.height = th; c.getContext('2d').drawImage(base, rec.x, rec.y, rec.w, rec.h, 0, 0, tw, th); imagen = c.toDataURL('image/png'); }
+      else imagen = aDataUrl(base, tw, th);
       let mascara;
       if (pintado) {
         const mk = document.createElement('canvas'); mk.width = tw; mk.height = th; const g = mk.getContext('2d');
-        g.fillStyle = '#000'; g.fillRect(0, 0, tw, th); g.globalCompositeOperation = 'destination-out'; g.drawImage(lienzo.current, 0, 0, tw, th);
+        g.fillStyle = '#000'; g.fillRect(0, 0, tw, th); g.globalCompositeOperation = 'destination-out';
+        if (rec) { const pk = lienzo.current.width / W0; g.drawImage(lienzo.current, rec.x * pk, rec.y * pk, rec.w * pk, rec.h * pk, 0, 0, tw, th); }
+        else g.drawImage(lienzo.current, 0, 0, tw, th);
         mascara = mk.toDataURL('image/png');
       }
       let coherencia = [];
@@ -192,11 +223,12 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
       const motores = motor === 'ambos' ? ['openai', 'gemini'] : [motor];
       const resultados = await Promise.all(motores.map(async mo => {
         try {
-          const r = await api.post('/render-ia/editar', { imagen, mascara, instruccion: instr, referencias: calidadSola ? [] : refs, calidad: calidadSola, altaResolucion, coherencia, motor: mo, panorama }, { timeout: 280000 });
+          const r = await api.post('/render-ia/editar', { imagen, mascara, instruccion: instr, referencias: calidadSola ? [] : refs, calidad: calidadSola, altaResolucion, coherencia, motor: mo, panorama: panorama && !rec }, { timeout: 280000 });
           const sal = await carga(r.data.imagen);
           // Gemini puede devolver otra proporción o tamaño: siempre se vuelve al tamaño del original
           let url = null;
-          if (!calidadSola) { try { url = soloLoCambiado(base, sal, W0, H0, pintado ? lienzo.current : null); } catch { /* imagen sin permiso de lectura: se usa entera */ } }
+          if (rec) { url = pegaRecorte(base, sal, W0, H0, rec, lienzo.current); }
+          if (!url && !calidadSola) { try { url = soloLoCambiado(base, sal, W0, H0, pintado ? lienzo.current : null); } catch { /* imagen sin permiso de lectura: se usa entera */ } }
           if (!url) url = altaResolucion && mo === 'openai' ? r.data.imagen : aDataUrl(sal, W0, H0, 'image/jpeg', 0.95);
           return { url, mo };
         } catch (e) { return { error: NOMBRE_MOTOR[mo] + ': ' + (e.response?.data?.error || e.message || 'no se pudo editar') }; }
