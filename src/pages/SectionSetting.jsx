@@ -585,20 +585,8 @@ export function SectionSetting() {
     if (!q) return true;
     return [r.nombre, r.telefono, r.instagram, r.email].some(v => (v || '').toLowerCase().includes(q));
   });
-  // Vista de lista: primero las llamadas que están por venir (la más próxima
-  // arriba) — la agenda de Hernán —; detrás, el resto por lo último que se
-  // movió. Las llamadas ya pasadas no suben arriba: con los leads antiguos
-  // dentro, si no, la lista empezaba con llamadas de hace meses.
-  const ahora = Date.now();
-  const proxima = (r) => (r.fecha_llamada && new Date(r.fecha_llamada).getTime() >= ahora - 2 * 3600000 ? new Date(r.fecha_llamada).getTime() : null);
-  const movido = (r) => new Date(r.updated_at || r.created_at).getTime();
-  const registrosOrdenados = [...registrosFiltrados].sort((a, b) => {
-    const pa = proxima(a), pb = proxima(b);
-    if (pa && pb) return pa - pb;
-    if (pa) return -1;
-    if (pb) return 1;
-    return movido(b) - movido(a);
-  });
+  // Por fecha de entrada: los que han entrado más recientemente, arriba (lo pidió Víctor).
+  const registrosOrdenados = [...registrosFiltrados].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
   if (loading) return <div className="ap-loading">Cargando…</div>;
 
