@@ -6297,13 +6297,13 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const TEXTO_CARA = 'Convierte este render 3D en una fotografía real de interiorismo de alta gama: materiales realistas, texturas finas y nítidas, reflejos naturales y acabados limpios. Es una vista gran angular de 110 grados (una cara de un panorama 360): conserva EXACTAMENTE la geometría, la perspectiva, el encuadre y la posición de cada elemento hasta los mismos bordes de la imagen; no corrijas la distorsión del gran angular, no recortes ni amplíes. No añadas ni quites objetos y no cambies máquinas, muebles ni rótulos. Respeta EXACTAMENTE el color y el material de cada cosa: marcos y carpinterías (si son negros u oscuros, siguen negros; no los hagas plateados), puertas, paredes, suelo y techo. Los cristales siguen siendo cristales transparentes con lo que hay detrás; no los conviertas en espejos ni en paredes. No muevas ni dupliques nada.';
   const panoPorCaras = async (pos, yaw, vistas = [], avisa = () => {}, opc = {}) => {
     if (opc.motor === 'fiel') {
-      const a0 = api3d.current, carasF = capturarCaras(a0.renderer, a0.scene, pos, yaw, 1024, [a0.gizmoG, a0.cotasG, a0.nodoG, a0.guiaG]); let hechasF = 0;
+      const a0 = api3d.current, carasF = capturarCaras(a0.renderer, a0.scene, pos, yaw, 1280, [a0.gizmoG, a0.cotasG, a0.nodoG, a0.guiaG]); let hechasF = 0; // 1280 ×2 = 2560 px por cara de 110° → da para un 360° de 8K con detalle real
       avisa('mejorando las 6 fotos (motor Fiel)');
       const salF = await Promise.all(carasF.map(async (c, i) => { try { const r = await api.post('/render-ia/fiel', { imagen: c, instruccion: opc.extraEn || '', creatividad: opc.creatividad || 'baja', escala: 2 }, { timeout: 300000 }); hechasF++; avisa('motor Fiel: ' + hechasF + '/6 fotos'); return r.data.imagen; } catch (e) { throw new Error('Motor Fiel, foto ' + (i + 1) + ': ' + (e.response?.data?.error || e.message)); } }));
       opc.alCaras?.(salF.slice());
       const cargaF = u => new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('imagen')); i.src = u; });
       const imgsF = await Promise.all(salF.map(cargaF));
-      for (const ancho of [6144, 4096]) { try { return unirCaras(a0.renderer, imgsF, yaw, ancho); } catch (e) { if (ancho === 4096) throw e; } }
+      for (const ancho of [8192, 6144, 4096]) { try { return unirCaras(a0.renderer, imgsF, yaw, ancho); } catch (e) { if (ancho === 4096) throw e; } }
     }
     const motorC = opc.motor === 'openai' ? 'openai' : 'gemini', textoC = TEXTO_CARA + (opc.ficha ? ' ' + opc.ficha : '') + (opc.extra ? ' Además, en toda la sala: ' + opc.extra + '. Aplícalo de forma coherente en todas las vistas.' : '');
     const a = api3d.current, ocultar = [a.gizmoG, a.cotasG, a.nodoG, a.guiaG];
