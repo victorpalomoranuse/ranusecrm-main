@@ -208,8 +208,10 @@ function ClientProjectModal({ project, onClose, onSaved }) {
             <div className="ap-code-input-row">
               <input value={accessCode} onChange={e => !isEdit && setAccessCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12))} placeholder="XXXXXXXX" required readOnly={isEdit} className="ap-code-input" />
               {!isEdit && <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" onClick={() => setAccessCode(generateCode())}><RefreshCw size={13}/> Regenerar</button>}
+              {isEdit && <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" onClick={() => { if (window.confirm('El enlace y el código actuales dejarán de funcionar. Planos, documentos y todo lo demás se quedan igual. ¿Cambiar el código?')) setAccessCode(generateCode()); }}><RefreshCw size={13}/> Cambiar código</button>}
             </div>
             {!isEdit && <span className="ap-field-hint">El cliente usará este código para acceder a su proyecto.</span>}
+            {isEdit && accessCode !== project.access_code && <span className="ap-field-hint" style={{ color: '#f59e0b' }}>Al pulsar Guardar, el enlace antiguo ({project.access_code}) dejará de funcionar. Para deshacerlo, cierra sin guardar.</span>}
           </div>
           <div className="ap-field">
             <label>Fase</label>

@@ -526,6 +526,17 @@ router.put('/:id', authenticateToken, requireProyectos, async (req, res) => {
     if (venta_id !== undefined) updates.venta_id = venta_id || null;
     if (status !== undefined) updates.status = status;
     if (cover_image_url !== undefined) updates.cover_image_url = cover_image_url?.trim() || null;
+    // cambiar el código anula el enlace antiguo del cliente; todo lo demás (planos, documentos, historia…) va por id y se queda
+    if (req.body.access_code !== undefined) {
+      const nuevo = String(req.body.access_code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+      const { data: actual } = await supabase.from('client_projects').select('access_code').eq('id', req.params.id).maybeSingle();
+      if (nuevo !== actual?.access_code) {
+      if (nuevo.length < 6) return res.status(400).json({ error: 'El código debe tener al menos 6 letras o números' });
+      const { data: otro } = await supabase.from('client_projects').select('id').eq('access_code', nuevo).neq('id', req.params.id).maybeSingle();
+      if (otro) return res.status(400).json({ error: 'Ese código ya lo usa otro proyecto' });
+      updates.access_code = nuevo;
+      }
+    }
 
     const { data, error } = await supabase
       .from('client_projects')
