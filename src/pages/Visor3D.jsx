@@ -8528,7 +8528,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         </div>
       )}
       {toursAbierto && (
-        <div style={{ position: 'absolute', right: 12, top: 56, width: 330, maxHeight: '70vh', overflowY: 'auto', background: 'rgba(24,24,24,0.97)', color: '#fff', borderRadius: 12, padding: 12, zIndex: 12, fontSize: 12, boxShadow: '0 6px 24px rgba(0,0,0,0.45)' }}>
+        <div style={{ position: 'absolute', right: 352, top: 56, width: 330, maxHeight: '70vh', overflowY: 'auto', background: 'rgba(24,24,24,0.97)', color: '#fff', borderRadius: 12, padding: 12, zIndex: 12, fontSize: 12, boxShadow: '0 6px 24px rgba(0,0,0,0.45)' }}>
           <div style={{ display: 'flex', alignItems: 'center', marginBottom: 6 }}><b style={{ flex: 1, fontSize: 13 }}>Tours generados</b><span onClick={() => setToursAbierto(false)} style={{ cursor: 'pointer', opacity: 0.7 }}>✕</span></div>
           <div style={{ opacity: 0.65, marginBottom: 8, lineHeight: 1.4 }}>Cada tour es una copia congelada: aunque cambies el modelo, su enlace sigue igual. Para actualizarlo, genera uno nuevo.</div>
           <button style={{ ...btn, width: '100%', marginBottom: 8, background: '#3f7d3a' }} disabled={generandoTour || estado !== 'listo'} onClick={generaTourFijo}>{generandoTour ? 'Generando…' : '⭐ Generar tour nuevo con lo de ahora'}</button>
@@ -8539,6 +8539,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
               <div style={{ fontWeight: 700 }}>{t.nombre}</div>
               <div style={{ opacity: 0.6, fontSize: 11, marginBottom: 6 }}>{new Date(t.creado).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })} · {t.paradas} parada{t.paradas === 1 ? '' : 's'}</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {t.paradas > 0 && <button style={{ ...btn, background: '#2f5f8a' }} onClick={() => window.open(window.location.origin + '/tour/' + encodeURIComponent(id) + '/v-' + t.tid, '_blank')} title="Abre el tour como lo verá el cliente">👁 Ver</button>}
                 {t.paradas > 0 && <button style={btn} onClick={() => copiaEnlaceV(t.tid, false)} title="Tour 360°: imágenes ya renderizadas, se ven igual de bien en cualquier dispositivo">📋 Tour 360°</button>}
                 {t.libre && <button style={btn} onClick={() => copiaEnlaceV(t.tid, true)} title="Recorrido libre por el espacio (depende del dispositivo del cliente)">📋 Recorrido libre</button>}
                 <button style={{ ...btn, background: '#7a2b2b' }} onClick={() => borraTourV(t)}>🗑</button>
@@ -8657,6 +8658,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       {galAbierta && (
         <div style={{ position: 'absolute', right: 12, top: 56, bottom: 12, width: 330, background: 'rgba(24,24,24,0.95)', color: '#fff', borderRadius: 10, padding: 10, overflow: 'auto', fontSize: 13, zIndex: 6, boxShadow: '0 4px 16px rgba(0,0,0,0.3)' }}>
           <div style={{ fontWeight: 700, marginBottom: 6, display: 'flex', alignItems: 'flex-start' }}><span style={{ flex: 1 }}>4 · Postproducción IA <span style={{ fontWeight: 400, opacity: 0.55, fontSize: 11 }}>renders y panoramas guardados</span></span><span onClick={() => setGalAbierta(false)} title="Cerrar" style={{ cursor: 'pointer', opacity: 0.7, padding: '0 4px', fontSize: 15 }}>✕</span></div>
+          <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#3f7d3a' }} onClick={() => { setToursAbierto(true); cargaToursV(); }} title="Genera el tour con las paradas marcadas «En el tour» y copia o abre su enlace">🎫 Tour del cliente: generar, ver y copiar enlace</button>
           <label style={{ ...btn, display: 'block', marginBottom: 8, cursor: 'pointer' }}>Abrir panorama para mejorar
             <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={async e => {
               const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
