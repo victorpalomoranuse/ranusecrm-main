@@ -1,7 +1,7 @@
 // Cliente mínimo para la API de mensajes de Anthropic (Claude), vía fetch
 // directo — sin SDK nueva, igual que ya hicimos con Resend.
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
-const MODEL = 'claude-sonnet-4-5-20250929';
+const MODEL = process.env.CLAUDE_MODELO || 'claude-sonnet-5-5';
 
 /**
  * Llama a Claude con un historial de mensajes y (opcionalmente) tools.
