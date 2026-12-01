@@ -388,8 +388,18 @@ router.post('/fiel', async (req, res) => {
     const buf = await sharp(Buffer.from(m[2], 'base64')).resize({ width: 2048, height: 2048, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92 }).toBuffer();
     const cfg = CREATIVIDAD[creatividad] || CREATIVIDAD.baja;
     const extra = String(instruccion || '').trim().slice(0, 600);
+    // Replicate solo acepta bien imágenes pequeñas pegadas en la petición: si pesa más, se sube antes como archivo
+    let imagenIn = 'data:image/jpeg;base64,' + buf.toString('base64');
+    if (buf.length > 250000) {
+      try {
+        const fd = new FormData(); fd.append('content', new Blob([buf], { type: 'image/jpeg' }), 'cara.jpg');
+        const up = await fetch('https://api.replicate.com/v1/files', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd });
+        const ju = await up.json().catch(() => ({}));
+        if (up.ok && ju.urls?.get) imagenIn = ju.urls.get; else console.error('render-ia fiel subida', up.status, ju.detail);
+      } catch (e) { console.error('render-ia fiel subida', e.message); }
+    }
     const input = {
-      image: 'data:image/jpeg;base64,' + buf.toString('base64'),
+      image: imagenIn,
       prompt: 'masterpiece, best quality, highres, photorealistic interior photography, realistic materials, fine detailed textures, natural soft light, sharp focus' + (extra ? ', ' + extra : ''),
       negative_prompt: '(worst quality, low quality, normal quality:2), cartoon, painting, illustration, blurry, deformed, extra objects, text, watermark',
       scale_factor: Math.max(1, Math.min(4, Number(escala) || 2)),
