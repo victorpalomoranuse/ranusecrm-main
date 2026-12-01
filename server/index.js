@@ -60,6 +60,7 @@ import settingRoutes from './routes/setting.routes.js';
 import llamadasRoutes from './routes/llamadas.routes.js';
 import { sincronizarFathom } from './utils/fathom-sync.js';
 import { sincronizarDealMaker } from './utils/dealmaker-sync.js';
+import { supabase } from './config/supabase.js';
 import memoriaRoutes from './routes/memoria.routes.js';
 import calendarFeedRoutes from './routes/calendar-feed.routes.js';
 import agendaRoutes from './routes/agenda.routes.js';
@@ -216,7 +217,9 @@ setTimeout(tickFathom, 90 * 1000);
 setInterval(tickFathom, 30 * 60 * 1000);
 
 // DealMakerIA (setter con IA de Hernán) → leads, estados y mensajes del CRM, cada 5 min (casi en tiempo real).
-const tickDealMaker = () => sincronizarDealMaker().then(r => { if (r?.eventos) console.log('DealMakerIA:', r); }).catch(e => console.error('DealMakerIA:', e.message));
+// El resultado de cada pasada (o el error) queda en sync_estado → dealmaker_ultimo, para poder revisarlo sin ver los logs.
+const apuntarDealMaker = (valor) => supabase.from('sync_estado').upsert({ clave: 'dealmaker_ultimo', valor: JSON.stringify(valor), updated_at: new Date().toISOString() }).then(() => {}, () => {});
+const tickDealMaker = () => sincronizarDealMaker().then(r => { apuntarDealMaker(r); if (r?.eventos) console.log('DealMakerIA:', r); }).catch(e => { apuntarDealMaker({ error: e.message }); console.error('DealMakerIA:', e.message); });
 setTimeout(tickDealMaker, 2 * 60 * 1000);
 setInterval(tickDealMaker, 5 * 60 * 1000);
 
