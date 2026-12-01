@@ -6330,10 +6330,19 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     await ronda([2], [delante, ...vistas].slice(0, 3));
     avisa('techo y suelo (cerrando el 360°)');
     await ronda([4, 5], [delante, ...vistas].slice(0, 3));
+    // estética con la IA y luego 8K con el motor Fiel (pule cada cara ×2 sin redibujarla); si Fiel falla, se queda la de la IA a 6K
+    let a8k = false;
+    if (opc.fiel8k && !opc.eco) {
+      try {
+        let n = 0; avisa('subiendo a 8K con Fiel (0/6)');
+        const f = await Promise.all(sal.map(async s => { const r = await api.post('/render-ia/fiel', { imagen: s, instruccion: '', creatividad: 'baja', escala: 2 }, { timeout: 300000 }); n++; avisa('subiendo a 8K con Fiel (' + n + '/6)'); return r.data.imagen; }));
+        f.forEach((x, i) => { sal[i] = x; }); a8k = true;
+      } catch (e) { opc.aviso8k?.('No se pudo subir a 8K (' + (e.response?.data?.error || e.message) + '): se queda a 6K.'); }
+    }
     avisa('uniendo las 6 caras');
     opc.alCaras?.(sal.slice());
     const imgs = await Promise.all(sal.map(carga));
-    for (const ancho of opc.eco ? [4096] : [6144, 4096]) { try { return unirCaras(a.renderer, imgs, yaw, ancho); } catch (e) { if (ancho === 4096) throw e; } }
+    for (const ancho of opc.eco ? [4096] : a8k ? [8192, 6144, 4096] : [6144, 4096]) { try { return unirCaras(a.renderer, imgs, yaw, ancho); } catch (e) { if (ancho === 4096) throw e; } }
   };
   const tourAuto = async (elegidas, usarIA, refsIds = [], proy = false, cal = 2048, porCaras = false) => {
     const a = api3d.current, m = a.modelo; if (!m || generandoParada) return;
@@ -6577,13 +6586,13 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         return c2.toDataURL('image/jpeg', 0.9);
       };
       const entero = mejoraPano?.metodo === 'entero' && mejoraPano?.motor !== 'fiel';
-      const res = await Promise.allSettled(motores.map(mo => entero ? panoEntero(mo, t => setMejoraPano(m => ({ ...(m || {}), texto: t }))) : panoPorCaras(new THREE.Vector3(...P.origen.pos), 0, vistas, t => setMejoraPano(m => ({ ...(m || {}), texto: (motores.length > 1 ? NOMBRE[mo] + ': ' : '') + t })), { motor: mo, extra: mo === 'fiel' ? '' : (mejoraPano?.extra || '').trim(), extraEn: mejoraPano?.fielTxt || '', creatividad: mejoraPano?.creatividad || 'baja', eco: !!mejoraPano?.eco, ficha, contexto: [planta, peque], alCaras: c => { carasDe[mo] = c; } })));
+      const res = await Promise.allSettled(motores.map(mo => entero ? panoEntero(mo, t => setMejoraPano(m => ({ ...(m || {}), texto: t }))) : panoPorCaras(new THREE.Vector3(...P.origen.pos), 0, vistas, t => setMejoraPano(m => ({ ...(m || {}), texto: (motores.length > 1 ? NOMBRE[mo] + ': ' : '') + t })), { motor: mo, extra: mo === 'fiel' ? '' : (mejoraPano?.extra || '').trim(), extraEn: mejoraPano?.fielTxt || '', creatividad: mejoraPano?.creatividad || 'baja', eco: !!mejoraPano?.eco, fiel8k: mo !== 'fiel' && !!mejoraPano?.fiel8k, aviso8k: t => setAviso(t), ficha, contexto: [planta, peque], alCaras: c => { carasDe[mo] = c; } })));
       const nuevas = res.map((r, i) => (r.status === 'fulfilled' ? { url: r.value, caras: carasDe[motores[i]], motor: motores[i], eco: !!mejoraPano?.eco && !entero, nombre: NOMBRE[motores[i]] + (entero ? ' · entero' : '') + (mejoraPano?.eco ? ' (prueba)' : '') + ((mejoraPano?.extra || '').trim() ? ' · ' + mejoraPano.extra.trim().slice(0, 40) : '') } : null)).filter(Boolean);
       if (!nuevas.length) throw new Error(res.find(r => r.status === 'rejected')?.reason?.message || 'sin resultado');
       const vista = panoFin.current?.vista?.();
       const versiones = [...(P.versiones || [{ url: P.sinIA || P.url, nombre: 'Sin IA' }]), ...nuevas];
       setPano({ ...P, url: nuevas[0].url, guardado: false, id: undefined, sinIA: P.sinIA || P.url, versiones, vista: vista ? { lon: vista.lon, lat: vista.lat, fov: vista.fov } : P.vista });
-      setMejoraPano(m => ({ refs: m?.refs || [], motor: m?.motor, eco: m?.eco, metodo: m?.metodo, extra: '' })); setAviso('360° mejorado con IA' + (res.some(r => r.status === 'rejected') ? ' (uno de los motores ha fallado: ' + (res.find(r => r.status === 'rejected').reason?.message || '') + ')' : '') + '. Revísalo, compara versiones y pulsa ⭐ Guardar en la galería.');
+      setMejoraPano(m => ({ refs: m?.refs || [], motor: m?.motor, eco: m?.eco, metodo: m?.metodo, fiel8k: m?.fiel8k, extra: '' })); setAviso('360° mejorado con IA' + (res.some(r => r.status === 'rejected') ? ' (uno de los motores ha fallado: ' + (res.find(r => r.status === 'rejected').reason?.message || '') + ')' : '') + '. Revísalo, compara versiones y pulsa ⭐ Guardar en la galería.');
     } catch (e) { setMejoraPano(m => ({ ...(m || {}), trabajando: false, texto: '' })); setAviso('No se ha podido mejorar el 360°: ' + (e.message || 'error')); }
   };
   // Ficha del espacio para la IA, sacada del plano: sala, medidas, máquinas, huecos, espejos y luces (así entiende la sala entera y no se inventa cosas)
@@ -8607,6 +8616,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                 <span style={{ opacity: 0.75, marginLeft: 8 }}>Calidad:</span>
                 {[[true, '🧪 Prueba barata'], [false, '💎 Final']].map(([k, n]) => <button key={n} style={{ ...btn, background: !!mejoraPano.eco === k ? '#6b4fa0' : '#333' }} title={k ? 'Modelo rápido y 4K: prueba instrucciones gastando poco; cuando una te guste, pulsa ⬆️ Subir calidad de esta (no se rehace, se mejora)' : 'Modelo top y 6K directamente'} onClick={() => setMejoraPano(m => ({ ...m, eco: k }))}>{n}</button>)}
                 {[['fiel', '🎯 Fiel (sin inventar)'], ['gemini', 'Gemini Pro'], ['openai', 'ChatGPT'], ['ambos', 'Los dos']].map(([k, n]) => <button key={k} style={{ ...btn, background: (mejoraPano.motor || 'gemini') === k ? '#6b4fa0' : '#333' }} onClick={() => setMejoraPano(m => ({ ...m, motor: k }))}>{n}</button>)}
+                {(mejoraPano.motor || 'gemini') !== 'fiel' && !mejoraPano.eco && (mejoraPano.metodo || 'caras') === 'caras' && <button style={{ ...btn, background: mejoraPano.fiel8k ? '#2f6b3a' : '#333' }} title="Primero la IA mejora la estética y luego el motor Fiel sube cada foto ×2 sin redibujarla: 360° de 8K. Unos 0,50 € y 2 min más (Replicate)" onClick={() => setMejoraPano(m => ({ ...m, fiel8k: !m.fiel8k }))}>{mejoraPano.fiel8k ? '✓ ' : ''}➕ 8K con Fiel</button>}
                 {mejoraPano.motor === 'fiel' && <><span style={{ opacity: 0.75, marginLeft: 8 }}>Creatividad:</span>{[['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']].map(([k, n]) => <button key={k} style={{ ...btn, background: (mejoraPano.creatividad || 'baja') === k ? '#2f6b3a' : '#333' }} title={k === 'baja' ? 'Casi no cambia nada: más nitidez y texturas reales' : k === 'media' ? 'Más realismo; puede retocar algún detalle pequeño' : 'Mucho realismo; puede cambiar detalles'} onClick={() => setMejoraPano(m => ({ ...m, creatividad: k }))}>{n}</button>)}</>}
                 <button style={{ ...btn, background: '#6b4fa0', fontWeight: 700, marginLeft: 'auto' }} onClick={mejorarPanoCaras}>✨ {pano.versiones?.length ? 'Generar otra versión' : 'Mejorar el 360°'}{mejoraPano.refs.length ? ' · ' + mejoraPano.refs.length + ' de estilo' : ''}</button>
               </div>
