@@ -151,7 +151,8 @@ export function InformeAnual({ anio: anioFijo } = {}) {
   const trimestres = [0, 1, 2, 3].map(t => {
     const ms = d.meses.slice(t * 3, t * 3 + 3);
     const b = benef(ventas.filter(v => ms.some(m => String(v.fecha).startsWith(m.mes))));
-    return { t: `T${t + 1}`, leads: ms.reduce((a, m) => a + m.leads, 0), llamadas: ms.reduce((a, m) => a + m.llamadas, 0), ventas: ms.reduce((a, m) => a + m.ventas, 0), euros: ms.reduce((a, m) => a + m.euros, 0), beneficio: b.previsto };
+    return { t: `T${t + 1}`, leads: ms.reduce((a, m) => a + m.leads, 0), llamadas: ms.reduce((a, m) => a + m.llamadas, 0), ventas: ms.reduce((a, m) => a + m.ventas, 0), euros: ms.reduce((a, m) => a + m.euros, 0), beneficio: b.previsto, cobrado: b.cobrado,
+      neto: ventas.filter(v => ms.some(m => String(v.fecha).startsWith(m.mes))).reduce((a, v) => a + (Number(v.beneficioPrevisto) || 0) * (1 - ((d.comisionPct || {})[v.id] || 0) / 100), 0) };
   });
   const cambio = (act, ant) => {
     if (!ant) return null;
@@ -189,19 +190,19 @@ export function InformeAnual({ anio: anioFijo } = {}) {
         <p style={h3}>Tendencia por trimestre</p>
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.78rem', fontVariantNumeric: 'tabular-nums' }}>
-            <thead><tr style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'left' }}><th>Trimestre</th><th>Leads</th><th>Llamadas de venta</th><th>Ventas</th><th>Vendido</th><th>Beneficio</th></tr></thead>
+            <thead><tr style={{ color: 'rgba(255,255,255,0.4)', textAlign: 'left' }}><th>Trimestre</th><th>Leads</th><th>Llamadas de venta</th><th>Ventas</th><th>Vendido</th><th>Beneficio antes del equipo</th><th>Después del equipo</th><th>Ya cobrado</th></tr></thead>
             <tbody>
               {trimestres.map((q, i) => { const a = trimestres[i - 1]; return (
                 <tr key={q.t} style={{ borderTop: '1px solid rgba(255,255,255,0.05)' }}>
                   <td style={{ padding: '5px 6px 5px 0', color: '#fff' }}>{q.t}</td>
                   <td>{q.leads}{a && cambio(q.leads, a.leads)}</td><td>{q.llamadas}{a && cambio(q.llamadas, a.llamadas)}</td>
-                  <td>{q.ventas}{a && cambio(q.ventas, a.ventas)}</td><td>{eur(q.euros)}{a && cambio(q.euros, a.euros)}</td><td>{eur(q.beneficio)}{a && cambio(q.beneficio, a.beneficio)}</td>
+                  <td>{q.ventas}{a && cambio(q.ventas, a.ventas)}</td><td>{eur(q.euros)}{a && cambio(q.euros, a.euros)}</td><td style={{ color: '#a78bfa' }}>{eur(q.beneficio)}{a && cambio(q.beneficio, a.beneficio)}</td><td style={{ color: '#22c55e' }}>{eur(q.neto)}{a && cambio(q.neto, a.neto)}</td><td>{eur(q.cobrado)} <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: '0.7rem' }}>({pct(q.cobrado, q.beneficio)})</span></td>
                 </tr>
               ); })}
             </tbody>
           </table>
         </div>
-        <p style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.4)', margin: '0.5rem 0 0' }}>▲▼ = cambio frente al trimestre anterior.</p>
+        <p style={{ fontSize: '0.68rem', color: 'rgba(255,255,255,0.4)', margin: '0.5rem 0 0' }}>▲▼ = cambio frente al trimestre anterior. Beneficio = previsto (vendido − gastos), no lo cobrado; "Ya cobrado" es la parte de ese beneficio que ya ha entrado.</p>
       </div>
 
       <div style={card}>
