@@ -401,8 +401,8 @@ router.post('/fiel', async (req, res) => {
     }
     const input = {
       image: imagenIn,
-      prompt: 'masterpiece, best quality, highres, photorealistic interior photography, realistic materials, fine detailed textures, natural soft light, sharp focus' + (extra ? ', ' + extra : ''),
-      negative_prompt: '(worst quality, low quality, normal quality:2), cartoon, painting, illustration, blurry, deformed, extra objects, text, watermark',
+      prompt: 'masterpiece, best quality, highres, photorealistic interior photography, realistic materials, fine detailed textures, matte surfaces where matte, natural soft light, sharp focus' + (extra ? ', ' + extra : ''),
+      negative_prompt: '(worst quality, low quality, normal quality:2), cartoon, painting, illustration, blurry, deformed, extra objects, text, watermark, glossy, shiny, wet look, specular highlights, plastic look, oversaturated',
       scale_factor: Math.max(1, Math.min(4, Number(escala) || 2)),
       dynamic: 5, sharpen: 0, output_format: 'jpg', num_inference_steps: 18,
       ...cfg,
