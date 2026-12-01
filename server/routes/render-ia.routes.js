@@ -385,7 +385,8 @@ router.post('/fiel', async (req, res) => {
     const m = DATA_IMG.exec(String(imagen || ''));
     if (!m) return res.status(400).json({ error: 'Falta la imagen (png, jpg o webp)' });
     // la imagen se manda en JPEG de buena calidad (más ligera); como mucho 2048 px de lado
-    const buf = await sharp(Buffer.from(m[2], 'base64')).resize({ width: 2048, height: 2048, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92 }).toBuffer();
+    const lado = req.body?.grande === true ? 4096 : 2048; // panorama entero para subirlo a 8K: se admite más grande
+    const buf = await sharp(Buffer.from(m[2], 'base64')).resize({ width: lado, height: lado, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92 }).toBuffer();
     const cfg = CREATIVIDAD[creatividad] || CREATIVIDAD.baja;
     const extra = String(instruccion || '').trim().slice(0, 600);
     // Replicate solo acepta bien imágenes pequeñas pegadas en la petición: si pesa más, se sube antes como archivo

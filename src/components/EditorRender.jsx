@@ -248,6 +248,19 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
     } catch (e) { setError(e.response?.data?.error || e.message || 'No se pudo editar la imagen'); }
     setTrabajando(false);
   };
+  // Panoramas: la versión actual se sube a 8K con el motor Fiel (Replicate): no redibuja, solo amplía y pule (texturas y nitidez)
+  const subir8k = async () => {
+    setError(''); setTrabajando(true);
+    try {
+      const base = await carga(actual.src), W = Math.min(4096, base.naturalWidth), H = Math.round(W / 2);
+      const r = await api.post('/render-ia/fiel', { imagen: aDataUrl(base, W, H, 'image/jpeg', 0.92), instruccion: '', creatividad: 'baja', escala: Math.min(4, Math.ceil(8192 / W)), grande: true }, { timeout: 300000 });
+      const sal = await carga(r.data.imagen), url = aDataUrl(sal, 8192, 4096, 'image/jpeg', 0.93);
+      const nueva = { src: url, guardada: false, texto: 'Subida a 8K · Fiel' };
+      setHistoria(h => [...h.slice(0, idx + 1), nueva]); setIdx(idx + 1);
+      if (autoGuardar) { try { const rr = await onGuardar?.(url, (nombre || 'Panorama') + ' · 8K Fiel'); if (rr) setHistoria(h => h.map((v, i) => (i === idx + 1 ? { ...v, guardada: true, render: rr } : v))); } catch { /* se puede guardar a mano */ } }
+    } catch (e) { setError('No se pudo subir a 8K: ' + (e.response?.data?.error || e.message || 'error')); }
+    setTrabajando(false);
+  };
   const guardar = async () => {
     setGuardando(true);
     let rr = null;
@@ -340,6 +353,7 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
           </div>
           <div style={{ opacity: 0.55, fontSize: 11, marginBottom: 10 }}>{motor === 'ambos' ? 'Se hace con los dos a la vez: salen 2 versiones (mira el nombre en ↶ ↷) y te quedas con la mejor. Gasta el doble.' : motor === 'gemini' ? 'Gemini Pro («Nano Banana Pro») de Google: suele respetar mejor la imagen y mancha menos.' : 'ChatGPT (OpenAI), el de siempre.'}</div>
           <button style={{ ...boton, width: '100%', marginBottom: 12, background: '#2f5f8a', fontWeight: 700, padding: '9px 12px', opacity: trabajando ? 0.6 : 1 }} disabled={trabajando} onClick={() => aplicar(coh.length ? TEXTO_COHERENTE : TEXTO_CALIDAD)} title="Regenera la imagen idéntica pero más nítida y limpia, sin cambiar nada">{coh.length ? '✨ Mejorar calidad y hacerla coherente (' + coh.length + ' vista' + (coh.length > 1 ? 's' : '') + ')' : '✨ Mejorar calidad (sin cambiar nada)'}</button>
+          {panorama && <button style={{ ...boton, width: '100%', marginBottom: 12, background: '#2f6b3a', fontWeight: 700, padding: '9px 12px', opacity: trabajando ? 0.6 : 1 }} disabled={trabajando} onClick={subir8k} title="Amplía la versión que estás viendo a 8K sin redibujarla (motor Fiel, Replicate). Úsalo al final, cuando la estética ya te guste. Unos 1–3 min">🔍 Subir a 8K con Fiel (esta versión)</button>}
           <div style={{ fontWeight: 700, marginBottom: 6 }}>1 · Marca la zona (opcional)</div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
             <button style={{ ...boton, ...(borrando ? {} : { background: ORO, color: '#000' }) }} onClick={() => setBorrando(false)}>🖌 Pintar</button>
