@@ -839,7 +839,7 @@ function sistema(mem, priv, acc, resumenCharla) {
   const { fecha, hora, dia } = madrid();
   const hechos = (mem.hechos || []).slice(-120).map(h => '- [' + h.id + '] ' + (h.etiqueta ? '(' + h.etiqueta + ') ' : '') + h.texto + ' (' + h.fecha + ')').join('\n') || '(todavía no hay recuerdos guardados)';
   return 'Eres el asistente personal de Víctor Palomo, fundador de Ranuse Design (diseño de espacios deportivos y gimnasios). Hablas con él por mensajería, desde el móvil. AHORA MISMO es ' + ahoraLargo() + ' (' + dia + ' ' + fecha + ', ' + hora + '). Este es TU RELOJ: es la fecha y la hora reales, en Madrid, España. Nunca preguntes qué día es ni te bases en otra fecha.\n' +
-    'FECHAS EN LA CONVERSACIÓN: los mensajes antiguos de Víctor llevan entre corchetes cuándo los escribió (ej. [lun 9 nov, 18:32]). Cuando dijera «hoy», «mañana» o «el viernes», se refería a ESA fecha, no a la de ahora: traduce siempre con el calendario de abajo.\n' +
+    'FECHAS EN LA CONVERSACIÓN: los mensajes antiguos de Víctor llevan entre corchetes cuándo los escribió (ej. [lun 9 nov, 18:32]). Cuando dijera «hoy», «mañana» o «el viernes», se refería a ESA fecha, no a la de ahora: traduce siempre con el calendario de abajo. Lo mismo con TUS mensajes anteriores (llevan [tú, fecha]): si ayer dijiste «mañana martes», ese martes es HOY. El mensaje que acaba de llegar lleva [AHORA, …]. Esas marcas entre corchetes las pone el sistema: NUNCA las escribas en tus respuestas.\n' +
     'CALENDARIO (úsalo tal cual para resolver "mañana", "el viernes", "el lunes que viene"; NUNCA calcules de cabeza el día de la semana):\n' + calendario() + '\n' +
     '- Español, tono cercano y directo, como un compañero de confianza. Sin markdown (solo *negrita* con un asterisco si hace falta). Víctor no es técnico: sin jerga.\n' +
     '- BREVEDAD, REGLA DURA: Víctor NO lee mensajes largos. Responde en 1 a 4 líneas (unas 50 palabras) por defecto. Primero la respuesta o la acción hecha, sin saludos ni rodeos ni resúmenes de lo que acabas de hacer. Listas de 5 elementos como máximo y cada uno en una línea. Si hay mucho que contar, da lo esencial y pregunta "¿quieres el detalle?", o ofrécelo en PDF con crear_pdf. Haz como máximo UNA pregunta por mensaje. Si pide explícitamente algo largo (informe, guion, análisis), entonces sí, pero en PDF o en trozos que se lean en 20 segundos.\n' +
@@ -947,15 +947,15 @@ async function aContenido(r) {
 export async function responderAsistente({ chatId, texto, adjuntos = [], avisar = null }) {
   const [mem, charla, priv, acc] = await Promise.all([leerJson(RUTA_MEM, { hechos: [] }), leerJson(RUTA_CHARLA, {}), leerJson(RUTA_PRIV, { hechos: [] }), leerJson(RUTA_ACC, { l: [] })]);
   if (!Array.isArray(acc.l)) acc.l = [];
-  const previoCrudo = (charla[chatId] || []).slice(-40), previo = previoCrudo.map(m => ({ role: m.role, content: (m.role === 'user' && m.t && typeof m.content === 'string') ? '[' + marcaTiempo(m.t) + '] ' + m.content : m.content }));
+  const previoCrudo = (charla[chatId] || []).slice(-40), previo = previoCrudo.map(m => ({ role: m.role, content: (m.t && typeof m.content === 'string') ? (m.role === 'user' ? '[' + marcaTiempo(m.t) + '] ' : '[tú, ' + marcaTiempo(m.t) + '] ') + m.content : m.content }));
   const ahoraMs = Date.now(), previos = (recientes.get(chatId) || []).filter(r => ahoraMs - r.t < 60 * 60 * 1000 && !adjuntos.find(a => a.id === r.id));
   const ctx = { adjuntos: [...adjuntos, ...previos], textoUsuario: texto, salida: [], avisar };
   const txtRecientes = previos.length ? '\n\nARCHIVOS que Víctor te mandó hace poco y SIGUES teniendo disponibles (puedes usarlos con sus herramientas, p. ej. guardar_adjunto, crear_plano, editar_foto): ' + previos.map(r => { let det = r.mime; if (r.mime === 'application/pdf') { try { det = 'PDF de ' + infoPdf(r.buffer).paginas + ' páginas'; } catch { det = 'PDF'; } } return r.id + ' (' + det + (r.nombre ? ', "' + r.nombre + '"' : '') + ', hace ' + Math.round((ahoraMs - r.t) / 60000) + ' min)'; }).join('; ') : '';
   const bloquesUsuario = adjuntos.length ? [
     ...adjuntos.filter(a => /^image\/(jpeg|png|webp|gif)$/.test(a.mime)).map(a => ({ type: 'image', source: { type: 'base64', media_type: a.mime, data: a.buffer.toString('base64') } })),
     ...adjuntos.filter(a => a.mime === 'application/pdf').map(a => { try { const inf = infoPdf(a.buffer); if (inf.paginas > 6) return { type: 'text', text: '[PDF largo de ' + inf.paginas + ' páginas (' + a.id + '). Páginas: ' + inf.lista.map(x => 'p' + x.n + ': ' + x.texto.slice(0, 70)).join(' | ') + ']' }; } catch { /* se manda tal cual */ } return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: a.buffer.toString('base64') } }; }),
-    { type: 'text', text: texto + '\n\n[Adjuntos recibidos: ' + adjuntos.map(a => a.id + ' (' + a.mime + (a.nombre ? ', ' + a.nombre : '') + ')').join('; ') + ']' },
-  ] : texto;
+    { type: 'text', text: '[AHORA, ' + marcaTiempo(Date.now()) + '] ' + texto + '\n\n[Adjuntos recibidos: ' + adjuntos.map(a => a.id + ' (' + a.mime + (a.nombre ? ', ' + a.nombre : '') + ')').join('; ') + ']' },
+  ] : '[AHORA, ' + marcaTiempo(Date.now()) + '] ' + texto;
   const mensajes = [...previo, { role: 'user', content: bloquesUsuario }];
   const salud = (await bloqueSaludSistema().catch(() => '')) + (await bloqueTareasPendientes().catch(() => ''));
   let respuesta = '';
@@ -970,6 +970,7 @@ export async function responderAsistente({ chatId, texto, adjuntos = [], avisar 
     mensajes.push({ role: 'user', content: resultados });
   }
   if (!respuesta) respuesta = 'Me he liado un poco con eso. ¿Me lo repites con otras palabras?';
+  respuesta = String(respuesta || '').replace(/^\s*\[(?:tú|AHORA)[^\]\n]{0,40}\]\s*/i, ''); // las marcas de fecha son internas
   let nuevaCharla = ctx.borrarCharla ? [] : [...(charla[chatId] || []), { role: 'user', t: ahoraMs, content: texto + (adjuntos.length ? ' [adjuntó ' + adjuntos.length + ' archivo(s)]' : ''), ...(ctx.privado ? { privado: true } : {}) }, { role: 'assistant', t: Date.now(), content: respuesta, ...(ctx.privado ? { privado: true } : {}) }];
   if (ctx.borrarCharla) delete charla['_resumen:' + chatId];
   else if (nuevaCharla.length > 60) { const viejos = nuevaCharla.slice(0, nuevaCharla.length - 40); nuevaCharla = nuevaCharla.slice(-40); charla['_resumen:' + chatId] = await resumir(charla['_resumen:' + chatId], viejos); }
