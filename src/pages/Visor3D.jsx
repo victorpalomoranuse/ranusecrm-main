@@ -4374,6 +4374,9 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const esTactil = useMemo(() => esMovil(), []);
   const [paradasCli, setParadasCli] = useState([]);
   const [joyPos, setJoyPos] = useState(null);
+  // tablet: teclado en pantalla para lo que en el ordenador se hace con teclas (medidas, Enter, Esc, Supr, flechas de eje)
+  const [padTactil, setPadTactil] = useState(false);
+  const teclaV = (key) => { const o = { key, bubbles: true, cancelable: true }; window.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => window.dispatchEvent(new KeyboardEvent('keyup', o)), 30); api3d.current.despertar?.(); };
   const [gpuFlojaCli, setGpuFlojaCli] = useState(false);
   useEffect(() => {
     if (!cliente || estado !== 'listo' || maquetaPub) return;
@@ -7989,9 +7992,14 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             onPointerUp={e => { e.currentTarget.dataset.on = '0'; setJoyPos(null); api3d.current.joy = null; }} onPointerCancel={e => { e.currentTarget.dataset.on = '0'; setJoyPos(null); api3d.current.joy = null; }}>
             <div style={{ position: 'absolute', left: 65 + (joyPos ? joyPos[0] * 52 : 0) - 26, top: 65 + (joyPos ? joyPos[1] * 52 : 0) - 26, width: 52, height: 52, borderRadius: '50%', background: 'rgba(255,255,255,0.75)', pointerEvents: 'none' }} />
           </div>
+          {padTactil && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 50px)', gap: 6, padding: 8, borderRadius: 14, background: 'rgba(22,20,18,0.92)', border: '1px solid rgba(255,255,255,0.2)' }} onPointerDown={e => { e.preventDefault(); e.stopPropagation(); }}>
+            {[['7'], ['8'], ['9'], ['⌫', 'Backspace'], ['4'], ['5'], ['6'], ['Esc', 'Escape'], ['1'], ['2'], ['3'], ['Supr', 'Delete'], [','], ['0'], [';', ';', 'Dos medidas: ancho;alto'], ['↵', 'Enter'], ['↑', 'ArrowUp', 'Eje azul'], ['←', 'ArrowLeft', 'Eje verde'], ['→', 'ArrowRight', 'Eje rojo'], ['↓', 'ArrowDown', 'Libre']].map(([t, k, ti]) => <button key={t} title={ti || t} onClick={() => teclaV(k || t)} style={{ height: 46, borderRadius: 10, border: '1px solid rgba(255,255,255,0.25)', background: k === 'Enter' ? '#c9a46c' : '#2e2a26', color: k === 'Enter' ? '#000' : '#fff', fontSize: t.length > 2 ? 12 : 18, fontWeight: 600, touchAction: 'manipulation' }}>{t}</button>)}
+          </div>}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {!persona && [['▲', 1, 'Subir'], ['▼', -1, 'Bajar']].map(([t, v, n]) => <button key={t} title={n} style={{ width: 52, height: 52, borderRadius: 12, border: '1px solid rgba(255,255,255,0.4)', background: 'rgba(0,0,0,0.5)', color: '#fff', fontSize: 20, touchAction: 'none' }}
               onPointerDown={e => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); api3d.current.joyY = v; api3d.current.despertar?.(); }} onPointerUp={() => { api3d.current.joyY = 0; }} onPointerCancel={() => { api3d.current.joyY = 0; }}>{t}</button>)}
+            <button title="Deshacer" onClick={() => deshacer()} style={{ height: 52, padding: '0 12px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.4)', background: 'rgba(0,0,0,0.5)', color: '#fff', fontSize: 18 }}>↶</button>
+            <button title="Teclado para medidas, Enter, Esc, Supr y ejes" onClick={() => setPadTactil(v => !v)} style={{ height: 52, padding: '0 12px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.4)', background: padTactil ? '#c9a46c' : 'rgba(0,0,0,0.5)', color: padTactil ? '#000' : '#fff', fontSize: 13, fontWeight: 600 }}>🔢 Teclas</button>
             <button title={persona ? 'Pasar a volar (vista libre)' : 'Andar dentro a la altura de los ojos'} onClick={() => setPersona(v => !v)} style={{ height: 52, padding: '0 12px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.4)', background: persona ? '#c9a46c' : 'rgba(0,0,0,0.5)', color: persona ? '#000' : '#fff', fontSize: 13, fontWeight: 600 }}>{persona ? '🚶 Andando' : '🚁 Volando'}</button>
           </div>
         </div>
