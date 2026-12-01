@@ -89,9 +89,17 @@ export function TourPublico() {
         if (viaje.caminar) { const l0 = lon, dl = difAng(l0, viaje.lonA), lat0 = lat; await anima(380, e => { lon = l0 + dl * e; lat = lat0 * (1 - e); }); }
         const lonA = lon;
         matB.map = t; matB.needsUpdate = true; matB.opacity = 0; esferaB.rotation.y = lonIni - lonA; esferaB.visible = true;
-        await anima(viaje.caminar ? 900 : 550, e => { matB.opacity = e; if (viaje.caminar) { cam.fov = fov0 * (1 - 0.32 * e); cam.updateProjectionMatrix(); } });
+        // caminar: 1) se avanza con zoom dentro de la panorámica actual (sin mezclar: nada de imagen doble),
+        // 2) cambio muy corto a la nueva con el mismo zoom, 3) la nueva se abre suave hasta la apertura fija (sensación de llegar)
+        const fz = 0.62, fovZ = fov0 * fz;
+        const setFov = f => { cam.fov = f; cam.updateProjectionMatrix(); };
+        if (viaje.caminar) await anima(520, e => setFov(fov0 - (fov0 - fovZ) * e));
+        matB.map = t; matB.needsUpdate = true; matB.opacity = 0; esferaB.rotation.y = lonIni - lonA; esferaB.visible = true;
+        await anima(viaje.caminar ? 170 : 550, e => { matB.opacity = e; });
         mat.map = t; mat.color.set(0xffffff); mat.needsUpdate = true; esferaB.visible = false; esferaB.rotation.y = 0; matB.opacity = 0;
-        lon = lonIni; lat = 0; cam.fov = fov0; cam.updateProjectionMatrix(); animando = false;
+        lon = lonIni; lat = 0;
+        if (viaje.caminar) await anima(560, e => setFov(fovZ + (fov0 - fovZ) * e));
+        setFov(fov0); animando = false;
         if (mia !== seq) return;
       }
       // se van descargando ya las paradas de al lado para que el salto sea inmediato
