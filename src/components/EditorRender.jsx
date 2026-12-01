@@ -253,7 +253,7 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
     setError(''); setTrabajando(true);
     try {
       const base = await carga(actual.src), W = Math.min(4096, base.naturalWidth), H = Math.round(W / 2);
-      const r = await api.post('/render-ia/fiel', { imagen: aDataUrl(base, W, H, 'image/jpeg', 0.92), instruccion: creatividad === 'baja' ? '' : 'photorealistic gym interior, real materials, matte finishes, soft diffuse realistic lighting', creatividad, escala: Math.min(4, Math.ceil(8192 / W)), grande: true }, { timeout: 300000 });
+      const r = await api.post('/render-ia/fiel', { imagen: aDataUrl(base, W, H, 'image/jpeg', 0.92), instruccion: creatividad === 'baja' ? '' : 'photorealistic gym interior, real materials, matte finishes, perfectly smooth clean uniform painted walls and ceiling, soft diffuse realistic lighting', creatividad, escala: Math.min(4, Math.ceil(8192 / W)), grande: true }, { timeout: 300000 });
       const sal = await carga(r.data.imagen), url = aDataUrl(sal, 8192, 4096, 'image/jpeg', 0.93);
       const nueva = { src: url, guardada: false, texto: creatividad === 'baja' ? 'Subida a 8K · Fiel' : 'Subida a 8K · Fiel + realismo' };
       setHistoria(h => [...h.slice(0, idx + 1), nueva]); setIdx(idx + 1);
