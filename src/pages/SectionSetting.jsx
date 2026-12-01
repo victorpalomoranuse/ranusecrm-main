@@ -443,6 +443,43 @@ function QuickNote({ registro, onSaved, toast }) {
   );
 }
 
+// Ventas por fecha de venta (de la sección Ventas), de todos los canales: aquí no importa
+// cuándo entró el lead, solo cuándo compró. Con un mes elegido, las de ese mes; si no, las del año.
+const NOMBRE_LINEA = { fase_1: 'Fase 1', proyecto_completo: 'Proyecto completo', reforma_montaje: 'Reforma y montaje', maquinaria: 'Máquinas', extra: 'Extra' };
+function VentasPeriodo({ ventas, leads, mes, busqueda }) {
+  const anio = String(new Date().getFullYear());
+  const porId = Object.fromEntries((leads || []).map(l => [l.id, l]));
+  const lista = (ventas || [])
+    .filter(v => String(v.fecha || '').startsWith(mes || anio))
+    .filter(v => !busqueda || [v.clienteNombre, v.nombre, porId[v.settingLeadId]?.nombre].some(x => (x || '').toLowerCase().includes(busqueda)))
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+  const total = lista.reduce((s, v) => s + (Number(v.valor) || 0), 0);
+  const eur = (n) => Math.round(n).toLocaleString('es-ES') + ' €';
+  return (
+    <div style={{ background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'0.9rem 1rem' }}>
+      <div style={{ fontSize:'0.8rem', color:'#22c55e', marginBottom:'0.6rem' }}>{lista.length} venta{lista.length === 1 ? '' : 's'} {mes ? 'este mes' : `en ${anio}`} · {eur(total)} · de todos los canales</div>
+      <div style={{ overflowX:'auto' }}>
+        <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'0.8rem' }}>
+          <thead><tr style={{ color:'rgba(255,255,255,0.4)', textAlign:'left', fontSize:'0.7rem' }}><th style={{ padding:'6px 8px 6px 0' }}>Vendido el</th><th>Cliente</th><th>Qué se vendió</th><th>Canal</th><th>Importe</th><th>Entró como lead</th></tr></thead>
+          <tbody>
+            {lista.map(v => { const l = porId[v.settingLeadId]; return (
+              <tr key={v.id} style={{ borderTop:'1px solid rgba(255,255,255,0.05)' }}>
+                <td style={{ padding:'6px 8px 6px 0' }}>{new Date(v.fecha).toLocaleDateString('es-ES', { day:'2-digit', month:'short', year:'numeric' })}</td>
+                <td><strong style={{ color:'#fff' }}>{l?.nombre || v.clienteNombre || v.nombre}</strong> <span style={{ color:'rgba(255,255,255,0.4)' }}>· {v.nombre}</span></td>
+                <td>{NOMBRE_LINEA[v.categoria] || '—'}</td>
+                <td style={{ color:'rgba(255,255,255,0.6)' }}>{l?.canal || v.canal || '—'}</td>
+                <td style={{ color:'#22c55e', fontWeight:700 }}>{eur(Number(v.valor) || 0)}</td>
+                <td style={{ color:'rgba(255,255,255,0.5)' }}>{l?.created_at ? new Date(l.created_at).toLocaleDateString('es-ES', { day:'2-digit', month:'short', year:'numeric' }) : '—'}</td>
+              </tr>
+            ); })}
+            {lista.length === 0 && <tr><td colSpan={6} style={{ padding:10, color:'rgba(255,255,255,0.4)' }}>No hay ventas en este periodo.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function SectionSetting() {
   const [registros, setRegistros] = useState([]);
   const [metricas, setMetricas] = useState(null);
@@ -460,17 +497,25 @@ export function SectionSetting() {
   const [origenFiltro, setOrigenFiltro] = useState(() => { try { return localStorage.getItem('setting_origen') ?? 'inbound'; } catch { return 'inbound'; } });
   const cambiarOrigen = (o) => { setOrigenFiltro(o); try { localStorage.setItem('setting_origen', o); } catch {} };
   const [sinEnlazar, setSinEnlazar] = useState([]);
+  // Leads = quién entró (por fecha de entrada), donde trabaja Hernán. Ventas = qué se vendió (por fecha de venta).
+  const [modo, setModo] = useState(() => { try { return localStorage.getItem('setting_modo') || 'leads'; } catch { return 'leads'; } });
+  const cambiarModo = (m) => { setModo(m); try { localStorage.setItem('setting_modo', m); } catch {} };
+  const [todosRegistros, setTodosRegistros] = useState([]);
+  const [ventasLista, setVentasLista] = useState([]);
   const [vista, setVista] = useState(() => { try { return localStorage.getItem('setting_vista') || 'kanban'; } catch { return 'kanban'; } });
   const [mostrarInfoMetricas, setMostrarInfoMetricas] = useState(false);
   const cambiarVista = (v) => { setVista(v); try { localStorage.setItem('setting_vista', v); } catch {} };
   const { toasts, toast, remove } = useToast();
 
   const cargar = () => {
+    // Todos los leads (sin pestaña de origen): para buscar en todos y para la vista de Ventas.
+    api.get('/setting').then(r => setTodosRegistros(r.data.registros || [])).catch(() => {});
+    api.get('/ventas').then(r => setVentasLista(r.data.ventas || [])).catch(() => {});
     api.get('/llamadas', { params: { sin_enlazar: 'true' } }).then(r => setSinEnlazar(r.data.llamadas || [])).catch(() => {});
-    api.get('/setting', { params: { ...(mesFiltro ? { mes: mesFiltro } : {}), ...(origenFiltro ? { origen: origenFiltro } : {}) } }).then(r => { setRegistros(r.data.registros || []); setMetricas(r.data.metricas || null); setPorCanal(r.data.porCanal || null); setVentasMes(r.data.ventasDelMes || null); }).catch(() => {}).finally(() => setLoading(false));
+    api.get('/setting', { params: { ...(mesFiltro ? { mes: mesFiltro } : {}), ...(modo === 'leads' && origenFiltro ? { origen: origenFiltro } : {}) } }).then(r => { setRegistros(r.data.registros || []); setMetricas(r.data.metricas || null); setPorCanal(r.data.porCanal || null); setVentasMes(r.data.ventasDelMes || null); }).catch(() => {}).finally(() => setLoading(false));
   };
   useEffect(() => { api.get('/employees').then(r => setEmpleados(r.data.employees || [])).catch(() => {}); }, []);
-  useEffect(() => { cargar(); }, [mesFiltro, origenFiltro]);
+  useEffect(() => { cargar(); }, [mesFiltro, origenFiltro, modo]);
 
   const enlazarLlamada = async (llamada, cambios) => {
     try {
@@ -531,8 +576,9 @@ export function SectionSetting() {
 
   const q = busqueda.trim().toLowerCase();
   const idsVendidosMes = new Set((ventasMes || []).map(v => v.id));
-  const registrosFiltrados = registros.filter(r => {
-    if (mesFiltro && (r.created_at || '').slice(0, 7) !== mesFiltro && !idsVendidosMes.has(r.id)) return false;
+  // Al buscar se busca en todos los leads, esté la pestaña que esté (si no, "no aparece" quien sí está).
+  const registrosFiltrados = (q ? todosRegistros : registros).filter(r => {
+    if (!q && mesFiltro && (r.created_at || '').slice(0, 7) !== mesFiltro && !idsVendidosMes.has(r.id)) return false;
     if (asignadoFiltro && r.assigned_to !== asignadoFiltro) return false;
     if (canalFiltro && normCanal(r.canal) !== canalFiltro) return false;
     if (estadoFiltro && r.estado !== estadoFiltro) return false;
@@ -569,14 +615,20 @@ export function SectionSetting() {
         </div>
         <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
           <div style={{ display:'flex', background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.08)', borderRadius:8, padding:2 }}>
+            {[['leads', 'Leads (cuándo entraron)'], ['ventas', 'Ventas (cuándo se vendió)']].map(([m, t]) => (
+              <button key={m} type="button" onClick={() => cambiarModo(m)}
+                style={{ padding:'0.4rem 0.7rem', borderRadius:6, border:'none', cursor:'pointer', fontSize:'0.74rem', fontWeight:700, background: modo===m ? 'rgba(255,255,255,0.14)' : 'transparent', color: modo===m ? '#fff' : 'rgba(255,255,255,0.45)' }}>{t}</button>
+            ))}
+          </div>
+          {modo === 'leads' && <div style={{ display:'flex', background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.08)', borderRadius:8, padding:2 }}>
             {ORIGENES.map(([valor, etiqueta]) => (
               <button key={etiqueta} type="button" onClick={() => cambiarOrigen(valor)}
                 style={{ padding:'0.4rem 0.6rem', borderRadius:6, border:'none', cursor:'pointer', fontSize:'0.72rem', background: origenFiltro===valor ? 'rgba(255,255,255,0.1)' : 'transparent', color: origenFiltro===valor ? '#fff' : 'rgba(255,255,255,0.45)' }}>
                 {etiqueta}
               </button>
             ))}
-          </div>
-          <div style={{ display:'flex', background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.08)', borderRadius:8, padding:2 }}>
+          </div>}
+          {modo === 'leads' && <div style={{ display:'flex', background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.08)', borderRadius:8, padding:2 }}>
             <button type="button" onClick={() => cambiarVista('kanban')} title="Vista tablero"
               style={{ display:'flex', alignItems:'center', gap:5, padding:'0.4rem 0.6rem', borderRadius:6, border:'none', cursor:'pointer', fontSize:'0.72rem', background: vista==='kanban' ? 'rgba(255,255,255,0.1)' : 'transparent', color: vista==='kanban' ? '#fff' : 'rgba(255,255,255,0.45)' }}>
               <LayoutGrid size={13}/> Tablero
@@ -585,10 +637,17 @@ export function SectionSetting() {
               style={{ display:'flex', alignItems:'center', gap:5, padding:'0.4rem 0.6rem', borderRadius:6, border:'none', cursor:'pointer', fontSize:'0.72rem', background: vista==='lista' ? 'rgba(255,255,255,0.1)' : 'transparent', color: vista==='lista' ? '#fff' : 'rgba(255,255,255,0.45)' }}>
               <ListIcon size={13}/> Lista
             </button>
-          </div>
+          </div>}
           <button className="ap-btn ap-btn-primary" onClick={() => setModal('new')}><Plus size={15}/> Nuevo</button>
         </div>
       </div>
+
+      {modo === 'leads' && origenFiltro && (
+        <div style={{ display:'flex', alignItems:'center', gap:8, fontSize:'0.75rem', color:'#93c5fd', background:'rgba(147,197,253,0.06)', border:'1px solid rgba(147,197,253,0.2)', borderRadius:8, padding:'0.45rem 0.75rem', marginBottom:'0.75rem', width:'fit-content' }}>
+          Estás viendo solo <strong>{{ inbound: 'Entrantes', outbound: 'Prospección' }[origenFiltro]}</strong>
+          <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" onClick={() => cambiarOrigen('')}>Ver todos</button>
+        </div>
+      )}
 
       {metricas && (
         <div style={{ display:'flex', alignItems:'center', gap:6, marginBottom:'0.5rem' }}>
@@ -670,7 +729,7 @@ export function SectionSetting() {
         </details>
       )}
 
-      {mesFiltro && ventasMes && (
+      {modo === 'leads' && mesFiltro && ventasMes && (
         <div style={{ background:'rgba(34,197,94,0.06)', border:'1px solid rgba(34,197,94,0.2)', borderRadius:10, padding:'0.85rem 1rem', marginBottom:'1.5rem' }}>
           <div style={{ fontSize:'0.7rem', color:'#22c55e', textTransform:'uppercase', letterSpacing:'0.06em', marginBottom:6 }}>
             Ventas de {(mesesDisponibles.find(m => m.valor === mesFiltro) || {}).etiqueta || mesFiltro} · {ventasMes.length}
@@ -734,7 +793,9 @@ export function SectionSetting() {
         )}
       </div>
 
-      {vista === 'kanban' ? (
+      {modo === 'ventas' ? (
+        <VentasPeriodo ventas={ventasLista} leads={todosRegistros} mes={mesFiltro} busqueda={q} />
+      ) : vista === 'kanban' ? (
         <div style={{ display:'flex', gap:'0.75rem', overflowX:'auto', paddingBottom:'0.5rem' }}>
           {ORDEN.map(estado => {
             const items = registrosFiltrados.filter(r => r.estado === estado);
