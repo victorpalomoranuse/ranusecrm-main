@@ -519,6 +519,96 @@ function LlamadasAgenda({ leads }) {
   );
 }
 
+// Lista al estilo del CRM de DealMakerIA: estado en pastilla, ficha con avatar, @usuario y canal,
+// quién escribió primero y acciones a la derecha. Encima, los estados como fichas con su número.
+const COLORES_AVATAR = ['#6366f1', '#ec4899', '#14b8a6', '#f59e0b', '#8b5cf6', '#22c55e', '#0ea5e9', '#ef4444'];
+const colorDe = (t) => COLORES_AVATAR[[...String(t || '?')].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORES_AVATAR.length];
+const iniciales = (n) => String(n || '?').replace(/[^\p{L}\s]/gu, ' ').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase() || '?';
+const insigniaCanal = (c) => {
+  const t = String(c || '');
+  if (/instagram/i.test(t)) return ['IG', '#e1306c'];
+  if (/whatsapp/i.test(t)) return ['WA', '#22c55e'];
+  if (/ads/i.test(t)) return ['ADS', '#3b82f6'];
+  if (/tiktok/i.test(t)) return ['TT', '#a3a3a3'];
+  if (/referido/i.test(t)) return ['REF', '#f59e0b'];
+  return t ? [t.slice(0, 3).toUpperCase(), '#737373'] : null;
+};
+const fechaCorta = (iso) => { if (!iso) return '—'; const d = new Date(iso); return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric' }) + ', ' + d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); };
+
+function ListaFichas({ registros, base, estadoFiltro, setEstadoFiltro, cambiarEstado, abrir, borrar, handleSaved, toast }) {
+  const cuenta = {}; (base || []).forEach(r => { cuenta[r.estado] = (cuenta[r.estado] || 0) + 1; });
+  const chip = (activo) => ({ padding:'0.3rem 0.65rem', borderRadius:999, cursor:'pointer', fontSize:'0.72rem', fontFamily:'inherit', border: activo ? '1px solid #3b82f6' : '1px solid rgba(255,255,255,0.12)', background: activo ? '#3b82f6' : 'transparent', color: activo ? '#fff' : 'rgba(255,255,255,0.75)' });
+  const th = { padding:'0.7rem 0.75rem', fontSize:'0.66rem', textTransform:'uppercase', letterSpacing:'0.06em', color:'rgba(255,255,255,0.4)', fontWeight:600, textAlign:'left', whiteSpace:'nowrap' };
+  const td = { padding:'0.85rem 0.75rem', verticalAlign:'middle' };
+  const boton = { width:30, height:30, display:'inline-flex', alignItems:'center', justifyContent:'center', borderRadius:7, border:'1px solid rgba(255,255,255,0.12)', background:'rgba(255,255,255,0.03)', color:'rgba(255,255,255,0.6)', cursor:'pointer' };
+  return (
+    <div>
+      <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginBottom:'0.75rem' }}>
+        <button type="button" style={chip(!estadoFiltro)} onClick={() => setEstadoFiltro('')}>Todos <span style={{ opacity:0.7 }}>{(base || []).length}</span></button>
+        {ORDEN.filter(e => cuenta[e]).map(e => (
+          <button key={e} type="button" style={chip(estadoFiltro === e)} onClick={() => setEstadoFiltro(estadoFiltro === e ? '' : e)}>{ESTADOS[e].label} <span style={{ opacity:0.7 }}>{cuenta[e]}</span></button>
+        ))}
+      </div>
+      <div style={{ fontSize:'0.75rem', color:'rgba(255,255,255,0.45)', marginBottom:'0.4rem' }}><strong style={{ color:'#fff' }}>{registros.length}</strong> personas</div>
+      <div style={{ overflowX:'auto', border:'1px solid rgba(255,255,255,0.08)', borderRadius:12 }}>
+        <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'0.8rem' }}>
+          <thead><tr style={{ borderBottom:'1px solid rgba(255,255,255,0.08)' }}>
+            <th style={th}>Estado</th><th style={th}>Información</th><th style={th}>Llamada</th><th style={th}>Último movimiento</th><th style={th}>Asignado a</th><th style={th}>Objeción</th><th style={{ ...th, textAlign:'right' }}>Acciones</th>
+          </tr></thead>
+          <tbody>
+            {registros.map(r => {
+              const est = ESTADOS[r.estado] || { label: r.estado, color: '#999999' };
+              const ins = insigniaCanal(r.canal);
+              const ig = r.instagram ? '@' + r.instagram.replace(/^@/, '') : null;
+              return (
+                <tr key={r.id} style={{ borderTop:'1px solid rgba(255,255,255,0.06)' }}>
+                  <td style={td}>
+                    <select value={r.estado} onChange={e => cambiarEstado(r, e.target.value)}
+                      style={{ fontSize:'0.7rem', padding:'0.25rem 0.5rem', borderRadius:999, border:'1px solid ' + est.color, background: est.color + '22', color: est.color, fontFamily:'inherit', cursor:'pointer', maxWidth:160 }}>
+                      {ORDEN.map(e => <option key={e} value={e} style={{ color:'#000' }}>{ESTADOS[e].label}</option>)}
+                    </select>
+                  </td>
+                  <td style={{ ...td, minWidth:260 }}>
+                    <div style={{ display:'flex', alignItems:'center', gap:10, cursor:'pointer' }} onClick={() => abrir(r)}>
+                      <div style={{ width:34, height:34, borderRadius:'50%', flexShrink:0, background: colorDe(r.nombre), color:'#fff', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'0.72rem', fontWeight:700 }}>{iniciales(r.nombre)}</div>
+                      <div style={{ minWidth:0 }}>
+                        <div style={{ color:'#fff', fontWeight:600 }}>{r.nombre}{ig && <span style={{ color:'rgba(255,255,255,0.5)', fontWeight:400 }}> ({ig})</span>}</div>
+                        <div style={{ display:'flex', alignItems:'center', gap:6, marginTop:3, flexWrap:'wrap' }}>
+                          {ins && <span style={{ fontSize:'0.6rem', fontWeight:700, padding:'1px 5px', borderRadius:4, border:'1px solid ' + ins[1], color: ins[1] }}>{ins[0]}</span>}
+                          <span style={{ fontSize:'0.7rem', color:'rgba(255,255,255,0.45)' }}>{r.origen === 'outbound' ? 'Le escribiste tú' : 'Te escribió'}</span>
+                          {r.telefono && <span style={{ fontSize:'0.7rem', color:'rgba(255,255,255,0.35)' }}>· {r.telefono}</span>}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  <td style={{ ...td, whiteSpace:'nowrap', color: r.fecha_llamada ? '#a78bfa' : 'rgba(255,255,255,0.3)' }}>{fmtFechaLlamada(r.fecha_llamada) || '—'}</td>
+                  <td style={{ ...td, whiteSpace:'nowrap', color:'rgba(255,255,255,0.7)' }}>{fechaCorta(r.updated_at || r.created_at)}</td>
+                  <td style={{ ...td, whiteSpace:'nowrap' }}>
+                    {r.empleado?.name
+                      ? <span style={{ display:'inline-flex', alignItems:'center', gap:6, color:'rgba(255,255,255,0.75)' }}><span style={{ width:20, height:20, borderRadius:'50%', background: colorDe(r.empleado.name), color:'#fff', fontSize:'0.58rem', fontWeight:700, display:'inline-flex', alignItems:'center', justifyContent:'center' }}>{iniciales(r.empleado.name)}</span>{r.empleado.name}</span>
+                      : <span style={{ color:'rgba(255,255,255,0.3)' }}>—</span>}
+                  </td>
+                  <td style={td}>{r.objecion
+                    ? <span style={{ fontSize:'0.68rem', padding:'2px 8px', borderRadius:999, background:'rgba(255,255,255,0.06)', color:'rgba(255,255,255,0.75)', whiteSpace:'nowrap' }}>{r.objecion.length > 24 ? r.objecion.slice(0, 24) + '…' : r.objecion}</span>
+                    : <span style={{ color:'rgba(255,255,255,0.25)' }}>—</span>}</td>
+                  <td style={{ ...td, whiteSpace:'nowrap', textAlign:'right' }}>
+                    <div style={{ display:'inline-flex', gap:6, alignItems:'center' }}>
+                      <QuickNote registro={r} onSaved={handleSaved} toast={toast} />
+                      <button type="button" title="Abrir ficha" style={boton} onClick={() => abrir(r)}><Pencil size={13}/></button>
+                      <button type="button" title="Eliminar" style={boton} onClick={() => borrar(r)}><Trash2 size={13}/></button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+            {registros.length === 0 && <tr><td colSpan={7} style={{ padding:'1.5rem', textAlign:'center', color:'rgba(255,255,255,0.3)' }}>Sin resultados</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function SectionSetting() {
   const [registros, setRegistros] = useState([]);
   const [metricas, setMetricas] = useState(null);
@@ -870,46 +960,8 @@ export function SectionSetting() {
           })}
         </div>
       ) : (
-        <div style={{ overflowX:'auto', border:'1px solid rgba(255,255,255,0.08)', borderRadius:10 }}>
-          <table style={{ width:'100%', borderCollapse:'collapse', fontSize:'0.78rem' }}>
-            <thead>
-              <tr style={{ background:'rgba(255,255,255,0.04)', textAlign:'left' }}>
-                {['Nombre','Contacto','Canal','Estado','Asignado a','Llamada','',''].map((h,i) => (
-                  <th key={i} style={{ padding:'0.6rem 0.75rem', fontSize:'0.68rem', textTransform:'uppercase', letterSpacing:'0.05em', color:'rgba(255,255,255,0.4)', fontWeight:600 }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {registrosOrdenados.map(r => (
-                <tr key={r.id} style={{ borderTop:'1px solid rgba(255,255,255,0.06)' }}>
-                  <td style={{ padding:'0.6rem 0.75rem', color:'#fff', fontWeight:600, whiteSpace:'nowrap' }}>{r.nombre}</td>
-                  <td style={{ padding:'0.6rem 0.75rem', color:'rgba(255,255,255,0.5)', whiteSpace:'nowrap' }}>
-                    {r.telefono && <div>{r.telefono}</div>}
-                    {r.instagram && <div>@{r.instagram.replace(/^@/, '')}</div>}
-                  </td>
-                  <td style={{ padding:'0.6rem 0.75rem', color:'rgba(255,255,255,0.5)', whiteSpace:'nowrap' }}>{r.canal || '—'}</td>
-                  <td style={{ padding:'0.6rem 0.75rem', whiteSpace:'nowrap' }}>
-                    <select className="ap-select" style={{ fontSize:'0.72rem', padding:'0.25rem 0.5rem', color: ESTADOS[r.estado]?.color }} value={r.estado} onChange={e => cambiarEstado(r, e.target.value)}>
-                      {ORDEN.map(e => <option key={e} value={e}>{ESTADOS[e].label}</option>)}
-                    </select>
-                  </td>
-                  <td style={{ padding:'0.6rem 0.75rem', color:'rgba(255,255,255,0.5)', whiteSpace:'nowrap' }}>{r.empleado?.name || '—'}</td>
-                  <td style={{ padding:'0.6rem 0.75rem', color: r.fecha_llamada ? '#a78bfa' : 'rgba(255,255,255,0.3)', whiteSpace:'nowrap' }}>{fmtFechaLlamada(r.fecha_llamada) || '—'}</td>
-                  <td style={{ padding:'0.6rem 0.5rem' }}><QuickNote registro={r} onSaved={handleSaved} toast={toast} /></td>
-                  <td style={{ padding:'0.6rem 0.75rem', whiteSpace:'nowrap' }}>
-                    <div style={{ display:'flex', gap:6 }}>
-                      <button onClick={() => setModal(r)} style={{ background:'none', border:'none', color:'rgba(255,255,255,0.35)', cursor:'pointer' }}><Pencil size={13}/></button>
-                      <button onClick={() => setConfirmDelete(r)} style={{ background:'none', border:'none', color:'rgba(255,255,255,0.35)', cursor:'pointer' }}><Trash2 size={13}/></button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {registrosOrdenados.length === 0 && (
-                <tr><td colSpan={8} style={{ padding:'1.5rem', textAlign:'center', color:'rgba(255,255,255,0.3)' }}>Sin resultados</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <ListaFichas registros={registrosOrdenados} base={(q ? todosRegistros : registros)} estadoFiltro={estadoFiltro} setEstadoFiltro={setEstadoFiltro}
+          cambiarEstado={cambiarEstado} abrir={setModal} borrar={setConfirmDelete} handleSaved={handleSaved} toast={toast} />
       )}
     </div>
   );
