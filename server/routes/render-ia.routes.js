@@ -388,7 +388,18 @@ router.post('/fiel', async (req, res) => {
     const lado = req.body?.grande === true ? 4096 : 2048; // panorama entero para subirlo a 8K: se admite más grande
     const buf = await sharp(Buffer.from(m[2], 'base64')).resize({ width: lado, height: lado, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92 }).toBuffer();
     const cfg = CREATIVIDAD[creatividad] || CREATIVIDAD.baja;
-    const extra = String(instruccion || '').trim().slice(0, 600);
+    let extra = String(instruccion || '').trim().slice(0, 600);
+    // lo que escribe el usuario (en español) se traduce a etiquetas en inglés, que es lo que entiende este motor
+    const deseo = String(req.body?.deseo || '').trim().slice(0, 400);
+    if (deseo) {
+      let en = deseo;
+      try {
+        const { callClaude } = await import('../utils/anthropic.js');
+        const out = await callClaude({ system: 'Translate the user request about an interior render into short comma-separated English prompt tags for a Stable Diffusion upscaler. Output ONLY the tags, nothing else.', messages: [{ role: 'user', content: deseo }], maxTokens: 120 });
+        en = (out.content || []).filter(b => b.type === 'text').map(b => b.text).join(' ').trim().replace(/\s+/g, ' ').slice(0, 300) || deseo;
+      } catch (e) { console.error('render-ia fiel traducción', e.message); }
+      extra = (extra ? extra + ', ' : '') + '(' + en + ':1.2)';
+    }
     // Replicate solo acepta bien imágenes pequeñas pegadas en la petición: si pesa más, se sube antes como archivo
     let imagenIn = 'data:image/jpeg;base64,' + buf.toString('base64');
     if (buf.length > 250000) {
