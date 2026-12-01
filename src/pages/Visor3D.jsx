@@ -3022,15 +3022,16 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (!vivo) return; raf = requestAnimationFrame(bucle);
       const ahora = performance.now(), dtReal = ahora - ultimoT, dt = Math.min(0.05, dtReal / 1000); ultimoT = ahora;
       if (!api3d.current.reposo && dtReal < 250) ema = ema * 0.92 + Math.min(dtReal, 200) * 0.08; // solo fotogramas seguidos: el primero tras un reposo trae un hueco que no es lentitud
-      if (teclas.size || api3d.current.joy) {
+      if (teclas.size || api3d.current.joy || api3d.current.joyY) {
         cam.getWorldDirection(vF); vF.y = 0; if (vF.lengthSq() < 1e-6) vF.set(0, 0, -1); vF.normalize(); vR.crossVectors(vF, ARRIBA).normalize(); vM.set(0, 0, 0);
         if (teclas.has('w')) vM.add(vF); if (teclas.has('s')) vM.sub(vF); if (teclas.has('d')) vM.add(vR); if (teclas.has('a')) vM.sub(vR);
         { const jy = api3d.current.joy; if (jy) { vM.addScaledVector(vF, -jy.y); vM.addScaledVector(vR, jy.x); } }
-        if (api3d.current.persona) vM.y = 0; else { if (teclas.has('e')) vM.y += 1; if (teclas.has('q')) vM.y -= 1; }
-        if (vM.lengthSq()) { vM.normalize().multiplyScalar(dt * (api3d.current.persona ? (api3d.current.velPersona || 1.3) * (teclas.has('shift') ? 2.5 : 1) : (api3d.current.velVuelo || 6) * (teclas.has('shift') ? 3 : 1))); if (api3d.current.persona && cliente) frenaMuros(api3d.current.modelo, cam.position, vM, api3d.current.offsPl); cam.position.add(vM); ctrl.target.add(vM); }
+        if (api3d.current.persona) vM.y = 0; else { if (teclas.has('e')) vM.y += 1; if (teclas.has('q')) vM.y -= 1; if (api3d.current.joyY) vM.y += api3d.current.joyY; }
+        const kJoy = !teclas.size && api3d.current.joy ? Math.max(0.25, Math.min(1, Math.hypot(api3d.current.joy.x, api3d.current.joy.y))) : 1;
+        if (vM.lengthSq()) { vM.normalize().multiplyScalar(kJoy * dt * (api3d.current.persona ? (api3d.current.velPersona || 1.3) * (teclas.has('shift') ? 2.5 : 1) : (api3d.current.velVuelo || 6) * (teclas.has('shift') ? 3 : 1))); if (api3d.current.persona && cliente) frenaMuros(api3d.current.modelo, cam.position, vM, api3d.current.offsPl); cam.position.add(vM); ctrl.target.add(vM); }
       }
       // mientras la cámara se mueve se dibuja a menor resolución y al parar vuelve a la normal: el movimiento va fluido aunque haya muchos modelos
-      const movi = teclas.size > 0 || !!api3d.current.joy || ahora - ultMov < 180;
+      const movi = teclas.size > 0 || !!api3d.current.joy || !!api3d.current.joyY || ahora - ultMov < 180;
       enMov = movi;
       const a0 = api3d.current;
       { const lpz = api3d.current.luzPool; if (lpz && ahora - lpz.t > 250) { lpz.t = ahora; if (lpz.ult.distanceToSquared(cam.position) > 0.25) { lpz.ult.copy(cam.position); lpz.asigna(cam.position); } } }
@@ -7978,6 +7979,21 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
               <div style={{ position: 'absolute', left: 60 + (joyPos ? joyPos[0] * 50 : 0) - 24, top: 60 + (joyPos ? joyPos[1] * 50 : 0) - 24, width: 48, height: 48, borderRadius: '50%', background: 'rgba(255,255,255,0.7)' }} />
             </div>
           )}
+        </div>
+      )}
+      {!cliente && esTactil && estado === 'listo' && (
+        <div style={{ position: 'absolute', left: 72, bottom: 24, zIndex: 6, display: 'flex', alignItems: 'flex-end', gap: 10, userSelect: 'none', WebkitUserSelect: 'none' }}>
+          <div title="Arrastra para moverte" style={{ position: 'relative', width: 130, height: 130, borderRadius: '50%', background: 'rgba(0,0,0,0.35)', border: '2px solid rgba(255,255,255,0.55)', touchAction: 'none' }}
+            onPointerDown={e => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.dataset.on = '1'; }}
+            onPointerMove={e => { if (e.currentTarget.dataset.on !== '1') return; const r = e.currentTarget.getBoundingClientRect(); let dx = (e.clientX - (r.left + 65)) / 52, dy = (e.clientY - (r.top + 65)) / 52; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } setJoyPos([dx, dy]); api3d.current.joy = Math.hypot(dx, dy) > 0.12 ? { x: dx, y: dy } : null; api3d.current.despertar?.(); }}
+            onPointerUp={e => { e.currentTarget.dataset.on = '0'; setJoyPos(null); api3d.current.joy = null; }} onPointerCancel={e => { e.currentTarget.dataset.on = '0'; setJoyPos(null); api3d.current.joy = null; }}>
+            <div style={{ position: 'absolute', left: 65 + (joyPos ? joyPos[0] * 52 : 0) - 26, top: 65 + (joyPos ? joyPos[1] * 52 : 0) - 26, width: 52, height: 52, borderRadius: '50%', background: 'rgba(255,255,255,0.75)', pointerEvents: 'none' }} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {!persona && [['▲', 1, 'Subir'], ['▼', -1, 'Bajar']].map(([t, v, n]) => <button key={t} title={n} style={{ width: 52, height: 52, borderRadius: 12, border: '1px solid rgba(255,255,255,0.4)', background: 'rgba(0,0,0,0.5)', color: '#fff', fontSize: 20, touchAction: 'none' }}
+              onPointerDown={e => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); api3d.current.joyY = v; api3d.current.despertar?.(); }} onPointerUp={() => { api3d.current.joyY = 0; }} onPointerCancel={() => { api3d.current.joyY = 0; }}>{t}</button>)}
+            <button title={persona ? 'Pasar a volar (vista libre)' : 'Andar dentro a la altura de los ojos'} onClick={() => setPersona(v => !v)} style={{ height: 52, padding: '0 12px', borderRadius: 12, border: '1px solid rgba(255,255,255,0.4)', background: persona ? '#c9a46c' : 'rgba(0,0,0,0.5)', color: persona ? '#000' : '#fff', fontSize: 13, fontWeight: 600 }}>{persona ? '🚶 Andando' : '🚁 Volando'}</button>
+          </div>
         </div>
       )}
       {/* ── Barra superior: plano, historial, vistas, ambiente y salidas (render, 360, galería, despiece) ── */}
