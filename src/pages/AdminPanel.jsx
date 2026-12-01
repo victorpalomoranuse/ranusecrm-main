@@ -2656,7 +2656,7 @@ function SectionProyectos() {
 }
 
 const ETIQUETAS_PERMISOS = {
-  dashboard: 'Dashboard', trabajos: 'Trabajos', leads: 'Leads',
+  dashboard: 'Dashboard', trabajos: 'Trabajos', leads: 'Leads', resumen_anual: 'Resumen del año (dinero y comisiones)',
   proyectos: 'Proyectos', clientes: 'Clientes',
   catalogo: 'Catálogo', referencias: 'Referencias', recursos: 'Recursos', contactos: 'Proveedores',
   ventas: 'Ventas', finanzas: 'Finanzas', asistente: 'Asistente IA', presupuestos: 'Presupuestos (solo los suyos)',
@@ -2667,7 +2667,8 @@ const PERMISOS_CONFIGURABLES = Object.keys(ETIQUETAS_PERMISOS);
 const PERMISOS_ABRE = {
   dashboard: 'Dashboard (ahora el menú solo se lo enseña al administrador superior)',
   trabajos: 'Trabajos',
-  leads: 'Resumen del año, Métricas, Asistente Setter, Mi Agenda',
+  leads: 'Métricas, Asistente Setter, Mi Agenda',
+  resumen_anual: 'Resumen del año: beneficio, márgenes y lo que se lleva cada uno (solo dirección)',
   proyectos: 'Proyectos y Planos',
   clientes: 'Clientes',
   catalogo: 'Catálogo',
@@ -2881,7 +2882,7 @@ const NAV_ITEMS = [
   { id:'oficinas', label:'Oficinas', Icon:Building2, adminOnly:true },
   { id:'dashboard', label:'Dashboard', Icon:BarChart2, adminOnly:true },
   { id:'trabajos', label:'Trabajos', Icon:LayoutGrid, permission:'trabajos' },
-  { id:'resumen-anual', label:'Resumen del año', Icon:BarChart2, permission:'leads' },
+  { id:'resumen-anual', label:'Resumen del año', Icon:BarChart2, permission:'resumen_anual' },
   { id:'setting', label:'Métricas', Icon:PhoneCall, permission:'leads' },
   { id:'asistente-setter', label:'Asistente Setter', Icon:MessageCircle, permission:'leads' },
   { id:'mi-agenda', label:'Mi Agenda', Icon:CalendarDays, permission:'leads' },

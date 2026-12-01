@@ -176,7 +176,8 @@ const GRUPO_CANAL_LEAD = { 'Instagram (prospección)': 'Prospección', 'Ads': 'A
 const GRUPO_CANAL_VENTA = { prospeccion: 'Prospección', ads: 'Ads', recomendacion: 'Referido', instagram: 'Orgánico', whatsapp: 'Orgánico', tiktok: 'Orgánico' };
 const SIN_RESPUESTA = ['no_responde', 'nuevo', 'contacto_nuevo'];
 
-router.get('/informe', authenticateToken, requireSetting, async (req, res) => {
+// Dinero, márgenes y comisiones de todos: solo dirección (Víctor y José), no todo el que ve Métricas.
+router.get('/informe', authenticateToken, requirePermission('resumen_anual'), async (req, res) => {
   try {
     const anio = /^\d{4}$/.test(req.query.anio || '') ? req.query.anio : String(new Date().getFullYear());
     const delAnio = (f) => String(f || '').startsWith(anio);
