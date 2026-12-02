@@ -51,7 +51,7 @@ const recorteZona = (pintura, W0, H0) => {
 const pegaRecorte = (base, sal, W0, H0, r, pintura) => {
   const out = document.createElement('canvas'); out.width = W0; out.height = H0; const go = out.getContext('2d');
   const mk = document.createElement('canvas'); mk.width = r.w; mk.height = r.h; const gm = mk.getContext('2d');
-  const pk = pintura.width / W0; gm.filter = 'blur(' + Math.max(2, Math.round(r.w / 300)) + 'px)';
+  const pk = pintura.width / W0; gm.filter = 'blur(' + Math.max(8, Math.round(r.w / 45)) + 'px)'; // borde muy suave: que no se note dónde acaba lo editado
   gm.drawImage(pintura, r.x * pk, r.y * pk, r.w * pk, r.h * pk, 0, 0, r.w, r.h);
   gm.filter = 'none'; gm.globalCompositeOperation = 'source-in'; gm.drawImage(sal, 0, 0, r.w, r.h);
   go.drawImage(base, 0, 0, W0, H0); go.drawImage(mk, r.x, r.y);
