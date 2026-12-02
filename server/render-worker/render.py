@@ -40,10 +40,17 @@ nt.links.new(sky.outputs[0], mx.inputs[6]); nt.links.new(refl.outputs[0], mx.inp
 nt.links.new(mx.outputs[2], bg.inputs[0]); nt.links.new(bg.outputs[0], o.inputs[0])
 # Fondo oscuro para la maqueta (giro): la cámara ve un fondo casi negro, pero la casa se sigue alumbrando con el cielo
 if info.get('fondoOscuro'):
+    # luz de estudio: en lugar del cielo azul, una luz envolvente blanca cálida + un sol suave con sombras; la cámara ve un fondo casi negro
     lp2 = nt.nodes.new('ShaderNodeLightPath'); mx2 = nt.nodes.new('ShaderNodeMix'); mx2.data_type = 'RGBA'
+    luz_est = nt.nodes.new('ShaderNodeRGB'); luz_est.outputs[0].default_value = (1.0, 0.95, 0.88, 1.0)
     mx2.inputs[7].default_value = (0.012, 0.010, 0.008, 1.0)
-    nt.links.new(lp2.outputs['Is Camera Ray'], mx2.inputs[0]); nt.links.new(mx.outputs[2], mx2.inputs[6])
+    nt.links.new(lp2.outputs['Is Camera Ray'], mx2.inputs[0]); nt.links.new(luz_est.outputs[0], mx2.inputs[6])
     nt.links.new(mx2.outputs[2], bg.inputs[0])
+    bg.inputs['Strength'].default_value = 0.55
+    try: sky.sun_intensity = 0.0
+    except Exception: pass
+    _sol = bpy.data.lights.new('solEstudio', 'SUN'); _sol.energy = 2.6; _sol.angle = math.radians(7); _sol.color = (1.0, 0.93, 0.82)
+    _so = bpy.data.objects.new('solEstudio', _sol); sc.collection.objects.link(_so); _so.rotation_euler = (math.radians(52), math.radians(8), math.radians(35))
 
 def hexc(h): h = h.lstrip('#'); return [int(h[i:i+2], 16) / 255 for i in (0, 2, 4)]
 def srgb2lin(c): return [(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4) for x in c]
@@ -88,12 +95,27 @@ for L in info['luces']:
 
 # Capas pintadas (overlay): en el visor se dibujan «encima» de la superficie; en Blender quedan en el mismo plano y se pelean con ella (salía la caja azul en vez del espejo).
 # Se separan 2 mm hacia fuera, en la dirección de su normal.
-for ob in list(sc.objects):
-    if ob.type == 'MESH' and ob.get('overlay') is not None:
-        me = ob.data; me.calc_normals() if hasattr(me, 'calc_normals') else None
-        for v in me.vertices:
-            v.co += v.normal * 0.002
-        me.update()
+def _separa_overlays():
+    # Se hace de golpe con numpy: un bucle Python vértice a vértice tardaba horas en escenas grandes
+    try:
+        import numpy as np
+    except Exception:
+        np = None
+    hechos = 0
+    for ob in list(sc.objects):
+        if ob.type == 'MESH' and ob.get('overlay') is not None:
+            me = ob.data; me.calc_normals() if hasattr(me, 'calc_normals') else None
+            n = len(me.vertices)
+            if not n: continue
+            if np is not None:
+                co = np.empty(n * 3, dtype=np.float32); nr = np.empty(n * 3, dtype=np.float32)
+                me.vertices.foreach_get('co', co); me.vertices.foreach_get('normal', nr)
+                me.vertices.foreach_set('co', co + nr * 0.002)
+            else:
+                for v in me.vertices: v.co += v.normal * 0.002
+            me.update(); hechos += 1
+    print('OVERLAYS', hechos, flush=True)
+_separa_overlays()
 
 # Juntas de las losetas del suelo: en el visor se ven; en Blender se pierden por el filtrado de la textura.
 # Si la imagen del suelo trae junta (su borde es más oscuro o más claro que el centro), se dibuja una línea fina y nítida en cada borde de loseta.
@@ -264,7 +286,9 @@ def brillo(exp):
     tmp = os.path.join(tempfile.gettempdir(), 'exp.png'); sc.render.filepath = tmp
     bpy.ops.render.render(write_still=True)
     im = bpy.data.images.load(tmp); px = list(im.pixels); bpy.data.images.remove(im)
-    n = len(px) // 4; m = sum(0.2126 * px[4*k] + 0.7152 * px[4*k+1] + 0.0722 * px[4*k+2] for k in range(n)) / max(1, n)
+    n = len(px) // 4; lums = [0.2126 * px[4*k] + 0.7152 * px[4*k+1] + 0.0722 * px[4*k+2] for k in range(n)]
+    if info.get('fondoOscuro'): lums = [x for x in lums if x > 0.14] or lums  # el fondo negro no cuenta: se mide solo la casa
+    m = sum(lums) / max(1, len(lums))
     sc.render.resolution_x, sc.render.resolution_y, sc.cycles.samples, sc.cycles.use_denoising = r0
     return m
 # Exposición del visor: se traduce a la del render (2,8 pasos con los valores por defecto del visor: exposición 1 y EV 7); cada paso de EV hacia arriba oscurece un paso
