@@ -218,6 +218,8 @@ async function fueraDeMascaraOriginal(baseBuf, iaBuf, mascaraB64) {
   return sharp(out, { raw: { width: W, height: H, channels: 3 } }).png().toBuffer();
 }
 const DATA_IMG = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/;
+// Peticiones de cambiar textura o acabado: la regla de «paredes lisas y uniformes» no se aplica
+const PIDE_TEXTURA = /rugos|textur|relieve|grano|gotel|estuc|microcement|acabado|satinad|rústic|rustic|más\s+liso|mas\s+liso|áspero|aspero/i;
 // Modelo de Gemini para EDITAR: el más nuevo de la familia «pro … image» que vea la cuenta («Nano Banana Pro»); si no hay, el de imagen normal
 let edicionGemini = null;
 async function modeloEdicionGemini(clave) {
@@ -273,7 +275,9 @@ router.post('/editar', async (req, res) => {
       'Mantén exactamente la composición, la perspectiva, la iluminación, los materiales y todos los elementos que no se mencionan.',
       refs.length ? 'Las imágenes adicionales son referencias de lo que hay que incorporar (' + refs.length + '): no las pegues tal cual, intégralas con la perspectiva, la escala, la luz y las sombras de la escena.' : '',
       ctx.length ? 'Después de la primera imagen' + (refs.length ? ' y de las referencias' : '') + ' van ' + ctx.length + ' imagen(es) de CONTEXTO del mismo espacio (una planta vista desde arriba y/o el panorama 360° entero en pequeño): sirven SOLO para que entiendas el espacio completo (qué hay en cada sitio, qué queda a la espalda y qué hay al otro lado de puertas y ventanas). No las copies ni cambies el encuadre de la primera imagen.' : '',
-      'Las paredes y techos de pintura lisa deben quedar perfectamente uniformes: sin manchas, nubes, «aguas», vetas, ruido ni textura añadida (un degradado suave de la luz sí es normal).',
+      PIDE_TEXTURA.test(texto)
+        ? 'El usuario pide CAMBIAR la textura, la rugosidad o el acabado de una superficie: aplícalo de forma CLARA y VISIBLE (no sutil), de manera uniforme y realista en toda la superficie indicada, con relieve y microsombras coherentes con la luz de la imagen, conservando la geometría, el color base y todo lo demás. Esta petición tiene prioridad sobre cualquier regla de mantener las superficies lisas.'
+        : 'Las paredes y techos de pintura lisa deben quedar perfectamente uniformes: sin manchas, nubes, «aguas», vetas, ruido ni textura añadida (un degradado suave de la luz sí es normal).',
       coh.length ? 'Las ÚLTIMAS ' + coh.length + ' imágenes adjuntas son OTRAS VISTAS del mismo espacio, ya con los cambios aprobados. La primera imagen debe quedar COHERENTE con ellas: (1) la misma iluminación (misma temperatura de color, misma intensidad y mismo efecto de los focos, las tiras LED y los halos), (2) los mismos colores y acabados de paredes, suelos, techos y materiales, (3) la misma decoración y los mismos objetos en las zonas que se vean también en esas vistas, y (4) las MISMAS MÁQUINAS: cada máquina o equipo que aparezca en alguna de esas vistas debe ser exactamente el mismo modelo (misma forma, color, acabado, detalles, rótulos y logotipos) cuando salga en la primera imagen. ORIENTACIÓN Y POSICIÓN: de las vistas de referencia toma SOLO el diseño, el color, los detalles y los rótulos de cada máquina; su posición, su orientación (hacia dónde mira), su escala y su perspectiva son las de la PRIMERA imagen y no se tocan. No gires, no espejes y no muevas ninguna máquina ni objeto. No inventes nada que no aparezca en la primera imagen ni en esas vistas. No copies su encuadre ni su composición: mantén el de la primera imagen.' : '',
       'RESPETA LA ILUMINACIÓN EXISTENTE: los focos y downlights, las tiras LED, las luces indirectas y su brillo, los halos, los reflejos y las sombras deben quedar exactamente como están (misma intensidad, misma posición, misma temperatura). No añadas, quites, apagues ni intensifiques ninguna luz, y no aclares ni oscurezcas la escena.',
       'No cambies la exposición, el contraste, la saturación ni el balance de color general de la imagen, salvo que el cambio pedido lo exija: el resto debe quedar con el mismo tono y brillo que la imagen original.',
@@ -400,6 +404,9 @@ router.post('/fiel', async (req, res) => {
       } catch (e) { console.error('render-ia fiel traducción', e.message); }
       extra = (extra ? extra + ', ' : '') + '(' + en + ':1.2)';
     }
+    // si pide textura o rugosidad, se quitan las reglas de «paredes lisas y limpias» (chocan con lo pedido)
+    const pideTex = !!deseo && PIDE_TEXTURA.test(deseo);
+    if (pideTex) extra = extra.replace(/perfectly smooth clean uniform painted walls and ceiling,?\s*/i, '');
     // Replicate solo acepta bien imágenes pequeñas pegadas en la petición: si pesa más, se sube antes como archivo
     let imagenIn = 'data:image/jpeg;base64,' + buf.toString('base64');
     if (buf.length > 250000) {
@@ -413,7 +420,7 @@ router.post('/fiel', async (req, res) => {
     const input = {
       image: imagenIn,
       prompt: 'masterpiece, best quality, highres, photorealistic interior photography, realistic materials, fine detailed textures, matte surfaces where matte, natural soft light, sharp focus' + (extra ? ', ' + extra : ''),
-      negative_prompt: '(worst quality, low quality, normal quality:2), cartoon, painting, illustration, blurry, deformed, extra objects, text, watermark, glossy, shiny, wet look, specular highlights, plastic look, oversaturated, stains, blotches, cracks, damp, mold, peeling paint, marble veins, grunge, dirty walls, textured plain walls',
+      negative_prompt: '(worst quality, low quality, normal quality:2), cartoon, painting, illustration, blurry, deformed, extra objects, text, watermark, glossy, shiny, wet look, specular highlights, plastic look, oversaturated, stains, blotches, damp, mold, peeling paint, dirty walls' + (pideTex ? '' : ', cracks, marble veins, grunge, textured plain walls'),
       scale_factor: Math.max(1, Math.min(4, Number(escala) || 2)),
       dynamic: 5, sharpen: 0, output_format: 'jpg', num_inference_steps: 18,
       ...cfg,
