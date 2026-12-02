@@ -48,6 +48,15 @@ const rp = (ruta, opc = {}) => fetch(RUNPOD + '/' + endpoint() + ruta, { ...opc,
 // ¿Está activado el render en la nube?
 router.get('/estado', (req, res) => { const activo = !!(clave() && endpoint()); res.json({ disponible: activo, activo, motores: activo ? ['cycles'] : [], calidades: Object.keys(CALIDADES), motivo: activo ? '' : 'Todavía no hay ningún servicio de render en la nube conectado.' }); });
 
+// Giro de la maqueta / presentador: sube la escena (sin lanzar nada en la nube); la renderiza un Blender local y sube las imágenes al plano
+router.post('/giro/crear', async (req, res) => {
+  try {
+    const id = 'giro-' + crypto.randomBytes(6).toString('hex');
+    const sube = async nombre => { const { data, error } = await supabase.storage.from(BUCKET).createSignedUploadUrl(`${BASE}/${id}/${nombre}`); if (error) throw error; return data.signedUrl; };
+    res.json({ id, escenaGz: await sube('escena.glb.gz'), luces: await sube('luces.json'), ruta: `${BASE}/${id}` });
+  } catch (e) { res.status(500).json({ error: 'No se pudo preparar la subida: ' + (e.message || e) }); }
+});
+
 // 1) Crea el trabajo y devuelve las URLs firmadas donde subir la escena
 router.post('/crear', async (req, res) => {
   if (!clave() || !endpoint()) return res.status(503).json({ error: 'El render en la nube aún no está activado.' });

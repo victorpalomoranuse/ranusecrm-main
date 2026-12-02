@@ -6693,9 +6693,21 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       info.camara = { ...cams[0] }; info.giro = { frames: cams.map(c => ({ pos: c.pos, tg: c.tg, fov: c.fov })) }; info.fondoOscuro = true; info.modoExposicion = 'auto';
       const base = String(titulo || 'maqueta').replace(/[^\w-]+/g, '-').slice(0, 40) || 'maqueta';
       const bajar = (blob, nombre, espera = 0) => { const u = URL.createObjectURL(blob), l = document.createElement('a'); l.href = u; l.download = nombre; setTimeout(() => { l.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); }, espera); };
-      bajar(glb, base + '-giro.glb'); bajar(new Blob([JSON.stringify(info)], { type: 'application/json' }), base + '-giro.json', 700);
-      setGiroEst({ trabajando: false, texto: '', listo: base + '-giro' });
-      setAviso('Archivos del giro descargados ✓ (' + base + '-giro.glb y .json). Ahora se renderiza con Blender.');
+      // la escena se sube al CRM (comprimida) para que el renderizador la recoja; si el navegador no puede, se descarga
+      let subido = null;
+      try {
+        if (typeof CompressionStream === 'undefined') throw new Error('sin compresión');
+        setGiroEst({ trabajando: true, texto: 'comprimiendo la escena (' + Math.round(glb.size / 1048576) + ' MB)…' });
+        const gz = await new Response(glb.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+        if (gz.size > 49 * 1048576) throw new Error('pesa demasiado (' + Math.round(gz.size / 1048576) + ' MB)');
+        setGiroEst({ trabajando: true, texto: 'subiendo la escena (' + Math.round(gz.size / 1048576) + ' MB)…' });
+        const t = (await api.post('/render-nube/giro/crear')).data;
+        const sube = async (url, cuerpo, tipo) => { const r = await fetch(url, { method: 'PUT', headers: { 'Content-Type': tipo, 'x-upsert': 'true' }, body: cuerpo }); if (!r.ok) throw new Error('subida ' + r.status); };
+        await sube(t.escenaGz, gz, 'application/gzip'); await sube(t.luces, new Blob([JSON.stringify(info)], { type: 'application/json' }), 'application/json');
+        subido = t;
+      } catch (e2) { bajar(glb, base + '-giro.glb'); bajar(new Blob([JSON.stringify(info)], { type: 'application/json' }), base + '-giro.json', 700); setAviso('No se pudo subir la escena (' + (e2.message || 'error') + '): se han descargado los archivos.'); }
+      setGiroEst({ trabajando: false, texto: '', listo: subido?.id || base + '-giro' });
+      if (subido) setAviso('Escena del giro subida ✓ (' + subido.id + ').');
     } catch (e) { setGiroEst(null); setAviso('No se ha podido preparar el giro: ' + (e.message || 'error')); }
     finally { ocultos.forEach(o => { o.visible = true; }); }
   };
