@@ -6453,7 +6453,11 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   };
   // Maqueta pública (/maqueta/…): la casa vista desde fuera y desde arriba con los acabados del render (sin techos), girable con el dedo,
   // y un punto en cada render publicado; al tocarlo se abre ese render a pantalla completa
-  const [fotoMaq, setFotoMaq] = useState(null), pinesMaq = useRef([]);
+  const [fotoMaq, setFotoMaq] = useState(null), pinesMaq = useRef([]), [volandoMaq, setVolandoMaq] = useState(false), [introMaq, setIntroMaq] = useState(true);
+  useEffect(() => { if (!maquetaPub || estado !== 'listo') return; const t = setTimeout(() => setIntroMaq(false), 4200); return () => clearTimeout(t); }, [maquetaPub, estado]);
+  // tocar un punto: la cámara vuela desde la maqueta hasta ese rincón y el render entra con un fundido; al cerrar, vuelve al plano
+  const abreMaq = (i) => { const a = api3d.current; if (volandoMaq || !a.maqVuela) { setFotoMaq(i); return; } setVolandoMaq(true); setIntroMaq(false); a.maqVuela(i, () => setFotoMaq(i)); };
+  const cierraMaq = () => { const a = api3d.current; setFotoMaq(null); if (a.maqVuelve) a.maqVuelve().then(() => setVolandoMaq(false)); else setVolandoMaq(false); };
   const rendersMaq = useMemo(() => (maquetaPub ? renders.filter(r => r.tipo !== '360' && r.tipo !== 'maqueta' && r.publicado && r.url && Number.isFinite(r.meta?.camara?.px)).sort((x, y) => String(x.creado).localeCompare(String(y.creado))) : []), [maquetaPub, renders]);
   useEffect(() => {
     if (!maquetaPub || estado !== 'listo') return;
@@ -6480,8 +6484,38 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       a.ctrl.minPolarAngle = 0.12; a.ctrl.maxPolarAngle = Math.PI * 0.46; a.ctrl.update();
     };
     const v = new THREE.Vector3();
+    // vuelo de cámara con aceleración suave (entra y sale despacio): de la vista de maqueta al rincón del render y de vuelta
+    const suave = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    let guardada = null, limites = null;
+    const vuela = (hasta, ms, alCasi, casiEn) => new Promise(ok => {
+      const c = a.cam, t0 = performance.now(), p0 = c.position.clone(), g0 = a.ctrl.target.clone(), f0 = c.fov; let avisado = false;
+      const f = () => {
+        const k = Math.min(1, (performance.now() - t0) / ms), e = suave(k);
+        c.position.lerpVectors(p0, hasta.pos, e); a.ctrl.target.lerpVectors(g0, hasta.tar, e); c.fov = f0 + (hasta.fov - f0) * e; c.updateProjectionMatrix(); c.lookAt(a.ctrl.target);
+        a.despierta = performance.now() + 250;
+        if (!avisado && alCasi && k >= casiEn) { avisado = true; alCasi(); }
+        if (k < 1) requestAnimationFrame(f); else ok();
+      };
+      f();
+    });
+    a.maqVuela = (i, alCasi) => {
+      const f = rendersMaq[i]?.meta?.camara; if (!f) { alCasi?.(); return Promise.resolve(); }
+      const c = a.cam, k = a.ctrl; guardada = { pos: c.position.clone(), tar: k.target.clone(), fov: c.fov };
+      limites = { dmin: k.minDistance, dmax: k.maxDistance, pmin: k.minPolarAngle, pmax: k.maxPolarAngle };
+      k.enabled = false; k.autoRotate = false; k.minDistance = 0; k.maxDistance = Infinity; k.minPolarAngle = 0; k.maxPolarAngle = Math.PI;
+      const pos = new THREE.Vector3(f.px, Number.isFinite(f.py) ? f.py : 1.6, f.pz), tar = Number.isFinite(f.tx) ? new THREE.Vector3(f.tx, f.ty, f.tz) : new THREE.Vector3(cx, 1.2, cz);
+      return vuela({ pos, tar, fov: Number.isFinite(f.fov) ? f.fov : 60 }, 1900, alCasi, 0.72);
+    };
+    a.maqVuelve = async () => {
+      if (!guardada) return;
+      await vuela(guardada, 1500);
+      const k = a.ctrl; if (limites) { k.minDistance = limites.dmin; k.maxDistance = limites.dmax; k.minPolarAngle = limites.pmin; k.maxPolarAngle = limites.pmax; }
+      k.enabled = true; k.update();
+    };
     const paso = () => {
       raf = requestAnimationFrame(paso);
+      // presentación: la maqueta gira despacio por sí sola hasta que se toca
+      if (a.ctrl.autoRotate && a.ctrl.enabled) { a.ctrl.update(); a.despierta = performance.now() + 250; }
       // otros ajustes del visor (cielo, suelo exterior) pueden volver a ponerse: la maqueta se queda sobre su fondo oscuro
       if (a.scene.background !== fondoMaq) { a.scene.background = fondoMaq; a.despierta = performance.now() + 300; }
       if (a.base?.visible) a.base.visible = false;
@@ -6501,12 +6535,13 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       // sin techo, el interior solo lo alumbran sus luces: una luz suave desde arriba, como en una maqueta, deja ver los acabados sin apagar los LED
       a.scene.add(luzMaq); a.despierta = performance.now() + 1500;
       // si el visor recoloca la cámara al terminar de cargar, se vuelve a la vista de maqueta (mientras el cliente no la haya movido)
+      a.ctrl.autoRotate = true; a.ctrl.autoRotateSpeed = 0.7;
       a.ctrl.addEventListener('start', tocada); recoloca = setTimeout(() => { if (!movida) coloca(); }, 1500);
       paso(); return true;
     };
-    let movida = false, recoloca; const tocada = () => { movida = true; };
+    let movida = false, recoloca; const tocada = () => { movida = true; if (a.ctrl.autoRotate) a.ctrl.autoRotate = false; };
     if (!arranca()) espera = setInterval(() => { if (arranca()) clearInterval(espera); }, 200);
-    return () => { clearInterval(espera); clearTimeout(recoloca); cancelAnimationFrame(raf); a.scene.remove(luzMaq); a.ctrl?.removeEventListener('start', tocada); };
+    return () => { clearInterval(espera); clearTimeout(recoloca); cancelAnimationFrame(raf); a.scene.remove(luzMaq); a.ctrl?.removeEventListener('start', tocada); a.maqVuela = null; a.maqVuelve = null; if (a.ctrl) a.ctrl.autoRotate = false; };
   }, [maquetaPub, estado, rendersMaq]); // eslint-disable-line react-hooks/exhaustive-deps
   const copiarEnlaceMaqueta = async () => {
     if (!renders.some(r => r.tipo !== '360' && r.publicado && r.meta?.camara)) setAviso('Aviso: la maqueta pone un punto en cada render publicado y aún no hay ninguno. El enlace funciona igual.');
@@ -7941,21 +7976,27 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       )}
       {maquetaPub && (
         <div data-vista="1" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', color: '#f4ede3', fontFamily: 'Montserrat, system-ui, sans-serif' }}>
-          <style>{'@keyframes mq-latido{from{transform:scale(1);opacity:.9}to{transform:scale(2.6);opacity:0}}'}</style>
-          <div style={{ position: 'absolute', left: 12, top: 'calc(env(safe-area-inset-top, 0px) + 10px)', fontSize: 10, letterSpacing: '.18em', textTransform: 'uppercase', color: '#d2ad70', fontWeight: 600, textShadow: '0 1px 6px rgba(0,0,0,.6)' }}>Ranuse Design · {titulo}</div>
+          <style>{'@keyframes mq-latido{from{transform:scale(1);opacity:.9}to{transform:scale(2.4);opacity:0}}@keyframes mq-entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}.mq-pin .mq-et{opacity:0;transform:translateY(4px);transition:opacity .25s,transform .25s}.mq-pin:hover .mq-et,.mq-pin:focus-visible .mq-et,.mq-pin.mq-ver .mq-et{opacity:1;transform:none}'}</style>
+          <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(8,6,5,.55) 100%)', opacity: volandoMaq ? 0 : 1, transition: 'opacity .8s' }} />
+          <div style={{ position: 'absolute', left: 16, top: 'calc(env(safe-area-inset-top, 0px) + 14px)', fontSize: 10, letterSpacing: '.28em', textTransform: 'uppercase', color: '#d2ad70', fontWeight: 600, textShadow: '0 1px 6px rgba(0,0,0,.6)', opacity: volandoMaq ? 0 : 1, transition: 'opacity .6s' }}>Ranuse Design</div>
           {rendersMaq.map((f, i) => (
-            <button key={f.id} ref={el => { pinesMaq.current[i] = el; }} type="button" onClick={() => setFotoMaq(i)} aria-label={'Ver ' + limpiaNombreRender(f.nombre)}
-              style={{ position: 'absolute', left: 0, top: 0, display: 'none', pointerEvents: 'auto', background: 'none', border: 0, padding: 0, cursor: 'pointer', flexDirection: 'column', alignItems: 'center', gap: 4, color: '#f4ede3', willChange: 'transform' }}>
-              <span style={{ font: '600 11px Montserrat, system-ui, sans-serif', background: 'rgba(24,20,17,0.82)', border: '1px solid rgba(255,240,220,0.16)', borderRadius: 999, padding: '4px 9px', whiteSpace: 'nowrap' }}>{limpiaNombreRender(f.nombre)}</span>
-              <span style={{ position: 'relative', width: 14, height: 14, borderRadius: '50%', background: '#d2ad70', boxShadow: '0 0 0 4px rgba(210,173,112,.28), 0 0 16px rgba(210,173,112,.8)' }}>
-                <span style={{ position: 'absolute', inset: -4, borderRadius: '50%', border: '2px solid #d2ad70', animation: 'mq-latido 2.2s ease-out infinite' }} />
+            <button key={f.id} ref={el => { pinesMaq.current[i] = el; }} type="button" className={'mq-pin' + (rendersMaq.length <= 6 ? ' mq-ver' : '')} onClick={() => abreMaq(i)} aria-label={'Ver ' + limpiaNombreRender(f.nombre)}
+              style={{ position: 'absolute', left: 0, top: 0, display: 'none', pointerEvents: volandoMaq ? 'none' : 'auto', background: 'none', border: 0, padding: 0, cursor: 'pointer', flexDirection: 'column', alignItems: 'center', gap: 6, color: '#f4ede3', willChange: 'transform', opacity: volandoMaq ? 0 : 1, transition: 'opacity .5s' }}>
+              <span className="mq-et" style={{ font: '500 11px Montserrat, system-ui, sans-serif', letterSpacing: '.06em', background: 'rgba(14,11,9,0.78)', border: '1px solid rgba(255,240,220,0.14)', borderRadius: 999, padding: '5px 11px', whiteSpace: 'nowrap' }}>{limpiaNombreRender(f.nombre)}</span>
+              <span style={{ position: 'relative', width: 22, height: 22, borderRadius: '50%', background: 'rgba(14,11,9,.7)', border: '1.5px solid #d2ad70', boxShadow: '0 0 18px rgba(210,173,112,.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '600 10px Montserrat, system-ui, sans-serif', color: '#d2ad70' }}>
+                {i + 1}
+                <span style={{ position: 'absolute', inset: -1, borderRadius: '50%', border: '1.5px solid #d2ad70', animation: 'mq-latido 2.4s ease-out infinite', animationDelay: (i * 0.35) + 's' }} />
               </span>
             </button>
           ))}
           {estado === 'cargando' && <div style={{ position: 'absolute', left: 0, right: 0, top: '45%', textAlign: 'center', fontSize: 14, opacity: 0.8 }}>Cargando la maqueta…</div>}
           {estado === 'error' && <div style={{ position: 'absolute', left: 0, right: 0, top: '45%', textAlign: 'center', fontSize: 14 }}>No se ha podido abrir la maqueta.</div>}
-          {estado === 'listo' && fotoMaq == null && <div style={{ position: 'absolute', left: '50%', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 14px)', transform: 'translateX(-50%)', background: 'rgba(24,20,17,0.82)', border: '1px solid rgba(255,240,220,0.16)', borderRadius: 999, padding: '8px 14px', fontSize: 12, whiteSpace: 'nowrap' }}>Arrastra para girar · toca un punto para ver el render</div>}
-          {fotoMaq != null && <div style={{ pointerEvents: 'auto' }}><VisorFoto fotos={rendersMaq} inicio={fotoMaq} onCerrar={() => setFotoMaq(null)} cerrarTexto="✕ Maqueta" /></div>}
+          {estado === 'listo' && introMaq && fotoMaq == null && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 56px)', textAlign: 'center', padding: '0 24px', animation: 'mq-entra 1.4s ease-out both', pointerEvents: 'none' }}>
+            <div style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: 'clamp(26px, 6vw, 46px)', lineHeight: 1.1, textShadow: '0 2px 22px rgba(0,0,0,.8)' }}>{titulo}</div>
+            <div style={{ marginTop: 10, fontSize: 11, letterSpacing: '.26em', textTransform: 'uppercase', color: '#d2ad70' }}>Toca un punto para entrar</div>
+          </div>}
+          {estado === 'listo' && !introMaq && fotoMaq == null && !volandoMaq && <div style={{ position: 'absolute', left: '50%', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)', transform: 'translateX(-50%)', fontSize: 11, letterSpacing: '.2em', textTransform: 'uppercase', color: 'rgba(244,237,227,.7)', whiteSpace: 'nowrap', animation: 'mq-entra 1s ease-out both' }}>Arrastra para girar · toca un punto</div>}
+          {fotoMaq != null && <div style={{ pointerEvents: 'auto' }}><VisorFoto fotos={rendersMaq} inicio={fotoMaq} onCerrar={cierraMaq} cerrarTexto="Volver al plano" cinematico marca={'Ranuse Design · ' + titulo} /></div>}
         </div>
       )}
       {cliente && !zonasPub && !maquetaPub && (
