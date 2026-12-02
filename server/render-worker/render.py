@@ -38,6 +38,12 @@ refl = nt.nodes.new('ShaderNodeMath'); refl.operation = 'ADD'; refl.use_clamp = 
 nt.links.new(lp.outputs['Is Glossy Ray'], refl.inputs[0]); nt.links.new(lp.outputs['Is Singular Ray'], refl.inputs[1])
 nt.links.new(sky.outputs[0], mx.inputs[6]); nt.links.new(refl.outputs[0], mx.inputs[0])
 nt.links.new(mx.outputs[2], bg.inputs[0]); nt.links.new(bg.outputs[0], o.inputs[0])
+# Fondo oscuro para la maqueta (giro): la cámara ve un fondo casi negro, pero la casa se sigue alumbrando con el cielo
+if info.get('fondoOscuro'):
+    lp2 = nt.nodes.new('ShaderNodeLightPath'); mx2 = nt.nodes.new('ShaderNodeMix'); mx2.data_type = 'RGBA'
+    mx2.inputs[7].default_value = (0.012, 0.010, 0.008, 1.0)
+    nt.links.new(lp2.outputs['Is Camera Ray'], mx2.inputs[0]); nt.links.new(mx.outputs[2], mx2.inputs[6])
+    nt.links.new(mx2.outputs[2], bg.inputs[0])
 
 def hexc(h): h = h.lstrip('#'); return [int(h[i:i+2], 16) / 255 for i in (0, 2, 4)]
 def srgb2lin(c): return [(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4) for x in c]
@@ -279,6 +285,19 @@ elif os.environ.get('EXPO_AUTO', '1') == '1':
         exp = max(-6, min(9, exp + d * 0.8))
     sc.view_settings.exposure = exp
     print('EXPOSICION_FINAL', round(exp, 2))
+frames = (info.get('giro') or {}).get('frames')
+if frames:
+    # Giro de la maqueta: una imagen por cada cámara de la órbita, todas con la misma exposición; salen como JPEG numerados (out_00.jpg, out_01.jpg…)
+    sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 90
+    base = os.path.splitext(out)[0]
+    for k, F in enumerate(frames):
+        cam.location = G(F['pos']); cam.rotation_euler = (G(F['tg']) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        cam.data.angle_y = math.radians(F['fov'])
+        sc.render.filepath = '%s_%02d.jpg' % (base, k)
+        bpy.ops.render.render(write_still=True)
+        print('FRAME', k + 1, '/', len(frames), flush=True)
+    print('LISTO_GIRO', len(frames))
+    sys.exit(0)
 sc.render.filepath = out
 bpy.ops.render.render(write_still=True)
 def equilibrio(fuerza=0.6):

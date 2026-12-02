@@ -6668,6 +6668,37 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       return c.toDataURL('image/jpeg', 0.85);
     } catch { return null; } finally { r.setPixelRatio(prPrev); r.setSize(tamPrev.x, tamPrev.y); r.setRenderTarget(tgPrev); ocultos.forEach(o => { o.visible = true; }); }
   };
+  // Giro de la maqueta (gratis, en tu PC): se exportan la escena y 36 cámaras alrededor de la casa; Blender saca una imagen por cámara
+  const [giroEst, setGiroEst] = useState(null);
+  const camarasGiro = (n = 36, aspect = 16 / 9) => {
+    const a = api3d.current, m = a.modelo; if (!m) return null;
+    const pl0 = (m.plantas || [m])[0], [ox, oy] = (a.offsPl || [])[0] || [0, 0];
+    const pts = [...(pl0.salas || []).flatMap(s => s.pts || []), ...(pl0.muros || []).flatMap(mu => [mu.a, mu.b])].filter(Boolean);
+    if (!pts.length) return null;
+    const xs = pts.map(p => (p[0] + ox) * CM), zs = pts.map(p => (p[1] + oy) * CM);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, R = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2;
+    const fov = 26, el = 42 * Math.PI / 180, dist = 1.15 * (R * Math.sin(el) + 1.5) / Math.tan(fov * Math.PI / 360);
+    return Array.from({ length: n }, (_, k) => { const th = Math.PI / 4 + 2 * Math.PI * k / n; return { pos: [cx + Math.sin(th) * Math.cos(el) * dist, Math.sin(el) * dist, cz + Math.cos(th) * Math.cos(el) * dist], tg: [cx, 0.5, cz], fov, aspect }; });
+  };
+  const exportarGiro = async () => {
+    if (giroEst?.trabajando) return;
+    const cams = camarasGiro(36, 16 / 9); if (!cams) { setAviso('El 3D aún no está cargado.'); return; }
+    if (!window.confirm('Se prepara la casa para sacar el giro de la maqueta en tu PC con Blender (gratis): carga todos los modelos y descarga 2 archivos. Puede tardar un minuto. ¿Seguir?')) return;
+    const a = api3d.current, ocultos = [];
+    setGiroEst({ trabajando: true, texto: 'preparando la escena…' });
+    try {
+      a.scene.traverse(o => { if (o.visible && o.userData?.capa === 'techos') { ocultos.push(o); o.visible = false; } });
+      a.esc?.children.forEach(g => { const ob = objsRef.current.find(x => x.id === g.userData.oid); if (g.visible && ob && (ob.tipo === 'falsotecho' || (ob.tipo === 'zona' && ob.plano === 'techo'))) { ocultos.push(g); g.visible = false; } });
+      const { glb, info } = await prepararNube(t => setGiroEst({ trabajando: true, texto: t }));
+      info.camara = { ...cams[0] }; info.giro = { frames: cams.map(c => ({ pos: c.pos, tg: c.tg, fov: c.fov })) }; info.fondoOscuro = true; info.modoExposicion = 'auto';
+      const base = String(titulo || 'maqueta').replace(/[^\w-]+/g, '-').slice(0, 40) || 'maqueta';
+      const bajar = (blob, nombre, espera = 0) => { const u = URL.createObjectURL(blob), l = document.createElement('a'); l.href = u; l.download = nombre; setTimeout(() => { l.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); }, espera); };
+      bajar(glb, base + '-giro.glb'); bajar(new Blob([JSON.stringify(info)], { type: 'application/json' }), base + '-giro.json', 700);
+      setGiroEst({ trabajando: false, texto: '', listo: base + '-giro' });
+      setAviso('Archivos del giro descargados ✓ (' + base + '-giro.glb y .json). Ahora se renderiza con Blender.');
+    } catch (e) { setGiroEst(null); setAviso('No se ha podido preparar el giro: ' + (e.message || 'error')); }
+    finally { ocultos.forEach(o => { o.visible = true; }); }
+  };
   // Imagen de maqueta para el presentador: vista isométrica del 3D sin techos (fondo oscuro) que la IA convierte en una maqueta fotorrealista
   const [maqImg, setMaqImg] = useState(null);
   const capturaMaquetaIso = (W, H) => {
@@ -8757,6 +8788,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
               <button style={{ ...btn, flex: 1, background: '#6b4fa0' }} disabled={estado !== 'listo'} onClick={() => creaMaquetaImg('gemini')}>Con Gemini</button>
               <button style={{ ...btn, flex: 1, background: '#6b4fa0' }} disabled={estado !== 'listo'} onClick={() => creaMaquetaImg('openai')}>Con ChatGPT</button>
             </div>}
+            {giroEst?.trabajando ? <div style={{ fontSize: 12, color: '#d2ad70', marginTop: 6 }}>⏳ {giroEst.texto}</div> : <button style={{ ...btn, width: '100%', marginTop: 6, background: '#3f7d3a' }} disabled={estado !== 'listo'} onClick={exportarGiro} title="Prepara 36 vistas alrededor de la casa para renderizarlas gratis con Blender en tu PC y poder girar la maqueta">🎞 Giro 360° gratis (Blender en tu PC)</button>}
           </div>
           <label style={{ ...btn, display: 'block', marginBottom: 8, cursor: 'pointer' }}>Abrir panorama para mejorar
             <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={async e => {
