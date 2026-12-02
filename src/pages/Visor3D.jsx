@@ -6668,6 +6668,42 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       return c.toDataURL('image/jpeg', 0.85);
     } catch { return null; } finally { r.setPixelRatio(prPrev); r.setSize(tamPrev.x, tamPrev.y); r.setRenderTarget(tgPrev); ocultos.forEach(o => { o.visible = true; }); }
   };
+  // Imagen de maqueta para el presentador: vista isométrica del 3D sin techos (fondo oscuro) que la IA convierte en una maqueta fotorrealista
+  const [maqImg, setMaqImg] = useState(null);
+  const capturaMaquetaIso = (W, H) => {
+    const a = api3d.current, r = a.renderer, m = a.modelo, ocultos = [];
+    if (!m) return null;
+    const pl0 = (m.plantas || [m])[0], [ox, oy] = (a.offsPl || [])[0] || [0, 0];
+    const pts = [...(pl0.salas || []).flatMap(s => s.pts || []), ...(pl0.muros || []).flatMap(mu => [mu.a, mu.b])].filter(Boolean);
+    if (!pts.length) return null;
+    const xs = pts.map(p => (p[0] + ox) * CM), zs = pts.map(p => (p[1] + oy) * CM);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2, R = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) / 2;
+    const fov = 28, asp = W / H, el = 50 * Math.PI / 180, A = Math.PI / 4, dist = R / Math.sin((fov * Math.PI / 360) * Math.min(1, asp)) * 0.85;
+    const cam = new THREE.PerspectiveCamera(fov, asp, 0.1, 800);
+    cam.position.set(cx + Math.sin(A) * Math.cos(el) * dist, Math.sin(el) * dist, cz + Math.cos(A) * Math.cos(el) * dist); cam.lookAt(cx, 0.4, cz); cam.updateMatrixWorld(true);
+    a.scene.traverse(o => { if (o.visible && (o.userData?.capa === 'techos' || o === a.gizmoG || o === a.cotasG || o === a.nodoG || o === a.guiaG || o === a.base)) { ocultos.push(o); o.visible = false; } });
+    a.esc?.children.forEach(g => { const ob = objsRef.current.find(x => x.id === g.userData.oid); if (g.visible && ob && (ob.tipo === 'falsotecho' || (ob.tipo === 'zona' && ob.plano === 'techo'))) { ocultos.push(g); g.visible = false; } });
+    const bgPrev = a.scene.background, luz = new THREE.HemisphereLight(0xfff4e6, 0x3a2e24, 1.3), tamPrev = r.getSize(new THREE.Vector2()), prPrev = r.getPixelRatio(), tgPrev = r.getRenderTarget();
+    try {
+      a.scene.background = new THREE.Color(0x14110e); a.scene.add(luz);
+      r.setRenderTarget(null); r.setPixelRatio(1); r.setSize(W, H, false); r.render(a.scene, cam);
+      return { url: r.domElement.toDataURL('image/jpeg', 0.93), camara: { px: cam.position.x, py: cam.position.y, pz: cam.position.z, tx: cx, ty: 0.4, tz: cz, fov } };
+    } catch { return null; } finally { a.scene.remove(luz); a.scene.background = bgPrev; r.setPixelRatio(prPrev); r.setSize(tamPrev.x, tamPrev.y); r.setRenderTarget(tgPrev); ocultos.forEach(o => { o.visible = true; }); a.despierta = performance.now() + 500; }
+  };
+  const TXT_MAQUETA = 'Convierte esta vista isométrica en bruto de una vivienda sin techo en una IMAGEN DE MAQUETA ARQUITECTÓNICA fotorrealista de altísima calidad, como la portada de un estudio de interiorismo de lujo: vista cenital en perspectiva con los muros cortados, luz cálida y suave desde un lateral con sombras suaves y realistas, materiales verosímiles (madera natural, microcemento, paredes lisas blancas y limpias), máquinas de gimnasio negras bien detalladas, sin manchas ni suciedad, fondo oscuro casi negro con una caída de luz elegante. CONSERVA EXACTAMENTE la geometría: las mismas habitaciones, la posición y el tamaño de cada muro, puerta, ventana y máquina, y el mismo encuadre. No añadas ni quites estancias ni objetos grandes, no cortes la maqueta y no pongas texto ni marcas.';
+  const creaMaquetaImg = async (motor) => {
+    if (maqImg?.trabajando) return;
+    if (!window.confirm('Se saca una vista isométrica de la casa (sin techos) y ' + (motor === 'openai' ? 'ChatGPT' : 'Gemini Pro') + ' la convierte en una maqueta fotorrealista para el presentador. Unos 0,20–0,50 €. ¿Seguir?')) return;
+    setMaqImg({ trabajando: true, texto: 'sacando la vista de la casa…' });
+    try {
+      const cap = capturaMaquetaIso(1536, 1024); if (!cap) throw new Error('no se ha podido sacar la vista (¿está cargado el 3D?)');
+      setMaqImg({ trabajando: true, texto: 'la IA está pintando la maqueta (1–2 min)…' });
+      const r = await api.post('/render-ia/editar', { imagen: cap.url, instruccion: TXT_MAQUETA, referencias: [], calidad: false, motor }, { timeout: 300000 });
+      const rd = await guardarRender('maqueta', r.data.imagen, { camara: cap.camara }, 'Maqueta · ' + (motor === 'openai' ? 'ChatGPT' : 'Gemini Pro'));
+      setMaqImg({ trabajando: false, texto: '', listo: rd?.url || null });
+      setAviso('Maqueta creada ✓ Está en la galería (tipo maqueta).');
+    } catch (e) { setMaqImg({ trabajando: false, texto: '' }); setAviso('No se ha podido crear la maqueta: ' + (e.response?.data?.error || e.message || 'error')); }
+  };
   const materialesDel3D = () => {
     const vals = new Set(); const mete = o => Object.values(o || {}).forEach(v => { if (typeof v === 'string') vals.add(v); else if (v && typeof v === 'object') Object.values(v).forEach(w => typeof w === 'string' && vals.add(w)); });
     ['muros', 'salas', 'techos', 'pilares'].forEach(k => mete(acab[k])); ['todosMuros', 'todosSuelos', 'todosTechos'].forEach(k => acab[k] && vals.add(acab[k]));
@@ -8710,6 +8746,14 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         <div style={{ position: 'absolute', right: 12, top: 56, bottom: 12, width: 330, background: 'rgba(24,24,24,0.95)', color: '#fff', borderRadius: 10, padding: 10, overflow: 'auto', fontSize: 13, zIndex: 6, boxShadow: '0 4px 16px rgba(0,0,0,0.3)' }}>
           <div style={{ fontWeight: 700, marginBottom: 6, display: 'flex', alignItems: 'flex-start' }}><span style={{ flex: 1 }}>4 · Postproducción IA <span style={{ fontWeight: 400, opacity: 0.55, fontSize: 11 }}>renders y panoramas guardados</span></span><span onClick={() => setGalAbierta(false)} title="Cerrar" style={{ cursor: 'pointer', opacity: 0.7, padding: '0 4px', fontSize: 15 }}>✕</span></div>
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#3f7d3a' }} onClick={() => { setToursAbierto(true); cargaToursV(); }} title="Genera el tour con las paradas marcadas «En el tour» y copia o abre su enlace">🎫 Tour del cliente: generar, ver y copiar enlace</button>
+          <div style={{ border: '1px solid #3a3a3a', borderRadius: 8, padding: 8, marginBottom: 8 }}>
+            <div style={{ fontWeight: 600, marginBottom: 4 }}>🏠 Maqueta para el presentador</div>
+            <div style={{ opacity: 0.65, fontSize: 11, lineHeight: 1.4, marginBottom: 6 }}>Saca la casa en isométrico (sin techos) y la IA la convierte en una imagen fotorrealista de maqueta.</div>
+            {maqImg?.trabajando ? <div style={{ fontSize: 12, color: '#d2ad70' }}>⏳ {maqImg.texto}</div> : <div style={{ display: 'flex', gap: 6 }}>
+              <button style={{ ...btn, flex: 1, background: '#6b4fa0' }} disabled={estado !== 'listo'} onClick={() => creaMaquetaImg('gemini')}>Con Gemini</button>
+              <button style={{ ...btn, flex: 1, background: '#6b4fa0' }} disabled={estado !== 'listo'} onClick={() => creaMaquetaImg('openai')}>Con ChatGPT</button>
+            </div>}
+          </div>
           <label style={{ ...btn, display: 'block', marginBottom: 8, cursor: 'pointer' }}>Abrir panorama para mejorar
             <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={async e => {
               const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
