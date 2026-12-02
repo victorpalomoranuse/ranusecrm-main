@@ -1088,6 +1088,38 @@ router.post('/:id/render', async (req, res) => {
     res.status(500).json({ error: 'No se pudo guardar en la galería' });
   }
 });
+// Giro de la maqueta (presentador): fotogramas renderizados con Blender alrededor de la casa. Se suben de uno en uno (k = posición en la órbita)
+// y el presentador los muestra según van llegando. Cada fotograma guarda la cámara con la que se hizo (para colocar los puntos encima).
+router.post('/:id/giro/frame', async (req, res) => {
+  try {
+    const { k, total, imagen, camara } = req.body || {};
+    const m = /^data:image\/(png|jpeg|webp);base64,(.+)$/.exec(String(imagen || '')), idx = Number(k), tot = Number(total);
+    if (!m || !Number.isInteger(idx) || idx < 0 || idx > 143) return res.status(400).json({ error: 'Fotograma no válido' });
+    const buf = Buffer.from(m[2], 'base64');
+    if (buf.length > 12e6) return res.status(413).json({ error: 'La imagen es demasiado grande' });
+    const { data: fila } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle();
+    if (!fila) return res.status(404).json({ error: 'Plano no encontrado' });
+    const full = await sharp(buf).resize({ width: 1920, withoutEnlargement: true }).jpeg({ quality: 86 }).toBuffer();
+    const ruta = 'giro/' + req.params.id + '/f' + String(idx).padStart(3, '0') + '.jpg';
+    const { error: e1 } = await supabase.storage.from(BUCKET_TEX).upload(ruta, full, { contentType: 'image/jpeg', upsert: true });
+    if (e1) throw e1;
+    const url = supabase.storage.from(BUCKET_TEX).getPublicUrl(ruta).data.publicUrl + '?v=' + Date.now();
+    const n = v => (Number.isFinite(parseFloat(v)) ? Math.round(parseFloat(v) * 1000) / 1000 : undefined), v3 = a => (Array.isArray(a) ? a.slice(0, 3).map(n) : undefined);
+    const cam = camara ? { pos: v3(camara.pos), tg: v3(camara.tg), fov: n(camara.fov), aspect: n(camara.aspect) } : undefined;
+    // se vuelve a leer justo antes de escribir para no pisar otros cambios del plano
+    const { data: f2 } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle();
+    const esc = f2?.data?.escena3d || { objetos: [] }, g = esc.giro || { total: 0, frames: [] };
+    const frames = Array.isArray(g.frames) ? g.frames.slice() : [];
+    frames[idx] = { u: url, cam };
+    const giro = { total: Number.isInteger(tot) && tot > 0 ? Math.min(tot, 144) : Math.max(g.total || 0, frames.length), frames, actualizado: new Date().toISOString() };
+    const { error } = await supabase.from('mediciones').update({ data: { ...f2.data, escena3d: { ...esc, giro, updated: Date.now() } } }).eq('id', req.params.id);
+    if (error) throw error;
+    res.status(201).json({ ok: true, hechos: frames.filter(Boolean).length, total: giro.total });
+  } catch (err) {
+    console.error('medicion giro frame:', err);
+    res.status(500).json({ error: 'No se pudo guardar el fotograma' });
+  }
+});
 // Firma del enlace público del tour 360° (el visor arma la dirección con el dominio de la web)
 router.get('/:id/tour-firma', (req, res) => res.json({ firma: firmaTour(req.params.id) }));
 // Versiones fijas del tour: una copia congelada con su propio enlace; no cambia aunque luego se edite el modelo
