@@ -1120,6 +1120,34 @@ router.post('/:id/giro/frame', async (req, res) => {
     res.status(500).json({ error: 'No se pudo guardar el fotograma' });
   }
 });
+// Variante para el renderizador local: 1) pide URLs firmadas de subida (una por fotograma) y 2) registra los fotogramas ya subidos con su cámara
+router.post('/:id/giro/urls', async (req, res) => {
+  try {
+    const n = Math.max(1, Math.min(144, Number(req.body?.n) || 36)), urls = [];
+    for (let k = 0; k < n; k++) { const { data, error } = await supabase.storage.from(BUCKET_TEX).createSignedUploadUrl('giro/' + req.params.id + '/f' + String(k).padStart(3, '0') + '.jpg'); if (error) throw error; urls.push(data.signedUrl); }
+    res.json({ urls });
+  } catch (err) { console.error('giro urls:', err); res.status(500).json({ error: 'No se pudieron preparar las subidas' }); }
+});
+router.post('/:id/giro/registrar', async (req, res) => {
+  try {
+    const { total, frames } = req.body || {}, tot = Number(total);
+    if (!Array.isArray(frames) || !frames.length) return res.status(400).json({ error: 'Faltan fotogramas' });
+    const { data: fila } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle();
+    if (!fila) return res.status(404).json({ error: 'Plano no encontrado' });
+    const n = v => (Number.isFinite(parseFloat(v)) ? Math.round(parseFloat(v) * 1000) / 1000 : undefined), v3 = a => (Array.isArray(a) ? a.slice(0, 3).map(n) : undefined);
+    const esc = fila.data?.escena3d || { objetos: [] }, g = esc.giro || { total: 0, frames: [] }, lista = Array.isArray(g.frames) ? g.frames.slice() : [], ver = Date.now();
+    for (const f of frames.slice(0, 144)) {
+      const k = Number(f.k); if (!Number.isInteger(k) || k < 0 || k > 143) continue;
+      const ruta = 'giro/' + req.params.id + '/f' + String(k).padStart(3, '0') + '.jpg';
+      const cam = f.cam ? { pos: v3(f.cam.pos), tg: v3(f.cam.tg), fov: n(f.cam.fov), aspect: n(f.cam.aspect) } : undefined;
+      lista[k] = { u: supabase.storage.from(BUCKET_TEX).getPublicUrl(ruta).data.publicUrl + '?v=' + ver, cam };
+    }
+    const giro = { total: Number.isInteger(tot) && tot > 0 ? Math.min(tot, 144) : Math.max(g.total || 0, lista.length), frames: lista, actualizado: new Date().toISOString() };
+    const { error } = await supabase.from('mediciones').update({ data: { ...fila.data, escena3d: { ...esc, giro, updated: Date.now() } } }).eq('id', req.params.id);
+    if (error) throw error;
+    res.json({ ok: true, hechos: lista.filter(Boolean).length, total: giro.total });
+  } catch (err) { console.error('giro registrar:', err); res.status(500).json({ error: 'No se pudieron registrar los fotogramas' }); }
+});
 // Firma del enlace público del tour 360° (el visor arma la dirección con el dominio de la web)
 router.get('/:id/tour-firma', (req, res) => res.json({ firma: firmaTour(req.params.id) }));
 // Versiones fijas del tour: una copia congelada con su propio enlace; no cambia aunque luego se edite el modelo
