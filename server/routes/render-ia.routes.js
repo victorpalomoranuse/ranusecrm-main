@@ -219,7 +219,7 @@ async function fueraDeMascaraOriginal(baseBuf, iaBuf, mascaraB64) {
 }
 const DATA_IMG = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/;
 // Peticiones de cambiar textura o acabado: la regla de «paredes lisas y uniformes» no se aplica
-const PIDE_TEXTURA = /rugos|textur|bvetas?b|veteado|relieve|grano|gotel|estuc|microcement|acabado|satinad|rústic|rustic|más\s+liso|mas\s+liso|áspero|aspero/i;
+const PIDE_TEXTURA = /rugos|textur|\bvetas?\b|veteado|relieve|grano|gotel|estuc|microcement|acabado|satinad|rústic|rustic|más\s+liso|mas\s+liso|áspero|aspero/i;
 // Modelo de Gemini para EDITAR: el más nuevo de la familia «pro … image» que vea la cuenta («Nano Banana Pro»); si no hay, el de imagen normal
 let edicionGemini = null;
 async function modeloEdicionGemini(clave) {
