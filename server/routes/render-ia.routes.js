@@ -251,6 +251,27 @@ async function modeloEcoGemini(clave) {
 }
 const PROPORCIONES = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
 const proporcionGemini = r => PROPORCIONES.map(p => { const [a, b] = p.split(':').map(Number); return { p, d: Math.abs(Math.log(a / b / r)) }; }).sort((x, y) => x.d - y.d)[0].p;
+// Modo chat del editor: Claude conversa con el diseñador, mira la imagen y convierte lo que pide (con lo ya hablado) en una instrucción completa para el editor de imagen
+router.post('/conversa', async (req, res) => {
+  try {
+    const m = DATA_IMG.exec(String(req.body?.imagen || ''));
+    const mensajes = (Array.isArray(req.body?.mensajes) ? req.body.mensajes : []).slice(-12).map(x => ({ role: x?.role === 'assistant' ? 'assistant' : 'user', content: String(x?.content || '').slice(0, 1500) })).filter(x => x.content);
+    while (mensajes.length && mensajes[0].role !== 'user') mensajes.shift();
+    if (!mensajes.length || mensajes[mensajes.length - 1].role !== 'user') return res.status(400).json({ error: 'Escribe qué quieres cambiar' });
+    if (m) {
+      const img64 = (await sharp(Buffer.from(m[2], 'base64')).resize({ width: 1400, withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()).toString('base64');
+      const u = mensajes[mensajes.length - 1];
+      u.content = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img64 } }, { type: 'text', text: u.content }];
+    }
+    const sistema = 'Eres director de arte de interiorismo y ayudas a un diseñador a retocar un render conversando con él, en español. La imagen adjunta es la versión ACTUAL. Tu trabajo: entender lo que quiere (teniendo en cuenta lo hablado antes) y escribir la instrucción que recibirá una IA de edición de imagen. La instrucción debe ser concreta y decidida: dónde exactamente (descríbelo según se ve en la imagen), qué cambia, materiales, texturas, luz y acabado realista, y qué se conserva. Puedes proponer los detalles que hagan que quede como una fotografía de interiorismo, sin añadir objetos que no haya pedido. La IA de imagen no recuerda la conversación: la instrucción debe entenderse sola.' + (req.body?.panorama === true ? ' La imagen es un panorama 360° equirrectangular: las líneas curvas son normales.' : '') + ' Responde SOLO con un JSON: {"respuesta":"una o dos frases cortas y llanas al diseñador","instruccion":"la instrucción completa, máximo 1200 caracteres"}. Si el mensaje es solo una pregunta o falta un dato imprescindible, deja "instruccion" vacía y contéstale o pregúntale en "respuesta".';
+    const rc = await callClaude({ system: sistema, maxTokens: 900, messages: mensajes });
+    const salida = (rc.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+    let j = null;
+    try { j = JSON.parse(salida.slice(salida.indexOf('{'), salida.lastIndexOf('}') + 1)); } catch { /* respuesta sin formato */ }
+    if (!j) return res.status(502).json({ error: 'La IA no ha contestado bien, prueba otra vez' });
+    res.json({ respuesta: String(j.respuesta || '').slice(0, 600), instruccion: String(j.instruccion || '').slice(0, 1400) });
+  } catch (e) { console.error('render-ia conversa:', e); res.status(500).json({ error: 'No se pudo conversar: ' + String(e.message || '').slice(0, 160) }); }
+});
 router.post('/editar', async (req, res) => {
   const motor = req.body?.motor === 'gemini' ? 'gemini' : 'openai';
   const clave = motor === 'gemini' ? process.env.GEMINI_API_KEY : process.env.OPENAI_API_KEY;
@@ -268,7 +289,7 @@ router.post('/editar', async (req, res) => {
     const coh = (Array.isArray(coherencia) ? coherencia : []).slice(0, 3).map(x => DATA_IMG.exec(String(x || ''))).filter(Boolean);
     // imágenes de CONTEXTO (planta desde arriba, 360° entero en pequeño): solo para entender el espacio
     const ctx = (Array.isArray(req.body?.contexto) ? req.body.contexto : []).slice(0, 2).map(x => DATA_IMG.exec(String(x || ''))).filter(Boolean);
-    const prompt = [
+    let prompt = [
       'Eres un retocador profesional de renders de interiorismo. Edita la primera imagen aplicando SOLO este cambio: «' + texto + '».',
       req.body?.panorama === true ? 'IMPORTANTE: la primera imagen es un PANORAMA 360° EQUIRRECTANGULAR (proyección esférica, proporción 2:1), no una foto normal. Las líneas rectas del espacio (bordes de techo, tiras LED, marcos, rodapiés) se ven CURVAS por la proyección: es correcto y debe quedar igual; el borde izquierdo y el derecho son el mismo punto y deben seguir empalmando; la franja de arriba es el techo y la de abajo el suelo, estirados. Aplica el cambio pedido con DECISIÓN (que se note claramente, como en un render normal), siguiendo esa misma deformación esférica en cada zona, sin enderezar líneas, sin recortar y sin cambiar el encuadre ni la proporción.' : '',
       mk ? 'El cambio se limita a la zona marcada con la máscara: no toques nada fuera de ella.' : 'Aplica el cambio conservando todo lo demás.',
@@ -282,6 +303,15 @@ router.post('/editar', async (req, res) => {
       'RESPETA LA ILUMINACIÓN EXISTENTE: los focos y downlights, las tiras LED, las luces indirectas y su brillo, los halos, los reflejos y las sombras deben quedar exactamente como están (misma intensidad, misma posición, misma temperatura). No añadas, quites, apagues ni intensifiques ninguna luz, y no aclares ni oscurezcas la escena.',
       'No cambies la exposición, el contraste, la saturación ni el balance de color general de la imagen, salvo que el cambio pedido lo exija: el resto debe quedar con el mismo tono y brillo que la imagen original.',
       'El resultado debe parecer una fotografía real.',
+    ].filter(Boolean).join(' ');
+    // modo chat: la instrucción ya viene desarrollada y no se añaden las reglas que frenan los cambios
+    const libre = req.body?.libre === true && !soloCalidad;
+    if (libre) prompt = [
+      'Edita la primera imagen, un render de interiorismo, para que quede como una fotografía real. Haz este cambio con decisión, que se note: «' + texto + '».',
+      req.body?.panorama === true ? 'La primera imagen es un panorama 360° equirrectangular (2:1): conserva la proyección, las líneas curvas, el encuadre y que el borde izquierdo y derecho sigan empalmando.' : '',
+      mk ? 'El cambio se limita a la zona marcada con la máscara.' : '',
+      'Conserva el encuadre, la distribución y la forma del espacio.',
+      refs.length ? 'Las imágenes adicionales son referencias de lo que hay que incorporar: intégralas con la perspectiva, la escala y la luz de la escena.' : '',
     ].filter(Boolean).join(' ');
     const alta = altaResolucion === true && soloCalidad === true && !mk;
     let tamSalida = 'auto';
@@ -344,6 +374,8 @@ router.post('/editar', async (req, res) => {
     let salida = Buffer.from(b64, 'base64'), corregida = false;
     if (mk) {
       try { salida = await fueraDeMascaraOriginal(Buffer.from(m[2], 'base64'), salida, mk[1]); corregida = true; } catch (e4) { console.error('render-ia editar (máscara):', e4.message); }
+    } else if (libre) {
+      // modo chat: el resultado se deja tal cual lo genera la IA
     } else if (soloCalidad === true && !coh.length) {
       try { salida = await fusionaTono(Buffer.from(m[2], 'base64'), salida); corregida = true; } catch (e3) { console.error('render-ia editar (fusión de tono):', e3.message); }
     } else if (soloCalidad === true || !/luz|ilumin|brillo|oscur|clar[oa]|exposic|hora|noche|d[ií]a|atardecer|sol|sombra|c[aá]lid|fr[ií]o|tono|color|saturaci/i.test(texto)) {

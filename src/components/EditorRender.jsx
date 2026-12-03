@@ -94,6 +94,8 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
   const [pincel, setPincel] = useState(36);
   const [borrando, setBorrando] = useState(false);
   const [texto, setTexto] = useState('');
+  const [modoChat, setModoChat] = useState(false);
+  const [chat, setChat] = useState([]); // conversación del modo chat: lo que pide el diseñador y lo que contesta la IA
   const [refs, setRefs] = useState([]);
   const [coh, setCoh] = useState([]); // vistas de la galería que se mandan como contexto del resto del espacio (ids)
   const [trabajando, setTrabajando] = useState(false);
@@ -220,16 +222,26 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
       if (coh.length) {
         for (const gid of coh) { const g = galeria.find(x => x.id === gid); if (!g) continue; try { const u = g.url || g.thumb, im = await carga(u + (String(u).includes('?') ? '&' : '?') + 'cors=1'), k = Math.min(1, 1024 / Math.max(im.naturalWidth, im.naturalHeight)); coherencia.push(aDataUrl(im, Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k), 'image/jpeg', 0.9)); } catch { /* esa vista no se pudo leer: se sigue sin ella */ } }
       }
+      const libre = modoChat && !calidadSola;
+      let orden = instr, charla = null;
+      if (libre) {
+        charla = [...chat, { role: 'user', content: instr }];
+        const k = Math.min(1, 1400 / Math.max(W0, H0));
+        const c = await api.post('/render-ia/conversa', { imagen: aDataUrl(base, Math.round(W0 * k), Math.round(H0 * k), 'image/jpeg', 0.85), mensajes: charla, panorama }, { timeout: 90000 });
+        orden = c.data.instruccion;
+        charla = [...charla, { role: 'assistant', content: c.data.respuesta || 'Hecho.' }];
+        if (!orden) { setChat(charla); setTexto(''); setTrabajando(false); return; }
+      }
       const motores = motor === 'ambos' ? ['openai', 'gemini'] : [motor];
       const resultados = await Promise.all(motores.map(async mo => {
         try {
-          const r = await api.post('/render-ia/editar', { imagen, mascara, instruccion: instr, referencias: calidadSola ? [] : refs, calidad: calidadSola, altaResolucion, coherencia, motor: mo, panorama: panorama && !rec }, { timeout: 280000 });
+          const r = await api.post('/render-ia/editar', { imagen, mascara, instruccion: orden, libre, grande: libre && panorama && !rec, referencias: calidadSola ? [] : refs, calidad: calidadSola, altaResolucion, coherencia, motor: mo, panorama: panorama && !rec }, { timeout: 280000 });
           const sal = await carga(r.data.imagen);
           // Gemini puede devolver otra proporción o tamaño: siempre se vuelve al tamaño del original
           let url = null;
           if (rec) { url = pegaRecorte(base, sal, W0, H0, rec, lienzo.current); }
           // en un panorama sin zona pintada no se mezcla con la anterior: si la IA mueve algo un poco, se verían las dos versiones superpuestas
-          if (!url && !calidadSola && !(panorama && !pintado)) { try { url = soloLoCambiado(base, sal, W0, H0, pintado ? lienzo.current : null); } catch { /* imagen sin permiso de lectura: se usa entera */ } }
+          if (!url && !calidadSola && !((panorama || libre) && !pintado)) { try { url = soloLoCambiado(base, sal, W0, H0, pintado ? lienzo.current : null); } catch { /* imagen sin permiso de lectura: se usa entera */ } }
           if (!url) url = altaResolucion && mo === 'openai' ? r.data.imagen : aDataUrl(sal, W0, H0, 'image/jpeg', 0.95);
           return { url, mo };
         } catch (e) { return { error: NOMBRE_MOTOR[mo] + ': ' + (e.response?.data?.error || e.message || 'no se pudo editar') }; }
@@ -237,6 +249,7 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
       const bien = resultados.filter(x => x.url), fallos = resultados.filter(x => x.error).map(x => x.error);
       if (fallos.length) setError(fallos.join(' · '));
       if (bien.length) {
+        if (charla) setChat(charla);
         const nuevas = bien.map(x => ({ src: x.url, guardada: false, texto: (calidadSola ? 'Mejora de calidad' : instr) + ' · ' + NOMBRE_MOTOR[x.mo] }));
         setHistoria(h => [...h.slice(0, idx + 1), ...nuevas]); setIdx(idx + nuevas.length);
         if (!calidadSola) { setTexto(''); setRefs([]); }
@@ -374,6 +387,18 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
           <div style={{ opacity: 0.55, fontSize: 11, marginBottom: 12 }}>{pintado ? 'Solo se cambiará lo pintado en rojo (con «↔ Invertir», lo pintado queda protegido y se cambia el resto).' : 'Sin zona marcada, el cambio se aplica a toda la imagen.'}</div>
 
           <div style={{ fontWeight: 700, marginBottom: 6 }}>2 · Qué quieres cambiar</div>
+          <div style={{ display: 'flex', gap: 4, marginBottom: 6 }}>
+            {[[false, '🎯 Cambio exacto'], [true, '💬 Modo chat']].map(([v, t]) => (
+              <button key={t} style={{ ...boton, flex: 1, padding: '6px 4px', ...(modoChat === v ? { background: ORO, color: '#000', fontWeight: 700 } : {}) }} disabled={trabajando} onClick={() => setModoChat(v)}>{t}</button>
+            ))}
+          </div>
+          {modoChat && <div style={{ fontSize: 11, opacity: 0.6, marginBottom: 6, lineHeight: 1.4 }}>Háblale normal: desarrolla tu idea, recuerda lo que le pides y se atreve más. Puede cambiar algún detalle; vuelve atrás con ↶.</div>}
+          {modoChat && chat.length > 0 && (
+            <div style={{ maxHeight: 180, overflowY: 'auto', background: '#1d1a17', borderRadius: 8, padding: 8, marginBottom: 6, fontSize: 12, lineHeight: 1.4 }}>
+              {chat.map((c, i) => <div key={i} style={{ marginBottom: 6, color: c.role === 'user' ? '#fff' : ORO }}><b>{c.role === 'user' ? 'Tú' : 'IA'}:</b> {c.content}</div>)}
+              <button style={{ ...boton, padding: '2px 8px', fontSize: 11 }} disabled={trabajando} onClick={() => setChat([])}>Empezar de cero</button>
+            </div>
+          )}
           <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={4} placeholder="Ej.: cambia el suelo por microcemento oscuro; pon aquí el cuadro de la imagen de referencia; quita la planta…" style={{ ...boton, width: '100%', boxSizing: 'border-box', resize: 'vertical', fontFamily: 'inherit' }} />
           <div style={{ fontWeight: 700, margin: '10px 0 6px' }}>3 · Referencias (opcional)</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
@@ -391,7 +416,7 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
               {coh.length > 0 && <button style={{ ...boton, padding: '2px 8px', fontSize: 11, marginTop: 6 }} onClick={() => setCoh([])}>Quitar selección</button>}
             </details>
           )}
-          <button style={{ ...boton, width: '100%', background: ORO, color: '#000', fontWeight: 700, padding: '9px 12px', opacity: trabajando ? 0.6 : 1 }} disabled={trabajando} onClick={aplicar}>{trabajando ? 'Editando…' : '✨ Aplicar cambio'}</button>
+          <button style={{ ...boton, width: '100%', background: ORO, color: '#000', fontWeight: 700, padding: '9px 12px', opacity: trabajando ? 0.6 : 1 }} disabled={trabajando} onClick={aplicar}>{trabajando ? 'Editando…' : modoChat ? '💬 Enviar' : '✨ Aplicar cambio'}</button>
           {error && <div style={{ color: '#ff9c8a', marginTop: 8 }}>{error}</div>}
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, fontSize: 12, cursor: 'pointer' }}><input type="checkbox" checked={autoGuardar} onChange={e => setAutoGuardar(e.target.checked)} /> Guardar cada versión en la galería automáticamente</label>
           <div style={{ opacity: 0.5, fontSize: 11, marginTop: 10, lineHeight: 1.4 }}>Cada cambio es una versión nueva y se edita sobre la versión que estás viendo. Puedes volver atrás con ↶ y comparar con el original. Cada aplicación se cobra en tu cuenta de OpenAI.</div>
