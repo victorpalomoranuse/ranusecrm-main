@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import api from '../services/api';
+import { MicButton } from './MicButton';
 
 // Editor de post-producción con IA: se abre un render, se pinta con el pincel la zona que se quiere cambiar, se escribe qué cambiar (y si se quiere
 // se suben o pegan imágenes de referencia) y ChatGPT cambia solo esa zona. Cada resultado es una versión nueva: se puede volver atrás, comparar con el
@@ -400,6 +401,7 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
             </div>
           )}
           <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={4} placeholder="Ej.: cambia el suelo por microcemento oscuro; pon aquí el cuadro de la imagen de referencia; quita la planta…" style={{ ...boton, width: '100%', boxSizing: 'border-box', resize: 'vertical', fontFamily: 'inherit' }} />
+          <MicButton disabled={trabajando} etiqueta="Hablar" onResult={t => setTexto(v => (v ? v.trimEnd() + ' ' : '') + t)} style={{ ...boton, width: '100%', marginTop: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }} />
           <div style={{ fontWeight: 700, margin: '10px 0 6px' }}>3 · Referencias (opcional)</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
             {refs.map((r, i) => <div key={i} style={{ position: 'relative' }}><img src={r} alt="" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 4 }} /><span onClick={() => setRefs(a => a.filter((_, j) => j !== i))} style={{ position: 'absolute', top: -5, right: -5, background: '#000c', borderRadius: 9, padding: '0 5px', fontSize: 11, cursor: 'pointer' }}>✕</span></div>)}

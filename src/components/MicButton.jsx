@@ -10,13 +10,16 @@ const SpeechRecognitionCtor = typeof window !== 'undefined'
 // de voz nativo del navegador (Chrome/Edge) — nada de backend ni de costes
 // de transcripción. Lo que se dice se añade al texto ya escrito, no lo pisa,
 // para poder combinar dictado y teclado.
-export function MicButton({ onResult, disabled, lang = 'es-ES' }) {
+export function MicButton({ onResult, disabled, lang = 'es-ES', style, etiqueta }) {
   const supported = Boolean(SpeechRecognitionCtor);
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef(null);
   const quiereRef = useRef(false); // true mientras el usuario no haya pulsado parar
 
   useEffect(() => () => { quiereRef.current = false; recognitionRef.current?.stop(); }, []);
+
+  // si se desactiva mientras graba (p. ej. al enviar), se para
+  useEffect(() => { if (disabled && quiereRef.current) { quiereRef.current = false; recognitionRef.current?.stop(); setListening(false); } }, [disabled]);
 
   if (!supported) return null;
 
@@ -57,9 +60,11 @@ export function MicButton({ onResult, disabled, lang = 'es-ES' }) {
       className={`ap-btn-icon ai-mic-btn${listening ? ' ai-mic-btn--active' : ''}`}
       onClick={toggle}
       disabled={disabled}
+      style={style ? { ...style, ...(listening ? { background: '#a8322a', color: '#fff' } : {}) } : undefined}
       title={listening ? 'Detener dictado' : 'Hablar con el micrófono'}
     >
       {listening ? <Square size={13} /> : <Mic size={15} />}
+      {etiqueta ? <span>{listening ? 'Escuchando… pulsa para parar' : etiqueta}</span> : null}
     </button>
   );
 }
