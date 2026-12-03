@@ -228,7 +228,8 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
           // Gemini puede devolver otra proporción o tamaño: siempre se vuelve al tamaño del original
           let url = null;
           if (rec) { url = pegaRecorte(base, sal, W0, H0, rec, lienzo.current); }
-          if (!url && !calidadSola) { try { url = soloLoCambiado(base, sal, W0, H0, pintado ? lienzo.current : null); } catch { /* imagen sin permiso de lectura: se usa entera */ } }
+          // en un panorama sin zona pintada no se mezcla con la anterior: si la IA mueve algo un poco, se verían las dos versiones superpuestas
+          if (!url && !calidadSola && !(panorama && !pintado)) { try { url = soloLoCambiado(base, sal, W0, H0, pintado ? lienzo.current : null); } catch { /* imagen sin permiso de lectura: se usa entera */ } }
           if (!url) url = altaResolucion && mo === 'openai' ? r.data.imagen : aDataUrl(sal, W0, H0, 'image/jpeg', 0.95);
           return { url, mo };
         } catch (e) { return { error: NOMBRE_MOTOR[mo] + ': ' + (e.response?.data?.error || e.message || 'no se pudo editar') }; }
