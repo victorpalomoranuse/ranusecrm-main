@@ -6435,6 +6435,28 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     } catch (e) { setAviso(e.response?.data?.error || 'No se pudo generar el tour'); }
     setGenerandoTour(false);
   };
+  // Cambiar fotos de un tour ya enviado (mismo enlace)
+  const [fotosTour, setFotosTour] = useState(null); // { tid, paradas, elegir: id de la parada para la que se elige de la galería, ocupado }
+  const abreFotosTour = async tid => {
+    if (fotosTour?.tid === tid) { setFotosTour(null); return; }
+    try { setFotosTour({ tid, paradas: (await api.get('/medicion/' + id + '/tour-version/' + tid + '/paradas')).data.paradas }); }
+    catch (e) { setAviso(e.response?.data?.error || 'No se pudieron cargar las fotos del tour'); }
+  };
+  const cambiaFotoTour = async (tid, pid, cuerpo) => {
+    setFotosTour(f => ({ ...f, ocupado: pid, elegir: null }));
+    try {
+      const r = await api.put('/medicion/' + id + '/tour-version/' + tid + '/parada/' + pid, cuerpo, { timeout: 180000 });
+      setFotosTour({ tid, paradas: r.data.paradas }); setAviso('Foto cambiada ✓ El enlace del cliente es el mismo.');
+    } catch (e) { setFotosTour(f => (f ? { ...f, ocupado: null } : f)); setAviso(e.response?.data?.error || 'No se pudo cambiar la foto'); }
+  };
+  const subeFotoTour = async (tid, pid, fichero) => {
+    if (!fichero) return;
+    try {
+      const u = URL.createObjectURL(fichero), im = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = u; });
+      const k = Math.min(1, 8192 / im.naturalWidth), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      await cambiaFotoTour(tid, pid, { imagen: c.toDataURL('image/jpeg', 0.9) });
+    } catch { setAviso('No se ha podido leer esa imagen'); }
+  };
   const copiaEnlaceV = async (tid, libre) => {
     const u = window.location.origin + (libre ? '/recorrido/' : '/tour/') + encodeURIComponent(id) + '/v-' + tid;
     try { await navigator.clipboard.writeText(u); setAviso('Enlace copiado: ' + u); } catch { window.prompt('Copia el enlace:', u); }
@@ -8667,7 +8689,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       {toursAbierto && (
         <div style={{ position: 'absolute', right: 352, top: 56, width: 330, maxHeight: '70vh', overflowY: 'auto', background: 'rgba(24,24,24,0.97)', color: '#fff', borderRadius: 12, padding: 12, zIndex: 12, fontSize: 12, boxShadow: '0 6px 24px rgba(0,0,0,0.45)' }}>
           <div style={{ display: 'flex', alignItems: 'center', marginBottom: 6 }}><b style={{ flex: 1, fontSize: 13 }}>Tours generados</b><span onClick={() => setToursAbierto(false)} style={{ cursor: 'pointer', opacity: 0.7 }}>✕</span></div>
-          <div style={{ opacity: 0.65, marginBottom: 8, lineHeight: 1.4 }}>Cada tour es una copia congelada: aunque cambies el modelo, su enlace sigue igual. Para actualizarlo, genera uno nuevo.</div>
+          <div style={{ opacity: 0.65, marginBottom: 8, lineHeight: 1.4 }}>Cada tour es una copia congelada: aunque cambies el modelo, no se altera. Con «Cambiar fotos» pones otra imagen y el enlace sigue igual.</div>
           <button style={{ ...btn, width: '100%', marginBottom: 8, background: '#3f7d3a' }} disabled={generandoTour || estado !== 'listo'} onClick={generaTourFijo}>{generandoTour ? 'Generando…' : '⭐ Generar tour nuevo con lo de ahora'}</button>
           {toursV === null && <div style={{ opacity: 0.6 }}>Cargando…</div>}
           {toursV && !toursV.length && <div style={{ opacity: 0.6 }}>Todavía no has generado ninguno.</div>}
@@ -8680,7 +8702,22 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                 {t.paradas > 0 && <button style={btn} onClick={() => copiaEnlaceV(t.tid, false)} title="Tour 360°: imágenes ya renderizadas, se ven igual de bien en cualquier dispositivo">📋 Tour 360°</button>}
                 {t.libre && <button style={btn} onClick={() => copiaEnlaceV(t.tid, true)} title="Recorrido libre por el espacio (depende del dispositivo del cliente)">📋 Recorrido libre</button>}
                 <button style={{ ...btn, background: '#7a2b2b' }} onClick={() => borraTourV(t)}>🗑</button>
+                {t.paradas > 0 && <button style={{ ...btn, width: '100%', background: fotosTour?.tid === t.tid ? '#8c8076' : undefined }} onClick={() => abreFotosTour(t.tid)}>🔁 Cambiar fotos (mismo enlace)</button>}
               </div>
+              {fotosTour?.tid === t.tid && fotosTour.paradas.map(p => (
+                <div key={p.id} style={{ borderTop: '1px solid #333', marginTop: 8, paddingTop: 8 }}>
+                  <img src={p.thumb || p.url} alt={p.nombre} style={{ width: '100%', borderRadius: 6, display: 'block', opacity: fotosTour.ocupado === p.id ? 0.35 : 1 }} />
+                  <div style={{ fontSize: 11, opacity: 0.7, margin: '4px 0' }}>{fotosTour.ocupado === p.id ? '⏳ Cambiando la foto…' : p.nombre}</div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button style={{ ...btn, flex: 1 }} disabled={!!fotosTour.ocupado} onClick={() => setFotosTour(f => ({ ...f, elegir: f.elegir === p.id ? null : p.id }))}>🖼 De la galería</button>
+                    <label style={{ ...btn, flex: 1, textAlign: 'center', cursor: 'pointer' }}>📤 Subir archivo<input type="file" accept="image/png,image/jpeg,image/webp" disabled={!!fotosTour.ocupado} style={{ display: 'none' }} onChange={e => { subeFotoTour(t.tid, p.id, e.target.files?.[0]); e.target.value = ''; }} /></label>
+                  </div>
+                  {fotosTour.elegir === p.id && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginTop: 6 }}>
+                    {renders.filter(r => r.tipo === '360').map(r => <div key={r.id} onClick={() => cambiaFotoTour(t.tid, p.id, { renderId: r.id })} style={{ cursor: 'pointer' }}><img src={r.thumb} alt={r.nombre} style={{ width: '100%', borderRadius: 4, display: 'block' }} /><div style={{ fontSize: 10, opacity: 0.7, lineHeight: 1.3 }}>{r.nombre}</div></div>)}
+                    {!renders.some(r => r.tipo === '360') && <div style={{ opacity: 0.6 }}>No hay panoramas en la galería.</div>}
+                  </div>}
+                </div>
+              ))}
             </div>
           ))}
         </div>

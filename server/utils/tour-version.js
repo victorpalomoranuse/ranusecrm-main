@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import sharp from 'sharp';
 import { supabase } from '../config/supabase.js';
 
 // Versiones fijas del tour: al «generar» se congela una copia del modelo, la escena, el catálogo y las panorámicas (que se copian a su propia carpeta).
@@ -53,6 +54,32 @@ export async function listarVersiones(id) {
   const out = [];
   for (const f of metas) { const m = await leeJson('tours3d/' + id + '/' + f.name); if (m) out.push(m); }
   return out.sort((a, b) => String(b.creado).localeCompare(String(a.creado)));
+}
+
+// Cambia la foto de una parada de un tour ya generado: el enlace sigue siendo el mismo. La imagen nueva va a un archivo con otro nombre
+// (así ningún navegador enseña la antigua guardada en caché). origen = { buffer } (foto subida) o { url } (render de la galería).
+export async function cambiaFotoParada(id, tid, paradaId, origen) {
+  const snap = await leerVersion(id, tid);
+  const i = (snap?.paradas || []).findIndex(p => p.id === paradaId);
+  if (i < 0) return null;
+  let buf = origen.buffer;
+  if (!buf) {
+    const src = rutaDeUrl(origen.url); if (!src) throw new Error('Esa imagen no está en la galería');
+    const { data, error } = await supabase.storage.from(BUCKET).download(src);
+    if (error || !data) throw error || new Error('No se pudo leer la imagen');
+    buf = Buffer.from(await data.arrayBuffer());
+  }
+  const medidas = await sharp(buf).metadata();
+  if (Math.abs(medidas.width / medidas.height - 2) > 0.02) { const e = new Error('La foto tiene que ser un panorama 360° (el doble de ancha que de alta)'); e.status = 400; throw e; }
+  const [grande, mini] = await Promise.all([sharp(buf).jpeg({ quality: 90 }).toBuffer(), sharp(buf).resize({ width: 320 }).jpeg({ quality: 75 }).toBuffer()]);
+  const base = 'tours3d/' + id + '/' + tid + '/p' + i + '-' + Date.now().toString(36);
+  for (const [p, b] of [[base + '.jpg', grande], [base + '-t.jpg', mini]]) {
+    const { error } = await supabase.storage.from(BUCKET).upload(p, b, { contentType: 'image/jpeg', upsert: true });
+    if (error) throw error;
+  }
+  snap.paradas[i] = { ...snap.paradas[i], url: publica(base + '.jpg'), thumb: publica(base + '-t.jpg') };
+  await subeJson(ruta(id, tid, '.json'), snap);
+  return snap.paradas;
 }
 
 export async function borrarVersion(id, tid) {
