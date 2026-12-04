@@ -267,13 +267,23 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
   const subir8k = async (creatividad = 'baja') => {
     setError(''); setTrabajando(true);
     try {
-      const base = await carga(actual.src), W = Math.min(4096, base.naturalWidth), H = Math.round(W / 2);
-      const r = await api.post('/render-ia/fiel', { imagen: aDataUrl(base, W, H, 'image/jpeg', 0.92), instruccion: creatividad === 'baja' ? '' : 'photorealistic gym interior, real materials, matte finishes, perfectly smooth clean uniform painted walls and ceiling, but keep every wood grain, stone, fabric and metal texture sharp and detailed, soft diffuse realistic lighting', deseo: creatividad === 'baja' ? '' : texto.trim(), creatividad, escala: Math.min(4, Math.ceil(8192 / W)), grande: true }, { timeout: 300000 });
+      let base = await carga(actual.src), n = idx;
+      // Fiel no puede añadir ni cambiar cosas: si se ha escrito algo, primero lo aplica la IA de edición y después se sube a 8K el resultado
+      const pedido = creatividad !== 'baja' ? texto.trim() : '';
+      if (pedido) {
+        const mo = motor === 'openai' ? 'openai' : 'gemini';
+        const e = await api.post('/render-ia/editar', { imagen: aDataUrl(base, mo === 'openai' ? 1536 : 2048, 1024), instruccion: pedido, libre: true, grande: true, panorama: true, motor: mo }, { timeout: 280000 });
+        const editada = aDataUrl(await carga(e.data.imagen), 4096, 2048, 'image/jpeg', 0.94), paso = { src: editada, guardada: false, texto: pedido.slice(0, 60) + ' · ' + NOMBRE_MOTOR[mo] };
+        // queda como versión propia: si luego falla la subida a 8K, el cambio no se pierde
+        setHistoria(h => [...h.slice(0, idx + 1), paso]); setIdx(idx + 1); setTexto('');
+        n = idx + 1; base = await carga(editada);
+      }
+      const W = Math.min(4096, base.naturalWidth), H = Math.round(W / 2);
+      const r = await api.post('/render-ia/fiel', { imagen: aDataUrl(base, W, H, 'image/jpeg', 0.92), instruccion: creatividad === 'baja' ? '' : 'photorealistic gym interior, real materials, matte finishes, perfectly smooth clean uniform painted walls and ceiling, but keep every wood grain, stone, fabric and metal texture sharp and detailed, soft diffuse realistic lighting', creatividad, escala: Math.min(4, Math.ceil(8192 / W)), grande: true }, { timeout: 300000 });
       const sal = await carga(r.data.imagen), url = aDataUrl(sal, 8192, 4096, 'image/jpeg', 0.93);
-      const nueva = { src: url, guardada: false, texto: creatividad === 'baja' ? 'Subida a 8K · Fiel' : 'Subida a 8K · Fiel + realismo' + (texto.trim() ? ' · ' + texto.trim().slice(0, 40) : '') };
-      if (creatividad !== 'baja' && texto.trim()) setTexto('');
-      setHistoria(h => [...h.slice(0, idx + 1), nueva]); setIdx(idx + 1);
-      if (autoGuardar) { try { const rr = await onGuardar?.(url, (nombre || 'Panorama') + ' · 8K Fiel'); if (rr) setHistoria(h => h.map((v, i) => (i === idx + 1 ? { ...v, guardada: true, render: rr } : v))); } catch { /* se puede guardar a mano */ } }
+      const nueva = { src: url, guardada: false, texto: creatividad === 'baja' ? 'Subida a 8K · Fiel' : 'Subida a 8K · Fiel + realismo' + (pedido ? ' · ' + pedido.slice(0, 40) : '') };
+      setHistoria(h => [...h.slice(0, n + 1), nueva]); setIdx(n + 1);
+      if (autoGuardar) { try { const rr = await onGuardar?.(url, (nombre || 'Panorama') + ' · 8K Fiel'); if (rr) setHistoria(h => h.map((v, i) => (i === n + 1 ? { ...v, guardada: true, render: rr } : v))); } catch { /* se puede guardar a mano */ } }
     } catch (e) { setError('No se pudo subir a 8K: ' + (e.response?.data?.error || e.message || 'error')); }
     setTrabajando(false);
   };
@@ -370,8 +380,8 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
           <div style={{ opacity: 0.55, fontSize: 11, marginBottom: 10 }}>{motor === 'ambos' ? 'Se hace con los dos a la vez: salen 2 versiones (mira el nombre en ↶ ↷) y te quedas con la mejor. Gasta el doble.' : motor === 'gemini' ? 'Gemini Pro («Nano Banana Pro») de Google: suele respetar mejor la imagen y mancha menos.' : 'ChatGPT (OpenAI), el de siempre.'}</div>
           <button style={{ ...boton, width: '100%', marginBottom: 12, background: '#2f5f8a', fontWeight: 700, padding: '9px 12px', opacity: trabajando ? 0.6 : 1 }} disabled={trabajando} onClick={() => aplicar(coh.length ? TEXTO_COHERENTE : TEXTO_CALIDAD)} title="Regenera la imagen idéntica pero más nítida y limpia, sin cambiar nada">{coh.length ? '✨ Mejorar calidad y hacerla coherente (' + coh.length + ' vista' + (coh.length > 1 ? 's' : '') + ')' : '✨ Mejorar calidad (sin cambiar nada)'}</button>
           {panorama && <button style={{ ...boton, width: '100%', marginBottom: 12, background: '#2f6b3a', fontWeight: 700, padding: '9px 12px', opacity: trabajando ? 0.6 : 1 }} disabled={trabajando} onClick={() => subir8k('baja')} title="Amplía la versión que estás viendo a 8K sin redibujarla (motor Fiel, Replicate). Úsalo al final, cuando la estética ya te guste. Unos 1–3 min">🔍 Subir a 8K con Fiel (esta versión)</button>}
-          {panorama && <button style={{ ...boton, width: '100%', marginBottom: 12, background: '#6b4fa0', fontWeight: 700, padding: '9px 12px', opacity: trabajando ? 0.6 : 1 }} disabled={trabajando} onClick={() => subir8k('media')} title="Igual que el anterior, pero Fiel además da realismo (texturas y luz de foto real). Si escribes algo en la caja de «qué cambiar», lo tiene en cuenta (ambiente, luz, acabados)">📸 Subir a 8K con más realismo{texto.trim() ? ' + tu texto' : ''}</button>}
-          {panorama && <div style={{ fontSize: 11, opacity: 0.6, marginTop: -8, marginBottom: 12, lineHeight: 1.4 }}>Para el realismo puedes escribir antes en la caja de «qué cambiar» el ambiente que buscas (p. ej. «luz cálida de atardecer», «ambiente de hotel de lujo», «madera más natural»). Sirve para luz, ambiente y acabados; para añadir o quitar objetos, pinta la zona.</div>}
+          {panorama && <button style={{ ...boton, width: '100%', marginBottom: 12, background: '#6b4fa0', fontWeight: 700, padding: '9px 12px', opacity: trabajando ? 0.6 : 1 }} disabled={trabajando} onClick={() => subir8k('media')} title="Igual que el anterior, pero Fiel además da realismo (texturas y luz de foto real). Si escribes algo en la caja de «qué cambiar», primero lo hace la IA y luego sube a 8K">📸 Subir a 8K con más realismo{texto.trim() ? ' + tu texto' : ''}</button>}
+          {panorama && <div style={{ fontSize: 11, opacity: 0.6, marginTop: -8, marginBottom: 12, lineHeight: 1.4 }}>Si escribes algo en la caja de «qué cambiar» (p. ej. «añade una planta y que entre más luz por la ventana»), el botón de realismo primero lo hace con la IA y después sube a 8K. Son dos pasos: tarda y cuesta algo más.</div>}
           <div style={{ fontWeight: 700, marginBottom: 6 }}>1 · Marca la zona (opcional)</div>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
             <button style={{ ...boton, ...(borrando ? {} : { background: ORO, color: '#000' }) }} onClick={() => setBorrando(false)}>🖌 Pintar</button>
