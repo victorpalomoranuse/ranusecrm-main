@@ -252,6 +252,14 @@ async function modeloEcoGemini(clave) {
 const PROPORCIONES = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
 const proporcionGemini = r => PROPORCIONES.map(p => { const [a, b] = p.split(':').map(Number); return { p, d: Math.abs(Math.log(a / b / r)) }; }).sort((x, y) => x.d - y.d)[0].p;
 // Modo chat del editor: Claude conversa con el diseñador, mira la imagen y convierte lo que pide (con lo ya hablado) en una instrucción completa para el editor de imagen
+// separa «RESPUESTA: … INSTRUCCION: …»; si la IA no respeta el formato, todo el texto vale como instrucción
+function leeConversa(salida) {
+  const i = salida.search(/INSTRUCCI[OÓ]N\s*\**\s*:/i);
+  const limpia = t => t.replace(/^[\s*]*(RESPUESTA|INSTRUCCI[OÓ]N)\s*\**\s*:\**/i, '').replace(/[\s*]+$/, '').trim();
+  if (i >= 0) return { respuesta: limpia(salida.slice(0, i)), instruccion: limpia(salida.slice(i)) };
+  if (/^[\s*]*RESPUESTA/i.test(salida)) return { respuesta: limpia(salida), instruccion: '' };
+  return { respuesta: 'Hecho.', instruccion: salida };
+}
 router.post('/conversa', async (req, res) => {
   try {
     const m = DATA_IMG.exec(String(req.body?.imagen || ''));
@@ -263,13 +271,12 @@ router.post('/conversa', async (req, res) => {
       const u = mensajes[mensajes.length - 1];
       u.content = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img64 } }, { type: 'text', text: u.content }];
     }
-    const sistema = 'Eres director de arte de interiorismo y ayudas a un diseñador a retocar un render conversando con él, en español. La imagen adjunta es la versión ACTUAL. Tu trabajo: entender lo que quiere (teniendo en cuenta lo hablado antes) y escribir la instrucción que recibirá una IA de edición de imagen. La instrucción debe ser concreta y decidida: dónde exactamente (descríbelo según se ve en la imagen), qué cambia, materiales, texturas, luz y acabado realista, y qué se conserva. Puedes proponer los detalles que hagan que quede como una fotografía de interiorismo, sin añadir objetos que no haya pedido. La IA de imagen no recuerda la conversación: la instrucción debe entenderse sola.' + (req.body?.panorama === true ? ' La imagen es un panorama 360° equirrectangular: las líneas curvas son normales.' : '') + ' Responde SOLO con un JSON: {"respuesta":"una o dos frases cortas y llanas al diseñador","instruccion":"la instrucción completa, máximo 1200 caracteres"}. Si el mensaje es solo una pregunta o falta un dato imprescindible, deja "instruccion" vacía y contéstale o pregúntale en "respuesta".';
-    const rc = await callClaude({ system: sistema, maxTokens: 900, messages: mensajes });
+    const sistema = 'Eres director de arte de interiorismo y ayudas a un diseñador a retocar un render conversando con él, en español. La imagen adjunta es la versión ACTUAL. Tu trabajo: entender lo que quiere (teniendo en cuenta lo hablado antes) y escribir la instrucción que recibirá una IA de edición de imagen. La instrucción debe ser concreta y decidida: dónde exactamente (descríbelo según se ve en la imagen), qué cambia, materiales, texturas, luz y acabado realista, y qué se conserva. Puedes proponer los detalles que hagan que quede como una fotografía de interiorismo, sin añadir objetos que no haya pedido. La IA de imagen no recuerda la conversación: la instrucción debe entenderse sola.' + (req.body?.panorama === true ? ' La imagen es un panorama 360° equirrectangular: las líneas curvas son normales.' : '') + ' Si da un código de color (NCS, RAL, Pantone; al dictar puede llegar partido, p. ej. «NCS 2005 y 50R» es NCS S 2005-Y50R), pon en la instrucción el código, el color descrito con palabras y su HEX aproximado. Contesta EXACTAMENTE con este formato, sin nada más:\nRESPUESTA: una o dos frases cortas y llanas al diseñador\nINSTRUCCION: la instrucción completa, máximo 1200 caracteres\nSi el mensaje es solo una pregunta o falta un dato imprescindible, deja INSTRUCCION vacía y contéstale o pregúntale en RESPUESTA.';
+    const rc = await callClaude({ system: sistema, maxTokens: 4000, messages: mensajes });
     const salida = (rc.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
-    let j = null;
-    try { j = JSON.parse(salida.slice(salida.indexOf('{'), salida.lastIndexOf('}') + 1)); } catch { /* respuesta sin formato */ }
-    if (!j) return res.status(502).json({ error: 'La IA no ha contestado bien, prueba otra vez' });
-    res.json({ respuesta: String(j.respuesta || '').slice(0, 600), instruccion: String(j.instruccion || '').slice(0, 1400) });
+    if (!salida) { console.error('render-ia conversa: respuesta vacía', rc.stop_reason); return res.status(502).json({ error: 'La IA no ha contestado, prueba otra vez' }); }
+    const { respuesta, instruccion } = leeConversa(salida);
+    res.json({ respuesta: respuesta.slice(0, 600), instruccion: instruccion.slice(0, 1400) });
   } catch (e) { console.error('render-ia conversa:', e); res.status(500).json({ error: 'No se pudo conversar: ' + String(e.message || '').slice(0, 160) }); }
 });
 router.post('/editar', async (req, res) => {
