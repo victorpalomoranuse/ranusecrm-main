@@ -7164,14 +7164,18 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const { renderer, scene, cam, sol } = api3d.current, el = caja.current, w0 = el.clientWidth, h0 = el.clientHeight, pr0 = renderer.getPixelRatio();
     const sombra = sol.castShadow, mapa = sol.shadow.mapSize.clone(), radio = sol.shadow.radius;
     const sombrasActivas = renderer.shadowMap.enabled, restaura = ocultarAyudas();
+    const fov0 = cam.fov, shift0 = api3d.current.shiftY || 0;
     try {
       const W = opc.ancho || resRender, H = opc.alto || Math.round(W * h0 / w0), a1 = api3d.current;
+      // con encuadre: sale justo lo que se ve dentro del marco (en formatos más anchos que la pantalla se cierra el ángulo en vez de enseñar más por los lados)
+      if (opc.encuadre) { const k = Math.min(1, (w0 * H) / (W * h0)); cam.fov = 2 * Math.atan(Math.tan((fov0 * Math.PI) / 360) * k) * 180 / Math.PI; a1.shiftY = shift0 / k; }
       renderer.setPixelRatio(1); renderer.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix();
       renderer.shadowMap.enabled = true; sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096); sol.shadow.map?.dispose(); sol.shadow.map = null; sol.shadow.radius = sombraSuave ? 4 : 1;
       renderer.shadowMap.needsUpdate = true;
       if (a1.composer) { if (a1.contacto) a1.contacto.enabled = true; a1.composer.setPixelRatio(1); a1.composer.setSize(W, H); a1.composer.render(); } else renderer.render(scene, cam);
       return renderer.domElement.toDataURL((opc.fmt || formatoRender) === 'png' ? 'image/png' : 'image/jpeg', 0.92);
     } finally {
+      cam.fov = fov0; api3d.current.shiftY = shift0;
       restaura(); renderer.setPixelRatio(pr0); renderer.setSize(w0, h0); cam.aspect = w0 / h0; cam.updateProjectionMatrix(); api3d.current.compW = null;
       renderer.shadowMap.enabled = sombrasActivas; sol.castShadow = sombra; sol.shadow.radius = radio;
       sol.shadow.mapSize.copy(mapa); sol.shadow.map?.dispose(); sol.shadow.map = null;
@@ -7581,7 +7585,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const grande = Math.max(W, H) > 2600;
       if (grande) setAviso('Exportando a ' + W + ' × ' + H + ' px… (puede tardar unos segundos)');
       let u = null;
-      for (let intento = 0; intento < 3 && !u; intento++) { try { u = await renderHDurl({ ancho: W, alto: H, fmt: grande ? 'jpg' : 'png' }); } catch (e) { if (intento === 2) throw e; W = Math.round(W / 1.5 / 2) * 2; H = Math.round(H / 1.5 / 2) * 2; setAviso('Tu tarjeta gráfica no llega: bajo a ' + W + ' × ' + H + ' px'); } }
+      for (let intento = 0; intento < 3 && !u; intento++) { try { u = await renderHDurl({ ancho: W, alto: H, fmt: grande ? 'jpg' : 'png', encuadre: true }); } catch (e) { if (intento === 2) throw e; W = Math.round(W / 1.5 / 2) * 2; H = Math.round(H / 1.5 / 2) * 2; setAviso('Tu tarjeta gráfica no llega: bajo a ' + W + ' × ' + H + ' px'); } }
       const etiqueta = (largo >= 7680 ? '8K' : largo >= 3840 ? '4K' : 'Full HD') + ' ' + expCfg.formato, meta = metaActual();
       if (meta.camara) meta.camara = { ...meta.camara, aspect: W / H };
       // copia para la galería: si es enorme se guarda algo más comprimida (el servidor admite hasta 16 MB)
@@ -8755,6 +8759,14 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         <div style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', width: m.bw, height: m.bh, border: '2px solid #fff', boxShadow: '0 0 0 9999px rgba(0,0,0,0.38)', pointerEvents: 'none', zIndex: 4, borderRadius: 2 }}>
           <span style={{ position: 'absolute', left: 8, top: 6, fontSize: 11, color: '#fff', background: 'rgba(0,0,0,0.55)', padding: '2px 7px', borderRadius: 6 }}>Encuadre del render · {encuadre}</span>
         </div>); })()}
+      {expMenu && modoRender && lienzo.w > 0 && (() => { // vista previa de la exportación: lo que queda dentro del marco es lo que sale
+        const es360 = expCfg.formato === '360', [ra, rb] = es360 ? [1, 1] : expCfg.formato.split(':').map(Number), bw = Math.min(lienzo.w, lienzo.h * ra / rb), bh = bw * rb / ra;
+        const cartel = { fontSize: 12, color: '#fff', background: 'rgba(0,0,0,0.65)', padding: '3px 9px', borderRadius: 6, whiteSpace: 'nowrap' };
+        return es360
+          ? <div style={{ position: 'absolute', left: '50%', bottom: 24, transform: 'translateX(-50%)', pointerEvents: 'none', zIndex: 4, ...cartel }}>360°: sale toda la sala alrededor de donde está la cámara</div>
+          : <div style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', width: bw, height: bh, boxSizing: 'border-box', border: '2px solid #fff', boxShadow: '0 0 0 9999px rgba(0,0,0,0.6)', pointerEvents: 'none', zIndex: 4 }}>
+              <span style={{ position: 'absolute', left: 8, bottom: 8, ...cartel }}>Esto es lo que sale · {expCfg.formato}</span>
+            </div>; })()}
       {escAbierta && (
         <div style={{ position: 'absolute', left: railOculto ? 12 : railW + 16, top: 96, bottom: 12, width: 232, background: 'rgba(24,24,24,0.95)', color: '#fff', borderRadius: 10, padding: 10, overflow: 'auto', fontSize: 13, zIndex: 6, boxShadow: '0 4px 16px rgba(0,0,0,0.3)' }}>
           <div style={{ display: 'flex', alignItems: 'center', marginBottom: 6 }}><b style={{ flex: 1 }}>🎬 Escenas</b><span onClick={() => setEscAbierta(false)} style={{ cursor: 'pointer', opacity: 0.7, padding: '0 4px' }} title="Cerrar">✕</span></div>
