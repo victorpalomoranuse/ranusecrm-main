@@ -596,7 +596,7 @@ router.post('/:id/duplicate', async (req, res) => {
 
     const items = original.items || [];
     if (items.length > 0) {
-      const toInsert = items.map(({ id, budget_id, created_at, updated_at, ...resto }) => ({ ...resto, budget_id: nuevo.id }));
+      const toInsert = items.map(({ id, budget_id, created_at, updated_at, coste_real, ...resto }) => ({ ...resto, budget_id: nuevo.id }));
       const { error: errItems } = await supabase.from('budget_items').insert(toInsert);
       if (errItems) throw errItems;
     }

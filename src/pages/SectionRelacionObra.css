@@ -10,11 +10,14 @@
   border-bottom: 1px solid rgba(255,255,255,0.05);
 }
 .ro-row--5 { grid-template-columns: 1.4fr 1fr 1fr 1fr 1fr; }
+.ro-row--partida { grid-template-columns: 2fr 1fr 1fr 1.1fr 1fr; }
 
 .ro-row:not(.ro-row--head):hover { background: rgba(255,255,255,0.03); }
 .ro-row--head { color: rgba(255,255,255,0.35); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid rgba(255,255,255,0.1); }
 
 @media (max-width: 640px) {
+  .ro-row--partida { grid-template-columns: 1.5fr 1fr 1.2fr; }
+  .ro-row--partida > span:nth-child(2), .ro-row--partida > span:nth-child(3) { display: none; }
   .ro-row--5 { grid-template-columns: 1.6fr 1fr 1fr; }
   .ro-row--5 span:nth-child(4), .ro-row--5 span:nth-child(5) { display: none; }
 }
