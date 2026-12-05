@@ -16,7 +16,7 @@ export function gananciaDeObra(budget, items, extras) {
     if (i.is_chapter_header) { capitulo = i.name || ''; continue; }
     const bruto = ventaLinea(i), venta = enPvp(i) && num(i.discount_pct) > 0 ? bruto : bruto * (1 - global);
     const real = i.coste_real === null || i.coste_real === undefined ? null : num(i.coste_real);
-    partidas.push({ id: i.id, nombre: i.name || 'Partida', capitulo, proveedor: i.provider?.trim() || i.brand?.trim() || '', cantidad: cantidad(i), venta, previsto: costePrevisto(i), real });
+    partidas.push({ id: i.id, nombre: i.name || 'Partida', capitulo, proveedor: i.provider?.trim() || i.brand?.trim() || '', cantidad: cantidad(i), unidad: i.unit || 'ud', venta, previsto: costePrevisto(i), real });
   }
   const rev = (items || []).reduce((s, i) => s + ventaLinea(i), 0);
   const v = num(budget.design_fee_value);
@@ -31,6 +31,8 @@ export function gananciaDeObra(budget, items, extras) {
   const costeReal = suma(partidas, p => p.real ?? p.previsto) + suma(ex, e => e.coste);
   return {
     partidas, extras: ex, honorarios,
+    // orden propio de esta tabla (no cambia el del presupuesto que ve el cliente)
+    orden: Array.isArray(budget.obra_orden) ? budget.obra_orden : [], puedeOrdenar: budget.obra_orden !== undefined,
     ventaPresupuesto, ventaTotal,
     costePrevisto: costePrev, costeReal,
     gananciaPrevista: ventaPresupuesto - costePrev,

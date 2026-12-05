@@ -251,6 +251,17 @@ router.put('/presupuesto/:budgetId/partida/:itemId', authenticateToken, requireF
   } catch (err) { console.error('obra partida:', err); res.status(500).json({ error: 'No se pudo guardar el coste' }); }
 });
 
+// Orden de las líneas en la tabla de beneficio
+router.put('/presupuesto/:budgetId/orden', authenticateToken, requireFinanzas, async (req, res) => {
+  try {
+    const orden = req.body?.orden;
+    if (!Array.isArray(orden) || orden.length > 1000 || orden.some(x => typeof x !== 'string' || x.length > 40)) return res.status(400).json({ error: 'Orden no válido' });
+    const { error } = await supabase.from('budgets').update({ obra_orden: orden }).eq('id', req.params.budgetId).eq('status', 'aprobado');
+    if (error) throw error;
+    res.json({ ok: true });
+  } catch (err) { console.error('obra orden:', err); res.status(500).json({ error: 'No se pudo guardar el orden' }); }
+});
+
 router.post('/presupuesto/:budgetId/extra', authenticateToken, requireFinanzas, async (req, res) => {
   try {
     const budget = await presupuestoAprobado(req.params.budgetId);

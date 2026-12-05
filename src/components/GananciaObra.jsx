@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Trash2, Plus } from 'lucide-react';
+import { Trash2, Plus, ChevronUp, ChevronDown } from 'lucide-react';
 import api from '../services/api';
 import '../pages/SectionRelacionObra.css';
 
@@ -14,23 +14,28 @@ const leeImporte = t => {
   const n = Number(s);
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 };
+const eurUd = n => Number(n || 0).toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 });
 const aTexto = n => (n === null || n === undefined ? '' : String(Math.round(n * 100) / 100).replace('.', ','));
 
-function CosteReal({ partida, onGuardar }) {
-  const [texto, setTexto] = useState(aTexto(partida.real));
+function CosteReal({ partida, porUnidad, onGuardar }) {
+  const divisor = porUnidad ? partida.cantidad : 1;
+  const actual = aTexto(partida.real === null ? null : partida.real / divisor);
+  const [texto, setTexto] = useState(actual);
   const [estado, setEstado] = useState('');
+  useEffect(() => { setTexto(actual); }, [actual]);
   const guardar = async () => {
-    const n = leeImporte(texto);
-    if (n === undefined) { setEstado('mal'); return; }
-    if (n === partida.real) { setEstado(''); return; }
+    if (texto === actual) { setEstado(''); return; }
+    const escrito = leeImporte(texto);
+    if (escrito === undefined) { setEstado('mal'); return; }
+    const n = escrito === null ? null : Math.round(escrito * divisor * 100) / 100;
     setEstado('guardando');
     try { await onGuardar(partida.id, n); setEstado(''); } catch { setEstado('mal'); }
   };
   return (
-    <input className="ap-field-input" inputMode="decimal" value={texto} placeholder="—" aria-label={'Coste real de ' + partida.nombre}
+    <input className="ap-field-input" inputMode="decimal" value={texto} placeholder="—" aria-label={(porUnidad ? 'Coste real por unidad de ' : 'Coste real total de ') + partida.nombre}
       onChange={e => setTexto(e.target.value)} onBlur={guardar} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-      title={estado === 'mal' ? 'No se ha guardado: revisa el número' : 'Escribe lo que te cuesta de verdad y pulsa Enter'}
-      style={{ width: '100%', maxWidth: 120, fontSize: 13, padding: '5px 8px', textAlign: 'right', opacity: estado === 'guardando' ? 0.5 : 1, borderColor: estado === 'mal' ? ROJO : undefined }} />
+      title={estado === 'mal' ? 'No se ha guardado: revisa el número' : porUnidad ? 'Lo que te cuesta cada unidad (Enter para guardar)' : 'Lo que te cuesta la línea entera (Enter para guardar)'}
+      style={{ width: '100%', maxWidth: 100, fontSize: 13, padding: '5px 8px', textAlign: 'right', opacity: estado === 'guardando' ? 0.5 : 1, borderColor: estado === 'mal' ? ROJO : undefined }} />
   );
 }
 
@@ -41,6 +46,7 @@ export function GananciaObra({ presupuestoId }) {
   const [coste, setCoste] = useState('');
   const [venta, setVenta] = useState('');
   const [error, setError] = useState('');
+  const [moviendo, setMoviendo] = useState(false);
   const base = '/obra/presupuesto/' + presupuestoId;
   // sin permiso de finanzas el servidor contesta 403: no se enseña nada
   const onCambio = useCallback(() => api.get(base).then(r => setGanancia(r.data)), [base]);
@@ -51,6 +57,19 @@ export function GananciaObra({ presupuestoId }) {
   const g = ganancia, dif = g.gananciaReal - g.gananciaPrevista;
   const pct = (parte, total) => (total > 0 ? ' · ' + Math.round(parte / total * 100) + ' %' : '');
   const guardaPartida = async (itemId, n) => { await api.put(`${base}/partida/${itemId}`, { coste_real: n }); await onCambio(); };
+  // las líneas nuevas (sin posición guardada) van al final, en su orden de siempre
+  const posicion = id => { const n = (g.orden || []).indexOf(id); return n < 0 ? Infinity : n; };
+  const lineas = [...g.partidas.map(p => ({ id: p.id, partida: p })), ...g.extras.map(x => ({ id: x.id, extra: x }))]
+    .sort((a, b) => { const x = posicion(a.id), y = posicion(b.id); return x === y ? 0 : x - y; });
+  const ordenPropio = g.orden?.length > 0;
+  const mueve = async (i, paso) => {
+    const orden = lineas.map(l => l.id);
+    [orden[i], orden[i + paso]] = [orden[i + paso], orden[i]];
+    setError(''); setMoviendo(true); setGanancia(a => ({ ...a, orden }));
+    try { await api.put(`${base}/orden`, { orden }); }
+    catch { setError('No se ha podido guardar el orden.'); await onCambio().catch(() => {}); }
+    finally { setMoviendo(false); }
+  };
   const anadeExtra = async e => {
     e.preventDefault(); setError('');
     const c = leeImporte(coste), v = leeImporte(venta);
@@ -86,34 +105,53 @@ export function GananciaObra({ presupuestoId }) {
       <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" onClick={() => setVerPartidas(v => !v)} aria-expanded={verPartidas} style={{ marginBottom: 8 }}>{verPartidas ? '▾ Ocultar partidas' : '▸ Poner lo que me cuesta cada partida'}</button>
       {verPartidas && <>
       <div style={cabecera}>Partidas del presupuesto aprobado</div>
-      <div className="ro-tabla">
-        <div className="ro-row ro-row--partida ro-row--head"><span>Partida</span><span>Vendido</span><span>Coste previsto</span><span>Coste real</span><span>Gano</span></div>
-        {g.partidas.map((p, i) => {
-          const gano = p.venta - (p.real ?? p.previsto);
+      <div style={{ overflowX: 'auto' }}>
+      <div className="ro-tabla" style={{ minWidth: 820 }}>
+        <div className="ro-row ro-row--partida ro-row--head"><span /><span>Partida</span><span>Cantidad</span><span>Venta /ud</span><span>Previsto /ud</span><span>Real /ud</span><span>Vendido</span><span>Coste real</span><span>Gano</span></div>
+        {lineas.map((l, i) => {
+          const flechas = (
+            <span style={{ display: 'flex', gap: 2 }}>
+              {g.puedeOrdenar && <>
+                <button type="button" className="ap-btn-icon" style={{ padding: 2 }} onClick={() => mueve(i, -1)} disabled={moviendo || i === 0} title="Subir" aria-label="Subir línea"><ChevronUp size={13} /></button>
+                <button type="button" className="ap-btn-icon" style={{ padding: 2 }} onClick={() => mueve(i, 1)} disabled={moviendo || i === lineas.length - 1} title="Bajar" aria-label="Bajar línea"><ChevronDown size={13} /></button>
+              </>}
+            </span>
+          );
+          if (l.extra) {
+            const x = l.extra;
+            return (
+              <div key={x.id} className="ro-row ro-row--partida">
+                {flechas}
+                <span>{x.concepto}<span style={{ display: 'block', fontSize: 11, color: '#c9a46c' }}>extra</span></span>
+                <span style={{ color: GRIS }}>—</span><span style={{ color: GRIS }}>—</span><span style={{ color: GRIS }}>—</span><span style={{ color: GRIS }}>—</span>
+                <span>{eur(x.venta)}</span>
+                <span>{eur(x.coste)} <button type="button" className="ap-btn-icon" onClick={() => borraExtra(x)} title="Borrar extra"><Trash2 size={12} /></button></span>
+                <span style={{ color: x.venta - x.coste >= 0 ? VERDE : ROJO }}>{eur(x.venta - x.coste)}</span>
+              </div>
+            );
+          }
+          const p = l.partida, gano = p.venta - (p.real ?? p.previsto);
           return (
             <div key={p.id}>
-              {p.capitulo && p.capitulo !== g.partidas[i - 1]?.capitulo && <div style={{ fontSize: 12, fontWeight: 600, color: '#c9a46c', padding: '10px 12px 2px' }}>{p.capitulo}</div>}
+              {!ordenPropio && p.capitulo && p.capitulo !== lineas[i - 1]?.partida?.capitulo && <div style={{ fontSize: 12, fontWeight: 600, color: '#c9a46c', padding: '10px 12px 2px' }}>{p.capitulo}</div>}
               <div className="ro-row ro-row--partida">
-                <span>{p.nombre}<span style={{ display: 'block', fontSize: 11, color: GRIS }}>{[p.cantidad !== 1 ? p.cantidad + ' uds' : '', p.proveedor].filter(Boolean).join(' · ')}</span></span>
+                {flechas}
+                <span>{p.nombre}<span style={{ display: 'block', fontSize: 11, color: GRIS }}>{[ordenPropio ? p.capitulo : '', p.proveedor].filter(Boolean).join(' · ')}</span></span>
+                <span>{aTexto(p.cantidad)} {p.unidad}</span>
+                <span>{eurUd(p.venta / p.cantidad)}</span>
+                <span style={{ color: GRIS }}>{eurUd(p.previsto / p.cantidad)}</span>
+                <span><CosteReal partida={p} porUnidad onGuardar={guardaPartida} /></span>
                 <span>{eur(p.venta)}</span>
-                <span style={{ color: GRIS }}>{eur(p.previsto)}</span>
-                <span><CosteReal partida={p} onGuardar={guardaPartida} /></span>
+                <span><CosteReal partida={p} onGuardar={guardaPartida} /><span style={{ display: 'block', fontSize: 11, color: GRIS }}>previsto {eur(p.previsto)}</span></span>
                 <span style={{ color: p.real === null ? GRIS : p.real <= p.previsto + 0.5 ? VERDE : ROJO }}>{eur(gano)}</span>
               </div>
             </div>
           );
         })}
-        {g.honorarios > 0 && <div className="ro-row ro-row--partida"><span>Honorarios de diseño</span><span>{eur(g.honorarios)}</span><span style={{ color: GRIS }}>—</span><span>—</span><span>{eur(g.honorarios)}</span></div>}
-        {g.extras.map(x => (
-          <div key={x.id} className="ro-row ro-row--partida">
-            <span>{x.concepto}<span style={{ display: 'block', fontSize: 11, color: '#c9a46c' }}>extra</span></span>
-            <span>{eur(x.venta)}</span>
-            <span style={{ color: GRIS }}>—</span>
-            <span>{eur(x.coste)} <button type="button" className="ap-btn-icon" onClick={() => borraExtra(x)} title="Borrar extra"><Trash2 size={12} /></button></span>
-            <span style={{ color: x.venta - x.coste >= 0 ? VERDE : ROJO }}>{eur(x.venta - x.coste)}</span>
-          </div>
-        ))}
+        {g.honorarios > 0 && <div className="ro-row ro-row--partida"><span /><span>Honorarios de diseño</span><span /><span /><span /><span /><span>{eur(g.honorarios)}</span><span style={{ color: GRIS }}>—</span><span>{eur(g.honorarios)}</span></div>}
       </div>
+      </div>
+      {!g.puedeOrdenar && <p style={{ fontSize: 12, color: GRIS, marginTop: 6 }}>Para poder mover las líneas falta ejecutar <strong>supabase_migration_v103.sql</strong> en Supabase.</p>}
 
       <form onSubmit={anadeExtra} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
         <input className="ap-field-input" value={concepto} onChange={e => setConcepto(e.target.value)} placeholder="Extra que no estaba en el presupuesto" style={{ flex: 2, minWidth: 200 }} />
