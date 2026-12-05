@@ -178,9 +178,7 @@ router.get('/:ventaId', authenticateToken, requireVentasOFinanzas, async (req, r
   try {
     const rel = await relacionDeObra(req.params.ventaId);
     if (!rel) return res.status(404).json({ error: 'Venta no encontrada' });
-    // la ganancia solo la ve quien lleva finanzas
-    const veGanancia = req.user.role === 'admin_superior' || req.user.permissions?.finanzas === true;
-    res.json(veGanancia ? { ...rel, ganancia: await ganancia(rel.proyecto?.id) } : rel);
+    res.json(rel);
   } catch (err) {
     console.error('Error al cargar relación de obra:', err);
     res.status(500).json({ error: 'Error al cargar relación de obra' });
@@ -221,33 +219,29 @@ router.put('/:ventaId/previsto', authenticateToken, requireFinanzas, async (req,
   }
 });
 
-// Presupuesto aprobado del proyecto de la obra (el mismo que usa la relación por proveedor)
-async function presupuestoAprobado(proyectoId) {
-  if (!proyectoId) return null;
-  const { data, error } = await supabase.from('budgets').select('*, items:budget_items(*)').eq('project_id', proyectoId).eq('status', 'aprobado').order('created_at', { ascending: false }).limit(1).maybeSingle();
+// ── Beneficio de un presupuesto aprobado (se ve dentro del propio presupuesto). Solo quien lleva finanzas.
+async function presupuestoAprobado(id) {
+  const { data, error } = await supabase.from('budgets').select('*, items:budget_items(*)').eq('id', id).eq('status', 'aprobado').maybeSingle();
   if (error) throw error;
   return data;
 }
-async function presupuestoDeVenta(ventaId) {
-  const { data: venta } = await supabase.from('ventas').select('client_project_id').eq('id', ventaId).maybeSingle();
-  return presupuestoAprobado(venta?.client_project_id);
-}
-
-async function ganancia(proyectoId) {
-  const budget = await presupuestoAprobado(proyectoId);
-  if (!budget) return null;
-  const { data: extras, error } = await supabase.from('obra_extras').select('*').eq('budget_id', budget.id).order('created_at');
-  const items = budget.items || [];
-  if (error || (items.length && !('coste_real' in items[0]))) return { faltaMigracion: true };
-  return gananciaDeObra(budget, items, extras);
-}
-
 const importe = v => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : null; };
 
-// Coste real de una partida (null = volver al previsto)
-router.put('/:ventaId/partida/:itemId', authenticateToken, requireFinanzas, async (req, res) => {
+router.get('/presupuesto/:budgetId', authenticateToken, requireFinanzas, async (req, res) => {
   try {
-    const budget = await presupuestoDeVenta(req.params.ventaId);
+    const budget = await presupuestoAprobado(req.params.budgetId);
+    if (!budget) return res.status(404).json({ error: 'Ese presupuesto no está aprobado' });
+    const { data: extras, error } = await supabase.from('obra_extras').select('*').eq('budget_id', budget.id).order('created_at');
+    const items = budget.items || [];
+    if (error || (items.length && !('coste_real' in items[0]))) return res.json({ faltaMigracion: true });
+    res.json(gananciaDeObra(budget, items, extras));
+  } catch (err) { console.error('obra beneficio:', err); res.status(500).json({ error: 'No se pudo calcular el beneficio' }); }
+});
+
+// Coste real de una partida (null = volver al previsto)
+router.put('/presupuesto/:budgetId/partida/:itemId', authenticateToken, requireFinanzas, async (req, res) => {
+  try {
+    const budget = await presupuestoAprobado(req.params.budgetId);
     if (!budget?.items?.some(i => i.id === req.params.itemId)) return res.status(404).json({ error: 'Partida no encontrada' });
     const valor = req.body?.coste_real === null ? null : importe(req.body?.coste_real);
     if (req.body?.coste_real !== null && valor === null) return res.status(400).json({ error: 'Importe no válido' });
@@ -257,10 +251,10 @@ router.put('/:ventaId/partida/:itemId', authenticateToken, requireFinanzas, asyn
   } catch (err) { console.error('obra partida:', err); res.status(500).json({ error: 'No se pudo guardar el coste' }); }
 });
 
-router.post('/:ventaId/extra', authenticateToken, requireFinanzas, async (req, res) => {
+router.post('/presupuesto/:budgetId/extra', authenticateToken, requireFinanzas, async (req, res) => {
   try {
-    const budget = await presupuestoDeVenta(req.params.ventaId);
-    if (!budget) return res.status(404).json({ error: 'Esta obra no tiene presupuesto aprobado' });
+    const budget = await presupuestoAprobado(req.params.budgetId);
+    if (!budget) return res.status(404).json({ error: 'Ese presupuesto no está aprobado' });
     const concepto = String(req.body?.concepto || '').trim().slice(0, 160), coste = importe(req.body?.coste), venta = importe(req.body?.venta);
     if (!concepto || coste === null || venta === null) return res.status(400).json({ error: 'Faltan datos del extra' });
     const { error } = await supabase.from('obra_extras').insert({ budget_id: budget.id, concepto, coste, venta });
@@ -269,11 +263,9 @@ router.post('/:ventaId/extra', authenticateToken, requireFinanzas, async (req, r
   } catch (err) { console.error('obra extra:', err); res.status(500).json({ error: 'No se pudo guardar el extra' }); }
 });
 
-router.delete('/:ventaId/extra/:extraId', authenticateToken, requireFinanzas, async (req, res) => {
+router.delete('/presupuesto/:budgetId/extra/:extraId', authenticateToken, requireFinanzas, async (req, res) => {
   try {
-    const budget = await presupuestoDeVenta(req.params.ventaId);
-    if (!budget) return res.status(404).json({ error: 'Extra no encontrado' });
-    const { error } = await supabase.from('obra_extras').delete().eq('id', req.params.extraId).eq('budget_id', budget.id);
+    const { error } = await supabase.from('obra_extras').delete().eq('id', req.params.extraId).eq('budget_id', req.params.budgetId);
     if (error) throw error;
     res.json({ ok: true });
   } catch (err) { console.error('obra extra borrar:', err); res.status(500).json({ error: 'No se pudo borrar el extra' }); }

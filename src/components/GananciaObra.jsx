@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Trash2, Plus } from 'lucide-react';
 import api from '../services/api';
+import '../pages/SectionRelacionObra.css';
 
 const eur = n => Number(n || 0).toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const VERDE = '#8bae8f', ROJO = '#d08080', GRIS = 'rgba(255,255,255,0.4)';
@@ -33,27 +34,33 @@ function CosteReal({ partida, onGuardar }) {
   );
 }
 
-export function GananciaObra({ ventaId, ganancia, onCambio }) {
+export function GananciaObra({ presupuestoId }) {
+  const [ganancia, setGanancia] = useState(null);
+  const [verPartidas, setVerPartidas] = useState(false);
   const [concepto, setConcepto] = useState('');
   const [coste, setCoste] = useState('');
   const [venta, setVenta] = useState('');
   const [error, setError] = useState('');
+  const base = '/obra/presupuesto/' + presupuestoId;
+  // sin permiso de finanzas el servidor contesta 403: no se enseña nada
+  const onCambio = useCallback(() => api.get(base).then(r => setGanancia(r.data)), [base]);
+  useEffect(() => { setGanancia(null); onCambio().catch(() => {}); }, [onCambio]);
   if (!ganancia) return null;
   if (ganancia.faltaMigracion) return <div className="ap-empty" style={{ marginBottom: 24 }}><p>Para apuntar el coste real por partida falta un paso en la base de datos: ejecutar <strong>supabase_migration_v102.sql</strong> en Supabase.</p></div>;
 
   const g = ganancia, dif = g.gananciaReal - g.gananciaPrevista;
   const pct = (parte, total) => (total > 0 ? ' · ' + Math.round(parte / total * 100) + ' %' : '');
-  const guardaPartida = async (itemId, n) => { await api.put(`/obra/${ventaId}/partida/${itemId}`, { coste_real: n }); await onCambio(); };
+  const guardaPartida = async (itemId, n) => { await api.put(`${base}/partida/${itemId}`, { coste_real: n }); await onCambio(); };
   const anadeExtra = async e => {
     e.preventDefault(); setError('');
     const c = leeImporte(coste), v = leeImporte(venta);
     if (!concepto.trim() || c === undefined || v === undefined) { setError('Pon un concepto y revisa los importes.'); return; }
-    try { await api.post(`/obra/${ventaId}/extra`, { concepto: concepto.trim(), coste: c || 0, venta: v || 0 }); setConcepto(''); setCoste(''); setVenta(''); await onCambio(); }
+    try { await api.post(`${base}/extra`, { concepto: concepto.trim(), coste: c || 0, venta: v || 0 }); setConcepto(''); setCoste(''); setVenta(''); await onCambio(); }
     catch { setError('No se ha podido guardar el extra.'); }
   };
   const borraExtra = async x => {
     if (!window.confirm('¿Borrar el extra «' + x.concepto + '»?')) return;
-    try { await api.delete(`/obra/${ventaId}/extra/${x.id}`); await onCambio(); } catch { setError('No se ha podido borrar.'); }
+    try { await api.delete(`${base}/extra/${x.id}`); await onCambio(); } catch { setError('No se ha podido borrar.'); }
   };
   const tarjeta = (titulo, valor, sub, color) => (
     <div style={{ flex: '1 1 160px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '12px 16px' }}>
@@ -65,7 +72,7 @@ export function GananciaObra({ ventaId, ganancia, onCambio }) {
   const cabecera = { fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'rgba(255,255,255,0.35)', marginBottom: 8 };
 
   return (
-    <div style={{ marginBottom: 28 }}>
+    <div style={{ width: '100%', margin: '10px 0' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
         {tarjeta('Venta al cliente', g.ventaTotal, 'sin IVA')}
         {tarjeta('Iba a ganar', g.gananciaPrevista, 'coste previsto ' + eur(g.costePrevisto) + pct(g.gananciaPrevista, g.ventaPresupuesto), '#a78bfa')}
@@ -76,6 +83,8 @@ export function GananciaObra({ ventaId, ganancia, onCambio }) {
         {' '}Coste real apuntado en {g.conCosteReal} de {g.partidas.length} partidas; el resto cuenta con el previsto.
       </p>
 
+      <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" onClick={() => setVerPartidas(v => !v)} aria-expanded={verPartidas} style={{ marginBottom: 8 }}>{verPartidas ? '▾ Ocultar partidas' : '▸ Poner lo que me cuesta cada partida'}</button>
+      {verPartidas && <>
       <div style={cabecera}>Partidas del presupuesto aprobado</div>
       <div className="ro-tabla">
         <div className="ro-row ro-row--partida ro-row--head"><span>Partida</span><span>Vendido</span><span>Coste previsto</span><span>Coste real</span><span>Gano</span></div>
@@ -113,6 +122,7 @@ export function GananciaObra({ ventaId, ganancia, onCambio }) {
         <button type="submit" className="ap-btn ap-btn-ghost ap-btn-sm"><Plus size={13} /> Añadir extra</button>
       </form>
       {error && <p style={{ color: ROJO, fontSize: 12, marginTop: 6 }}>{error}</p>}
+      </>}
     </div>
   );
 }

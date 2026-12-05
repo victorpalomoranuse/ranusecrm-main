@@ -6,6 +6,7 @@ import { SortableContext, useSortable, arrayMove, verticalListSortingStrategy } 
 import { CSS } from '@dnd-kit/utilities';
 import { CantidadesPlanos } from '../components/CantidadesPlanos';
 import CobrosPanel, { BarraCobro } from '../components/CobrosPanel';
+import { GananciaObra } from '../components/GananciaObra';
 import './SectionPresupuestos.css';
 
 const CATEGORIES = [
@@ -1602,6 +1603,7 @@ function BudgetEditor({ id, onBack, onOpen }) {
                   )}
                 </div>
               )}
+              {budget.status === 'aprobado' && <GananciaObra presupuestoId={budget.id} />}
               {budget.status === 'aprobado' && budget.project_id && <CobrosPanel presupuestoId={budget.id} />}
               {showPdfOptions && (
                 <div style={{display:'flex',alignItems:'center',gap:'0.5rem',flexWrap:'wrap',padding:'0.4rem 0.6rem',background:'rgba(255,255,255,0.04)',borderRadius:6,border:'1px solid rgba(255,255,255,0.08)',width:'100%'}}>

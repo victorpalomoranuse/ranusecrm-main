@@ -3,7 +3,6 @@ import api from '../services/api';
 import { Hammer, ArrowLeft, Plus, Trash2, X } from 'lucide-react';
 import { useAdminAuth } from '../auth/AdminAuthContext';
 import './SectionRelacionObra.css';
-import { GananciaObra } from '../components/GananciaObra';
 
 function fmt(n) {
   return Number(n || 0).toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
@@ -99,8 +98,6 @@ function DetalleObra({ ventaId, onBack, onChanged }) {
 
   useEffect(() => { cargar(); }, [ventaId]);
 
-  const refrescar = () => api.get(`/obra/${ventaId}`).then(r => { setRel(r.data); onChanged?.(); });
-
   const handleAddPago = async (e) => {
     e.preventDefault();
     if (!proveedor.trim() || !concepto.trim() || !monto) return;
@@ -132,7 +129,7 @@ function DetalleObra({ ventaId, onBack, onChanged }) {
     } catch {}
   };
 
-  if (!rel || (loading && rel.venta.id !== ventaId)) return <div className="ap-loading">Cargando…</div>;
+  if (loading || !rel) return <div className="ap-loading">Cargando…</div>;
 
   return (
     <div>
@@ -152,8 +149,6 @@ function DetalleObra({ ventaId, onBack, onChanged }) {
         <div><div style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase' }}>Relación real (gastos)</div><strong style={{ fontSize: 15, color: '#ae6b6b' }}>{fmt(rel.pagadoTotal)}</strong></div>
         <div><div style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)', textTransform: 'uppercase' }}>Diferencia (previsto − real)</div><strong style={{ fontSize: 15, color: rel.diferenciaTotal >= 0 ? '#8bae8f' : '#ae6b6b' }}>{fmt(rel.diferenciaTotal)}</strong></div>
       </div>
-
-      <GananciaObra ventaId={ventaId} ganancia={rel.ganancia} onCambio={refrescar} />
 
       <p style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'rgba(255,255,255,0.35)', marginBottom: 8 }}>Por proveedor</p>
       <p style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.4)', marginTop: -4, marginBottom: 10 }}>"Presupuesto aceptado" es fijo (lo que le dijiste al cliente). "Previsto" es editable — ajústalo si renegocias con el proveedor; empieza igual al presupuesto hasta que lo cambies. "Relación real" es lo que ya le has pagado de verdad.</p>
