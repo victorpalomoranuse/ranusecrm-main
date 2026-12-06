@@ -6691,7 +6691,7 @@ function eqTipos(){
   var porId={},lista=[],idx={},cont={};
   eqV('distrib').forEach(function(e){
     if(e.rol==='llega')return; /* la llegada de una escalera no lleva etiqueta propia */
-    var c=catById(e.cid),fam=familiaDe(c?catsDe(c)[0]:''),key=(e.cid||e.nm)+'|'+fam,t=idx[key];
+    var c=catById(e.cid),fam=familiaDe(c?catsDe(c)[0]:''),key=(e.cid||e.nm)+'|'+(e.nml?e.nm:'')+'|'+fam,t=idx[key];
     if(!t){
       var pf=ETQ_FAM[fam]||ETQ_FAM['Otros'];
       cont[pf[0]]=(cont[pf[0]]||0)+1;
@@ -7591,6 +7591,7 @@ function panelSel(focus){
     var e=by(st.v.eq,s.id),ix=st.v.eq.indexOf(e)+1;
     var tqp=eqTipos().porId[e.id];
     h+='<div class="rowh"><strong>'+(tqp?tqp.cod:ix)+' · '+esc(e.nm)+'</strong><span class="muted">giro '+e.rot+'°</span></div>';
+    h+='<label class="fld"><span>Nombre en este plano (solo este bloque; la biblioteca no cambia)</span><input data-t="eq_nml" value="'+esc(e.nm)+'" maxlength="80" autocomplete="off"></label>'+(e.nml&&e.cid&&catById(e.cid)?'<div class="btns tr"><button data-a="eqnmrest" title="Vuelve a llamarse como en la biblioteca">Volver al nombre de la biblioteca</button></div>':'');
     h+='<div class="btns tr"><button data-a="zfront" title="Dibujarlo por encima de los demás bloques">Traer al frente</button><button data-a="zback" title="Dibujarlo por debajo de los demás bloques">Enviar atrás</button></div>';
     if(e.bl&&e.bl.esc){
       var visA=e.vis||'',visOpc=[['','Como se eligió al crearla'],['corte','Partida: solo se ve su parte, con línea de corte'],['disc','Partida, con el resto a trazos'],['total','Entera, en continuo'],['trazos','Entera, a trazos']];
@@ -8539,6 +8540,7 @@ function doAction(a,el){
     toast('Creando la ficha de «'+pq.nm+'»…');return;
   }
   if(a==='prodsubir'&&s.t==='eq'){var pe2=by(st.v.eq,s.id);if(!pe2)return;subirProd=catById(pe2.cid);if(!subirProd)return;$('prod-dxf').click();return}
+  if(a==='eqnmrest'){var qr=by(st.v.eq,s.id),cr=qr&&catById(qr.cid);if(qr&&cr){snap();qr.nm=cr.nombre;delete qr.nml;commit(false);panelSel()}return}
   if(a==='eqcat'){var q3=by(st.v.eq,s.id);saveCat({id:q3.cid||('c'+Date.now().toString(36)),nombre:q3.nm,tipo:q3.ty,w:q3.w,d:q3.d,ref:q3.ref||''});toast('Medidas guardadas en el catálogo');return}
   if(a==='rcadd'&&s.t==='wall'){
     var rw0=wl(s.id),rg0=rw0&&wg(rw0);if(!rg0)return;
@@ -8674,6 +8676,11 @@ $('side').addEventListener('change',function(e){
   }
   if(t==='rc_ac'&&st.sel&&st.sel.t==='rc'){var rca=by(st.v.rc,st.sel.id);if(rca){snap();if(e.target.value)rca.ac=e.target.value;else delete rca.ac;commit(false)}return}
   if(t==='rc_mat'&&st.sel&&st.sel.t==='rc'){var rcm=by(st.v.rc,st.sel.id);if(rcm){snap();rcm.mat=e.target.value.trim();commit(false)}return}
+  if(t==='eq_nml'&&st.sel&&st.sel.t==='eq'){
+    var qnl=by(st.v.eq,st.sel.id),vnl=String(e.target.value||'').trim().slice(0,80);
+    if(qnl&&vnl&&vnl!==qnl.nm){snap();qnl.nm=vnl;qnl.nml=1;commit(false);panelSel()}
+    return;
+  }
   if((t==='eq_cat'||t==='eq_nom')&&st.sel&&st.sel.t==='eq'){
     var qeq=by(st.v.eq,st.sel.id),cq=qeq&&catById(qeq.cid),vl=e.target.value.trim();
     if(!cq||!cq.biblioteca||!vl||(CRM&&!crmAdmin))return;
@@ -12911,7 +12918,7 @@ if(CRM){
       drawCal();try{if(window.__preciosPinta)window.__preciosPinta()}catch(e){}
     }else if(m.type==='bibliotecaActualizada'){
       cloudCat.forEach(function(c){if(c.id===m.id){if(m.categoria)c.categoria=m.categoria;if(m.nombre)c.nombre=m.nombre}});
-      (st.v.eq||[]).forEach(function(q){if(q.cid===m.id&&m.nombre)q.nm=m.nombre});
+      (st.v.eq||[]).forEach(function(q){if(q.cid===m.id&&m.nombre&&!q.nml)q.nm=m.nombre});
       drawCat();panelSel();render();toast('Guardado para siempre: «'+(m.nombre||'')+'» en «'+(m.categoria||'')+'»');
     }else if(m.type==='bibliotecaBorrada'){
       cloudCat=cloudCat.filter(function(c){return c.id!==m.id});drawCat();toast('Quitado de tu biblioteca');
