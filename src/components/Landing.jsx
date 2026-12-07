@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 const Model3D = lazy(() => import('./Model3D').then(m => ({ default: m.Model3D })));
 import { LazyImage } from './LazyImage';
 import './Landing.css';
+import './Landing2.css';
 import { Stars } from './Stars';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
@@ -88,6 +89,45 @@ const plans = [
   },
 ];
 
+const services = [
+  { title: 'Home gyms privados', text: 'Tu gimnasio en casa, diseñado a tu medida y a tu nivel.', img: '/img/homegyms/contGym1.png' },
+  { title: 'Gimnasios y clubes', text: 'Espacios que se llenan, que rinden y que la gente quiere enseñar.', img: '/img/f11/gymf11.png' },
+  { title: 'Complejos deportivos', text: 'Campos, zonas comunes y espacios completos pensados para el uso real.', img: '/img/golfpark/golfPark.jpg' },
+  { title: 'Oficinas y espacios', text: 'Interiores que comunican la marca y mejoran cómo se trabaja.', img: '/img/nextera/next1.png' },
+];
+
+const videoTestimonials = [
+  {
+    name: 'Ángel Juan',
+    role: 'Home gym privado',
+    src: '/testimonios/angel-juan-resumen.mp4',
+    poster: '/testimonios/angel-juan-resumen.jpg',
+  },
+  // Añade aquí los siguientes testimonios en vídeo (src + poster) y aparecerán solos.
+];
+
+const steps = [
+  { n: '01', title: 'Hablamos', text: 'Entendemos qué necesitas, cuánto espacio hay y qué quieres lograr.' },
+  { n: '02', title: 'Lo diseñamos', text: 'Planos, distribución y renders realistas para que veas el resultado antes de gastar.' },
+  { n: '03', title: 'Lo recorres en 3D', text: 'Caminas tu espacio en un tour 3D y lo ajustamos hasta que sea exactamente lo que quieres.' },
+  { n: '04', title: 'Lo hacemos realidad', text: 'Presupuesto cerrado y, si quieres, nos encargamos de la obra hasta la entrega.' },
+];
+
+function VideoModal({ item, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  }, [onClose]);
+  return (
+    <div className="vt-modal" onClick={onClose} role="dialog" aria-modal="true">
+      <button className="vt-close" onClick={onClose} aria-label="Cerrar">×</button>
+      <video src={item.src} poster={item.poster} controls autoPlay playsInline onClick={(e) => e.stopPropagation()} />
+    </div>
+  );
+}
+
 function StarRating() {
   return (
     <div className="stars" aria-label="5 estrellas">
@@ -102,6 +142,7 @@ function StarRating() {
 
 export function Landing() {
   const [projects, setProjects] = useState([]);
+  const [playing, setPlaying] = useState(null);
 
   useEffect(() => {
     fetch(`${API_URL}/client-projects/public/portfolio`)
@@ -183,6 +224,28 @@ export function Landing() {
         </motion.p>
       </section>
 
+      {/* ── QUÉ HACEMOS ──────────────────────────── */}
+      <section className="svc-section">
+        <div className="section-inner">
+          <motion.div className="svc-head" initial="hidden" whileInView="visible" viewport={viewport} variants={fadeUp}>
+            <span className="eyebrow">Lo que hacemos</span>
+            <h2>Espacios deportivos que se sienten <span className="accent">de otro nivel</span></h2>
+          </motion.div>
+          <motion.div className="svc-grid" initial="hidden" whileInView="visible" viewport={viewport} variants={stagger}>
+            {services.map((sv) => (
+              <motion.div key={sv.title} className="svc-card" variants={fadeUp}>
+                <img src={sv.img} alt={sv.title} loading="lazy" />
+                <div className="svc-shade" />
+                <div className="svc-body">
+                  <h3>{sv.title}</h3>
+                  <p>{sv.text}</p>
+                </div>
+              </motion.div>
+            ))}
+          </motion.div>
+        </div>
+      </section>
+
       {/* ── CÓMO TRABAJAMOS ──────────────────────── */}
       <section className="how-section">
         <div className="section-inner">
@@ -249,6 +312,48 @@ export function Landing() {
               </motion.div>
               );
             })}
+          </motion.div>
+        </div>
+      </section>
+
+      {/* ── TESTIMONIOS EN VÍDEO ─────────────────── */}
+      <section className="vt-section">
+        <div className="section-inner">
+          <motion.div className="svc-head" initial="hidden" whileInView="visible" viewport={viewport} variants={fadeUp}>
+            <span className="eyebrow">Clientes reales</span>
+            <h2>Mejor que lo contemos nosotros, <span className="accent">que te lo cuenten ellos</span></h2>
+          </motion.div>
+          <motion.div className="vt-row" initial="hidden" whileInView="visible" viewport={viewport} variants={stagger}>
+            {videoTestimonials.map((v) => (
+              <motion.button key={v.src} className="vt-card" variants={fadeUp} onClick={() => setPlaying(v)}>
+                <img src={v.poster} alt={v.name} loading="lazy" />
+                <div className="vt-shade" />
+                <span className="vt-play" aria-hidden="true">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                </span>
+                <div className="vt-meta"><strong>{v.name}</strong><span>{v.role}</span></div>
+              </motion.button>
+            ))}
+          </motion.div>
+        </div>
+      </section>
+      {playing && <VideoModal item={playing} onClose={() => setPlaying(null)} />}
+
+      {/* ── PROCESO ──────────────────────────────── */}
+      <section className="proc-section">
+        <div className="section-inner">
+          <motion.div className="svc-head" initial="hidden" whileInView="visible" viewport={viewport} variants={fadeUp}>
+            <span className="eyebrow">Cómo funciona</span>
+            <h2>De la idea al espacio terminado, <span className="accent">sin sorpresas</span></h2>
+          </motion.div>
+          <motion.div className="proc-grid" initial="hidden" whileInView="visible" viewport={viewport} variants={stagger}>
+            {steps.map((st) => (
+              <motion.div key={st.n} className="proc-step" variants={fadeUp}>
+                <span className="proc-n">{st.n}</span>
+                <h3>{st.title}</h3>
+                <p>{st.text}</p>
+              </motion.div>
+            ))}
           </motion.div>
         </div>
       </section>

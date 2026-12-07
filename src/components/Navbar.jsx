@@ -15,6 +15,7 @@ export function Navbar() {
       <div className="navbar-pill">
         <nav className="navbar-links">
           <NavLink to="/proyectos" className="nav-link">Proyectos</NavLink>
+          <NavLink to="/equipo" className="nav-link nav-link-equipo">Equipo</NavLink>
         </nav>
 
         <Link to="/" className="navbar-logo">

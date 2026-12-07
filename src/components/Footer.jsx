@@ -73,6 +73,8 @@ export function Footer() {
               Política de Privacidad
             </button>
             <span className="footer-separator">•</span>
+            <a href="/equipo" className="footer-legal-link">Acceso equipo</a>
+            <span className="footer-separator">•</span>
             <button onClick={() => setModalOpen('terms')} className="footer-legal-link">
               Términos y Condiciones
             </button>
