@@ -15,10 +15,10 @@ const vp = { once: true, amount: 0.15 };
 
 // ── Datos (edita aquí) ──────────────────────────────────────────────
 const heroSlides = [
-  '/web/homegyms-contGym2.jpg',
-  '/web/xthor-xthorPrincipal.jpg',
-  '/web/homegyms-contGym1.jpg',
-  '/web/xthor-thor1.jpg',
+  '/web/raillo-1.jpg',
+  '/web/np19-2.jpg',
+  '/web/raillo-3.jpg',
+  '/web/rl-1.jpg',
 ];
 
 const logos = ['afutbal2.png', 'f11.svg', 'golf.png', 'rayo.png', 'xthor1.png'];
@@ -26,22 +26,24 @@ const logos = ['afutbal2.png', 'f11.svg', 'golf.png', 'rayo.png', 'xthor1.png'];
 const marqueeWords = ['Alto rendimiento', 'Home gyms', 'Fuerza', 'Recuperación', 'Imagen', 'Llave en mano'];
 
 const services = [
-  { title: 'Home gyms para deportistas de élite', text: 'Nuestra especialidad. Un gimnasio privado hecho a la medida de tu deporte, tu cuerpo y tu rutina.', img: '/web/homegyms-contGym2.jpg' },
-  { title: 'Distribución por disciplina', text: 'Fuerza, funcional, boxeo, ciclismo, preparación específica: cada zona donde tiene que estar y con el espacio que necesita.', img: '/web/homegyms-contGym3.jpg' },
-  { title: 'Zona de recuperación', text: 'Regeneración y descanso integrados en el espacio. El descanso también es entrenamiento.', img: '/web/homegyms-contGym1.jpg' },
-  { title: 'Imagen y contenido', text: 'Un diseño pensado para grabar y comunicar: tu home gym transmite tu nivel y se ve increíble en cámara.', img: '/web/xthor-xthorPrincipal.jpg' },
-  { title: 'Equipamiento y mobiliario', text: 'Te ayudamos a elegir máquinas, suelos, iluminación y acabados que rinden y duran.', img: '/web/xthor-thor2.jpg' },
-  { title: 'Renders y planos técnicos', text: 'Imágenes realistas y planos de obra para decidir con seguridad antes de gastar.', img: '/web/homegyms-contGym4.jpg' },
-  { title: 'Tour 3D de tu espacio', text: 'Recorres tu home gym como si ya estuviera construido y lo ajustamos contigo.', img: '/web/homegyms-contGym2.jpg' },
-  { title: 'Obra llave en mano', text: 'Diseño, obra y coordinación completa hasta entregártelo listo para entrenar.', img: '/web/xthor-thor1.jpg' },
+  { title: 'Home gyms para deportistas de élite', text: 'Nuestra especialidad. Un gimnasio privado hecho a la medida de tu deporte, tu cuerpo y tu rutina.', img: '/web/raillo-1.jpg' },
+  { title: 'Distribución por disciplina', text: 'Fuerza, funcional, boxeo, ciclismo, preparación específica: cada zona donde tiene que estar y con el espacio que necesita.', img: '/web/np19-1.jpg' },
+  { title: 'Zona de recuperación', text: 'Regeneración y descanso integrados en el espacio. El descanso también es entrenamiento.', img: '/web/fam-2.jpg' },
+  { title: 'Imagen y contenido', text: 'Un diseño pensado para grabar y comunicar: tu home gym transmite tu nivel y se ve increíble en cámara.', img: '/web/rl-1.jpg' },
+  { title: 'Equipamiento y mobiliario', text: 'Te ayudamos a elegir máquinas, suelos, iluminación y acabados que rinden y duran.', img: '/web/raillo-2.jpg' },
+  { title: 'Renders y planos técnicos', text: 'Imágenes realistas y planos de obra para decidir con seguridad antes de gastar.', img: '/web/np19-2.jpg' },
+  { title: 'Tour 3D de tu espacio', text: 'Recorres tu home gym como si ya estuviera construido y lo ajustamos contigo.', img: '/web/javier-1.jpg' },
+  { title: 'Obra llave en mano', text: 'Diseño, obra y coordinación completa hasta entregártelo listo para entrenar.', img: '/web/raillo-3.jpg' },
 ];
 
 
 // Se usa solo si la API de proyectos no responde
 const fallbackProjects = [
-  { id: 'f1', title: 'Xthor Powerhouse', description: 'Gimnasio de fuerza', img: '/web/xthor-xthorPrincipal.jpg' },
-  { id: 'f2', title: 'Home gym privado', description: 'Diseño residencial', img: '/web/homegyms-contGym2.jpg' },
-  { id: 'f6', title: 'Fútbol 11', description: 'Club deportivo', img: '/web/f11-gymf11.jpg' },
+  { id: 'f1', title: 'A. Raillo Home Gym', description: 'Home gym para un jugador de Primera División', img: '/web/raillo-1.jpg' },
+  { id: 'f2', title: 'NP 19 Home Gym', description: 'Home gym de alto rendimiento', img: '/web/np19-2.jpg' },
+  { id: 'f3', title: 'RL Home Gym', description: 'Home gym privado', img: '/web/rl-1.jpg' },
+  { id: 'f4', title: 'Entrenamiento y recuperación', description: 'Espacio de rendimiento y recuperación', img: '/web/javier-1.jpg' },
+  { id: 'f5', title: 'Home gym familiar', description: 'Con zona de jacuzzi', img: '/web/fam-1.jpg' },
 ];
 
 // Testimonios en vídeo: añade aquí los nuevos (src + poster)
@@ -339,7 +341,7 @@ export function Landing() {
 
       {/* ── CTA ──────────────────────────────────── */}
       <section className="rn-cta">
-        <div className="rn-cta-bg" style={{ backgroundImage: 'url(/web/homegyms-contGym2.jpg)' }} aria-hidden="true" />
+        <div className="rn-cta-bg" style={{ backgroundImage: 'url(/web/np19-2.jpg)' }} aria-hidden="true" />
         <motion.div className="rn-wrap rn-cta-in" initial="hidden" whileInView="visible" viewport={vp} variants={stagger}>
           <motion.h2 variants={fadeUp}>El rendimiento no es casual.<br /><i>Es diseño.</i></motion.h2>
           <motion.p variants={fadeUp}>Cuéntanos tu deporte y el espacio que tienes, y te respondemos por WhatsApp.</motion.p>

@@ -1,6 +1,6 @@
 .nv { position: fixed; top: 0; left: 0; right: 0; z-index: 1000; transition: background 0.35s, backdrop-filter 0.35s, border-color 0.35s; border-bottom: 1px solid transparent; background: linear-gradient(to bottom, rgba(5, 5, 5, 0.7), transparent); }
 .nv-scrolled, .nv-open { background: rgba(5, 5, 5, 0.72); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-bottom-color: rgba(244, 239, 232, 0.1); }
-.nv-bar { max-width: 1320px; margin: 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 1.1rem clamp(1.25rem, 4vw, 3rem); transition: padding 0.3s; }
+.nv-bar { max-width: 1680px; margin: 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 1.1rem clamp(1.25rem, 5vw, 5rem); transition: padding 0.3s; }
 .nv-scrolled .nv-bar { padding-top: 0.7rem; padding-bottom: 0.7rem; }
 
 .nv-logo { display: inline-flex; align-items: center; gap: 0.7rem; color: #f4efe8; text-decoration: none; justify-self: start; }
