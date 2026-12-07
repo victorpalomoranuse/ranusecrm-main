@@ -11853,10 +11853,12 @@ function rackPlanta(R){
   var K='#000000',L=' stroke="'+K+'" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"',F=' stroke="'+K+'" stroke-width="0.9" fill="none" stroke-linecap="round"',G=' fill="'+K+'" fill-opacity="0.07" stroke="none"',o='';
   var xs=[],i;for(i=0;i<=n;i++)xs.push(p/2+i*R.anchoBahia);
   var yr=p/2,yf=D-p/2;
-  /* huella: el rack se lee como un bloque, con su contorno y las bahías sombreadas */
-  o+='<rect x="0" y="0" width="'+f2(W)+'" height="'+f2(D)+'"'+G+'/>';
-  o+='<rect x="0.8" y="0.8" width="'+f2(W-1.6)+'" height="'+f2(D-1.6)+'"'+L.replace('1.6','2.2')+'/>';
-  if(!pared)xs.forEach(function(x){o+='<line x1="'+f2(x)+'" y1="'+f2(yr)+'" x2="'+f2(x)+'" y2="'+f2(yf)+'"'+F+'/>'});
+  /* estructura vista desde arriba, como en un plano de gimnasio: montantes cuadrados unidos por travesaños (sin caja rellena) */
+  var tr=Math.max(2.4,ps*0.32); // separación de las dos líneas de cada travesaño
+  function viga(x1,y1,x2,y2){var h=x1===x2; // doble línea fina = perfil visto desde arriba
+    [-tr,tr].forEach(function(d){o+='<line x1="'+f2(h?x1+d:x1)+'" y1="'+f2(h?y1:y1+d)+'" x2="'+f2(h?x2+d:x2)+'" y2="'+f2(h?y2:y2+d)+'"'+F+'/>'})}
+  xs.forEach(function(x){if(!pared)viga(x,yr+ps/2,x,yf-ps/2)}); // largueros del fondo (pies del rack)
+  if(!pared){viga(xs[0]+ps/2,yr,xs[n]-ps/2,yr);viga(xs[0]+ps/2,yf,xs[n]-ps/2,yf)} // travesaños delantero y trasero
   R.bahias.forEach(function(b,k){
     var x1=xs[k],x2=xs[k+1],xc=(x1+x2)/2,bw=R.anchoBahia-p,xi=x1+ps/2+1,xd=x2-ps/2-1;
     if(b.tipo==='libre'){
@@ -11887,7 +11889,8 @@ function rackPlanta(R){
       });
     }
   });
-  xs.forEach(function(x){[yr].concat(pared?[]:[yf]).forEach(function(y){o+='<rect x="'+f2(x-ps/2)+'" y="'+f2(y-ps/2)+'" width="'+f2(ps)+'" height="'+f2(ps)+'" fill="'+K+'" stroke="'+K+'" stroke-width="0.6"/>'})});
+  /* montantes perforados: tubo cuadrado con su hueco */
+  xs.forEach(function(x){[yr].concat(pared?[]:[yf]).forEach(function(y){o+='<rect x="'+f2(x-ps/2)+'" y="'+f2(y-ps/2)+'" width="'+f2(ps)+'" height="'+f2(ps)+'" fill="#ffffff" stroke="'+K+'" stroke-width="1.5"/><rect x="'+f2(x-ps*0.22)+'" y="'+f2(y-ps*0.22)+'" width="'+f2(ps*0.44)+'" height="'+f2(ps*0.44)+'" fill="'+K+'" fill-opacity="0.85" stroke="none"/>'})});
   if(pared)o+='<line x1="0" y1="-1.5" x2="'+f2(W)+'" y2="-1.5" stroke="'+K+'" stroke-width="3" fill="none"/>';
   return o;
 }
