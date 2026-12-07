@@ -23,17 +23,17 @@ const heroSlides = [
 
 const logos = ['actex.png', 'afutbal2.png', 'f11.svg', 'golf.png', 'nextera1.png', 'rayo.png', 'xthor1.png'];
 
-const marqueeWords = ['Home gyms', 'Gimnasios', 'Clubes deportivos', 'Complejos', 'Oficinas', 'Llave en mano'];
+const marqueeWords = ['Alto rendimiento', 'Home gyms', 'Fuerza', 'Recuperación', 'Imagen', 'Llave en mano'];
 
 const services = [
-  { title: 'Home gyms privados', text: 'Tu gimnasio en casa, a tu medida: cada metro pensado para entrenar y para impresionar.', img: '/web/homegyms-contGym2.jpg' },
-  { title: 'Gimnasios y centros', text: 'Distribución, flujo de usuarios e imagen de marca para que el espacio venda por sí solo.', img: '/web/xthor-xthorPrincipal.jpg' },
-  { title: 'Clubes y complejos deportivos', text: 'Zonas comunes, recepción, vestuarios y áreas de juego con un solo lenguaje de diseño.', img: '/web/golfpark-golfPark.jpg' },
-  { title: 'Zonas de recuperación', text: 'Espacios de descanso y regeneración integrados con el entrenamiento.', img: '/web/homegyms-contGym3.jpg' },
-  { title: 'Oficinas y espacios de empresa', text: 'Interiores que comunican la marca y mejoran cómo se trabaja cada día.', img: '/web/actex-actex1.jpg' },
-  { title: 'Renders y planos técnicos', text: 'Imágenes realistas y planos de obra para decidir con seguridad antes de gastar.', img: '/web/xthor-thor2.jpg' },
-  { title: 'Tour 3D del espacio', text: 'Recorres tu proyecto como si ya estuviera construido y lo ajustamos contigo.', img: '/web/homegyms-contGym4.jpg' },
-  { title: 'Obra llave en mano', text: 'Diseño, obra y coordinación completa hasta entregártelo listo para abrir.', img: '/web/actex-actex7.jpg' },
+  { title: 'Home gyms para deportistas de élite', text: 'Nuestra especialidad. Un gimnasio privado hecho a la medida de tu deporte, tu cuerpo y tu rutina.', img: '/web/homegyms-contGym2.jpg' },
+  { title: 'Distribución por disciplina', text: 'Fuerza, funcional, boxeo, ciclismo, preparación específica: cada zona donde tiene que estar y con el espacio que necesita.', img: '/web/homegyms-contGym3.jpg' },
+  { title: 'Zona de recuperación', text: 'Regeneración y descanso integrados en el espacio. El descanso también es entrenamiento.', img: '/web/homegyms-contGym1.jpg' },
+  { title: 'Imagen y contenido', text: 'Un diseño pensado para grabar y comunicar: tu home gym transmite tu nivel y se ve increíble en cámara.', img: '/web/xthor-xthorPrincipal.jpg' },
+  { title: 'Equipamiento y mobiliario', text: 'Te ayudamos a elegir máquinas, suelos, iluminación y acabados que rinden y duran.', img: '/web/xthor-thor2.jpg' },
+  { title: 'Renders y planos técnicos', text: 'Imágenes realistas y planos de obra para decidir con seguridad antes de gastar.', img: '/web/homegyms-contGym4.jpg' },
+  { title: 'Tour 3D de tu espacio', text: 'Recorres tu home gym como si ya estuviera construido y lo ajustamos contigo.', img: '/web/homegyms-contGym2.jpg' },
+  { title: 'Obra llave en mano', text: 'Diseño, obra y coordinación completa hasta entregártelo listo para entrenar.', img: '/web/actex-actex7.jpg' },
 ];
 
 // Se usa solo si la API de proyectos no responde
@@ -189,14 +189,14 @@ export function Landing() {
 
         <div className="rn-hero-inner">
           <motion.span className="rn-eyebrow" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3, duration: 0.8 }}>
-            Ranuse Design · Diseño de espacios deportivos
+            Home gyms para deportistas de alto rendimiento
           </motion.span>
           <motion.h1 initial="hidden" animate="visible" variants={stagger}>
-            <span className="rn-line"><motion.span variants={fadeUp}>Diseñamos</motion.span></span>
-            <span className="rn-line"><motion.span variants={fadeUp}>donde se <i>rinde.</i></motion.span></span>
+            <span className="rn-line"><motion.span variants={fadeUp}>El home gym</motion.span></span>
+            <span className="rn-line"><motion.span variants={fadeUp}>de los que <i>compiten.</i></motion.span></span>
           </motion.h1>
           <motion.p className="rn-hero-sub" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7, duration: 0.8, ease }}>
-            Home gyms, gimnasios y complejos deportivos con un diseño que se nota desde el primer segundo. Del boceto a la obra terminada.
+            Diseñamos el espacio de entrenamiento privado de deportistas de alto rendimiento. Cada metro pensado para que rindas, y para que impresione.
           </motion.p>
           <motion.div className="rn-hero-cta" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9, duration: 0.8, ease }}>
             <a href={WA_LINK} target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-light">Empezar mi proyecto <Arrow /></a>
@@ -225,7 +225,7 @@ export function Landing() {
       {/* ── QUÉ PODEMOS HACER ────────────────────── */}
       <section className="rn-sec rn-svc" id="servicios">
         <div className="rn-wrap">
-          <SectionHead eyebrow="Lo que hacemos">Todo lo que tu espacio <i>necesita</i>.</SectionHead>
+          <SectionHead eyebrow="Lo que hacemos">Todo lo que tu home gym <i>necesita</i>.</SectionHead>
           <div className="rn-svc-grid">
             <ul className="rn-svc-list">
               {services.map((s, i) => (
@@ -335,7 +335,7 @@ export function Landing() {
         <div className="rn-cta-bg" style={{ backgroundImage: 'url(/web/homegyms-contGym2.jpg)' }} aria-hidden="true" />
         <motion.div className="rn-wrap rn-cta-in" initial="hidden" whileInView="visible" viewport={vp} variants={stagger}>
           <motion.h2 variants={fadeUp}>El rendimiento no es casual.<br /><i>Es diseño.</i></motion.h2>
-          <motion.p variants={fadeUp}>Cuéntanos qué espacio tienes en mente y te respondemos por WhatsApp.</motion.p>
+          <motion.p variants={fadeUp}>Cuéntanos tu deporte y el espacio que tienes, y te respondemos por WhatsApp.</motion.p>
           <motion.a variants={fadeUp} href={WA_LINK} target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-light rn-btn-xl">Hablemos <Arrow /></motion.a>
         </motion.div>
       </section>
