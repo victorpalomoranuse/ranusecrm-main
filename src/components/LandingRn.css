@@ -177,14 +177,7 @@
   .rn-hero-slide.on, .rn-logos-track, .rn-marquee-track, .rn-rev-track { animation: none; }
 }
 
-/* ── Segunda línea (también diseñamos) ── */
-.rn-also { padding: 0 0 clamp(4.5rem, 10vw, 9rem); }
-.rn-also-lead { font-size: clamp(1.2rem, 2.2vw, 1.8rem); line-height: 1.4; max-width: 760px; margin-bottom: 2rem; color: var(--mute); }
-.rn-also-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; }
-.rn-also-card { position: relative; aspect-ratio: 16 / 9; border-radius: 24px; overflow: hidden; background: #111; border: 1px solid var(--line); }
-.rn-also-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.8; transition: transform 1s cubic-bezier(0.22, 1, 0.36, 1); }
-.rn-also-card:hover img { transform: scale(1.06); }
-.rn-also-card div { position: absolute; left: 1.5rem; right: 1.5rem; bottom: 1.3rem; }
-.rn-also-card h3 { font-size: 1.35rem; margin-bottom: 0.3rem; }
-.rn-also-card p { color: var(--mute); font-size: 0.9rem; line-height: 1.5; }
-@media (max-width: 700px) { .rn-also-grid { grid-template-columns: 1fr; } }
+/* ── Mención discreta ── */
+.rn-aside { padding: 0 0 clamp(3.5rem, 7vw, 6rem); }
+.rn-aside p { font-size: 0.95rem; color: var(--mute); border-top: 1px solid var(--line); padding-top: 1.4rem; }
+.rn-aside a { display: inline-flex; align-items: center; gap: 0.4rem; margin-left: 0.5rem; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--sand); }

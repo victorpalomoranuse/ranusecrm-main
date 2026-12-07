@@ -36,11 +36,6 @@ const services = [
   { title: 'Obra llave en mano', text: 'Diseño, obra y coordinación completa hasta entregártelo listo para entrenar.', img: '/web/xthor-thor1.jpg' },
 ];
 
-// Segunda línea: entra cuando encaja, sin ser nuestro foco
-const also = [
-  { title: 'Home gyms familiares', text: 'Un gimnasio en casa para toda la familia: seguro, cómodo y bien diseñado.', img: '/web/homegyms-contGym4.jpg' },
-  { title: 'Gimnasios comerciales', text: 'Proyectos seleccionados de gimnasios y centros de entrenamiento, con la misma exigencia.', img: '/web/xthor-xthorPrincipal.jpg' },
-];
 
 // Se usa solo si la API de proyectos no responde
 const fallbackProjects = [
@@ -253,23 +248,12 @@ export function Landing() {
         </div>
       </section>
 
-      {/* ── TAMBIÉN ─────────────────────────────── */}
-      <section className="rn-also">
+      {/* ── DE VEZ EN CUANDO ─────────────────────── */}
+      <div className="rn-aside">
         <div className="rn-wrap">
-          <motion.p className="rn-also-lead" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
-            Lo nuestro son los deportistas de alto rendimiento. Pero <i>a veces</i> hacemos alguna cosa distinta:
-          </motion.p>
-          <motion.div className="rn-also-grid" initial="hidden" whileInView="visible" viewport={vp} variants={stagger}>
-            {also.map((a) => (
-              <motion.div key={a.title} className="rn-also-card" variants={fadeUp}>
-                <img src={a.img} alt={a.title} loading="lazy" />
-                <span className="rn-pshade" />
-                <div><h3>{a.title}</h3><p>{a.text}</p></div>
-              </motion.div>
-            ))}
-          </motion.div>
+          <p>A veces hacemos alguna cosa distinta, como el diseño interior de una vivienda. <Link to="/proyecto/vivienda-valdetorres">Ver un ejemplo <Arrow /></Link></p>
         </div>
-      </section>
+      </div>
 
       {/* ── PROYECTOS ────────────────────────────── */}
       <section className="rn-sec rn-proj" id="proyectos">
