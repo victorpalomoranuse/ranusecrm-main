@@ -68,6 +68,7 @@ import whatsappRoutes from './routes/whatsapp.routes.js';
 import whatsappAsistenteRoutes from './routes/whatsapp-asistente.routes.js';
 import telegramAsistenteRoutes from './routes/telegram-asistente.routes.js';
 import asistenteCrmRoutes from './routes/asistente-crm.routes.js';
+import asistenteEmpresaRoutes from './routes/asistente-empresa.routes.js';
 import estudioVideoRoutes from './routes/estudio-video.routes.js';
 import { enviarResumenDiario } from './utils/resumen-diario.js';
 import callSlotsRoutes, { enviarRecordatoriosLlamadas, generarSlotsDesdeReglas } from './routes/call-slots.routes.js';
@@ -175,6 +176,7 @@ app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/whatsapp-asistente', whatsappAsistenteRoutes);
 app.use('/api/telegram-asistente', telegramAsistenteRoutes);
 app.use('/api/asistente-personal', asistenteCrmRoutes);
+app.use('/api/asistente-empresa', asistenteEmpresaRoutes); // asistente con el contexto de la empresa para todo el equipo (sin datos de personas)
 app.use('/api/estudio-video', estudioVideoRoutes);
 app.use('/api/memoria', memoriaRoutes);
 app.use('/api/calendar', calendarFeedRoutes);

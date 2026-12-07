@@ -7,6 +7,7 @@ import { SectionPresupuestos } from './SectionPresupuestos';
 import CobrosPanel from '../components/CobrosPanel';
 import ChatImagenes from '../components/ChatImagenes';
 import { SectionAsistenteIA } from './SectionAsistenteIA';
+import { SectionAsistenteEmpresa } from './SectionAsistenteEmpresa';
 import { SectionAsistenteFinanzas } from './SectionAsistenteFinanzas';
 import { SectionAsistentePersonal } from './SectionAsistentePersonal';
 import { SectionEstudioVideo, SectionRedes } from './SectionEstudioVideo';
@@ -2898,6 +2899,7 @@ const NAV_ITEMS = [
   { id:'empleados', label:'Empleados', Icon:Users, adminOnly:true },
   { id:'roles', label:'Roles', Icon:Shield, adminOnly:true },
   { id:'presupuestos', label:'Presupuestos', Icon:Calculator, permission:'presupuestos' },
+  { id:'asistente-empresa', label:'Asistente de la empresa', Icon:Building2 },
   { id:'asistente', label:'Asistente IA', Icon:MessageSquare, permissions:['ventas','asistente'] },
   { id:'pedidos', label:'Pedidos', Icon:Package, adminOnly:true },
   { id:'finanzas', label:'Finanzas', Icon:Wallet, permission:'finanzas' },
@@ -2957,6 +2959,7 @@ export function AdminPanel() {
       case 'roles': return <SectionRoles/>;
       case 'presupuestos': return <SectionPresupuestos/>;
       case 'asistente': return <SectionAsistenteIA/>;
+      case 'asistente-empresa': return <SectionAsistenteEmpresa/>;
       case 'asistente-finanzas': return <SectionAsistenteFinanzas/>;
       case 'asistente-personal': return <SectionAsistentePersonal/>;
       case 'estudio-video': return <SectionEstudioVideo/>;
