@@ -32,7 +32,7 @@ const PASOS_PLANO = [
 const TITULOS_PASO = PASOS_PLANO.flatMap(p => p.titulos);
 const esPaso = (b) => b.tipo === 'plano' && !!b.imagen_url && TITULOS_PASO.includes(b.titulo);
 
-function PasosPlano({ bloques, docs = [] }) {
+function PasosPlano({ bloques, docs = [], siguiente = 'Y ahora, las zonas' }) {
   const items = bloques.filter(esPaso);
   const pasos = PASOS_PLANO.map(p => ({ ...p, bl: p.titulos.map(t => items.find(b => b.titulo === t)).filter(Boolean) })).filter(p => p.bl.length);
   if (!pasos.length) return null;
@@ -53,7 +53,7 @@ function PasosPlano({ bloques, docs = [] }) {
           <p className="sp-plano-t sp-rv">{p.bl.find(b => b.texto)?.texto || p.texto}</p>
         </div>
       ))}
-      <p className="sp-lbl sp-rv sp-paso-sig" style={{ textAlign: 'center', marginTop: '8vh' }}>Y ahora, las zonas</p>
+      <p className="sp-lbl sp-rv sp-paso-sig" style={{ textAlign: 'center', marginTop: '8vh' }}>{siguiente}</p>
     </div>
   );
 }
@@ -280,10 +280,24 @@ export function StorytellingPortal({ project, dossier, code }) {
       return { src: u, prof: x ? x.prof : null, mov: x ? x.mov : 'adelante:75:0', puntos: x ? (x.puntos || []) : [], alt: c.titulo || '', inicio: k === 0, zona: { num: capitulos.length > 1 ? String(i + 1).padStart(2, '0') : '', titulo: c.titulo, texto: c.texto } };
     });
   });
+  /* tour virtual: el del proyecto (el más reciente) o el que se haya puesto a mano en un capítulo */
+  const tourUrl = historia.tour?.url || capitulos.find(c => c.tour_url)?.tour_url || null;
+  const tourImg = historia.tour?.imagen || null;
+  const textoSiguiente = tourUrl && escenasRec.length ? 'Y ahora, tu espacio hecho realidad' : tourUrl ? 'Y ahora, recórrelo en 360°' : escenasRec.length ? 'Y ahora, míralo hecho realidad' : 'Y ahora, las zonas';
   const mostrarCap = capitulos.map((c, i) => i === iEsp || c.bloques.some(b => b.tipo !== 'render') || (c.servicios || []).length > 0 || !!c.tour_url);
   const idDestino = (c, i) => (mostrarCap[i] ? `sp-c-${c.id}` : 'sp-recorrido');
   const recorrido = escenasRec.length ? (
     <section className="sp-recorrido" id="sp-recorrido"><RecorridoEscenas escenas={escenasRec} /></section>
+  ) : null;
+  const tourSec = tourUrl ? (
+    <section className="sp-tourSec" id="sp-tour">
+      <p className="sp-label sp-rv">Recorre el espacio</p>
+      <h2 className="sp-rv">Entra y muévete como si estuvieras dentro.</h2>
+      <a className="sp-tourCard sp-rv" href={tourUrl} target="_blank" rel="noopener noreferrer">
+        {tourImg && <img src={tourImg} alt="Tour virtual 360°" loading="lazy" />}
+        <span className="sp-tourBtn">Entrar al tour virtual 360°</span>
+      </a>
+    </section>
   ) : null;
   const atmosfera = hayMood ? (
         <section className="sp-mood" id="sp-atmosfera">
@@ -310,7 +324,8 @@ export function StorytellingPortal({ project, dossier, code }) {
     ...(plano ? [{ id: 'sp-plano', label: 'El recorrido' }] : []),
     ...(hayMood && iEsp < 0 ? [{ id: 'sp-atmosfera', label: 'La atmósfera' }] : []),
     ...(recorrido && iEsp < 0 ? [{ id: 'sp-recorrido', label: 'Recorre el espacio' }] : []),
-    ...capitulos.flatMap((c, i) => [...(mostrarCap[i] ? [{ id: `sp-c-${c.id}`, label: c.titulo || `Capítulo ${i + 1}` }] : []), ...(hayMood && i === iEsp ? [{ id: 'sp-atmosfera', label: 'La atmósfera' }] : []), ...(recorrido && i === iEsp ? [{ id: 'sp-recorrido', label: 'Recorre el espacio' }] : [])]),
+    ...(tourSec && iEsp < 0 ? [{ id: 'sp-tour', label: 'Tour virtual' }] : []),
+    ...capitulos.flatMap((c, i) => [...(mostrarCap[i] ? [{ id: `sp-c-${c.id}`, label: c.titulo || `Capítulo ${i + 1}` }] : []), ...(recorrido && i === iEsp ? [{ id: 'sp-recorrido', label: 'Recorre el espacio' }] : []), ...(tourSec && i === iEsp ? [{ id: 'sp-tour', label: 'Tour virtual' }] : []), ...(hayMood && i === iEsp ? [{ id: 'sp-atmosfera', label: 'La atmósfera' }] : [])]),
     { id: 'sp-dossier', label: 'Tu dossier' },
     { id: 'sp-siguiente', label: 'Siguiente paso' },
   ];
@@ -409,6 +424,7 @@ export function StorytellingPortal({ project, dossier, code }) {
 
       {iEsp < 0 && atmosfera}
       {iEsp < 0 && recorrido}
+      {iEsp < 0 && tourSec}
 
       {capitulos.map((c, i) => (
         <Fragment key={c.id}>
@@ -422,7 +438,7 @@ export function StorytellingPortal({ project, dossier, code }) {
               {c.texto && <p className="sp-text">{c.texto}</p>}
             </div>
           </div>}
-          <PasosPlano bloques={c.bloques} docs={docsTecnicos} />
+          <PasosPlano bloques={c.bloques} docs={docsTecnicos} siguiente={textoSiguiente} />
           <Bloques bloques={c.bloques.filter(b => b.tipo !== 'render' && !esPaso(b))} capitulos={capitulos} equipo={project.equipment} materiales={project.materials} />
           {c.servicios.length > 0 && (
             <div className="sp-blk">
@@ -444,8 +460,9 @@ export function StorytellingPortal({ project, dossier, code }) {
           {c.tour_url && <div className="sp-blk"><a className="sp-tour" href={c.tour_url} target="_blank" rel="noopener noreferrer">Recorrer este espacio en 360º</a></div>}
         </section>
         )}
-        {i === iEsp && atmosfera}
         {i === iEsp && recorrido}
+        {i === iEsp && tourSec}
+        {i === iEsp && atmosfera}
         </Fragment>
       ))}
 

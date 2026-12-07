@@ -1,4 +1,5 @@
 import { supabase } from '../config/supabase.js';
+import { listarVersiones, leerVersion } from './tour-version.js';
 
 export const TIPOS_PROYECTO = ['comercial', 'home_gym'];
 
@@ -171,8 +172,22 @@ export async function getHistoriaPublica(projectId) {
   const interactivos = {};
   (inter || []).forEach(i => { if (urlsVisibles.has(i.imagen_url)) interactivos[i.imagen_url] = { prof: i.profundidad_url, mov: i.movimiento, puntos: i.puntos || [] }; });
 
+  // Tour virtual: el más reciente de los planos del proyecto (si no hay ninguno, null)
+  let tour = null;
+  try {
+    const { data: planos } = await supabase.from('mediciones').select('id').eq('project_id', projectId);
+    const todas = [];
+    for (const p of planos || []) for (const v of await listarVersiones(p.id)) if (v.paradas > 0) todas.push({ plano: p.id, ...v });
+    todas.sort((a, b) => String(b.creado).localeCompare(String(a.creado)));
+    if (todas[0]) {
+      const t = todas[0], snap = await leerVersion(t.plano, t.tid);
+      tour = { url: (process.env.FRONTEND_URL || 'https://ranusedesign.com').replace(/\/$/, '') + '/tour/' + encodeURIComponent(t.plano) + '/v-' + t.tid, imagen: snap?.paradas?.[0]?.thumb || snap?.paradas?.[0]?.url || null, paradas: t.paradas };
+    }
+  } catch (e) { console.error('historia: tour virtual:', e.message); }
+
   return {
     tipo_proyecto: h.tipo_proyecto,
+    tour,
     interactivos,
     objetivo,
     estilo,
