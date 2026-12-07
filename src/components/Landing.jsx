@@ -21,7 +21,7 @@ const heroSlides = [
   '/web/xthor-thor1.jpg',
 ];
 
-const logos = ['actex.png', 'afutbal2.png', 'f11.svg', 'golf.png', 'nextera1.png', 'rayo.png', 'xthor1.png'];
+const logos = ['afutbal2.png', 'f11.svg', 'golf.png', 'rayo.png', 'xthor1.png'];
 
 const marqueeWords = ['Alto rendimiento', 'Home gyms', 'Fuerza', 'Recuperación', 'Imagen', 'Llave en mano'];
 
@@ -33,16 +33,20 @@ const services = [
   { title: 'Equipamiento y mobiliario', text: 'Te ayudamos a elegir máquinas, suelos, iluminación y acabados que rinden y duran.', img: '/web/xthor-thor2.jpg' },
   { title: 'Renders y planos técnicos', text: 'Imágenes realistas y planos de obra para decidir con seguridad antes de gastar.', img: '/web/homegyms-contGym4.jpg' },
   { title: 'Tour 3D de tu espacio', text: 'Recorres tu home gym como si ya estuviera construido y lo ajustamos contigo.', img: '/web/homegyms-contGym2.jpg' },
-  { title: 'Obra llave en mano', text: 'Diseño, obra y coordinación completa hasta entregártelo listo para entrenar.', img: '/web/actex-actex7.jpg' },
+  { title: 'Obra llave en mano', text: 'Diseño, obra y coordinación completa hasta entregártelo listo para entrenar.', img: '/web/xthor-thor1.jpg' },
+];
+
+// Segunda línea: entra cuando encaja, sin ser nuestro foco
+const also = [
+  { title: 'Home gyms familiares', text: 'Un gimnasio en casa para toda la familia: seguro, cómodo y bien diseñado.', img: '/web/homegyms-contGym4.jpg' },
+  { title: 'Gimnasios comerciales', text: 'Proyectos seleccionados de gimnasios y centros de entrenamiento, con la misma exigencia.', img: '/web/xthor-xthorPrincipal.jpg' },
 ];
 
 // Se usa solo si la API de proyectos no responde
 const fallbackProjects = [
   { id: 'f1', title: 'Xthor Powerhouse', description: 'Gimnasio de fuerza', img: '/web/xthor-xthorPrincipal.jpg' },
   { id: 'f2', title: 'Home gym privado', description: 'Diseño residencial', img: '/web/homegyms-contGym2.jpg' },
-  { id: 'f3', title: 'Actex', description: 'Oficinas corporativas', img: '/web/actex-actex1.jpg' },
   { id: 'f4', title: 'Golf Park', description: 'Complejo deportivo', img: '/web/golfpark-golfPark.jpg' },
-  { id: 'f5', title: 'Nextera', description: 'Espacios de empresa', img: '/web/nextera-next1.jpg' },
   { id: 'f6', title: 'Fútbol 11', description: 'Club deportivo', img: '/web/f11-gymf11.jpg' },
 ];
 
@@ -246,6 +250,24 @@ export function Landing() {
               <span className="rn-svc-cap">{services[svc].title}</span>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* ── TAMBIÉN ─────────────────────────────── */}
+      <section className="rn-also">
+        <div className="rn-wrap">
+          <motion.p className="rn-also-lead" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
+            Nuestro mundo son los deportistas de alto rendimiento. Pero, <i>cuando encaja</i>, también diseñamos:
+          </motion.p>
+          <motion.div className="rn-also-grid" initial="hidden" whileInView="visible" viewport={vp} variants={stagger}>
+            {also.map((a) => (
+              <motion.div key={a.title} className="rn-also-card" variants={fadeUp}>
+                <img src={a.img} alt={a.title} loading="lazy" />
+                <span className="rn-pshade" />
+                <div><h3>{a.title}</h3><p>{a.text}</p></div>
+              </motion.div>
+            ))}
+          </motion.div>
         </div>
       </section>
 
