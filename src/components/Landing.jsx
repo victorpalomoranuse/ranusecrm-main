@@ -1,10 +1,8 @@
-import { lazy, Suspense, useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import './Landing.css';
 import './LandingRn.css';
-
-const Model3D = lazy(() => import('./Model3D').then(m => ({ default: m.Model3D })));
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 const WA_LINK = 'https://api.whatsapp.com/message/XSSED6I72WM3P1?autoload=1&app_absent=0';
@@ -223,29 +221,6 @@ export function Landing() {
           {[...marqueeWords, ...marqueeWords, ...marqueeWords].map((w, i) => <span key={i}>{w}<b>✦</b></span>)}
         </div>
       </div>
-
-      {/* ── 3D ───────────────────────────────────── */}
-      <section className="rn-sec rn-3d">
-        <div className="rn-wrap rn-3d-grid">
-          <div>
-            <SectionHead eyebrow="Antes de construir">
-              Entra en tu espacio <i>antes</i> de que exista.
-            </SectionHead>
-            <motion.p className="rn-lead" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
-              Cada proyecto lo diseñamos en 3D para que lo veas, lo recorras y lo ajustes contigo. Sin imaginar, sin sorpresas, sin gastar de más.
-            </motion.p>
-            <motion.a href={WA_LINK} target="_blank" rel="noopener noreferrer" className="rn-link" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
-              Quiero ver mi espacio en 3D <Arrow />
-            </motion.a>
-          </div>
-          <div className="rn-3d-stage">
-            <Suspense fallback={<div className="rn-3d-ph">Cargando modelo…</div>}>
-              <Model3D />
-            </Suspense>
-            <span className="rn-3d-hint">Arrástralo y míralo desde todos los lados</span>
-          </div>
-        </div>
-      </section>
 
       {/* ── QUÉ PODEMOS HACER ────────────────────── */}
       <section className="rn-sec rn-svc" id="servicios">
