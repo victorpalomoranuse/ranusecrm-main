@@ -48,12 +48,11 @@ const fallbackProjects = [
 
 // Testimonios en vídeo: añade aquí los nuevos (src + poster)
 const videoTestimonials = [
-  { name: 'Ángel Juan', tag: 'La historia completa', src: '/testimonios/angel-juan-resumen.mp4', poster: '/testimonios/angel-juan-resumen.jpg' },
-  { name: 'Ángel Juan', tag: 'Quién es', src: '/testimonios/angel-quien-es.mp4', poster: '/testimonios/angel-quien-es.jpg' },
-  { name: 'Ángel Juan', tag: 'Cómo era antes', src: '/testimonios/angel-antes.mp4', poster: '/testimonios/angel-antes.jpg' },
-  { name: 'Ángel Juan', tag: 'Por qué Ranuse', src: '/testimonios/angel-por-que.mp4', poster: '/testimonios/angel-por-que.jpg' },
-  { name: 'Ángel Juan', tag: 'La sensación', src: '/testimonios/angel-sensacion.mp4', poster: '/testimonios/angel-sensacion.jpg' },
-  { name: 'Ángel Juan', tag: '¿Lo recomendarías?', src: '/testimonios/angel-recomiendas.mp4', poster: '/testimonios/angel-recomiendas.jpg' },
+  { name: 'Antonio Raíllo', tag: 'Cómo se cuida a alguien de élite', src: '/testimonios/raillo.mp4', poster: '/testimonios/raillo.jpg' },
+  { name: 'Ángel Juan', tag: 'Rehab by Ángel Juan', src: '/testimonios/angel-juan-resumen.mp4', poster: '/testimonios/angel-juan-resumen.jpg' },
+  { name: 'Dani', tag: 'Un cliente fácil', src: '/testimonios/dani.mp4', poster: '/testimonios/dani.jpg' },
+  { name: 'Andrea', tag: 'La excelencia', src: '/testimonios/andrea.mp4', poster: '/testimonios/andrea.jpg' },
+  { name: 'David Esquivel', tag: 'Recomendado al 100%', src: '/testimonios/david.mp4', poster: '/testimonios/david.jpg' },
 ];
 
 const steps = [
