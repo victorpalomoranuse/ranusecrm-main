@@ -860,6 +860,7 @@ router.post('/products', uploadCatalogPhotoFile, handleMulterError, async (req, 
     if (!category_id || !name?.trim()) {
       return res.status(400).json({ error: 'Categoría y nombre requeridos' });
     }
+    if (!brand?.trim()) return res.status(400).json({ error: 'La marca es obligatoria para que la Biblioteca quede ordenada (si no tiene, pon «Genérico»)' });
     let photo_url = null;
     if (req.file) {
       photo_url = await uploadCatalogPhoto(req.file.buffer, req.file.originalname, req.file.mimetype);

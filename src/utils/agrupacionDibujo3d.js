@@ -17,7 +17,7 @@ export function instalarAgrupacionDibujo(renderer) {
   }
   function eligible(m){
     const g=m.geometry,t=m.material;
-    return m.isMesh&&!m.isSkinnedMesh&&!m.isInstancedMesh&&!m.isBatchedMesh&&g?.attributes.position&&
+    return m.isMesh&&!m.children.length&&!m.customDepthMaterial&&!m.customDistanceMaterial&&!m.isSkinnedMesh&&!m.isInstancedMesh&&!m.isBatchedMesh&&g?.attributes.position&&
       !Array.isArray(t)&&t?.visible&&!t.transparent&&!t.transmission&&!t.isShaderMaterial&&!t.isRawShaderMaterial&&
       !t.clippingPlanes?.length&&!Object.keys(g.morphAttributes||{}).length&&g.drawRange.start===0&&g.drawRange.count===Infinity&&
       m.onBeforeRender===THREE.Object3D.prototype.onBeforeRender&&m.onAfterRender===THREE.Object3D.prototype.onAfterRender&&

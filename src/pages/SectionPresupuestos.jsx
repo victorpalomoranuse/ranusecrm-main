@@ -1239,7 +1239,7 @@ function BudgetEditor({ id, onBack, onOpen }) {
       try {
         const isPvp = form.pricing_mode === 'pvp';
         const body = {
-          category_id: guardarCat, name: form.name, brand: form.brand || '', pricing_unit: form.unit || 'ud',
+          category_id: guardarCat, name: form.name, brand: (form.brand || '').trim() || 'Genérico', pricing_unit: form.unit || 'ud',
           price: isPvp ? form.pvp_ref : form.unit_cost,
           purchase_dto: isPvp ? form.purchase_dto : '',
           default_margin_pct: isPvp ? '' : form.markup_pct,

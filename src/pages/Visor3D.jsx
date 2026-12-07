@@ -10362,30 +10362,41 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         );
       })()}
       {bibAbierta && (() => {
-        // Biblioteca única: todo (máquinas, muebles, objetos a medida y tus modelos) ordenado por categoría y, dentro, por marca
+        // Biblioteca única: Grupo (con icono) ▸ Subcategoría (con icono) ▸ marca ▸ modelos
         const canon = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/s$/, '');
+        const GRUPOS = [['fuerza', '💪', 'Máquinas de fuerza'], ['libre', '🏋️', 'Peso libre y racks'], ['cardio', '🏃', 'Cardio'], ['funcional', '🤸', 'Funcional y calistenia'], ['mobiliario', '🛋️', 'Mobiliario y decoración'], ['luz', '💡', 'Iluminación y electrónica'], ['estructura', '🏠', 'Estructura y exteriores'], ['personas', '🧍', 'Personas'], ['otros', '📦', 'Otros']];
+        const REGLAS = [
+          ['personas', /persona/], ['funcional', /funcional|trineo|cuerda|cajon|trx|calistenia|comba|rocodromo|escalada|monkey|boxeo|saco|colchoneta|suspension|battle/],
+          ['cardio', /cinta|correr|bicicleta|spinning|eliptic|escaladora|cardio|ski|ergo/], ['libre', /peso libre|mancuerna|barra|disco|kettlebell|pesa rusa|banco|rack|jaula|soporte|multipower|smith|bumper|almacenamiento gym|placa/],
+          ['fuerza', /polea|all in one|trainer|prensa|pecho|espalda|hombro|pierna|gluteo|abductor|aductor|curl|extension|selectoriz|hack|maquina|dorsal|remo|biceps|triceps|pullover|abdominal|lumbar|gemelo|pantorrilla|jalon/],
+          ['mobiliario', /asiento|silla|sofa|mesa|cama|armario|estanteria|almacen|decoracion|cuadro|espejo|mobiliario|taquilla|recepcion|mueble|banqueta|puff|alfombra|planta|vestuario/], ['luz', /ilumin|lampara|luz|electron|pantalla|tv|sonido|altavoz|camara|foco|led/],
+          ['estructura', /cubierta|cortina|sauna|cesped|suelo|pared|puerta|ventana|revestimiento|perfil|techo|jardin|exterior/],
+        ];
+        const grupoDe = i => i.grupo || (REGLAS.find(([, re]) => re.test(canon(i.cat)))?.[0]) || (REGLAS.find(([, re]) => re.test(canon(i.nombre)))?.[0]) || 'otros';
+        const ICOS = [[/cinta|correr/, '🏃'], [/bicicleta|spinning/, '🚴'], [/eliptic/, '🏃'], [/prensa/, '🦵'], [/polea|trainer|all in one/, '🪢'], [/mancuerna/, '🏋️'], [/barra|disco/, '🏋️'], [/banco/, '🛋️'], [/rack|jaula|estanteria gym|almacenamiento gym/, '🗄️'], [/asiento|silla|sofa/, '🪑'], [/mesa/, '🍽️'], [/cama/, '🛏️'], [/armario|estanteria|almacen/, '🗄️'], [/cuadro|espejo/, '🖼️'], [/decoracion|planta/, '🪴'], [/ilumin|lampara|foco|led/, '💡'], [/electron|pantalla|tv|sonido|altavoz/, '📺'], [/cortina/, '🪟'], [/cubierta|techo/, '🏠'], [/cesped/, '🟩'], [/sauna/, '♨️'], [/rocodromo|escalada/, '🧗'], [/persona/, '🧍'], [/kettlebell|pesa rusa/, '🔔'], [/trineo/, '🛷'], [/cuerda/, '🪢'], [/cajon/, '📦'], [/hombro/, '💪'], [/pecho/, '💪'], [/espalda|dorsal|jalon/, '💪'], [/gluteo|pierna/, '🦵'], [/abdominal/, '💪']];
+        const icoSub = (cat, g) => ICOS.find(([re]) => re.test(canon(cat)))?.[1] || GRUPOS.find(x => x[0] === g)[1];
         const items = [];
-        const param = (cat, ico, lista, fn, marca = 'Ranuse a medida') => lista.forEach(([k, n, extra]) => items.push({ id: 'p' + cat + k, nombre: n, cat, marca, ico, dim: extra || 'se ajusta en el panel', add: () => fn(k) }));
-        param('Muebles', '🛋', Object.keys(PLANTILLAS_MUEBLE).map(n => [n, n + ' (a medida)']), crearMueble);
-        param('Muebles', '🛋', KINDS_MOBILIARIO.map(k => [k, KINDS_DECO[k]]), crearMobiliario);
-        param('Personas', '🧍', KINDS_PERSONAS.map(k => [k, KINDS_DECO[k]]), crearPersona);
-        param('Césped', '▦', Object.entries(PRESETS_CESPED).map(([k, v]) => [k, v.n]), crearCesped);
-        param('Cubiertas', '⌂', Object.entries(TIPOS_CUBIERTA).map(([k, v]) => [k, v.n]), crearCubierta);
-        huellasSalas().slice(0, 14).forEach((h, i) => items.push({ id: 'phu' + i, nombre: 'Cubierta a dos aguas sobre «' + h.nombre + '»', cat: 'Cubiertas', marca: 'Ranuse a medida', ico: '⌂', dim: h.w + '×' + h.d + ' cm', add: () => crearCubierta('dosaguas', h) }));
-        param('Sauna', '♨', Object.entries(TIPOS_SAUNA).map(([k, v]) => [k, v.n]), crearSauna);
-        param('Racks', '▥', Object.entries(TIPOS_RACK).map(([k, v]) => [k, v.n]), crearRack);
-        param('Cortinas', '▮', Object.entries(TIPOS_CORTINA).map(([k, v]) => [k, v.n]), crearCortina);
-        param('Rocódromo', '△', Object.entries(TIPOS_ESCALADA).map(([k, v]) => [k, v.n]), crearEscalada);
+        const param = (grupo, cat, lista, fn) => lista.forEach(([k, n]) => items.push({ id: 'p' + cat + k, nombre: n, cat, grupo, marca: 'Ranuse a medida', dim: 'se ajusta en el panel', add: () => fn(k) }));
+        param('mobiliario', 'Muebles a medida', Object.keys(PLANTILLAS_MUEBLE).map(n => [n, n]), crearMueble);
+        param('mobiliario', 'Mobiliario', KINDS_MOBILIARIO.map(k => [k, KINDS_DECO[k]]), crearMobiliario);
+        param('personas', 'Personas', KINDS_PERSONAS.map(k => [k, KINDS_DECO[k]]), crearPersona);
+        param('estructura', 'Césped de pistas', Object.entries(PRESETS_CESPED).map(([k, v]) => [k, v.n]), crearCesped);
+        param('estructura', 'Cubiertas', Object.entries(TIPOS_CUBIERTA).map(([k, v]) => [k, v.n]), crearCubierta);
+        huellasSalas().slice(0, 14).forEach((h, i) => items.push({ id: 'phu' + i, nombre: 'A dos aguas sobre «' + h.nombre + '»', cat: 'Cubiertas', grupo: 'estructura', marca: 'Ranuse a medida', dim: h.w + '×' + h.d + ' cm', add: () => crearCubierta('dosaguas', h) }));
+        param('estructura', 'Sauna', Object.entries(TIPOS_SAUNA).map(([k, v]) => [k, v.n]), crearSauna);
+        param('libre', 'Racks y jaulas', Object.entries(TIPOS_RACK).map(([k, v]) => [k, v.n]), crearRack);
+        param('estructura', 'Cortinas', Object.entries(TIPOS_CORTINA).map(([k, v]) => [k, v.n]), crearCortina);
+        param('funcional', 'Rocódromo', Object.entries(TIPOS_ESCALADA).map(([k, v]) => [k, v.n]), crearEscalada);
         (b3d?.modelos || []).concat(b3d?.mios || []).forEach(m => items.push({ id: 'm' + m.id, nombre: m.nombre, cat: m.categoria, marca: (m.marca || '').trim() || (m.mio ? 'Mis modelos' : 'Genérico'), mod: { url: m.url, tipo: m.tipo || 'gltf' }, dim: m.w + '×' + m.d + ' cm', add: () => anadirModelo3d(m) }));
         const con3d = (biblioteca || []).filter(m => m.modelo3d);
-        (solo3d ? con3d : (biblioteca || [])).forEach(m => items.push({ id: 'c' + m.id, nombre: m.nombre, cat: m.categoria, marca: (m.marca || '').trim() || 'Sin marca', mod: m.modelo3d, foto: m.foto, dim: Math.round(m.w) + '×' + Math.round(m.d) + ' cm', add: () => anadirBloque(m), serie: m.serie || '' }));
+        (solo3d ? con3d : (biblioteca || [])).forEach(m => items.push({ id: 'c' + m.id, nombre: m.nombre, cat: m.categoria, marca: (m.marca || '').trim() || 'Sin marca', mod: m.modelo3d, foto: m.foto, dim: Math.round(m.w) + '×' + Math.round(m.d) + ' cm', add: () => anadirBloque(m) }));
         const q = filtro.trim().toLowerCase();
         const marcas = [...new Set(items.map(i => i.marca))].sort((a, b) => (a === 'Sin marca') - (b === 'Sin marca') || a.localeCompare(b, 'es'));
         const vis = items.filter(i => (!marcaSel || i.marca === marcaSel) && (!q || (i.nombre + ' ' + i.cat + ' ' + i.marca).toLowerCase().includes(q)));
         const etiqueta = {}; items.forEach(i => { const c = canon(i.cat) || 'sin categoria'; if (!etiqueta[c]) etiqueta[c] = (String(i.cat || '').trim() || 'Sin categoría'); });
-        const porCat = {}; vis.forEach(i => { const c = canon(i.cat) || 'sin categoria'; (porCat[c] = porCat[c] || []).push(i); });
-        const cats = Object.keys(porCat).sort((a, b) => (a === 'sin categoria') - (b === 'sin categoria') || etiqueta[a].localeCompare(etiqueta[b], 'es'));
-        const abierta = c => !!q || !!marcaSel || !!marcasAbiertas[c] || cats.length === 1;
+        const porGrupo = {}; vis.forEach(i => { const g = grupoDe(i), c = canon(i.cat) || 'sin categoria'; ((porGrupo[g] = porGrupo[g] || {})[c] = porGrupo[g][c] || []).push(i); });
+        const forzada = !!q || !!marcaSel;
+        const alt = k => setMarcasAbiertas(a => ({ ...a, [k]: !a[k] }));
         return (
           <div style={{ position: 'absolute', left: railW, top: 56, bottom: 12, width: 300, background: 'rgba(22,20,18,0.94)', color: '#fff', borderRadius: 8, padding: 10, display: 'flex', flexDirection: 'column', fontSize: 13 }}>
             {tabsGrupo('comp')}
@@ -10397,27 +10408,39 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             <div style={{ overflow: 'auto', flex: 1 }}>
               {(!biblioteca || !b3d) && <p style={{ opacity: 0.6 }}>Cargando…</p>}
               {biblioteca && b3d && !vis.length && <p style={{ opacity: 0.6, fontSize: 12 }}>Sin resultados.</p>}
-              {cats.map(c => {
-                const lis = porCat[c], mks = [...new Set(lis.map(i => i.marca))].sort((a, b) => (a === 'Sin marca') - (b === 'Sin marca') || a.localeCompare(b, 'es'));
+              {GRUPOS.filter(([g]) => porGrupo[g]).map(([g, ico, nombreG]) => {
+                const subs = Object.keys(porGrupo[g]).sort((a, b) => (a === 'sin categoria') - (b === 'sin categoria') || etiqueta[a].localeCompare(etiqueta[b], 'es')), total = subs.reduce((n, c) => n + porGrupo[g][c].length, 0);
+                const gAb = forzada || !!marcasAbiertas['g:' + g];
                 return (
-                  <div key={c} style={{ marginBottom: 4 }}>
-                    <div onClick={() => setMarcasAbiertas(a => ({ ...a, [c]: !a[c] }))} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 6px', cursor: 'pointer', background: 'rgba(255,255,255,0.06)', borderRadius: 6, fontWeight: 700, fontSize: 12.5 }}>
-                      <span style={{ width: 10, opacity: 0.7 }}>{abierta(c) ? '▾' : '▸'}</span><span style={{ flex: 1 }}>{etiqueta[c]}</span><span style={{ opacity: 0.5, fontWeight: 400 }}>{lis.length}</span>
+                  <div key={g} style={{ marginBottom: 5 }}>
+                    <div onClick={() => alt('g:' + g)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 8px', cursor: 'pointer', background: 'rgba(255,255,255,0.08)', borderRadius: 8, fontWeight: 700, fontSize: 13 }}>
+                      <span style={{ fontSize: 17, width: 22, textAlign: 'center' }}>{ico}</span><span style={{ flex: 1 }}>{nombreG}</span><span style={{ opacity: 0.5, fontWeight: 400, fontSize: 12 }}>{total}</span><span style={{ opacity: 0.6, width: 10 }}>{gAb ? '▾' : '▸'}</span>
                     </div>
-                    {abierta(c) && mks.map(mk => (
-                      <div key={mk}>
-                        {mks.length > 1 && <div style={{ padding: '4px 8px', fontSize: 11, color: '#d4c9bb', letterSpacing: '0.02em', margin: '4px 0 0' }}>{mk}</div>}
-                        {lis.filter(i => i.marca === mk).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')).slice(0, 120).map(i => (
-                          <div key={i.id} onClick={i.add} style={{ padding: '5px 4px', borderTop: '1px solid #2f2d2a', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'center' }} title="Clic para colocarlo en el centro de la vista">
-                            {i.ico ? <div style={{ width: 40, height: 40, flex: '0 0 40px', background: '#2a2a2c', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, opacity: 0.8 }}>{i.ico}</div> : <Miniatura mod={i.mod} foto={i.foto} size={40} />}
-                            <div style={{ minWidth: 0, flex: 1 }}>
-                              <div style={{ fontSize: 12.5, lineHeight: 1.25 }}>{i.nombre}</div>
-                              <div style={{ opacity: 0.5, fontSize: 10.5 }}>{mks.length > 1 ? '' : mk + ' · '}{i.dim}</div>
-                            </div>
+                    {gAb && subs.map(c => {
+                      const lis = porGrupo[g][c], mks = [...new Set(lis.map(i => i.marca))].sort((a, b) => (a === 'Sin marca') - (b === 'Sin marca') || a.localeCompare(b, 'es'));
+                      const sAb = forzada || !!marcasAbiertas['s:' + g + c] || subs.length === 1;
+                      return (
+                        <div key={c} style={{ marginLeft: 10, borderLeft: '2px solid #3a342f', paddingLeft: 6 }}>
+                          <div onClick={() => alt('s:' + g + c)} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '6px 6px', cursor: 'pointer', fontSize: 12.5, fontWeight: 600 }}>
+                            <span style={{ fontSize: 14, width: 20, textAlign: 'center' }}>{icoSub(etiqueta[c], g)}</span><span style={{ flex: 1 }}>{etiqueta[c]}</span><span style={{ opacity: 0.45, fontWeight: 400, fontSize: 11 }}>{lis.length}</span><span style={{ opacity: 0.5, width: 10 }}>{sAb ? '▾' : '▸'}</span>
                           </div>
-                        ))}
-                      </div>
-                    ))}
+                          {sAb && mks.map(mk => (
+                            <div key={mk}>
+                              {mks.length > 1 && <div style={{ padding: '3px 6px', fontSize: 10.5, color: '#d4c9bb', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{mk}</div>}
+                              {lis.filter(i => i.marca === mk).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')).slice(0, 120).map(i => (
+                                <div key={i.id} onClick={i.add} style={{ padding: '5px 4px', borderTop: '1px solid #2f2d2a', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'center' }} title="Clic para colocarlo en el centro de la vista">
+                                  {i.grupo ? <div style={{ width: 40, height: 40, flex: '0 0 40px', background: '#2a2a2c', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, opacity: 0.85 }}>{icoSub(i.cat, g)}</div> : <Miniatura mod={i.mod} foto={i.foto} size={40} />}
+                                  <div style={{ minWidth: 0, flex: 1 }}>
+                                    <div style={{ fontSize: 12.5, lineHeight: 1.25 }}>{i.nombre}</div>
+                                    <div style={{ opacity: 0.5, fontSize: 10.5 }}>{mks.length > 1 ? '' : mk + ' · '}{i.dim}</div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })}
                   </div>
                 );
               })}
