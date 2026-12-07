@@ -55,6 +55,25 @@ const videoTestimonials = [
   { name: 'David Esquivel', tag: 'Recomendado al 100%', src: '/testimonios/david.mp4', poster: '/testimonios/david.jpg' },
 ];
 
+const detalles = [
+  {
+    who: 'Juan Lebrón',
+    text: 'Discos con su firma y su lobo. Mancuernas con su logo. Nada genérico.',
+    items: [
+      { img: '/web/detalle-disco.jpg', cap: 'Disco con su firma y su logo' },
+      { img: '/web/detalle-mancuerna.jpg', cap: 'Mancuerna con su lobo grabado' },
+    ],
+  },
+  {
+    who: 'Antonio Raíllo',
+    text: 'Su R en los bancos, en los racks y hasta en la alfombra de trineo.',
+    items: [
+      { img: '/web/detalle-rack.jpg', cap: 'Bancos y racks con su R' },
+      { img: '/web/detalle-alfombra.jpg', cap: 'Alfombra de trineo con su R' },
+    ],
+  },
+];
+
 const steps = [
   { n: '01', title: 'Hablamos', text: 'Entendemos qué necesitas, cuánto espacio hay y qué quieres lograr.' },
   { n: '02', title: 'Lo diseñamos', text: 'Planos, distribución y renders realistas para ver el resultado antes de gastar.' },
@@ -256,6 +275,31 @@ export function Landing() {
           </p>
         </div>
       </div>
+
+      {/* ── DETALLE ──────────────────────────────── */}
+      <section className="rn-sec rn-det" id="detalle">
+        <div className="rn-wrap">
+          <SectionHead eyebrow="El detalle">Cuidamos hasta <i>el último</i> detalle.</SectionHead>
+          <motion.p className="rn-det-lead" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
+            Cada home gym lleva el nombre y la marca de quien entrena en él. Piezas fabricadas a medida, una a una, para cada deportista.
+          </motion.p>
+          <motion.div className="rn-det-grid" initial="hidden" whileInView="visible" viewport={vp} variants={stagger}>
+            {detalles.map((d) => (
+              <motion.div key={d.who} className="rn-det-panel" variants={fadeUp}>
+                <div className="rn-det-top"><h3>{d.who}</h3><p>{d.text}</p></div>
+                <div className="rn-det-imgs">
+                  {d.items.map((it) => (
+                    <figure key={it.img}>
+                      <img src={it.img} alt={it.cap} loading="lazy" />
+                      <figcaption>{it.cap}</figcaption>
+                    </figure>
+                  ))}
+                </div>
+              </motion.div>
+            ))}
+          </motion.div>
+        </div>
+      </section>
 
       {/* ── PROYECTOS ────────────────────────────── */}
       <section className="rn-sec rn-proj" id="proyectos">
