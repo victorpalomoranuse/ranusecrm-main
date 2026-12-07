@@ -152,7 +152,7 @@ export function Landing() {
   useEffect(() => {
     fetch(`${API_URL}/client-projects/public/portfolio`)
       .then(r => r.json())
-      .then(d => setProjects(d.projects || []))
+      .then(d => setProjects((d.projects || []).filter(p => !/oficina/i.test(p.title || '') && p.slug !== 'next-era-oficinas')))
       .catch(() => {});
   }, []);
 
@@ -257,7 +257,7 @@ export function Landing() {
       <section className="rn-also">
         <div className="rn-wrap">
           <motion.p className="rn-also-lead" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
-            Nuestro mundo son los deportistas de alto rendimiento. Pero, <i>cuando encaja</i>, también diseñamos:
+            Lo nuestro son los deportistas de alto rendimiento. Pero <i>a veces</i> hacemos alguna cosa distinta:
           </motion.p>
           <motion.div className="rn-also-grid" initial="hidden" whileInView="visible" viewport={vp} variants={stagger}>
             {also.map((a) => (
