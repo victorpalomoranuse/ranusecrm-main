@@ -21,7 +21,7 @@ const heroSlides = [
   '/web/xthor-thor1.jpg',
 ];
 
-const logos = ['afutbal2.png', 'f11.svg', 'golf.png', 'rayo.png', 'xthor1.png'];
+const logos = ['afutbal2.png', 'f11.svg', 'rayo.png', 'xthor1.png'];
 
 const marqueeWords = ['Alto rendimiento', 'Home gyms', 'Fuerza', 'Recuperación', 'Imagen', 'Llave en mano'];
 
