@@ -321,6 +321,25 @@ export function Landing() {
         </div>
       </section>
 
+      {/* ── QUIÉN ESTÁ DETRÁS ────────────────────── */}
+      <section className="rn-sec rn-me" id="victor">
+        <div className="rn-wrap rn-me-grid">
+          <motion.div className="rn-me-photo" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
+            <img src="/web/victor-raillo.jpg" alt="Víctor, fundador de Ranuse Design, con un cliente en su home gym" loading="lazy" />
+          </motion.div>
+          <div>
+            <SectionHead eyebrow="Quién está detrás">Soy Víctor. Diseño el espacio donde <i>se entrena</i> el alto rendimiento.</SectionHead>
+            <motion.p className="rn-me-text" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
+              Fundador de Ranuse Design. Trato yo mismo con cada deportista: lo hablamos, lo diseñamos y cuidamos hasta el último detalle, desde la distribución hasta el logo grabado en cada pieza.
+            </motion.p>
+            <motion.div className="rn-me-links" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
+              <a href="https://www.instagram.com/ranuse.design/" target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-ghost">Instagram <Arrow /></a>
+              <a href="https://www.tiktok.com/@ranuse.design" target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-ghost">TikTok <Arrow /></a>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
       {/* ── SERVICIOS / PLANES ───────────────────── */}
       <section className="rn-sec rn-plans" id="planes">
         <div className="rn-wrap">
