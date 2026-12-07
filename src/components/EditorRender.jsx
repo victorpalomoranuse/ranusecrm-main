@@ -196,8 +196,10 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
   // «Mejorar calidad»: regenera la imagen igual (sin zona, sin referencias) pidiendo solo más definición y limpieza
   const TEXTO_CALIDAD = 'Regenera esta misma imagen en la máxima calidad SIN cambiar absolutamente nada: mismos objetos, composición, encuadre, colores y exactamente la misma iluminación (focos, tiras LED, brillos y sombras idénticos, sin aclarar ni oscurecer). Solo mejora la definición: elimina ruido, manchas, «aguas», bandas y artefactos de compresión, afila los bordes y deja las superficies lisas perfectamente uniformes.';
   const TEXTO_COHERENTE = 'Mejora esta imagen en calidad, nitidez y limpieza SIN añadir objetos nuevos ni cambiar el encuadre, y hazla coherente con las otras vistas adjuntas del mismo espacio: misma iluminación y color, misma decoración y exactamente las mismas máquinas (mismo modelo, forma, color, detalles y rótulos) en lo que se vea también en esas vistas.';
+  // «Igualar a la vista elegida»: un clic, sin escribir. Esta imagen es el mismo espacio visto desde otro punto: cada elemento toma el acabado que ya tiene en la vista aprobada
+  const TEXTO_IGUALAR = 'La primera imagen es un render 3D en bruto de un espacio. Las otras imágenes adjuntas son OTRAS VISTAS DEL MISMO ESPACIO, ya terminadas con su acabado final. Convierte la primera en una fotografía real con exactamente el mismo acabado: identifica cada elemento de la primera imagen (suelo, paredes, techo, puertas, cortinas, paneles, tiras de luz, máquinas, decoración) y dale el mismo material, color, textura y luz que ese mismo elemento tiene en las vistas de referencia. Si un elemento no aparece en las referencias, deduce su acabado de los materiales de al lado, sin cambiar su naturaleza (unas cortinas siguen siendo de tela, un suelo gris sigue siendo gris, una pared lisa sigue siendo lisa). Mantén EXACTAMENTE la geometría, el encuadre y la posición de todo lo de la primera imagen: no añadas, quites ni muevas nada. Misma iluminación, misma temperatura de color y mismo ambiente que las referencias.';
   const aplicar = async (fijo) => {
-    const calidadSola = typeof fijo === 'string', instr = (calidadSola ? fijo : texto).trim();
+    const calidadSola = typeof fijo === 'string', forzado = fijo && typeof fijo === 'object' && typeof fijo.texto === 'string' ? fijo.texto : null, instr = (calidadSola ? fijo : forzado ?? texto).trim();
     if (!instr) { setError('Escribe qué quieres cambiar.'); return; }
     setError(''); setTrabajando(true);
     try {
@@ -419,12 +421,13 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
           </div>
           <div style={{ opacity: 0.55, fontSize: 11, marginBottom: 10 }}>También puedes pegar imágenes con Ctrl+V (hasta 3): un cuadro, un material, un mueble…</div>
           {galeria.length > 1 && (
-            <details style={{ marginBottom: 10, background: '#1d1a17', borderRadius: 8, padding: '6px 8px' }} open={coh.length > 0}>
+            <details style={{ marginBottom: 10, background: '#1d1a17', borderRadius: 8, padding: '6px 8px' }} open={coh.length > 0 || panorama}>
               <summary style={{ cursor: 'pointer', fontWeight: 700, fontSize: 12 }}>🔗 Coherencia con otras vistas {coh.length ? '(' + coh.length + ')' : '(opcional)'}</summary>
               <div style={{ opacity: 0.6, fontSize: 11, margin: '4px 0 6px' }}>Elige hasta 3 vistas del mismo espacio donde ya está el cambio que aprobaste. La IA lo mantendrá igual en esta imagen si esa parte se ve.</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {galeria.filter(g => !src.startsWith(g.url)).slice(0, 18).map(g => { const on = coh.includes(g.id); return <img key={g.id} src={g.thumb || g.url} alt={g.nombre} title={g.nombre} onClick={() => setCoh(c => (on ? c.filter(x => x !== g.id) : c.length >= 3 ? c : [...c, g.id]))} style={{ width: 70, height: 46, objectFit: 'cover', borderRadius: 4, cursor: 'pointer', outline: on ? '2px solid ' + ORO : '1px solid #3a3531', opacity: on ? 1 : 0.7 }} />; })}
               </div>
+              {coh.length > 0 && <button style={{ ...boton, width: '100%', marginTop: 8, background: '#2f6b3a', fontWeight: 700, padding: '9px 12px', opacity: trabajando ? 0.6 : 1 }} disabled={trabajando} onClick={() => aplicar({ texto: TEXTO_IGUALAR })} title="Esta imagen es el mismo espacio desde otro punto: toma el acabado de la vista elegida, sin escribir nada">🔗 Igualar a la vista elegida (un clic)</button>}
               {coh.length > 0 && <button style={{ ...boton, padding: '2px 8px', fontSize: 11, marginTop: 6 }} onClick={() => setCoh([])}>Quitar selección</button>}
             </details>
           )}
