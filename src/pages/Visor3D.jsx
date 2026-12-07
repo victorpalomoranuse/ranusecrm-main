@@ -5276,9 +5276,9 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const modeloDe = o => o.mod || (o.cid && biblioteca?.find(m => m.id === o.cid)?.modelo3d) || null;
 
   useEffect(() => {
-    if (!b3dAbierta || b3d) return;
+    if ((!b3dAbierta && !bibAbierta) || b3d) return;
     api.get('/biblioteca3d').then(r => { const d = r.data || { modelos: [], texturas: [] }; setB3d({ ...d, mistex: d.texturasMias || [] }); }).catch(() => setB3d({ modelos: [], texturas: [], error: true }));
-  }, [b3dAbierta, b3d]);
+  }, [b3dAbierta, bibAbierta, b3d]);
   // «Mis modelos»: sube un modelo suelto (planta, mueble…), mide su tamaño real y lo deja en la biblioteca
   const [subiendoMio, setSubiendoMio] = useState('');
   const subirMio = async (archivos, categoria) => {
@@ -5941,7 +5941,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     { g: 'Panel', n: 'Abrir este plano en Planos', k: 'O', t: 'o', f: () => abrirEnPlanos() },
     { g: 'Vista', n: 'Capas', k: '', f: () => setCapasAbierto(v => !v) },
     { g: 'Panel', n: 'Catálogo', k: '', f: () => setBibAbierta(v => !v) },
-    { g: 'Panel', n: 'Biblioteca', k: '', f: () => setB3dAbierta(v => !v) },
+    { g: 'Panel', n: 'Biblioteca', k: '', f: () => setBibAbierta(v => !v) },
     { g: 'Panel', n: 'Materiales', k: '', f: () => setMatAbierto(v => !v) },
     { g: 'Panel', n: 'Ambiente (sol y luces)', k: '', f: () => setAmbAbierto(v => !v) },
     { g: 'Panel', n: 'Abrir Render', k: '', f: () => { setEspacio('render'); setRenderAbierto(true); setPestanaRender('ambiente'); } },
@@ -7632,7 +7632,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   };
   const cierraBloque = () => { setMatAbierto(false); setBibAbierta(false); setB3dAbierta(false); if (herr === 'pincel') setHerr('sel'); };
   const tabsGrupo = (grupo) => {
-    const defs = grupo === 'mat' ? [['pintura', '🎨 Pintura'], ['texturas', 'Texturas'], ['mistex', 'Mis texturas' + ((b3d?.mistex || []).length ? ' (' + b3d.mistex.length + ')' : '')]] : [['catalogo', 'Catálogo'], ['modelos', 'Muebles'], ['mios', 'Mis modelos']];
+    const defs = grupo === 'mat' ? [['pintura', '🎨 Pintura'], ['texturas', 'Texturas'], ['mistex', 'Mis texturas' + ((b3d?.mistex || []).length ? ' (' + b3d.mistex.length + ')' : '')]] : [['catalogo', 'Biblioteca'], ['mios', '＋ Subir mis modelos']];
     const act = grupo === 'mat' ? (matAbierto ? 'pintura' : b3dTab) : (bibAbierta ? 'catalogo' : b3dTab);
     return (
       <div style={{ marginBottom: 8 }}>
@@ -8292,43 +8292,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           railBtn(enMat || herr === 'pincel', 'pintar', 'Materiales', 'Pintura (mate, satinada, esmalte…), texturas y tus texturas, todo en un mismo sitio', () => { if (enMat) cierraBloque(); else irTab(ultTab.current.mat); }),
         ], false)}
         {!modoRender && grupoRail([
-          railBtn(enComp, 'catalogo', 'Biblioteca', 'Catálogo de Ranuse, muebles y tus modelos 3D, todo en un mismo sitio', () => { if (enComp) cierraBloque(); else irTab(ultTab.current.comp); }),
-          menuRail(muebleMenu, setMuebleMenu, railBtn(muebleMenu, 'mueble', 'A medida', 'Muebles a medida por módulos', () => setMuebleMenu(v => !v)), (<>
-            {Object.keys(PLANTILLAS_MUEBLE).map(n => <div key={n} onClick={() => crearMueble(n)} style={itemMenu}>{n}</div>)}
-          </>), 250),
-          menuRail(mobiliarioMenu, setMobiliarioMenu, railBtn(mobiliarioMenu, 'mueble', 'Mobiliario', 'Sofás, mesas, recepción, taquillas, espejos, lámparas, paneles…: piezas modernas ligeras con medidas y colores editables', () => setMobiliarioMenu(v => !v)), (<>
-            <div style={{ opacity: 0.6, fontSize: 11, padding: '2px 8px' }}>Se colocan en el centro de la vista. Después cambias color, medidas y patas</div>
-            {KINDS_MOBILIARIO.map(k => <div key={k} onClick={() => crearMobiliario(k)} style={itemMenu}>{KINDS_DECO[k]}</div>)}
-          </>), 270),
-          menuRail(personasMenu, setPersonasMenu, railBtn(personasMenu, 'persona', 'Personas', 'Personas haciendo deporte, andando o hablando: dan vida y escala al espacio', () => setPersonasMenu(v => !v)), (<>
-            <div style={{ opacity: 0.6, fontSize: 11, padding: '2px 8px' }}>Se colocan en el centro de la vista. Dan escala; el render con IA les da el realismo</div>
-            {KINDS_PERSONAS.map(k => <div key={k} onClick={() => crearPersona(k)} style={itemMenu}>🧍 {KINDS_DECO[k]}</div>)}
-          </>), 260),
-          menuRail(cespedMenu, setCespedMenu, railBtn(cespedMenu, 'cesped', 'Césped', 'Césped para pistas de arrastre y trineo: colores a elegir, líneas, metros y carriles', () => setCespedMenu(v => !v)), (<>
-            <div style={{ opacity: 0.6, fontSize: 11, padding: '2px 8px' }}>Elige un color de partida; luego cambias medidas, colores y marcas en el panel</div>
-            {Object.entries(PRESETS_CESPED).map(([k, v]) => <div key={k} onClick={() => crearCesped(k)} style={{ ...itemMenu, display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 18, height: 18, borderRadius: 4, background: v.cesped, border: '1px solid #777', flex: 'none' }} />{v.n}</div>)}
-          </>), 290),
-          menuRail(cubiertaMenu, setCubiertaMenu, railBtn(cubiertaMenu, 'cubierta', 'Cubierta', 'Techos de panel sándwich con su estructura (correas, vigas y pilares) y la lista de materiales', () => setCubiertaMenu(v => !v)), (<>
-            <div style={{ opacity: 0.6, fontSize: 11, padding: '2px 8px' }}>Se coloca en el centro de la vista; luego ajustas medidas y estructura en el panel</div>
-            {Object.entries(TIPOS_CUBIERTA).map(([k, v]) => <div key={k} onClick={() => crearCubierta(k)} style={itemMenu}>{v.n}</div>)}
-            <div style={{ borderTop: '1px solid #333', margin: '4px 0', opacity: 0.6, fontSize: 11, padding: '4px 8px 2px' }}>Sobre lo que ya tengo dibujado (a dos aguas)</div>
-            {huellasSalas().slice(0, 14).map((h, i) => <div key={i} onClick={() => crearCubierta('dosaguas', h)} style={itemMenu} title={h.w + ' × ' + h.d + ' cm'}>{h.nombre}</div>)}
-          </>), 260),
-          menuRail(saunaMenu, setSaunaMenu, railBtn(saunaMenu, 'sauna', 'Sauna', 'Diseñar una sauna: tradicional, híbrida o de infrarrojos', () => setSaunaMenu(v => !v)), (<>
-            {Object.entries(TIPOS_SAUNA).map(([k, v]) => <div key={k} onClick={() => crearSauna(k)} style={itemMenu}>{v.n}</div>)}
-          </>), 250),
-          menuRail(rackMenu, setRackMenu, railBtn(rackMenu, 'rack', 'Racks', 'Estructuras modulares de gimnasio: jaula de 4 patas, media jaula a pared o solo estantería, con bahías de peso libre, dominadas, estantería con accesorios, Smith y poleas', () => setRackMenu(v => !v)), (<>
-            <div style={{ opacity: 0.6, fontSize: 11, padding: '2px 8px' }}>Elige la base; luego añades bahías y accesorios en el panel</div>
-            {Object.entries(TIPOS_RACK).map(([k, v]) => <div key={k} onClick={() => crearRack(k)} style={itemMenu}>{v.n}</div>)}
-          </>), 290),
-          menuRail(cortinaMenu, setCortinaMenu, railBtn(cortinaMenu, 'cortina', 'Cortinas', 'Cortinas de ondas (riel al techo o barra a pared), estores enrollables y de paquete, paneles japoneses y venecianas', () => setCortinaMenu(v => !v)), (<>
-            <div style={{ opacity: 0.6, fontSize: 11, padding: '2px 8px' }}>Se coloca en el centro de la vista; pégala a la pared o ventana y ajusta medidas, tejido y apertura en el panel</div>
-            {Object.entries(TIPOS_CORTINA).map(([k, v]) => <div key={k} onClick={() => crearCortina(k)} style={itemMenu}>{v.n}</div>)}
-          </>), 290),
-          menuRail(escaladaMenu, setEscaladaMenu, railBtn(escaladaMenu, 'escalada', 'Rocódromo', 'Pared de escalada vertical (con desplome opcional, presas y colchoneta) y monkey bars colgadas del techo o sobre postes', () => setEscaladaMenu(v => !v)), (<>
-            <div style={{ opacity: 0.6, fontSize: 11, padding: '2px 8px' }}>Se coloca en el centro de la vista; medidas, presas y soporte se ajustan en el panel</div>
-            {Object.entries(TIPOS_ESCALADA).map(([k, v]) => <div key={k} onClick={() => crearEscalada(k)} style={itemMenu}>{v.n}</div>)}
-          </>), 290),
+          railBtn(enComp, 'catalogo', 'Biblioteca', 'Todo en un sitio: máquinas, muebles, racks, cortinas, cubiertas, personas… ordenado por categoría y marca', () => { if (enComp) cierraBloque(); else irTab(ultTab.current.comp); }),
         ], false, 'Objetos')}
         {!modoRender && grupoRail([
           railBtn(revAbierto || herr === 'revest', 'revest', 'Revestimientos', 'Palillería, lamas acústicas, panelados, paneles 3D y molduras: eliges un modelo y pulsas el muro', () => { setRevAbierto(v => !v); if (revAbierto && herr === 'revest') setHerr('sel'); }),
@@ -10397,58 +10361,70 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           </div>
         );
       })()}
-      {bibAbierta && (
-        <div style={{ position: 'absolute', left: railW, top: 56, bottom: 12, width: 300, background: 'rgba(22,20,18,0.94)', color: '#fff', borderRadius: 8, padding: 10, display: 'flex', flexDirection: 'column', fontSize: 13 }}>
-          {tabsGrupo('comp')}
-          <input value={filtro} onChange={e => setFiltro(e.target.value)} placeholder="Buscar en el catálogo…" style={{ ...btn, width: '100%', marginBottom: 8, boxSizing: 'border-box' }} />
-          <div style={{ overflow: 'auto', flex: 1 }}>
-            {!biblioteca && <p style={{ opacity: 0.6 }}>Cargando catálogo…</p>}
-            {(() => {
-              const con3d = (biblioteca || []).filter(m => m.modelo3d), lista = solo3d ? con3d : (biblioteca || []);
-              const vis = lista.filter(m => !filtro || (m.nombre + ' ' + (m.categoria || '') + ' ' + (m.marca || '')).toLowerCase().includes(filtro.toLowerCase()));
-              return (<>
-                <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 11, opacity: 0.8, marginBottom: 6, cursor: 'pointer' }}><input type="checkbox" checked={solo3d} onChange={e => setSolo3d(e.target.checked)} />Solo los que tienen 3D ({con3d.length} de {(biblioteca || []).length})</label>
-                {biblioteca && !vis.length && <p style={{ opacity: 0.6, fontSize: 12 }}>{solo3d && !filtro ? 'Ningún producto tiene modelo 3D todavía. Sube uno desde la ficha de una máquina en el plano, o desmarca la casilla.' : 'Sin resultados.'}</p>}
-                {(() => {
-                  const marcas = [...new Set(lista.map(m => (m.marca || '').trim() || 'Sin marca'))].sort((a, b) => (a === 'Sin marca') - (b === 'Sin marca') || a.localeCompare(b, 'es'));
-                  const visM = vis.filter(m => (!marcaSel || ((m.marca || '').trim() || 'Sin marca') === marcaSel) && (!cargaSel || m.carga === cargaSel));
-                  const grupos = marcas.map(mk => [mk, visM.filter(m => ((m.marca || '').trim() || 'Sin marca') === mk).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'))]).filter(([, l]) => l.length);
-                  const abierta = mk => !!filtro || !!marcaSel || !!marcasAbiertas[mk] || grupos.length === 1;
-                  return (<>
-                    <select value={marcaSel} onChange={e => setMarcaSel(e.target.value)} style={{ ...btn, width: '100%', marginBottom: 6, boxSizing: 'border-box' }}><option value="">Todas las marcas ({marcas.length})</option>{marcas.map(mk => <option key={mk} value={mk}>{mk}</option>)}</select>
-                    <select value={cargaSel} onChange={e => setCargaSel(e.target.value)} style={{ ...btn, width: '100%', marginBottom: 6, boxSizing: 'border-box' }}><option value="">Toda la carga (discos y placas)</option><option value="discos">Discos</option><option value="placas">Placas</option><option value="libre">Peso libre</option><option value="cardio">Cardio</option><option value="funcional">Funcional</option></select>
-                    {grupos.map(([mk, items]) => (
-                      <div key={mk} style={{ marginBottom: 4 }}>
-                        <div onClick={() => setMarcasAbiertas(a => ({ ...a, [mk]: !a[mk] }))} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 6px', cursor: 'pointer', background: 'rgba(255,255,255,0.05)', borderRadius: 6, fontWeight: 700, fontSize: 12 }}>
-                          <span style={{ width: 10, opacity: 0.7 }}>{abierta(mk) ? '▾' : '▸'}</span><span style={{ flex: 1 }}>{mk}</span><span style={{ opacity: 0.5, fontWeight: 400 }}>{items.length}</span>
-                        </div>
-                        {abierta(mk) && (() => { const sers = [...new Set(items.map(m => m.serie || ''))].sort((x, y) => (x === '') - (y === '') || x.localeCompare(y, 'es')); return sers.map(sr => (<div key={sr || 'sin'}>{(sers.length > 1 || sr) && <div style={{ padding: '4px 6px', fontSize: 11, color: '#d4c9bb', background: 'rgba(186,175,165,0.12)', borderRadius: 4, margin: '4px 0 2px' }}>{sr || 'Sin serie'}</div>}{items.filter(m => (m.serie || '') === sr).slice(0, 80).map(m => (
-                          <div key={m.id} onClick={() => anadirBloque(m)} style={{ padding: '6px 4px', borderTop: '1px solid #333', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'center' }} title="Clic para colocarlo en el centro de la vista">
-                            <Miniatura mod={m.modelo3d} foto={m.foto} size={56} />
-                            <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: 12.5, lineHeight: 1.25 }}>{m.nombre}</div>
-                              <div style={{ opacity: 0.55, fontSize: 11 }}>{m.categoria}{m.carga ? ' · ' + ({ discos: 'Discos', placas: 'Placas', libre: 'Peso libre', cardio: 'Cardio', funcional: 'Funcional' }[m.carga] || m.carga) : ''} · {Math.round(m.w)}×{Math.round(m.d)} cm{m.modelo3d ? ' · 3D ✓' : ''}</div>
+      {bibAbierta && (() => {
+        // Biblioteca única: todo (máquinas, muebles, objetos a medida y tus modelos) ordenado por categoría y, dentro, por marca
+        const canon = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/s$/, '');
+        const items = [];
+        const param = (cat, ico, lista, fn, marca = 'Ranuse a medida') => lista.forEach(([k, n, extra]) => items.push({ id: 'p' + cat + k, nombre: n, cat, marca, ico, dim: extra || 'se ajusta en el panel', add: () => fn(k) }));
+        param('Muebles', '🛋', Object.keys(PLANTILLAS_MUEBLE).map(n => [n, n + ' (a medida)']), crearMueble);
+        param('Muebles', '🛋', KINDS_MOBILIARIO.map(k => [k, KINDS_DECO[k]]), crearMobiliario);
+        param('Personas', '🧍', KINDS_PERSONAS.map(k => [k, KINDS_DECO[k]]), crearPersona);
+        param('Césped', '▦', Object.entries(PRESETS_CESPED).map(([k, v]) => [k, v.n]), crearCesped);
+        param('Cubiertas', '⌂', Object.entries(TIPOS_CUBIERTA).map(([k, v]) => [k, v.n]), crearCubierta);
+        huellasSalas().slice(0, 14).forEach((h, i) => items.push({ id: 'phu' + i, nombre: 'Cubierta a dos aguas sobre «' + h.nombre + '»', cat: 'Cubiertas', marca: 'Ranuse a medida', ico: '⌂', dim: h.w + '×' + h.d + ' cm', add: () => crearCubierta('dosaguas', h) }));
+        param('Sauna', '♨', Object.entries(TIPOS_SAUNA).map(([k, v]) => [k, v.n]), crearSauna);
+        param('Racks', '▥', Object.entries(TIPOS_RACK).map(([k, v]) => [k, v.n]), crearRack);
+        param('Cortinas', '▮', Object.entries(TIPOS_CORTINA).map(([k, v]) => [k, v.n]), crearCortina);
+        param('Rocódromo', '△', Object.entries(TIPOS_ESCALADA).map(([k, v]) => [k, v.n]), crearEscalada);
+        (b3d?.modelos || []).concat(b3d?.mios || []).forEach(m => items.push({ id: 'm' + m.id, nombre: m.nombre, cat: m.categoria, marca: (m.marca || '').trim() || (m.mio ? 'Mis modelos' : 'Genérico'), mod: { url: m.url, tipo: m.tipo || 'gltf' }, dim: m.w + '×' + m.d + ' cm', add: () => anadirModelo3d(m) }));
+        const con3d = (biblioteca || []).filter(m => m.modelo3d);
+        (solo3d ? con3d : (biblioteca || [])).forEach(m => items.push({ id: 'c' + m.id, nombre: m.nombre, cat: m.categoria, marca: (m.marca || '').trim() || 'Sin marca', mod: m.modelo3d, foto: m.foto, dim: Math.round(m.w) + '×' + Math.round(m.d) + ' cm', add: () => anadirBloque(m), serie: m.serie || '' }));
+        const q = filtro.trim().toLowerCase();
+        const marcas = [...new Set(items.map(i => i.marca))].sort((a, b) => (a === 'Sin marca') - (b === 'Sin marca') || a.localeCompare(b, 'es'));
+        const vis = items.filter(i => (!marcaSel || i.marca === marcaSel) && (!q || (i.nombre + ' ' + i.cat + ' ' + i.marca).toLowerCase().includes(q)));
+        const etiqueta = {}; items.forEach(i => { const c = canon(i.cat) || 'sin categoria'; if (!etiqueta[c]) etiqueta[c] = (String(i.cat || '').trim() || 'Sin categoría'); });
+        const porCat = {}; vis.forEach(i => { const c = canon(i.cat) || 'sin categoria'; (porCat[c] = porCat[c] || []).push(i); });
+        const cats = Object.keys(porCat).sort((a, b) => (a === 'sin categoria') - (b === 'sin categoria') || etiqueta[a].localeCompare(etiqueta[b], 'es'));
+        const abierta = c => !!q || !!marcaSel || !!marcasAbiertas[c] || cats.length === 1;
+        return (
+          <div style={{ position: 'absolute', left: railW, top: 56, bottom: 12, width: 300, background: 'rgba(22,20,18,0.94)', color: '#fff', borderRadius: 8, padding: 10, display: 'flex', flexDirection: 'column', fontSize: 13 }}>
+            {tabsGrupo('comp')}
+            <input value={filtro} onChange={e => setFiltro(e.target.value)} placeholder="Buscar (prensa, sofá, rack, Eleiko…)" style={{ ...btn, width: '100%', marginBottom: 6, boxSizing: 'border-box' }} />
+            <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
+              <select value={marcaSel} onChange={e => setMarcaSel(e.target.value)} style={{ ...btn, flex: 1, minWidth: 0 }}><option value="">Todas las marcas</option>{marcas.map(mk => <option key={mk} value={mk}>{mk}</option>)}</select>
+              <label style={{ display: 'flex', gap: 4, alignItems: 'center', fontSize: 11, opacity: 0.8, cursor: 'pointer', whiteSpace: 'nowrap' }} title="Muestra solo las máquinas que ya tienen modelo 3D"><input type="checkbox" checked={solo3d} onChange={e => setSolo3d(e.target.checked)} />Solo 3D</label>
+            </div>
+            <div style={{ overflow: 'auto', flex: 1 }}>
+              {(!biblioteca || !b3d) && <p style={{ opacity: 0.6 }}>Cargando…</p>}
+              {biblioteca && b3d && !vis.length && <p style={{ opacity: 0.6, fontSize: 12 }}>Sin resultados.</p>}
+              {cats.map(c => {
+                const lis = porCat[c], mks = [...new Set(lis.map(i => i.marca))].sort((a, b) => (a === 'Sin marca') - (b === 'Sin marca') || a.localeCompare(b, 'es'));
+                return (
+                  <div key={c} style={{ marginBottom: 4 }}>
+                    <div onClick={() => setMarcasAbiertas(a => ({ ...a, [c]: !a[c] }))} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 6px', cursor: 'pointer', background: 'rgba(255,255,255,0.06)', borderRadius: 6, fontWeight: 700, fontSize: 12.5 }}>
+                      <span style={{ width: 10, opacity: 0.7 }}>{abierta(c) ? '▾' : '▸'}</span><span style={{ flex: 1 }}>{etiqueta[c]}</span><span style={{ opacity: 0.5, fontWeight: 400 }}>{lis.length}</span>
+                    </div>
+                    {abierta(c) && mks.map(mk => (
+                      <div key={mk}>
+                        {mks.length > 1 && <div style={{ padding: '4px 8px', fontSize: 11, color: '#d4c9bb', letterSpacing: '0.02em', margin: '4px 0 0' }}>{mk}</div>}
+                        {lis.filter(i => i.marca === mk).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')).slice(0, 120).map(i => (
+                          <div key={i.id} onClick={i.add} style={{ padding: '5px 4px', borderTop: '1px solid #2f2d2a', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'center' }} title="Clic para colocarlo en el centro de la vista">
+                            {i.ico ? <div style={{ width: 40, height: 40, flex: '0 0 40px', background: '#2a2a2c', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, opacity: 0.8 }}>{i.ico}</div> : <Miniatura mod={i.mod} foto={i.foto} size={40} />}
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ fontSize: 12.5, lineHeight: 1.25 }}>{i.nombre}</div>
+                              <div style={{ opacity: 0.5, fontSize: 10.5 }}>{mks.length > 1 ? '' : mk + ' · '}{i.dim}</div>
                             </div>
                           </div>
-                        ))}</div>)); })()}
+                        ))}
                       </div>
                     ))}
-                  </>);
-                })()}
-                {false && vis.slice(0, 80).map(m => (
-                  <div key={m.id} onClick={() => anadirBloque(m)} style={{ padding: '6px 4px', borderTop: '1px solid #333', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'center' }} title="Clic para colocarlo en el centro de la vista">
-                    <Miniatura mod={m.modelo3d} foto={m.foto} size={64} />
-                    <div style={{ minWidth: 0 }}>
-                      <div>{m.nombre}</div>
-                      <div style={{ opacity: 0.55, fontSize: 11 }}>{m.categoria} · {Math.round(m.w)}×{Math.round(m.d)} cm{m.modelo3d ? ' · 3D ✓' : ''}</div>
-                    </div>
                   </div>
-                ))}
-              </>);
-            })()}
+                );
+              })}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
       {selExtra.length > 0 && (
         <div style={{ position: 'absolute', right: 12, top: 56, width: 250, maxHeight: 'calc(100% - 70px)', overflowY: 'auto', background: 'rgba(22,20,18,0.94)', color: '#fff', borderRadius: 8, padding: '12px 14px', fontSize: 13 }}>
           <div style={{ fontWeight: 700, marginBottom: 6 }}>{idsSel.length} objetos seleccionados</div>
