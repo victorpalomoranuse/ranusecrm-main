@@ -2541,8 +2541,9 @@ function spCerrar(){
   var pl=st.spPoly;
   if(!pl||pl.length<3){toast('Una zona necesita al menos 3 puntos');return}
   var cen=polyCentro(pl),fc=faceAt(cen,st.view);
-  if(!fc){toast('El centro de la zona tiene que quedar dentro de una sala cerrada por muros');return}
-  var nq=nearNode(cen.x,cen.y,1e9,null);if(!nq)return;
+  /* en suelos la zona puede quedar fuera de las salas (terraza, patio, césped…): no hace falta muro alrededor */
+  if(!fc&&zkind(st.view)!=='s'){toast('El centro de la zona tiene que quedar dentro de una sala cerrada por muros');return}
+  var nq=nearNode(cen.x,cen.y,1e9,null);if(!nq){toast('Dibuja primero algún muro del plano');return}
   snap();
   var nsp={id:uid('q'),k:zkind(st.view),n:nq.id,dx:0,dy:0,pts:limpiaPuntosZona(pl.map(function(q){return {x:f2(q.x-nq.x),y:f2(q.y-nq.y)}})),mat:palAcab(st.view),sis:palSis(st.view),nm:''};
   st.v.sp.push(nsp);st.sel={t:'sp',id:nsp.id};st.spPoly=null;st.spHover=null;commit();drawPal();
@@ -6122,8 +6123,9 @@ function endPtr(e){
     if(e.type!=='pointerup')return;
     if(!g.moved){toast('Arrastra un rectángulo dentro de la sala: solo esa parte llevará este material');return}
     var sa=toW({x:g.x0,y:g.y0}),sb=toW({x:g.x1,y:g.y1}),sfc=faceAt({x:(sa.x+sb.x)/2,y:(sa.y+sb.y)/2},st.view);
-    if(!sfc){toast('Dibuja el rectángulo dentro de una sala cerrada por muros');return}
-    var sbb=sfc.inner.reduce(function(a,q){return {x0:Math.min(a.x0,q.x),y0:Math.min(a.y0,q.y),x1:Math.max(a.x1,q.x),y1:Math.max(a.y1,q.y)}},{x0:1e9,y0:1e9,x1:-1e9,y1:-1e9});
+    var sExt=!sfc&&zkind(st.view)==='s'; /* fuera de las salas, en suelos: zona exterior sin recortar */
+    if(!sfc&&!sExt){toast('Dibuja el rectángulo dentro de una sala cerrada por muros');return}
+    var sbb=sExt?{x0:-1e9,y0:-1e9,x1:1e9,y1:1e9}:sfc.inner.reduce(function(a,q){return {x0:Math.min(a.x0,q.x),y0:Math.min(a.y0,q.y),x1:Math.max(a.x1,q.x),y1:Math.max(a.y1,q.y)}},{x0:1e9,y0:1e9,x1:-1e9,y1:-1e9});
     var s5=function(n){return Math.round(n/5)*5};
     var sx0=Math.max(sbb.x0,s5(Math.min(sa.x,sb.x))),sx1=Math.min(sbb.x1,s5(Math.max(sa.x,sb.x))),sy0=Math.max(sbb.y0,s5(Math.min(sa.y,sb.y))),sy1=Math.min(sbb.y1,s5(Math.max(sa.y,sb.y)));
     if(sx1-sx0<10||sy1-sy0<10){toast('Ese trozo es demasiado pequeño');return}
@@ -11838,7 +11840,7 @@ function cespedRapido(){
   prev();setTimeout(function(){var el=g('ce-nm');if(el)el.focus()},50);
 }
 /* ══ Rack modular: se dibuja en el plano y en el 3D sale con su estructura completa (jaula, media jaula a pared o estantería, con sus bahías) ══ */
-var RK_TIPOS={jaula:['Jaula · 4 patas',120,230],pared:['Media jaula a pared',45,230],estanteria:['Solo estantería',50,200]};
+var RK_TIPOS={jaula:['Jaula · 4 patas',120,230],pared:['Media jaula a pared',45,230],estanteria:['Solo estantería',50,200],media:['Media jaula exenta (half rack)',100,230],dos:['Rack de 2 montantes',110,230],cali:['Calistenia: 2 pilares y barra de dominadas',90,250],paralelas:['Paralelas',120,120]};
 var RK_BAHIAS=[['libre','Peso libre (J-cups y seguridad)'],['dominadas','Dominadas'],['estanteria','Estantería con accesorios'],['smith','Smith'],['poleas','Poleas con pesas'],['vacia','Vacía (solo estructura)']];
 function rkBahia(t){return {tipo:t||'libre',niveles:3,accesorios:['kb','mancuernas','wallballs','discos','balones','kb'],altJ:130,altSeg:75,barra:false}}
 function rkNorm(r){
@@ -11849,7 +11851,7 @@ function rkNorm(r){
 function rkDim(R){var p=R.perfil/10;return {w:Math.round((R.bahias.length*R.anchoBahia+p)*10)/10,d:R.fondo,alto:R.alto}}
 /* dibujo de la planta (desde arriba): postes macizos, travesaños y un símbolo por bahía; el frente queda abajo */
 function rackPlanta(R){
-  var p=R.perfil/10,n=R.bahias.length,W=n*R.anchoBahia+p,D=R.fondo,pared=R.tipo==='pared',ps=Math.max(p,9);
+  var p=R.perfil/10,n=R.bahias.length,W=n*R.anchoBahia+p,D=R.fondo,pared=R.tipo==='pared',uno=R.tipo==='dos'||R.tipo==='cali',una=pared||uno,ps=Math.max(p,9);
   var K='#000000',L=' stroke="'+K+'" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"',F=' stroke="'+K+'" stroke-width="0.9" fill="none" stroke-linecap="round"',G=' fill="'+K+'" fill-opacity="0.07" stroke="none"',o='';
   var xs=[],i;for(i=0;i<=n;i++)xs.push(p/2+i*R.anchoBahia);
   var yr=p/2,yf=D-p/2;
@@ -11857,28 +11859,28 @@ function rackPlanta(R){
   var tr=Math.max(2.4,ps*0.32); // separación de las dos líneas de cada travesaño
   function viga(x1,y1,x2,y2){var h=x1===x2; // doble línea fina = perfil visto desde arriba
     [-tr,tr].forEach(function(d){o+='<line x1="'+f2(h?x1+d:x1)+'" y1="'+f2(h?y1:y1+d)+'" x2="'+f2(h?x2+d:x2)+'" y2="'+f2(h?y2:y2+d)+'"'+F+'/>'})}
-  xs.forEach(function(x){if(!pared)viga(x,yr+ps/2,x,yf-ps/2)}); // largueros del fondo (pies del rack)
-  if(!pared){viga(xs[0]+ps/2,yr,xs[n]-ps/2,yr);viga(xs[0]+ps/2,yf,xs[n]-ps/2,yf)} // travesaños delantero y trasero
+  if(uno){xs.forEach(function(x){viga(x,yr+ps/2,x,D-1);o+='<rect x="'+f2(x-ps*0.7)+'" y="'+f2(D-4)+'" width="'+f2(ps*1.4)+'" height="3.5" fill="'+K+'"/>'});viga(xs[0]+ps/2,yr,xs[n]-ps/2,yr)} // pies hacia delante y travesaño trasero
+  else if(!una){xs.forEach(function(x){viga(x,yr+ps/2,x,yf-ps/2)});viga(xs[0]+ps/2,yr,xs[n]-ps/2,yr);viga(xs[0]+ps/2,yf,xs[n]-ps/2,yf)} // largueros del fondo y travesaños delantero y trasero
   R.bahias.forEach(function(b,k){
     var x1=xs[k],x2=xs[k+1],xc=(x1+x2)/2,bw=R.anchoBahia-p,xi=x1+ps/2+1,xd=x2-ps/2-1;
     if(b.tipo==='libre'){
-      var yj=pared?yr+ps/2+4:yf-ps/2-4,dir=pared?1:-1;
+      var yj=una?yr+ps/2+4:yf-ps/2-4,dir=una?1:-1;
       [xi,xd].forEach(function(x){
         o+='<rect x="'+f2(x-3)+'" y="'+f2(yj-5)+'" width="6" height="10" fill="'+K+'" stroke="'+K+'" stroke-width="0.6"/>';
-        o+='<line x1="'+f2(x)+'" y1="'+f2(yj)+'" x2="'+f2(x)+'" y2="'+f2(pared?yj+dir*34:yr+ps/2)+'"'+F+'/>';
+        o+='<line x1="'+f2(x)+'" y1="'+f2(yj)+'" x2="'+f2(x)+'" y2="'+f2(una?yj+dir*34:yr+ps/2)+'"'+F+'/>';
       });
       o+='<line x1="'+f2(xi-28)+'" y1="'+f2(yj)+'" x2="'+f2(xd+28)+'" y2="'+f2(yj)+'"'+L+'/>';
       [xi-28,xd+28].forEach(function(x){o+='<rect x="'+f2(x-2.5)+'" y="'+f2(yj-22)+'" width="5" height="44" fill="'+K+'" fill-opacity="0.8" stroke="'+K+'" stroke-width="0.5"/>'});
     }else if(b.tipo==='dominadas'){
-      var yd=pared?yr+ps/2+30:yf;
+      var yd=pared?yr+ps/2+30:(uno?yr:yf);
       o+='<line x1="'+f2(x1+ps/2)+'" y1="'+f2(yd)+'" x2="'+f2(x2-ps/2)+'" y2="'+f2(yd)+'" stroke="'+K+'" stroke-width="2.2" stroke-dasharray="7 4" fill="none"/>';
       [xi+8,xd-8].forEach(function(x){o+='<circle cx="'+f2(x)+'" cy="'+f2(yd)+'" r="3.2" fill="'+K+'"/>'});
     }else if(b.tipo==='estanteria'){
-      var py=yr+ps/2+1,ph=pared?34:D-ps-2,h;
+      var py=yr+ps/2+1,ph=una?34:D-ps-2,h;
       o+='<rect x="'+f2(xi)+'" y="'+f2(py)+'" width="'+f2(xd-xi)+'" height="'+f2(ph)+'"'+F+'/>';
       for(h=-ph;h<xd-xi;h+=14){var xa=Math.max(0,h),ya=h<0?-h:0,xb=Math.min(xd-xi,h+ph),yb=(h+ph>xd-xi)?(xd-xi-h):ph;if(xb>xa)o+='<line x1="'+f2(xi+xa)+'" y1="'+f2(py+ya)+'" x2="'+f2(xi+xb)+'" y2="'+f2(py+yb)+'" stroke="'+K+'" stroke-width="0.6"/>'}
     }else if(b.tipo==='smith'){
-      var ys=pared?yr+ps/2+14:D/2,sp=Math.min((xd-xi)/2-4,60);
+      var ys=una?yr+ps/2+14:D/2,sp=Math.min((xd-xi)/2-4,60);
       [-sp,sp].forEach(function(s){o+='<circle cx="'+f2(xc+s)+'" cy="'+f2(ys)+'" r="4.5" fill="#ffffff" stroke="'+K+'" stroke-width="1.6"/><circle cx="'+f2(xc+s)+'" cy="'+f2(ys)+'" r="1.4" fill="'+K+'"/>'});
       o+='<line x1="'+f2(xc-sp-14)+'" y1="'+f2(ys)+'" x2="'+f2(xc+sp+14)+'" y2="'+f2(ys)+'"'+L+'/>';
     }else if(b.tipo==='poleas'){
@@ -11890,7 +11892,7 @@ function rackPlanta(R){
     }
   });
   /* montantes perforados: tubo cuadrado con su hueco */
-  xs.forEach(function(x){[yr].concat(pared?[]:[yf]).forEach(function(y){o+='<rect x="'+f2(x-ps/2)+'" y="'+f2(y-ps/2)+'" width="'+f2(ps)+'" height="'+f2(ps)+'" fill="#ffffff" stroke="'+K+'" stroke-width="1.5"/><rect x="'+f2(x-ps*0.22)+'" y="'+f2(y-ps*0.22)+'" width="'+f2(ps*0.44)+'" height="'+f2(ps*0.44)+'" fill="'+K+'" fill-opacity="0.85" stroke="none"/>'})});
+  xs.forEach(function(x){[yr].concat(una?[]:[yf]).forEach(function(y){o+='<rect x="'+f2(x-ps/2)+'" y="'+f2(y-ps/2)+'" width="'+f2(ps)+'" height="'+f2(ps)+'" fill="#ffffff" stroke="'+K+'" stroke-width="1.5"/><rect x="'+f2(x-ps*0.22)+'" y="'+f2(y-ps*0.22)+'" width="'+f2(ps*0.44)+'" height="'+f2(ps*0.44)+'" fill="'+K+'" fill-opacity="0.85" stroke="none"/>'})});
   if(pared)o+='<line x1="0" y1="-1.5" x2="'+f2(W)+'" y2="-1.5" stroke="'+K+'" stroke-width="3" fill="none"/>';
   return o;
 }
@@ -11927,7 +11929,7 @@ function rackRapido(edit){
     g('rk-med').textContent='Ocupa '+fmt(d.w)+' × '+fmt(d.d)+' cm y '+fmt(d.alto)+' cm de alto (el frente, abajo en el dibujo).';
   }
   ['rk-ab','rk-fo','rk-al'].forEach(function(i){g(i).addEventListener('input',prev)});g('rk-pf').addEventListener('change',prev);
-  g('rk-tp').addEventListener('change',function(){var t=RK_TIPOS[g('rk-tp').value];g('rk-fo').value=t[1];g('rk-al').value=t[2];prev()});
+  g('rk-tp').addEventListener('change',function(){var tp=g('rk-tp').value,t=RK_TIPOS[tp];g('rk-fo').value=t[1];g('rk-al').value=t[2];if(tp==='paralelas'){g('rk-ab').value=60;R.bahias=[rkBahia('vacia')]}else if(tp==='cali'){R.bahias=[rkBahia('dominadas')]}else if(!R.bahias.length||R.bahias.length===1){R.bahias=[rkBahia('libre'),rkBahia('dominadas')]}pinta();prev()});
   g('rk-add').addEventListener('click',function(){if(R.bahias.length>=8){toast('Máximo 8 bahías');return}R.bahias.push(rkBahia(g('rk-nv').value));pinta();prev()});
   function cerrar(){m.remove()}
   g('rk-x').addEventListener('click',cerrar);m.addEventListener('click',function(e){if(e.target===m)cerrar()});

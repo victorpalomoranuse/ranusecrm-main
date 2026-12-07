@@ -9,6 +9,10 @@ export const TIPOS_RACK = {
   jaula: { n: 'Jaula · 4 patas', fondo: 120, alto: 230 },
   pared: { n: 'Media jaula a pared', fondo: 45, alto: 230 },
   estanteria: { n: 'Solo estantería', fondo: 50, alto: 200 },
+  media: { n: 'Media jaula exenta (half rack)', fondo: 100, alto: 230 },
+  dos: { n: 'Rack de 2 montantes', fondo: 110, alto: 230 },
+  cali: { n: 'Calistenia: 2 pilares y barra de dominadas', fondo: 90, alto: 250 },
+  paralelas: { n: 'Paralelas', fondo: 120, alto: 120, ancho: 60 },
 };
 export const TIPOS_BAHIA = { libre: 'Peso libre (J-cups y seguridad)', dominadas: 'Dominadas', estanteria: 'Estantería con accesorios', smith: 'Smith', poleas: 'Poleas con pesas', vacia: 'Vacía (solo estructura)' };
 export const ACCESORIOS = { kb: 'Kettlebells', mancuernas: 'Mancuernas', wallballs: 'Wall balls', discos: 'Discos', balones: 'Balones medicinales', sacos: 'Sacos de arena', vacio: 'Vacío' };
@@ -21,8 +25,8 @@ export function bahiaPorDefecto(tipo = 'libre') {
 }
 export function rackPorDefecto(tipo = 'jaula') {
   const t = TIPOS_RACK[tipo] || TIPOS_RACK.jaula;
-  const bahias = tipo === 'estanteria' ? [bahiaPorDefecto('estanteria'), bahiaPorDefecto('estanteria')] : [bahiaPorDefecto('libre'), bahiaPorDefecto('dominadas')];
-  const rack = { tipo, perfil: 75, color: '#111111', agujeros: 5, anchoBahia: 125, fondo: t.fondo, alto: t.alto, bahias, precios: {} };
+  const bahias = tipo === 'estanteria' ? [bahiaPorDefecto('estanteria'), bahiaPorDefecto('estanteria')] : tipo === 'cali' ? [bahiaPorDefecto('dominadas')] : tipo === 'paralelas' ? [bahiaPorDefecto('vacia')] : [bahiaPorDefecto('libre'), bahiaPorDefecto('dominadas')];
+  const rack = { tipo, perfil: 75, color: '#111111', agujeros: 5, anchoBahia: t.ancho || 125, fondo: t.fondo, alto: t.alto, bahias, precios: {} };
   return { rack, ...dimRack(rack) };
 }
 export function normalizaRack(o) {
@@ -109,14 +113,24 @@ export function construirRack(o) {
   const mP = new THREE.MeshStandardMaterial({ color: R.color, roughness: 0.5, metalness: 0.35, map: texPerforada(H, R.agujeros, p) });
   const mL = mat(R.color, { roughness: 0.5, metalness: 0.35 }), mM = mat('#9aa0a6', { roughness: 0.25, metalness: 0.9 }), mD = mat('#202020', { roughness: 0.5, metalness: 0.4 });
   const xs = Array.from({ length: n + 1 }, (_, i) => -W / 2 + p / 2 + i * R.anchoBahia);
-  const pared = R.tipo === 'pared', zf = D / 2 - p / 2, zr = -D / 2 + p / 2;
+  const pared = R.tipo === 'pared', uno = R.tipo === 'dos' || R.tipo === 'cali', una = pared || uno, zf = D / 2 - p / 2, zr = -D / 2 + p / 2;
   // postes
   const poste = (x, z) => { const o = caja(p, H, p, mP, x, H / 2, z); g.add(o); };
-  xs.forEach(x => { poste(x, pared ? zr : zr); if (!pared) poste(x, zf); });
+  xs.forEach(x => { poste(x, zr); if (!una) poste(x, zf); });
   // travesaños y pies
   if (R.tipo === 'jaula') {
     [zf, zr].forEach(z => g.add(caja(W, p, p, mL, 0, H - p / 2, z)));
     xs.forEach(x => { g.add(caja(p, p, D, mL, x, H - p / 2, 0)); g.add(caja(p, p, D, mL, x, p / 2, 0)); });
+  } else if (R.tipo === 'media') {
+    g.add(caja(W, p, p, mL, 0, H - p / 2, zr));
+    xs.forEach(x => g.add(caja(p, p, D, mL, x, p / 2, 0)));
+  } else if (R.tipo === 'paralelas') {
+    [zf, zr].forEach(z => g.add(caja(W, p, p, mL, 0, p / 2, z)));
+    xs.forEach(x => g.add(cil(2.2, D + 8, mM, x, H + 2.2, 0, 'z')));
+  } else if (uno) {
+    xs.forEach(x => g.add(caja(p, p, D, mL, x, p / 2, 0)));
+    g.add(caja(W, p, p, mL, 0, p / 2, zr));
+    if (R.tipo === 'dos') g.add(caja(W, p, p, mL, 0, H - p / 2, zr));
   } else if (pared) {
     g.add(caja(W, p, p, mL, 0, H - p / 2, zr));
     // a pared no lleva bases en el suelo: se sujeta al muro con placas de anclaje (arriba, en medio y abajo) y solo apoya en una pequeña placa
@@ -129,11 +143,11 @@ export function construirRack(o) {
   }
   // bahías
   R.bahias.forEach((b, k) => {
-    const x1 = xs[k], x2 = xs[k + 1], xc = (x1 + x2) / 2, bw = R.anchoBahia - p, zJ = pared ? zr + p / 2 + 5 : zf;
+    const x1 = xs[k], x2 = xs[k + 1], xc = (x1 + x2) / 2, bw = R.anchoBahia - p, zJ = una ? zr + p / 2 + 5 : zf;
     if (b.tipo === 'libre') {
       [x1 + p / 2 + 2.5, x2 - p / 2 - 2.5].forEach((x, i) => {
-        g.add(caja(5, 7, 10, mM, x, b.altJ, zJ + (pared ? 0 : -1))); g.add(caja(5, 5, 2, mM, x, b.altJ + 5, zJ + (pared ? 5 : 4)));
-        if (pared) g.add(caja(4, 4, 38, mL, x, b.altSeg, zr + p / 2 + 19));
+        g.add(caja(5, 7, 10, mM, x, b.altJ, zJ + (una ? 0 : -1))); g.add(caja(5, 5, 2, mM, x, b.altJ + 5, zJ + (una ? 5 : 4)));
+        if (una) g.add(caja(4, 4, 38, mL, x, b.altSeg, zr + p / 2 + 19));
         else g.add(cil(1.6, D - p, mM, x, b.altSeg, 0, 'z'));
         void i;
       });
@@ -143,9 +157,9 @@ export function construirRack(o) {
       }
     } else if (b.tipo === 'dominadas') {
       if (pared) { [x1 + p / 2 + 2, x2 - p / 2 - 2].forEach(x => g.add(caja(4, 4, 30, mL, x, H - 10, zr + p / 2 + 15))); g.add(cil(1.6, bw, mM, xc, H - 10, zr + p / 2 + 30, 'x')); }
-      else g.add(cil(1.6, bw, mM, xc, H - p - 6, zf, 'x'));
+      else g.add(cil(1.6, bw, mM, xc, H - p - 6, uno ? zr : zf, 'x'));
     } else if (b.tipo === 'estanteria') {
-      const niv = b.niveles, prof = pared ? 36 : D - p, zc = pared ? zr + p / 2 + prof / 2 : 0, y0 = 28, y1 = H - 28;
+      const niv = b.niveles, prof = una ? 36 : D - p, zc = una ? zr + p / 2 + prof / 2 : 0, y0 = 28, y1 = H - 28;
       for (let j = 0; j < niv; j++) {
         const y = niv === 1 ? y0 : y0 + (j * (y1 - y0)) / (niv - 1);
         if (b.accesorios[j] === 'mancuernas') {
@@ -158,7 +172,7 @@ export function construirRack(o) {
         }
       }
     } else if (b.tipo === 'smith') {
-      const zS = pared ? zr + p / 2 + 12 : 0, sep = Math.min(bw / 2 - 8, 60);
+      const zS = una ? zr + p / 2 + 12 : 0, sep = Math.min(bw / 2 - 8, 60);
       [-sep, sep].forEach(s => { g.add(cil(1.3, H - 20, mM, xc + s, (H - 20) / 2 + 8, zS)); g.add(caja(3, 3, 3, mD, xc + s, 125, zS)); });
       g.add(cil(1.4, sep * 2 + 40, mM, xc, 125, zS + 1, 'x'));
       [-sep, sep].forEach(s => g.add(caja(5, 8, 4, mL, xc + s, 70, zS)));
@@ -176,13 +190,16 @@ export function construirRack(o) {
 }
 
 export function calculosRack(o) {
-  const R = normalizaRack(o), p = R.perfil / 10, n = R.bahias.length, pared = R.tipo === 'pared', avisos = [];
-  const postes = (n + 1) * (pared ? 1 : 2), lista = [];
+  const R = normalizaRack(o), p = R.perfil / 10, n = R.bahias.length, pared = R.tipo === 'pared', una = pared || R.tipo === 'dos' || R.tipo === 'cali', avisos = [];
+  const postes = (n + 1) * (una ? 1 : 2), lista = [];
   const add = (k, nombre, q, u) => { if (q > 0) lista.push([k, nombre, q, u]); };
   add('postes', 'Postes perforados ' + R.perfil + ' mm × ' + R.alto + ' cm (agujeros cada ' + R.agujeros + ' cm)', postes, 'ud');
   if (R.tipo === 'jaula') { add('travesanos', 'Travesaños superiores en largo (' + Math.round(n * R.anchoBahia + p) + ' cm)', 2, 'ud'); add('laterales', 'Travesaños laterales y bases (' + R.fondo + ' cm)', (n + 1) * 2, 'ud'); }
   if (pared) { add('travesanos', 'Travesaño superior (' + Math.round(n * R.anchoBahia + p) + ' cm)', 1, 'ud'); add('anclajes', 'Placas de anclaje a muro (arriba, en medio y abajo de cada poste) con sus tornillos', (n + 1) * 3, 'ud'); }
   if (R.tipo === 'estanteria') add('travesanos', 'Travesaños superiores en largo', 2, 'ud');
+  if (R.tipo === 'media') { add('travesanos', 'Travesaño superior trasero (' + Math.round(n * R.anchoBahia + p) + ' cm)', 1, 'ud'); add('laterales', 'Bases en el suelo (' + R.fondo + ' cm)', n + 1, 'ud'); }
+  if (R.tipo === 'dos' || R.tipo === 'cali') { add('laterales', 'Pies en el suelo (' + R.fondo + ' cm)', n + 1, 'ud'); add('travesanos', 'Travesaño de base trasero (' + Math.round(n * R.anchoBahia + p) + ' cm)', 1, 'ud'); if (R.tipo === 'dos') add('travesanos2', 'Travesaño superior (' + Math.round(n * R.anchoBahia + p) + ' cm)', 1, 'ud'); }
+  if (R.tipo === 'paralelas') { add('barrasp', 'Barras de paralelas (' + (R.fondo + 8) + ' cm)', n + 1, 'ud'); add('laterales', 'Bases en el suelo (' + Math.round(n * R.anchoBahia + p) + ' cm)', 2, 'ud'); }
   let jc = 0, seg = 0, barras = 0, dom = 0, bal = 0, smith = 0, pol = 0; const acc = { kb: 0, mancuernas: 0, wallballs: 0, discos: 0, balones: 0, sacos: 0 };
   R.bahias.forEach(b => {
     if (b.tipo === 'libre') { jc++; seg++; if (b.barra) barras++; } else if (b.tipo === 'dominadas') dom++;
