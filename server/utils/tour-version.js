@@ -58,10 +58,7 @@ export async function listarVersiones(id) {
 
 // Cambia la foto de una parada de un tour ya generado: el enlace sigue siendo el mismo. La imagen nueva va a un archivo con otro nombre
 // (así ningún navegador enseña la antigua guardada en caché). origen = { buffer } (foto subida) o { url } (render de la galería).
-export async function cambiaFotoParada(id, tid, paradaId, origen) {
-  const snap = await leerVersion(id, tid);
-  const i = (snap?.paradas || []).findIndex(p => p.id === paradaId);
-  if (i < 0) return null;
+async function subePanorama(id, tid, nombreBase, origen) {
   let buf = origen.buffer;
   if (!buf) {
     const src = rutaDeUrl(origen.url); if (!src) throw new Error('Esa imagen no está en la galería');
@@ -72,13 +69,76 @@ export async function cambiaFotoParada(id, tid, paradaId, origen) {
   const medidas = await sharp(buf).metadata();
   if (Math.abs(medidas.width / medidas.height - 2) > 0.02) { const e = new Error('La foto tiene que ser un panorama 360° (el doble de ancha que de alta)'); e.status = 400; throw e; }
   const [grande, mini] = await Promise.all([sharp(buf).jpeg({ quality: 90 }).toBuffer(), sharp(buf).resize({ width: 320 }).jpeg({ quality: 75 }).toBuffer()]);
-  const base = 'tours3d/' + id + '/' + tid + '/p' + i + '-' + Date.now().toString(36);
+  const base = 'tours3d/' + id + '/' + tid + '/' + nombreBase + '-' + Date.now().toString(36);
   for (const [p, b] of [[base + '.jpg', grande], [base + '-t.jpg', mini]]) {
     const { error } = await supabase.storage.from(BUCKET).upload(p, b, { contentType: 'image/jpeg', upsert: true });
     if (error) throw error;
   }
-  snap.paradas[i] = { ...snap.paradas[i], url: publica(base + '.jpg'), thumb: publica(base + '-t.jpg') };
+  return { url: publica(base + '.jpg'), thumb: publica(base + '-t.jpg') };
+}
+
+export async function cambiaFotoParada(id, tid, paradaId, origen) {
+  const snap = await leerVersion(id, tid);
+  const i = (snap?.paradas || []).findIndex(p => p.id === paradaId);
+  if (i < 0) return null;
+  const img = await subePanorama(id, tid, 'p' + i, origen);
+  snap.paradas[i] = { ...snap.paradas[i], ...img };
   await subeJson(ruta(id, tid, '.json'), snap);
+  return snap.paradas;
+}
+
+// El contador de paradas de la lista de tours (meta) se mantiene al día
+async function guardaSnap(id, tid, snap) {
+  await subeJson(ruta(id, tid, '.json'), snap);
+  const meta = await leeJson(ruta(id, tid, '.meta.json'));
+  if (meta) { meta.paradas = snap.paradas.length; await subeJson(ruta(id, tid, '.meta.json'), meta); }
+}
+
+// Añade otra imagen 360° a un tour ya generado (mismo enlace). No tiene posición en el modelo: sus saltos se colocan a mano.
+export async function anadeParada(id, tid, origen, nombre) {
+  const snap = await leerVersion(id, tid);
+  if (!snap) return null;
+  if ((snap.paradas || []).length >= 40) { const e = new Error('Un tour admite hasta 40 imágenes'); e.status = 400; throw e; }
+  const pid = 'm' + crypto.randomBytes(5).toString('hex');
+  const img = await subePanorama(id, tid, 'm' + (snap.paradas.length), origen);
+  snap.paradas.push({ id: pid, nombre: String(nombre || '').trim().slice(0, 60) || ('Vista ' + (snap.paradas.length + 1)), x: 0, z: 0, yaw: 0, manual: true, enlaces: [], ...img });
+  await guardaSnap(id, tid, snap);
+  return snap.paradas;
+}
+
+// Puntos de salto de una imagen: { a: id de la imagen a la que llevan, lon, lat } (ángulos en radianes, como en el visor)
+export async function guardaEnlaces(id, tid, paradaId, enlaces) {
+  const snap = await leerVersion(id, tid);
+  const i = (snap?.paradas || []).findIndex(p => p.id === paradaId);
+  if (i < 0) return null;
+  if (!Array.isArray(enlaces) || enlaces.length > 16) { const e = new Error('Puntos no válidos'); e.status = 400; throw e; }
+  const ids = new Set(snap.paradas.map(p => p.id)), limpios = [], vistos = new Set();
+  for (const e of enlaces) {
+    const lon = Number(e?.lon), lat = Number(e?.lat);
+    if (!ids.has(e?.a) || e.a === paradaId || !Number.isFinite(lon) || !Number.isFinite(lat)) { const er = new Error('Punto no válido'); er.status = 400; throw er; }
+    if (vistos.has(e.a)) continue; vistos.add(e.a); // un solo punto por destino
+    limpios.push({ a: e.a, lon: Math.round(lon * 1e4) / 1e4, lat: Math.max(-1.2, Math.min(1.2, Math.round(lat * 1e4) / 1e4)) });
+  }
+  snap.paradas[i] = { ...snap.paradas[i], enlaces: limpios };
+  await guardaSnap(id, tid, snap);
+  return snap.paradas;
+}
+
+export async function renombraParada(id, tid, paradaId, nombre) {
+  const snap = await leerVersion(id, tid);
+  const i = (snap?.paradas || []).findIndex(p => p.id === paradaId);
+  if (i < 0) return null;
+  snap.paradas[i] = { ...snap.paradas[i], nombre: String(nombre || '').trim().slice(0, 60) || snap.paradas[i].nombre };
+  await guardaSnap(id, tid, snap);
+  return snap.paradas;
+}
+
+export async function quitaParada(id, tid, paradaId) {
+  const snap = await leerVersion(id, tid);
+  if (!snap || !(snap.paradas || []).some(p => p.id === paradaId)) return null;
+  if (snap.paradas.length <= 1) { const e = new Error('El tour tiene que conservar al menos una imagen'); e.status = 400; throw e; }
+  snap.paradas = snap.paradas.filter(p => p.id !== paradaId).map(p => (Array.isArray(p.enlaces) ? { ...p, enlaces: p.enlaces.filter(e => e.a !== paradaId) } : p));
+  await guardaSnap(id, tid, snap);
   return snap.paradas;
 }
 

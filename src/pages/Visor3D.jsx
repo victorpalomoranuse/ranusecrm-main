@@ -20,6 +20,7 @@ import { PRESETS_REVEST, PERFILES_MOLDURA, construirRevest, colocaEnMuro, normal
 import ChatImagenes from '../components/ChatImagenes';
 import { texLuzMural, construirDeco, KINDS_DECO, MEDIDAS_DECO, KINDS_PERSONAS, KINDS_MOBILIARIO } from '../components/deco3d';
 import { crearProyeccion, cargarRefs, huecoParaCalidad } from '../utils/proyeccion3d';
+import { TourEditor } from '../components/TourEditor';
 import { construirRack, rackPorDefecto, normalizaRack, calculosRack, textoRack, dimRack, TIPOS_RACK, TIPOS_BAHIA, ACCESORIOS, PERFILES_RACK, COLORES_RACK, bahiaPorDefecto } from '../components/rack3d';
 import { construirCesped, cespedPorDefecto, normalizaCesped, calculosCesped, textoCesped, PRESETS_CESPED, PRESETS_MARCAJE, aplicaPresetMarcaje, COLORES_CESPED, COLORES_LINEA } from '../components/cesped3d';
 import { construirCubierta, cubiertaPorDefecto, normalizaCubierta, calculosCubierta, textoCubierta, altoCubierta, TIPOS_CUBIERTA, PANELES, COLORES_PANEL } from '../components/cubierta3d';
@@ -6436,6 +6437,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     setGenerandoTour(false);
   };
   // Cambiar fotos de un tour ya enviado (mismo enlace)
+  const [editorTour, setEditorTour] = useState(null); // tid del tour que se está editando (añadir imágenes y colocar puntos)
   const [fotosTour, setFotosTour] = useState(null); // { tid, paradas, elegir: id de la parada para la que se elige de la galería, ocupado }
   const abreFotosTour = async tid => {
     if (fotosTour?.tid === tid) { setFotosTour(null); return; }
@@ -8693,6 +8695,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           <button style={{ ...btn, width: '100%', marginBottom: 8, background: '#3f7d3a' }} disabled={generandoTour || estado !== 'listo'} onClick={generaTourFijo}>{generandoTour ? 'Generando…' : '⭐ Generar tour nuevo con lo de ahora'}</button>
           {toursV === null && <div style={{ opacity: 0.6 }}>Cargando…</div>}
           {toursV && !toursV.length && <div style={{ opacity: 0.6 }}>Todavía no has generado ninguno.</div>}
+          {editorTour && <TourEditor id={id} tid={editorTour} renders={renders} onAviso={setAviso} onCerrar={() => { setEditorTour(null); cargaToursV(); }} />}
           {(toursV || []).map(t => (
             <div key={t.tid} style={{ border: '1px solid #3a3a3a', borderRadius: 8, padding: 8, marginBottom: 6 }}>
               <div style={{ fontWeight: 700 }}>{t.nombre}</div>
@@ -8702,6 +8705,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                 {t.paradas > 0 && <button style={btn} onClick={() => copiaEnlaceV(t.tid, false)} title="Tour 360°: imágenes ya renderizadas, se ven igual de bien en cualquier dispositivo">📋 Tour 360°</button>}
                 {t.libre && <button style={btn} onClick={() => copiaEnlaceV(t.tid, true)} title="Recorrido libre por el espacio (depende del dispositivo del cliente)">📋 Recorrido libre</button>}
                 <button style={{ ...btn, background: '#7a2b2b' }} onClick={() => borraTourV(t)}>🗑</button>
+                {t.paradas > 0 && <button style={{ ...btn, width: '100%', background: '#8a6a2f' }} onClick={() => setEditorTour(t.tid)} title="Añade más imágenes al mismo tour y coloca tú los puntos para moverse">✏️ Editar tour: añadir imágenes y puntos</button>}
                 {t.paradas > 0 && <button style={{ ...btn, width: '100%', background: fotosTour?.tid === t.tid ? '#8c8076' : undefined }} onClick={() => abreFotosTour(t.tid)}>🔁 Cambiar fotos (mismo enlace)</button>}
               </div>
               {fotosTour?.tid === t.tid && fotosTour.paradas.map(p => (

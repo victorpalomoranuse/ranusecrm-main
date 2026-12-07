@@ -12,7 +12,7 @@ import { catalogoEnCache, guardaCatalogo, vaciaCacheAlEscribir } from '../utils/
 import { callClaude } from '../utils/anthropic.js';
 import { urlSketchup } from './medicion-sketchup.routes.js';
 import { firmaTour, paradasDeTour, catalogoDePlano } from './tour-publico.routes.js';
-import { crearVersion, listarVersiones, borrarVersion, leerVersion, cambiaFotoParada } from '../utils/tour-version.js';
+import { crearVersion, listarVersiones, borrarVersion, leerVersion, cambiaFotoParada, anadeParada, guardaEnlaces, renombraParada, quitaParada } from '../utils/tour-version.js';
 import { limpiaPines } from '../utils/maqueta.js';
 import { leerTexturasMias } from './biblioteca3d.routes.js';
 import { uploadProjectRender } from '../utils/storage.js';
@@ -1177,18 +1177,50 @@ router.get('/:id/tour-version/:tid/paradas', async (req, res) => {
     res.json({ paradas: snap.paradas || [] });
   } catch (err) { console.error('tour-version paradas:', err); res.status(500).json({ error: 'No se pudieron cargar las fotos del tour' }); }
 });
+// Foto nueva a partir de un render de la galería o de una imagen subida
+async function origenFoto(id, { imagen, renderId }) {
+  if (renderId) {
+    const { data } = await supabase.from('mediciones').select('data').eq('id', id).maybeSingle();
+    const r = (data?.data?.escena3d?.renders || []).find(x => x.id === renderId);
+    return r ? { url: r.url } : null;
+  }
+  const m = /^data:image\/(png|jpeg|webp);base64,(.+)$/.exec(String(imagen || ''));
+  return m ? { buffer: Buffer.from(m[2], 'base64') } : null;
+}
+// Editor del tour: añadir otra imagen al mismo enlace, colocar los puntos de salto, renombrar y quitar imágenes
+router.post('/:id/tour-version/:tid/parada', async (req, res) => {
+  try {
+    const origen = await origenFoto(req.params.id, req.body || {});
+    if (!origen) return res.status(400).json({ error: 'Falta la imagen' });
+    const paradas = await anadeParada(req.params.id, req.params.tid, origen, req.body?.nombre);
+    if (!paradas) return res.status(404).json({ error: 'Ese tour ya no existe' });
+    res.status(201).json({ paradas });
+  } catch (err) { console.error('tour-version añadir:', err); res.status(err.status || 500).json({ error: err.status ? err.message : 'No se pudo añadir la imagen' }); }
+});
+router.put('/:id/tour-version/:tid/parada/:pid/enlaces', async (req, res) => {
+  try {
+    const paradas = await guardaEnlaces(req.params.id, req.params.tid, req.params.pid, req.body?.enlaces);
+    if (!paradas) return res.status(404).json({ error: 'No he encontrado esa imagen del tour' });
+    res.json({ paradas });
+  } catch (err) { console.error('tour-version enlaces:', err); res.status(err.status || 500).json({ error: err.status ? err.message : 'No se pudieron guardar los puntos' }); }
+});
+router.put('/:id/tour-version/:tid/parada/:pid/nombre', async (req, res) => {
+  try {
+    const paradas = await renombraParada(req.params.id, req.params.tid, req.params.pid, req.body?.nombre);
+    if (!paradas) return res.status(404).json({ error: 'No he encontrado esa imagen del tour' });
+    res.json({ paradas });
+  } catch (err) { res.status(500).json({ error: 'No se pudo cambiar el nombre' }); }
+});
+router.delete('/:id/tour-version/:tid/parada/:pid', async (req, res) => {
+  try {
+    const paradas = await quitaParada(req.params.id, req.params.tid, req.params.pid);
+    if (!paradas) return res.status(404).json({ error: 'No he encontrado esa imagen del tour' });
+    res.json({ paradas });
+  } catch (err) { console.error('tour-version quitar:', err); res.status(err.status || 500).json({ error: err.status ? err.message : 'No se pudo quitar la imagen' }); }
+});
 router.put('/:id/tour-version/:tid/parada/:pid', async (req, res) => {
   try {
-    const { imagen, renderId } = req.body || {};
-    let origen = null;
-    if (renderId) {
-      const { data } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle();
-      const r = (data?.data?.escena3d?.renders || []).find(x => x.id === renderId);
-      if (r) origen = { url: r.url };
-    } else {
-      const m = /^data:image\/(png|jpeg|webp);base64,(.+)$/.exec(String(imagen || ''));
-      if (m) origen = { buffer: Buffer.from(m[2], 'base64') };
-    }
+    const origen = await origenFoto(req.params.id, req.body || {});
     if (!origen) return res.status(400).json({ error: 'Falta la foto nueva' });
     const paradas = await cambiaFotoParada(req.params.id, req.params.tid, req.params.pid, origen);
     if (!paradas) return res.status(404).json({ error: 'No he encontrado esa foto del tour' });

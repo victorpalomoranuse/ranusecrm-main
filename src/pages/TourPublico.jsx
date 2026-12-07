@@ -19,7 +19,7 @@ export function TourPublico() {
   const [error, setError] = useState('');
   const [actual, setActual] = useState(0);
   const [cargando, setCargando] = useState(true);
-  const cont = useRef(null), vis = useRef({}), hot = useRef({}), actualRef = useRef(0);
+  const cont = useRef(null), vis = useRef({}), hot = useRef({}), actualRef = useRef(0), vecRef = useRef([]);
 
   useEffect(() => {
     api.get('/tour-publico/' + encodeURIComponent(id) + '/' + encodeURIComponent(firma) + (new URLSearchParams(window.location.search).get('fotos') === '1' ? '?fotos=1' : ''))
@@ -29,16 +29,19 @@ export function TourPublico() {
   const vecinos = useMemo(() => {
     if (!datos) return [];
     const c = datos.paradas[actual];
-    return datos.paradas.map((p, i) => ({ p, i, d: Math.hypot(p.x - c.x, p.z - c.z) })).filter(v => v.i !== actual).sort((a, b) => a.d - b.d).slice(0, 6);
+    // puntos puestos a mano en el editor del tour: cada uno lleva su dirección (lon, lat) y su destino
+    if (Array.isArray(c.enlaces)) return c.enlaces.map(m => { const p = datos.paradas.find(q => q.id === m.a); return p ? { p, i: datos.paradas.indexOf(p), d: null, m } : null; }).filter(Boolean);
+    return datos.paradas.map((p, i) => ({ p, i, d: Math.hypot(p.x - c.x, p.z - c.z) })).filter(v => v.i !== actual && !v.p.manual).sort((a, b) => a.d - b.d).slice(0, 6);
   }, [datos, actual]);
+  vecRef.current = vecinos;
 
-  const ir = (i, desde) => {
+  const ir = (i, desde, m) => {
     if (!datos || i === actualRef.current) return;
     const c = datos.paradas[actualRef.current], p = datos.paradas[i];
     // al avanzar se mira hacia donde se camina; al saltar desde el minimapa o la barra, hacia el frente de la panorámica
-    const lon = desde ? Math.PI + p.yaw - Math.atan2(p.x - c.x, p.z - c.z) : Math.PI;
+    const lon = m ? Math.PI : desde ? Math.PI + p.yaw - Math.atan2(p.x - c.x, p.z - c.z) : Math.PI;
     const de = actualRef.current; actualRef.current = i; setActual(i); setCargando(true);
-    vis.current.mostrar?.(i, lon, desde ? { caminar: true, lonA: Math.PI + c.yaw - Math.atan2(p.x - c.x, p.z - c.z), de } : { caminar: false, de }).then(() => setCargando(false));
+    vis.current.mostrar?.(i, lon, desde ? { caminar: true, lonA: m ? m.lon : Math.PI + c.yaw - Math.atan2(p.x - c.x, p.z - c.z), de } : { caminar: false, de }).then(() => setCargando(false));
   };
 
   useEffect(() => {
@@ -121,8 +124,8 @@ export function TourPublico() {
       const W = r.domElement.clientWidth, H = r.domElement.clientHeight, c = datos.paradas[actualRef.current];
       for (const [k, e] of Object.entries(hot.current)) {
         if (!e) continue;
-        const p = datos.paradas[k], lo = Math.PI + c.yaw - Math.atan2(p.x - c.x, p.z - c.z);
-        v.set(Math.cos(LAT_FLECHA) * Math.cos(lo), Math.sin(LAT_FLECHA), Math.cos(LAT_FLECHA) * Math.sin(lo)).multiplyScalar(10).project(cam);
+        const p = datos.paradas[k], mm = (vecRef.current.find(x => String(x.i) === k) || {}).m, lo = mm ? mm.lon : Math.PI + c.yaw - Math.atan2(p.x - c.x, p.z - c.z), la = mm ? mm.lat : LAT_FLECHA;
+        v.set(Math.cos(la) * Math.cos(lo), Math.sin(la), Math.cos(la) * Math.sin(lo)).multiplyScalar(10).project(cam);
         if (v.z > 1) { e.style.display = 'none'; continue; }
         e.style.display = 'flex'; e.style.transform = 'translate(' + ((v.x * 0.5 + 0.5) * W).toFixed(1) + 'px,' + ((-v.y * 0.5 + 0.5) * H).toFixed(1) + 'px) translate(-50%,-50%)';
       }
@@ -142,11 +145,11 @@ export function TourPublico() {
     <div style={{ position: 'fixed', inset: 0, background: OSCURO, color: '#fff', fontFamily: 'system-ui, sans-serif', overflow: 'hidden' }}>
       <div ref={cont} style={{ position: 'absolute', inset: 0 }} />
       <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
-        {vecinos.map(({ p, i, d }) => (
-          <button key={p.id} ref={e => { if (e) hot.current[i] = e; else delete hot.current[i]; }} onClick={() => ir(i, true)} title={'Ir a ' + nom(i)}
+        {vecinos.map(({ p, i, d, m }) => (
+          <button key={p.id} ref={e => { if (e) hot.current[i] = e; else delete hot.current[i]; }} onClick={() => ir(i, true, m)} title={'Ir a ' + nom(i)}
             style={{ position: 'absolute', left: 0, top: 0, display: 'none', flexDirection: 'column', alignItems: 'center', gap: 4, pointerEvents: 'auto', background: 'none', border: 'none', color: '#fff', cursor: 'pointer', padding: 0 }}>
             <span style={{ width: 46, height: 46, borderRadius: '50%', border: '3px solid #fff', background: 'rgba(0,0,0,0.35)', display: 'grid', placeItems: 'center', fontSize: 22, boxShadow: '0 2px 10px rgba(0,0,0,0.5)' }}>➤</span>
-            <span style={{ fontSize: 12, background: 'rgba(0,0,0,0.55)', borderRadius: 10, padding: '2px 8px', whiteSpace: 'nowrap' }}>{nom(i)} · {d.toFixed(1)} m</span>
+            <span style={{ fontSize: 12, background: 'rgba(0,0,0,0.55)', borderRadius: 10, padding: '2px 8px', whiteSpace: 'nowrap' }}>{nom(i)}{d != null ? ' · ' + d.toFixed(1) + ' m' : ''}</span>
           </button>
         ))}
       </div>
