@@ -34,9 +34,11 @@ export function SectionAsistenteEmpresa() {
     try {
       const { data } = await api.post('/asistente-empresa/chat', { messages: sig }, { timeout: 120000 });
       setMensajes([...sig, { role: 'assistant', content: data.respuesta }]);
+      if (data.aprendido) api.get('/asistente-empresa/contexto').then(r => setCtx(r.data)).catch(() => {});
     } catch (e) { setError(e.response?.data?.error || 'El asistente no ha podido responder'); }
     setCargando(false);
   };
+  const borraNota = async (id) => { try { await api.delete('/asistente-empresa/notas/' + id); setCtx(c => ({ ...c, notas: (c.notas || []).filter(n => n.id !== id) })); } catch { setError('No se ha podido borrar la nota'); } };
   const guardaContexto = async () => {
     try { await api.put('/asistente-empresa/contexto', { texto: borrador }); setCtx(c => ({ ...c, texto: borrador })); setEditando(false); setGuardado('Guardado ✓'); setTimeout(() => setGuardado(''), 3000); }
     catch { setError('No se ha podido guardar el contexto'); }
@@ -56,6 +58,10 @@ export function SectionAsistenteEmpresa() {
         <div style={{ marginBottom: 14 }}>
           <p style={{ fontSize: 12, opacity: 0.7, margin: '0 0 6px' }}>Esto es lo que el asistente sabe de la empresa. Escribe a qué os dedicáis, a quién os dirigís, servicios, estilo de marca, qué funciona y qué no queréis decir. Sin nombres de personas ni importes.</p>
           <textarea className="ap-field-input" value={borrador} onChange={e => setBorrador(e.target.value)} rows={14} style={{ width: '100%', minHeight: 220, resize: 'vertical' }} />
+          {(ctx?.notas || []).length > 0 && <div style={{ marginTop: 10 }}>
+            <p style={{ fontSize: 12, opacity: 0.7, margin: '0 0 4px' }}>Notas que le has ido enseñando (dile «recuerda que…» en el chat):</p>
+            {ctx.notas.map(n => <div key={n.id} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12.5, padding: '4px 0', borderBottom: '1px solid rgba(255,255,255,0.06)' }}><span style={{ flex: 1 }}><span style={{ opacity: 0.5 }}>{n.fecha} · </span>{n.texto}</span><button className="ap-btn-icon" onClick={() => borraNota(n.id)} title="Borrar esta nota">🗑</button></div>)}
+          </div>}
           <div style={{ display: 'flex', gap: 8, marginTop: 6 }}><button className="ap-btn ap-btn-primary ap-btn-sm" onClick={guardaContexto}>Guardar</button><button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={() => setEditando(false)}>Cancelar</button></div>
         </div>
       )}
