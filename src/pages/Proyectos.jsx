@@ -15,7 +15,7 @@ export function Proyectos() {
   useEffect(() => {
     fetch(`${API_URL}/client-projects/public/portfolio`)
       .then(r => r.json())
-      .then(d => setProjects((d.projects || []).filter(p => !/oficina/i.test(p.title || '') && p.slug !== 'next-era-oficinas')))
+      .then(d => setProjects((d.projects || []).filter(p => !/oficina/i.test(p.title || '') && !['next-era-oficinas', 'golf-park'].includes(p.slug))))
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);

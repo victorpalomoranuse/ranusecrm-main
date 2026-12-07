@@ -41,7 +41,6 @@ const services = [
 const fallbackProjects = [
   { id: 'f1', title: 'Xthor Powerhouse', description: 'Gimnasio de fuerza', img: '/web/xthor-xthorPrincipal.jpg' },
   { id: 'f2', title: 'Home gym privado', description: 'Diseño residencial', img: '/web/homegyms-contGym2.jpg' },
-  { id: 'f4', title: 'Golf Park', description: 'Complejo deportivo', img: '/web/golfpark-golfPark.jpg' },
   { id: 'f6', title: 'Fútbol 11', description: 'Club deportivo', img: '/web/f11-gymf11.jpg' },
 ];
 
@@ -147,7 +146,7 @@ export function Landing() {
   useEffect(() => {
     fetch(`${API_URL}/client-projects/public/portfolio`)
       .then(r => r.json())
-      .then(d => setProjects((d.projects || []).filter(p => !/oficina/i.test(p.title || '') && p.slug !== 'next-era-oficinas')))
+      .then(d => setProjects((d.projects || []).filter(p => !/oficina/i.test(p.title || '') && !['next-era-oficinas', 'golf-park'].includes(p.slug))))
       .catch(() => {});
   }, []);
 
