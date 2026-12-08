@@ -8,7 +8,7 @@ const MODEL = process.env.CLAUDE_MODELO || 'claude-sonnet-5-5';
  * Devuelve la respuesta completa de la API (content puede incluir bloques
  * de texto y/o tool_use).
  */
-export async function callClaude({ system, messages, tools, maxTokens = 2000, model }) {
+export async function callClaude({ system, messages, tools, maxTokens = 2000, model, _reintento }) {
   if (!process.env.ANTHROPIC_API_KEY) {
     throw new Error('ANTHROPIC_API_KEY no configurada');
   }
@@ -34,5 +34,11 @@ export async function callClaude({ system, messages, tools, maxTokens = 2000, mo
     const detalle = await res.text().catch(() => '');
     throw new Error(`Error de la API de Claude (${res.status}): ${detalle}`);
   }
-  return res.json();
+  const j = await res.json();
+  // Los modelos nuevos piensan antes de contestar: si ese pensamiento se come todos los tokens no llega texto. Se repite una vez con más margen.
+  const sinTexto = !(j.content || []).some(b => b.type === 'text' && String(b.text || '').trim());
+  if (sinTexto && j.stop_reason === 'max_tokens' && !_reintento) {
+    return callClaude({ system, messages, tools, maxTokens: Math.min(maxTokens * 3, 16000), model, _reintento: true });
+  }
+  return j;
 }
