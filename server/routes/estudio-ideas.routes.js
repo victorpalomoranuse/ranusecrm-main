@@ -453,8 +453,16 @@ router.post('/chat', async (req, res) => {
       // formatos distintos por imagen: «2 en formato cuadrado y 2 en formato horizontal»
       const NUMS = { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4 }, formatos = [];
       for (const m of texto.matchAll(/\b(\d|un|una|dos|tres|cuatro)\s+(?:de ellos\s+|de ellas\s+)?(?:en\s+)?(?:formato\s+)?(cuadrad[oa]s?|horizontal(?:es)?|apaisad[oa]s?|vertical(?:es)?)/gi)) { const n = NUMS[m[1].toLowerCase()] || Number(m[1]), k = /cuadr/i.test(m[2]) ? '1:1' : /vert/i.test(m[2]) ? '4:5' : '16:9'; for (let j = 0; j < n; j++) formatos.push(k); }
+      const limpiaTxt = t => String(t || '').replace(/(?:s[aá]came|p[aá]same|dame|gen[eé]rame|hazme|necesito|quiero|saca|haz)\s+(?:\d|un|una|dos|tres|cuatro)\s+(?:im[aá]genes|fotos|renders|vistas|tomas|versiones)\b/gi, 'haz esta imagen').replace(/\b(?:\d|un|una|dos|tres|cuatro)\s+(?:en\s+)?formato\s+(?:cuadrad[oa]s?|horizontal(?:es)?|apaisad[oa]s?|vertical(?:es)?)/gi, '').replace(/\b(?:\d|dos|tres|cuatro)\s+(?:im[aá]genes|fotos)\b/gi, 'una imagen').replace(/\s{2,}/g, ' ').trim();
+      // Memoria: los mensajes anteriores de la conversación (texto + imágenes reducidas) van delante, como una conversación de verdad
+      const histContents = (Array.isArray(req.body?.historial) ? req.body.historial : []).slice(-8).map(h => {
+        const partes = [];
+        const t = limpiaTxt(String(h?.texto || '').slice(0, 1200)); if (t) partes.push({ text: t });
+        (Array.isArray(h?.imagenes) ? h.imagenes : []).slice(0, 2).forEach(u => { const mm = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(String(u || '')); if (mm) partes.push({ inlineData: { mimeType: mm[1], data: mm[2] } }); });
+        return partes.length ? { role: h?.rol === 'ia' ? 'model' : 'user', parts: partes } : null;
+      }).filter(Boolean);
       const llamarG = async (pedido, cfg, fotos) => {
-        const rg = await fetch(API_G + '/models/' + modeloGem + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave }, body: JSON.stringify({ contents: [{ parts: [{ text: pedido }, ...fotos] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], ...(cfg ? { imageConfig: cfg } : {}) } }) });
+        const rg = await fetch(API_G + '/models/' + modeloGem + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave }, body: JSON.stringify({ contents: [...histContents, { role: 'user', parts: [{ text: pedido }, ...fotos] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], ...(cfg ? { imageConfig: cfg } : {}) } }) });
         return { rg, jg: await rg.json().catch(() => ({})) };
       };
       const una = async i => {
@@ -462,7 +470,7 @@ router.post('/chat', async (req, res) => {
         const nF = partesBase.length, estricto = nF > 0 && !/inspir|ideas?\b|propuesta|redise[ñn]|sorpr[eé]nd|invent|dise[ñn]a (?:un|una|el|la)/i.test(texto);
         const fotos = estricto ? [partesBase[i % nF]] : partesBase;
         const ESTRICTO = 'Eres un retocador fotográfico profesional de renders de interiorismo. La imagen adjunta es la BASE y debe quedar IDÉNTICA en composición, encuadre, cámara, perspectiva, objetos, número de objetos, posición, materiales, colores y arquitectura. Solo haces dos cosas: (1) subir el realismo fotográfico (luz natural y creíble, materiales mates sin brillos ni reflejos plásticos, textura y nitidez sutiles, grano de cámara ligero) y (2) aplicar EXACTAMENTE los cambios concretos que pida el usuario, y nada más. PROHIBIDO añadir, quitar, mover o cambiar de modelo cualquier objeto o elemento que no se pida expresamente, rediseñar el espacio, inventar vistas o decoración, y añadir texto o logotipos. Devuelve UNA sola imagen completa, sin collage.' + (i >= nF ? ' Esta imagen es un ENCUADRE DE DETALLE (más cercano, como un zoom o recorte fotográfico) de una parte de la imagen adjunta: muestra únicamente lo que ya se ve en ella, sin inventar nada fuera de lo que existe.' : '');
-        const limpia = texto.replace(/(?:s[aá]came|p[aá]same|dame|gen[eé]rame|hazme|necesito|quiero|saca|haz)\s+(?:\d|un|una|dos|tres|cuatro)\s+(?:im[aá]genes|fotos|renders|vistas|tomas|versiones)\b/gi, 'haz esta imagen').replace(/\b(?:\d|un|una|dos|tres|cuatro)\s+(?:en\s+)?formato\s+(?:cuadrad[oa]s?|horizontal(?:es)?|apaisad[oa]s?|vertical(?:es)?)/gi, '').replace(/\b(?:\d|dos|tres|cuatro)\s+(?:im[aá]genes|fotos)\b/gi, 'una imagen').replace(/\s{2,}/g, ' ').trim();
+        const limpia = limpiaTxt(texto);
         const fmtTxt = propI0 => propI0 ? '\n\nFORMATO DE ESTA IMAGEN: ' + ({ '1:1': 'cuadrado (1:1)', '16:9': 'horizontal (16:9)', '4:5': 'vertical (4:5)' }[propI0] || propI0) + '.' : '';
         const AVISO = '\n\nIMPORTANTE: el usuario está pidiendo varias imágenes en total, pero TÚ SOLO produces UNA, la que te toca. Una única fotografía a pantalla completa. Si la devuelves dividida en cuadrantes, con varias vistas o en collage, es un error.';
         const propI = formatos.length >= cantidad ? formatos[i] : prop;

@@ -178,7 +178,19 @@ export default function ChatImagenes({ compacto = false, capturarVista = null, o
     // Nano Banana no guarda la conversación: si no se adjunta nada nuevo, se parte de la última imagen que hizo
     let imgsEnvio = delUsuario.imagenes;
     if (motor === 'gemini' && !imgsEnvio.length) { const ult = [...mensajes].reverse().find(m => m.rol === 'ia' && m.imagenes?.length); if (ult) { try { imgsEnvio = [await aDataUrl(ult.imagenes[0])]; } catch { /* sin imagen previa */ } } }
-    const cuerpo = (extra = {}) => ({ motor, cantidad, contexto, texto: [t, lista].filter(Boolean).join('\n\n'), imagenes: imgsEnvio, previousResponseId: motor === 'gemini' ? undefined : (previo || undefined), soloDiseno: soloImg, marcaId: marcaId || undefined, modo: libre ? 'libre' : 'respetar', ...extra });
+    // Memoria de Nano Banana: se le manda lo hablado antes (últimos mensajes, con sus imágenes reducidas a 768 px; solo las 4 imágenes más recientes)
+    let historial;
+    if (motor === 'gemini' && mensajes.length) {
+      try {
+        let restantes = 4; const ult = mensajes.slice(-8); historial = [];
+        for (let k = ult.length - 1; k >= 0; k--) {
+          const mm = ult[k], imgs = [];
+          for (const u of (mm.imagenes || [])) { if (restantes <= 0) break; try { imgs.push(await reducir(String(u).startsWith('data:') ? u : await aDataUrl(u), 768)); restantes--; } catch { /* sin esa imagen */ } }
+          historial.unshift({ rol: mm.rol, texto: mm.texto || '', imagenes: imgs });
+        }
+      } catch { historial = undefined; }
+    }
+    const cuerpo = (extra = {}) => ({ motor, cantidad, historial, contexto, texto: [t, lista].filter(Boolean).join('\n\n'), imagenes: imgsEnvio, previousResponseId: motor === 'gemini' ? undefined : (previo || undefined), soloDiseno: soloImg, marcaId: marcaId || undefined, modo: libre ? 'libre' : 'respetar', ...extra });
     try {
       let r;
       try { r = await api.post('/estudio-ideas/chat', cuerpo(), { timeout: 290000 }); }
