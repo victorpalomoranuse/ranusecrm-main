@@ -2984,7 +2984,7 @@ const NAV_ITEMS = [
   { id:'finanzas', label:'Finanzas', Icon:Wallet, permission:'finanzas' },
   { id:'asistente-finanzas', label:'Asistente Finanzas', Icon:Wallet, permission:'finanzas' },
   { id:'asistente-personal', label:'Asistente personal', Icon:MessageSquare, adminOnly:true },
-  { id:'estudio-video', label:'Estudio de vídeo', Icon:Film, permission:'estudio_video' },
+  { id:'estudio-video', label:'Estudio de vídeo', Icon:Film, permission:'estudio_video', oculto:true }, // escondido del menú: el código y la ruta siguen; quita 'oculto' para volver a mostrarlo
   { id:'redes', label:'Departamento de redes', Icon:TrendingUp, permissions:['redes','estudio_video'] },
   { id:'obra', label:'Relación de obra', Icon:Hammer, permissions:['ventas','finanzas'] },
   { id:'tareas', label:'Tareas', Icon:CheckCircle, adminOnly:true },
@@ -3009,7 +3009,7 @@ function canAccessNav(item, user) {
 export function AdminPanel() {
   const {user,logout}=useAdminAuth();
   const navigate=useNavigate();
-  const accessibleItems=NAV_ITEMS.filter(item=>canAccessNav(item,user));
+  const accessibleItems=NAV_ITEMS.filter(item=>!item.oculto&&canAccessNav(item,user));
   const defaultSection='inicio';
   const [section,setSection]=useState(defaultSection);
   const [mobileNavOpen,setMobileNavOpen]=useState(false);
