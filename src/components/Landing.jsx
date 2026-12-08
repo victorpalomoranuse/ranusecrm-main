@@ -354,16 +354,22 @@ export function Landing() {
       <section className="rn-sec rn-me" id="victor">
         <div className="rn-wrap rn-me-grid">
           <motion.div className="rn-me-photo" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
-            <img src="/web/victor-raillo.jpg" alt="Víctor, fundador de Ranuse Design, con un cliente en su home gym" loading="lazy" />
+            <img src="/web/victor-gym.jpg" alt="Víctor Palomo, fundador de Ranuse Design, en uno de sus home gyms" loading="lazy" />
           </motion.div>
           <div>
             <SectionHead eyebrow="Quién está detrás">Soy Víctor. Diseño el espacio donde <i>se entrena</i> el alto rendimiento.</SectionHead>
             <motion.p className="rn-me-text" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
-              Fundador de Ranuse Design. Trato yo mismo con cada deportista: lo hablamos, lo diseñamos y cuidamos hasta el último detalle, desde la distribución hasta el logo grabado en cada pieza.
+              Soy Víctor Palomo, fundador de Ranuse Design. Más de 280.000 personas siguen cómo diseño home gyms para deportistas. Trato yo mismo con cada deportista: lo hablamos, lo diseñamos y cuidamos hasta el último detalle, desde la distribución hasta el logo grabado en cada pieza.
             </motion.p>
+            <motion.ul className="rn-me-stats" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
+              <li><strong>206 mil</strong><span>Instagram</span></li>
+              <li><strong>75 mil</strong><span>TikTok</span></li>
+              <li><strong>3,2 mil</strong><span>YouTube</span></li>
+            </motion.ul>
             <motion.div className="rn-me-links" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
-              <a href="https://www.instagram.com/ranuse.design/" target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-ghost">Instagram <Arrow /></a>
-              <a href="https://www.tiktok.com/@ranuse.design" target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-ghost">TikTok <Arrow /></a>
+              <a href="https://www.instagram.com/victoreldisenador/" target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-ghost">Instagram <Arrow /></a>
+              <a href="https://www.tiktok.com/@victoreldisenador" target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-ghost">TikTok <Arrow /></a>
+              <a href="https://www.youtube.com/@victoreldiseñador" target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-ghost">YouTube <Arrow /></a>
             </motion.div>
           </div>
         </div>
