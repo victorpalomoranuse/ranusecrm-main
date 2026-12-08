@@ -449,14 +449,18 @@ router.post('/chat', async (req, res) => {
       const PROP = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
       let prop = /cuadrad/i.test(texto) ? '1:1' : null;
       if (!prop && imagenes[0]) { try { const mt = await sharp(Buffer.from(/base64,(.+)$/.exec(imagenes[0])[1], 'base64')).metadata(), rt = mt.width / mt.height; prop = PROP.map(p => { const [a, b] = p.split(':').map(Number); return { p, d: Math.abs(Math.log(a / b / rt)) }; }).sort((x, y) => x.d - y.d)[0].p; } catch { /* sin formato */ } }
+      // formatos distintos por imagen: «2 en formato cuadrado y 2 en formato horizontal»
+      const NUMS = { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4 }, formatos = [];
+      for (const m of texto.matchAll(/\b(\d|un|una|dos|tres|cuatro)\s+(?:de ellos\s+|de ellas\s+)?(?:en\s+)?(?:formato\s+)?(cuadrad[oa]s?|horizontal(?:es)?|apaisad[oa]s?|vertical(?:es)?)/gi)) { const n = NUMS[m[1].toLowerCase()] || Number(m[1]), k = /cuadr/i.test(m[2]) ? '1:1' : /vert/i.test(m[2]) ? '4:5' : '16:9'; for (let j = 0; j < n; j++) formatos.push(k); }
       const llamarG = async (pedido, cfg) => {
         const rg = await fetch(API_G + '/models/' + modeloGem + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave }, body: JSON.stringify({ contents: [{ parts: [{ text: pedido }, ...partesBase] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], ...(cfg ? { imageConfig: cfg } : {}) } }) });
         return { rg, jg: await rg.json().catch(() => ({})) };
       };
       const una = async i => {
         const pedido = instrucciones() + '\n\nPETICIÓN DEL USUARIO:\n' + (texto || 'Mira esta imagen.') + UNA(i);
-        let { rg, jg } = await llamarG(pedido, { ...(prop ? { aspectRatio: prop } : {}), imageSize: '4K' });
-        if (!rg.ok && /imageConfig|imageSize|aspect|unknown name|invalid/i.test(JSON.stringify(jg?.error || {}))) ({ rg, jg } = await llamarG(pedido, { ...(prop ? { aspectRatio: prop } : {}), imageSize: '2K' }));
+        const propI = formatos.length >= cantidad ? formatos[i] : prop;
+        let { rg, jg } = await llamarG(pedido, { ...(propI ? { aspectRatio: propI } : {}), imageSize: '4K' });
+        if (!rg.ok && /imageConfig|imageSize|aspect|unknown name|invalid/i.test(JSON.stringify(jg?.error || {}))) ({ rg, jg } = await llamarG(pedido, { ...(propI ? { aspectRatio: propI } : {}), imageSize: '2K' }));
         if (!rg.ok && /imageConfig|imageSize|aspect|unknown name|invalid/i.test(JSON.stringify(jg?.error || {}))) ({ rg, jg } = await llamarG(pedido, null));
         if (!rg.ok) throw new Error(jg?.error?.message || ('Gemini respondió ' + rg.status));
         const ps = jg?.candidates?.[0]?.content?.parts || [];
