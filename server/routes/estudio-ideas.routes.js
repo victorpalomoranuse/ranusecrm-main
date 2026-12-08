@@ -462,14 +462,22 @@ router.post('/chat', async (req, res) => {
         const nF = partesBase.length, estricto = nF > 0 && !/inspir|ideas?\b|propuesta|redise[ñn]|sorpr[eé]nd|invent|dise[ñn]a (?:un|una|el|la)/i.test(texto);
         const fotos = estricto ? [partesBase[i % nF]] : partesBase;
         const ESTRICTO = 'Eres un retocador fotográfico profesional de renders de interiorismo. La imagen adjunta es la BASE y debe quedar IDÉNTICA en composición, encuadre, cámara, perspectiva, objetos, número de objetos, posición, materiales, colores y arquitectura. Solo haces dos cosas: (1) subir el realismo fotográfico (luz natural y creíble, materiales mates sin brillos ni reflejos plásticos, textura y nitidez sutiles, grano de cámara ligero) y (2) aplicar EXACTAMENTE los cambios concretos que pida el usuario, y nada más. PROHIBIDO añadir, quitar, mover o cambiar de modelo cualquier objeto o elemento que no se pida expresamente, rediseñar el espacio, inventar vistas o decoración, y añadir texto o logotipos. Devuelve UNA sola imagen completa, sin collage.' + (i >= nF ? ' Esta imagen es un ENCUADRE DE DETALLE (más cercano, como un zoom o recorte fotográfico) de una parte de la imagen adjunta: muestra únicamente lo que ya se ve en ella, sin inventar nada fuera de lo que existe.' : '');
-        const pedido = estricto ? ESTRICTO + '\n\nPETICIÓN DEL USUARIO:\n' + (texto || 'Mejora el realismo.') : instrucciones() + '\n\nPETICIÓN DEL USUARIO:\n' + (texto || 'Mira esta imagen.') + UNA(i);
+        const limpia = texto.replace(/(?:s[aá]came|p[aá]same|dame|gen[eé]rame|hazme|necesito|quiero|saca|haz)\s+(?:\d|un|una|dos|tres|cuatro)\s+(?:im[aá]genes|fotos|renders|vistas|tomas|versiones)\b/gi, 'haz esta imagen').replace(/\b(?:\d|un|una|dos|tres|cuatro)\s+(?:en\s+)?formato\s+(?:cuadrad[oa]s?|horizontal(?:es)?|apaisad[oa]s?|vertical(?:es)?)/gi, '').replace(/\b(?:\d|dos|tres|cuatro)\s+(?:im[aá]genes|fotos)\b/gi, 'una imagen').replace(/\s{2,}/g, ' ').trim();
+        const fmtTxt = propI0 => propI0 ? '\n\nFORMATO DE ESTA IMAGEN: ' + ({ '1:1': 'cuadrado (1:1)', '16:9': 'horizontal (16:9)', '4:5': 'vertical (4:5)' }[propI0] || propI0) + '.' : '';
+        const AVISO = '\n\nIMPORTANTE: el usuario está pidiendo varias imágenes en total, pero TÚ SOLO produces UNA, la que te toca. Una única fotografía a pantalla completa. Si la devuelves dividida en cuadrantes, con varias vistas o en collage, es un error.';
         const propI = formatos.length >= cantidad ? formatos[i] : prop;
+        const pedido = estricto ? ESTRICTO + '\n\nPETICIÓN DEL USUARIO:\n' + (limpia || 'Mejora el realismo.') + fmtTxt(propI) + AVISO : instrucciones() + '\n\nPETICIÓN DEL USUARIO:\n' + (texto || 'Mira esta imagen.') + UNA(i);
         let { rg, jg } = await llamarG(pedido, { ...(propI ? { aspectRatio: propI } : {}), imageSize: '4K' }, fotos);
         if (!rg.ok && /imageConfig|imageSize|aspect|unknown name|invalid/i.test(JSON.stringify(jg?.error || {}))) ({ rg, jg } = await llamarG(pedido, { ...(propI ? { aspectRatio: propI } : {}), imageSize: '2K' }, fotos));
         if (!rg.ok && /imageConfig|imageSize|aspect|unknown name|invalid/i.test(JSON.stringify(jg?.error || {}))) ({ rg, jg } = await llamarG(pedido, null, fotos));
         if (!rg.ok) throw new Error(jg?.error?.message || ('Gemini respondió ' + rg.status));
         const ps = jg?.candidates?.[0]?.content?.parts || [];
-        const ims = ps.filter(p => p.inlineData?.data || p.inline_data?.data).map(p => { const d = p.inlineData || p.inline_data; return 'data:' + (d.mimeType || d.mime_type || 'image/png') + ';base64,' + d.data; });
+        const ims = [];
+        for (const p of ps.filter(p => p.inlineData?.data || p.inline_data?.data)) {
+          const d = p.inlineData || p.inline_data;
+          try { ims.push('data:image/jpeg;base64,' + (await sharp(Buffer.from(d.data, 'base64')).resize({ width: 3072, height: 3072, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92, chromaSubsampling: '4:4:4' }).toBuffer()).toString('base64')); }
+          catch { ims.push('data:' + (d.mimeType || d.mime_type || 'image/png') + ';base64,' + d.data); }
+        }
         return { texto: ps.filter(p => p.text).map(p => p.text).join('\n').trim(), imagenes: ims, id: undefined, modelo: modeloGem };
       };
       const out = await Promise.all(Array.from({ length: cantidad }, (_, i) => una(i).catch(e => ({ error: String(e.message || e).slice(0, 220) }))));
