@@ -1195,7 +1195,7 @@ router.get('/:id/tour-versiones', async (req, res) => {
 });
 router.post('/:id/tour-version', async (req, res) => {
   try {
-    const { data, error } = await supabase.from('mediciones').select('nombre, data').eq('id', req.params.id).maybeSingle();
+    const { data, error } = await supabase.from('mediciones').select('nombre, data, project_id').eq('id', req.params.id).maybeSingle();
     if (error) throw error;
     if (!data) return res.status(404).json({ error: 'Plano no encontrado' });
     const d = data.data || {}, paradas = paradasDeTour(d.escena3d);
@@ -1206,7 +1206,17 @@ router.post('/:id/tour-version', async (req, res) => {
     const maqueta = req.body?.maqueta === true, rendersMaq = maqueta ? (d.escena3d?.renders || []).filter(r => r.tipo !== '360' && r.tipo !== 'maqueta' && r.publicado && r.url && Number.isFinite(r.meta?.camara?.px)) : undefined;
     const nombre = String(req.body?.nombre || '').trim().slice(0, 60) || ('Versión del ' + new Date().toLocaleDateString('es-ES'));
     const meta = await crearVersion(req.params.id, nombre, { paradas, plano, catalogo: await catalogoDePlano(d), titulo: data.nombre || 'Tour', ...(maqueta ? { renders: rendersMaq, zonas: zonasDe(data.nombre, d) } : {}) });
-    res.status(201).json({ version: meta, firma: 'v-' + meta.tid });
+    // la presentación también queda publicada en el panel del cliente (sustituye a la anterior de este mismo plano)
+    let panel = false;
+    const origen = String(req.body?.origen || '').trim();
+    if (maqueta && data.project_id && /^https?:\/\/[\w.:-]+$/i.test(origen)) {
+      try {
+        await supabase.from('project_tours').delete().eq('project_id', data.project_id).like('url', '%/maqueta/' + req.params.id + '/%');
+        const { error: eT } = await supabase.from('project_tours').insert({ project_id: data.project_id, name: 'Presentación del proyecto', url: origen + '/maqueta/' + encodeURIComponent(req.params.id) + '/v-' + meta.tid });
+        panel = !eT;
+      } catch (e) { console.error('tour-version panel cliente:', e.message); }
+    }
+    res.status(201).json({ version: meta, firma: 'v-' + meta.tid, panel });
   } catch (err) { console.error('tour-version:', err); res.status(500).json({ error: 'No se pudo generar el tour' }); }
 });
 // Paradas de un tour ya generado y cambio de la foto de una de ellas sin cambiar el enlace

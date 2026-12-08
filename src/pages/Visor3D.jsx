@@ -6590,8 +6590,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       // presentación FIJA: se congela una copia (modelo, zonas, nombres, fotos y renders publicados). El cliente no ve cambios hasta que vuelvas a publicar
       if (!window.confirm('Se publicará una copia fija de la presentación tal y como está ahora. El enlace nuevo no cambia aunque edites el proyecto; para actualizarla tendrás que publicar otra vez. ¿Publicar?')) return;
       setAviso('Publicando la presentación… (puede tardar un poco)');
-      const f = (await api.post('/medicion/' + id + '/tour-version', { maqueta: true, nombre: 'Presentación del ' + new Date().toLocaleDateString('es-ES') }, { timeout: 180000 })).data.firma, u = window.location.origin + '/maqueta/' + encodeURIComponent(id) + '/' + f;
-      try { await navigator.clipboard.writeText(u); setAviso('Presentación publicada. Enlace copiado: ' + u); } catch { window.prompt('Copia el enlace de la maqueta:', u); }
+      const rp = (await api.post('/medicion/' + id + '/tour-version', { maqueta: true, origen: window.location.origin, nombre: 'Presentación del ' + new Date().toLocaleDateString('es-ES') }, { timeout: 180000 })), f = rp.data.firma, u = window.location.origin + '/maqueta/' + encodeURIComponent(id) + '/' + f;
+      try { await navigator.clipboard.writeText(u); setAviso('Presentación publicada' + (rp.data.panel ? ' y visible en el panel del cliente' : ' (este plano no está unido a un proyecto, así que no sale en el panel del cliente)') + '. Enlace copiado: ' + u); } catch { window.prompt('Copia el enlace de la maqueta:', u); }
     } catch (e) { setAviso('No se pudo publicar la presentación: ' + (e?.response?.data?.error || e.message)); }
   };
   const [preparandoVista, setPreparandoVista] = useState(false);
@@ -8125,7 +8125,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         <div data-vista="1" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', color: '#f4ede3', fontFamily: 'Montserrat, system-ui, sans-serif' }}>
           <style>{'@keyframes mq-latido{from{transform:scale(1);opacity:.9}to{transform:scale(2.4);opacity:0}}@keyframes mq-entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}.mq-pin .mq-et{opacity:0;transform:translateY(4px);transition:opacity .25s,transform .25s}.mq-pin:hover .mq-et,.mq-pin:focus-visible .mq-et,.mq-pin.mq-ver .mq-et{opacity:1;transform:none}'}</style>
           <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(8,6,5,.55) 100%)', opacity: volandoMaq ? 0 : 1, transition: 'opacity .8s' }} />
-          <div style={{ position: 'absolute', left: 16, top: 'calc(env(safe-area-inset-top, 0px) + 14px)', fontSize: 10, letterSpacing: '.28em', textTransform: 'uppercase', color: '#d2ad70', fontWeight: 600, textShadow: '0 1px 6px rgba(0,0,0,.6)', opacity: volandoMaq ? 0 : 1, transition: 'opacity .6s' }}>Ranuse Design</div>
+          <div style={{ position: 'absolute', left: 16, top: 'calc(env(safe-area-inset-top, 0px) + 12px)', display: 'flex', alignItems: 'center', gap: 10, fontSize: 10, letterSpacing: '.28em', textTransform: 'uppercase', color: '#d2ad70', fontWeight: 600, textShadow: '0 1px 6px rgba(0,0,0,.6)', opacity: volandoMaq ? 0 : 1, transition: 'opacity .6s' }}><img src="/iconoNegro.svg" alt="" style={{ height: 26, filter: 'brightness(0) invert(1)' }} />Ranuse Design</div>
+          {!zon.on && <div style={{ position: 'absolute', left: 16, top: 'calc(env(safe-area-inset-top, 0px) + 48px)', maxWidth: '60%', font: '600 clamp(13px, 3vw, 18px) Montserrat, system-ui, sans-serif', letterSpacing: '.08em', color: '#f4ede3', textShadow: '0 1px 8px rgba(0,0,0,.7)', opacity: volandoMaq ? 0 : 1, transition: 'opacity .6s' }}>{(zonDatos.current && zonDatos.current.plano) || titulo}</div>}
           {rendersMaq.map((f, i) => (
             <button key={f.id} ref={el => { pinesMaq.current[i] = el; }} type="button" className={'mq-pin' + (rendersMaq.length <= 6 ? ' mq-ver' : '')} onClick={() => abreMaq(i)} aria-label={'Ver ' + limpiaNombreRender(f.nombre)}
               style={{ position: 'absolute', left: 0, top: 0, display: 'none', pointerEvents: volandoMaq ? 'none' : 'auto', background: 'none', border: 0, padding: 0, cursor: 'pointer', flexDirection: 'column', alignItems: 'center', gap: 6, color: '#f4ede3', willChange: 'transform', opacity: volandoMaq ? 0 : 1, transition: 'opacity .5s' }}>
@@ -8144,7 +8145,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             </>; })()}
           </div>}
           {zon.on && zonInfo && fotoMaq == null && !volandoMaq && <>
-            <div style={{ position: 'absolute', left: 16, top: 'calc(env(safe-area-inset-top, 0px) + 36px)', maxWidth: '55%', textShadow: '0 1px 8px rgba(0,0,0,.7)' }}>
+            <div style={{ position: 'absolute', left: 16, top: 'calc(env(safe-area-inset-top, 0px) + 50px)', maxWidth: '55%', textShadow: '0 1px 8px rgba(0,0,0,.7)' }}>
               <div style={{ font: '700 clamp(15px, 3.6vw, 24px) Montserrat, system-ui, sans-serif', letterSpacing: '.16em', textTransform: 'uppercase', lineHeight: 1.15 }}>Plano axonométrico</div>
               <div style={{ font: '500 clamp(10px, 2vw, 13px) Montserrat, system-ui, sans-serif', letterSpacing: '.3em', textTransform: 'uppercase', color: '#d2ad70', marginTop: 4 }}>{(zonDatos.current && zonDatos.current.plano) || titulo}</div>
             </div>
