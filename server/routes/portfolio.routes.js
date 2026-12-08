@@ -26,7 +26,7 @@ router.get('/', async (req, res) => {
 // POST /api/portfolio — crear proyecto con imágenes
 router.post('/', authenticateToken, requireTrabajos, uploadPortfolioImages, handleMulterError, async (req, res) => {
   try {
-    const { title, description, slug } = req.body;
+    const { title, description, slug, category } = req.body;
     const files = req.files || [];
 
     if (!title || !slug) {
@@ -43,6 +43,7 @@ router.post('/', authenticateToken, requireTrabajos, uploadPortfolioImages, hand
         title: title.trim(),
         description: description?.trim() || null,
         slug: slug.trim(),
+        ...(category ? { category } : {}),
         cover_url: imageUrls[0] || null,
         images: imageUrls,
         created_by: req.user.id
@@ -66,7 +67,7 @@ router.post('/', authenticateToken, requireTrabajos, uploadPortfolioImages, hand
 router.put('/:id', authenticateToken, requireTrabajos, async (req, res) => {
   try {
     const { id } = req.params;
-    const { title, description, slug, display_order, cover_url } = req.body;
+    const { title, description, slug, display_order, cover_url, category } = req.body;
 
     const updates = {};
     if (title !== undefined) updates.title = title.trim();
@@ -74,6 +75,7 @@ router.put('/:id', authenticateToken, requireTrabajos, async (req, res) => {
     if (slug !== undefined) updates.slug = slug.trim();
     if (display_order !== undefined) updates.display_order = parseInt(display_order);
     if (cover_url !== undefined) updates.cover_url = cover_url;
+    if (category !== undefined) updates.category = category || null;
 
     const { data, error } = await supabase
       .from('portfolio_projects')

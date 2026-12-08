@@ -310,9 +310,9 @@ router.get('/public/portfolio', async (req, res) => {
     // enseñan primero, en su orden de siempre, y los proyectos nuevos
     // conectados van después. Con el tiempo, todo pasará a ser conectado.
     const [{ data: legacy }, { data: linked, error }] = await Promise.all([
-      supabase.from('portfolio_projects').select('id, title, slug, description, cover_url, images, display_order').order('display_order', { ascending: true }),
+      supabase.from('portfolio_projects').select('id, title, slug, description, cover_url, images, display_order, category').order('display_order', { ascending: true }),
       supabase.from('client_projects')
-        .select('id, project_name, portfolio_slug, portfolio_concept, cover_image_url, portfolio_order')
+        .select('id, project_name, portfolio_slug, portfolio_concept, cover_image_url, portfolio_order, portfolio_category')
         .eq('portfolio_published', true)
         .not('portfolio_slug', 'is', null)
         .order('created_at', { ascending: false }),
@@ -331,6 +331,7 @@ router.get('/public/portfolio', async (req, res) => {
       // — antes no se mandaba, así que el modal de edición se abría siempre
       // vacío aunque el proyecto ya tuviera fotos guardadas.
       images: p.images || [],
+      category: p.category || null,
       order: p.display_order ?? Infinity,
     }));
     const linkedProjects = (linked || []).map(p => ({
@@ -340,6 +341,7 @@ router.get('/public/portfolio', async (req, res) => {
       title: p.project_name,
       description: p.portfolio_concept ? p.portfolio_concept.slice(0, 160) : '',
       cover_url: p.cover_image_url,
+      category: p.portfolio_category || null,
       order: p.portfolio_order ?? Infinity,
     }));
     // Orden único: si tiene un orden guardado (por arrastrar/flechas en el
@@ -519,11 +521,12 @@ router.post('/', authenticateToken, requireProyectos, async (req, res) => {
  */
 router.put('/:id', authenticateToken, requireProyectos, async (req, res) => {
   try {
-    const { client_name, project_name, client_email, phase, urgency, responsible_id, notes, active, lead_id, venta_id, status, cover_image_url, memoria_intro, portfolio_published, portfolio_slug, portfolio_concept, portfolio_before_text, portfolio_result_text, portfolio_result_notes, testimonial_video_url } = req.body;
+    const { client_name, project_name, client_email, phase, urgency, responsible_id, notes, active, lead_id, venta_id, status, cover_image_url, memoria_intro, portfolio_published, portfolio_category, portfolio_slug, portfolio_concept, portfolio_before_text, portfolio_result_text, portfolio_result_notes, testimonial_video_url } = req.body;
 
     const updates = {};
     if (memoria_intro !== undefined) updates.memoria_intro = memoria_intro?.trim() || null;
     if (portfolio_published !== undefined) updates.portfolio_published = !!portfolio_published;
+    if (portfolio_category !== undefined) updates.portfolio_category = portfolio_category || null;
     if (portfolio_slug !== undefined) updates.portfolio_slug = portfolio_slug?.trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || null;
     if (portfolio_concept !== undefined) updates.portfolio_concept = portfolio_concept?.trim() || null;
     if (portfolio_before_text !== undefined) updates.portfolio_before_text = portfolio_before_text?.trim() || null;

@@ -22,6 +22,7 @@ const CATEGORIA_POR_SLUG = {
 };
 
 function categoriaDe(p) {
+  if (['home', 'comercial', 'otros'].includes(p.category)) return p.category;
   if (CATEGORIA_POR_SLUG[p.slug]) return CATEGORIA_POR_SLUG[p.slug];
   const t = (p.title || '').toLowerCase();
   if (/home\s*gym|jacuzzi|privado/.test(t)) return 'home';

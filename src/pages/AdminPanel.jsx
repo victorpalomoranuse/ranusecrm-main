@@ -272,6 +272,7 @@ function ProjectModal({ project, onClose, onSaved }) {
   const isEdit = !!project;
   const [title, setTitle] = useState(project?.title || '');
   const [slug, setSlug] = useState(project?.slug || '');
+  const [category, setCategory] = useState(project?.category || '');
   const [description, setDescription] = useState(project?.description || '');
   const [files, setFiles] = useState([]);
   const [previews, setPreviews] = useState(project?.images || []);
@@ -291,10 +292,10 @@ function ProjectModal({ project, onClose, onSaved }) {
     try {
       if (isEdit) {
         const safeCover = coverUrl && !coverUrl.startsWith('blob:') ? coverUrl : null;
-        await api.put(`/portfolio/${project.id}`, { title, slug, description, cover_url: safeCover });
+        await api.put(`/portfolio/${project.id}`, { title, slug, description, cover_url: safeCover, category });
         if (files.length > 0) { const form = new FormData(); files.forEach(f => form.append('images', f)); await api.post(`/portfolio/${project.id}/images`, form); }
       } else {
-        const form = new FormData(); form.append('title', title); form.append('slug', slug); form.append('description', description); files.forEach(f => form.append('images', f));
+        const form = new FormData(); form.append('title', title); form.append('slug', slug); form.append('category', category); form.append('description', description); files.forEach(f => form.append('images', f));
         await api.post('/portfolio', form);
       }
       onSaved();
@@ -308,6 +309,7 @@ function ProjectModal({ project, onClose, onSaved }) {
         <form onSubmit={handleSubmit} className="ap-modal-form">
           <div className="ap-field"><label>Título *</label><input value={title} onChange={handleTitleChange} placeholder="F11 · Centro de Fútbol" required /></div>
           <div className="ap-field"><label>Slug (URL) *</label><input value={slug} onChange={e => setSlug(e.target.value)} placeholder="f11-futbol" required /><span className="ap-field-hint">/proyecto/{slug || '...'}</span></div>
+          <div className="ap-field"><label>Categoría en la web</label><select className="ap-select" value={category} onChange={e => setCategory(e.target.value)}></select></div>
           <div className="ap-field"><label>Descripción</label><textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} placeholder="Descripción breve del proyecto..." /></div>
           <div className="ap-field">
             <label>Imágenes</label>
@@ -1550,6 +1552,7 @@ function TabAsignaciones({ projectId, categoryId, listadosIntro, listadosTitle, 
 function TabTrabajosWeb({ project }) {
   const [published, setPublished] = useState(!!project.portfolio_published);
   const [slug, setSlug] = useState(project.portfolio_slug || '');
+  const [category, setCategory] = useState(project.portfolio_category || '');
   const [beforeText, setBeforeText] = useState(project.portfolio_before_text || '');
   const [concept, setConcept] = useState(project.portfolio_concept || '');
   const [resultNotes, setResultNotes] = useState(project.portfolio_result_notes || '');
@@ -1566,6 +1569,7 @@ function TabTrabajosWeb({ project }) {
     try {
       const payload = {
         portfolio_published: published,
+        portfolio_category: category,
         portfolio_slug: slug || slugify(project.project_name),
         portfolio_before_text: beforeText,
         portfolio_concept: concept,
@@ -1635,6 +1639,11 @@ function TabTrabajosWeb({ project }) {
         <input type="checkbox" checked={published} onChange={e => setPublished(e.target.checked)} />
         <span style={{ fontSize: '0.85rem', color: '#fff' }}>Publicar en Trabajos</span>
       </label>
+
+      <div className="ap-field">
+        <label>Categoría en la web</label>
+        <select className="ap-select" value={category} onChange={e => setCategory(e.target.value)}></select>
+      </div>
 
       <div className="ap-field">
         <label>URL del proyecto <span className="ap-optional">(se autogenera del nombre si lo dejas vacío)</span></label>
