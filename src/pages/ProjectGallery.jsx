@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
@@ -19,10 +19,21 @@ function embedUrl(url) {
   return url;
 }
 
+function Reveal({ children, className = '' }) {
+  const ref = useRef(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setOn(true); io.disconnect(); } }, { threshold: 0.08 });
+    io.observe(el); return () => io.disconnect();
+  }, []);
+  return <div ref={ref} className={`pg-reveal${on ? ' is-in' : ''} ${className}`}>{children}</div>;
+}
+
 function ImageSection({ num, label, title, text, palette, images, offset, onOpen, wide }) {
   if (!images?.length && !text) return null;
   return (
-    <section className="pg-section">
+    <Reveal className="pg-section">
       <div className="pg-section-head">
         <span className="pg-section-num">{num}</span>
         <p className="pg-section-label">{label}</p>
@@ -35,7 +46,7 @@ function ImageSection({ num, label, title, text, palette, images, offset, onOpen
         </div>
       )}
       {images?.length > 0 && (
-        <div className={`pg-grid${wide ? ' pg-grid--wide' : ''}`}>
+        <div className={`pg-grid pg-ed${images.length % 2 === 0 ? ' pg-ed--even' : ''}`}>
           {images.map((src, i) => (
             <button
               key={i}
@@ -48,7 +59,7 @@ function ImageSection({ num, label, title, text, palette, images, offset, onOpen
           ))}
         </div>
       )}
-    </section>
+    </Reveal>
   );
 }
 
@@ -118,6 +129,8 @@ export function ProjectGallery() {
   // Proyecto solo con renders (sin fotos del antes ni texto de resultado): se cuenta como diseño 3D, no como obra terminada.
   const soloRenders = !(project.before_photos?.length) && !project.result_text;
   let n = 0; const num = (has) => (has ? String(++n).padStart(2, '0') : '');
+  const catKey = others.find(o => o.slug === project.slug)?.category;
+  const catLabel = { home: 'Home gym', comercial: 'Gimnasio comercial', otros: 'Proyecto' }[catKey] || 'Home gym';
   const beforeCount = project.before_photos?.length || 0;
   const moodboardCount = project.moodboard_images?.length || 0;
 
@@ -137,7 +150,7 @@ export function ProjectGallery() {
             Todos los proyectos
           </Link>
           <div className="pg-hero-content">
-            <p className="pg-kicker">Home gym diseñado por Ranuse</p>
+            <p className="pg-kicker">{catLabel}</p>
             <h1>{project.title}</h1>
             {project.concept && <p className="pg-hero-lead">{project.concept.length > 170 ? project.concept.slice(0, 167).replace(/\s+\S*$/, '') + '…' : project.concept}</p>}
           </div>
