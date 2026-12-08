@@ -44,7 +44,7 @@ export function construye(data, clasif, opciones = {}) {
   const colores = { ...COLOR, ...Object.fromEntries(personalizados.map(t => [t.id, t.color])) };
   const nombres = { ...NOMBRE, ...Object.fromEntries(personalizados.map(t => [t.id, t.nombre])) };
   const N = nodoMap(data), BG = '#f6f3ee', vivo = (o) => o && o.s !== 'dem';
-  const maq = (data.eq || []).filter(vivo).map(e => { const g = esquinas(e, N); if (!g) return null; const c = clasif[clave(e)] || { tipo: 'otro', grupo: 'Otros' }; return { e, g, tipo: c.tipo, grupo: c.grupo, nombre: txt(e.nm, 80) || 'Máquina' }; }).filter(Boolean);
+  const maq = (data.eq || []).filter(vivo).map(e => { const g = esquinas(e, N); if (!g) return null; const c = clasif[clave(e)] || { tipo: 'otro', grupo: 'Otros' }; return { e, g, tipo: c.tipo, grupo: c.grupo, nombre: txt(c.alias, 80) || txt(e.nm, 80) || 'Máquina' }; }).filter(Boolean);
   // zonas: por tipo, juntando las máquinas que están a menos de ~2 m unas de otras
   const zonas = [], UMBRAL = opciones.umbral || 200;
   tipos.filter(t => t !== 'otro').forEach(t => {
