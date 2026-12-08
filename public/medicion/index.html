@@ -2014,7 +2014,13 @@ function roomFaces(view){
     for(i=0;i<n;i++){
       var pr=(i+n-1)%n,cr=d[pr].x*d[i].y-d[pr].y*d[i].x;
       if(Math.abs(cr)<1e-4)inner.push({x:Q[i].x,y:Q[i].y});
-      else{var t=((Q[i].x-Q[pr].x)*d[i].y-(Q[i].y-Q[pr].y)*d[i].x)/cr;inner.push({x:Q[pr].x+d[pr].x*t,y:Q[pr].y+d[pr].y*t})}
+      else if(Math.abs(cr)<0.03){ /* casi alineados (p. ej. un muro curvo que arranca tangente a otro): la intersección sale disparada a miles de cm y dibuja un techo largo y estrecho; se usa el punto medio de las dos esquinas */
+        var lpr=Math.hypot(P[i].x-P[pr].x,P[i].y-P[pr].y),e1x=Q[pr].x+d[pr].x*lpr,e1y=Q[pr].y+d[pr].y*lpr;
+        inner.push({x:(Q[i].x+e1x)/2,y:(Q[i].y+e1y)/2});
+      }
+      else{var t=((Q[i].x-Q[pr].x)*d[i].y-(Q[i].y-Q[pr].y)*d[i].x)/cr,ix=Q[pr].x+d[pr].x*t,iy=Q[pr].y+d[pr].y*t;
+        if(Math.hypot(ix-Q[i].x,iy-Q[i].y)>Math.max(80,8*Math.max(loop[pr].w.t,loop[i].w.t)))inner.push({x:Q[i].x,y:Q[i].y}); /* esquina muy aguda: no se alarga más de la cuenta */
+        else inner.push({x:ix,y:iy})}
     }
     var Ai=0,cx=0,cy=0,per=0;
     for(i=0;i<n;i++){
