@@ -10,7 +10,7 @@ async function describe(frames, nombre, dur, esImagen) {
   const cont = [];
   frames.forEach((f, i) => { cont.push({ type: 'text', text: (esImagen ? 'Imagen' : 'Fotograma ' + (i + 1) + ' (segundo ' + f.t.toFixed(1) + ')') + ':' }); cont.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: fs.readFileSync(f.fichero).toString('base64') } }); });
   cont.push({ type: 'text', text: 'Eres el documentalista de Ranuse Design (diseño de gimnasios y espacios deportivos). ' + (esImagen ? 'Esta es una imagen' : 'Estos son fotogramas de un vídeo ("' + nombre + '", ' + dur.toFixed(0) + ' s)') + ' que el usuario ha subido para usarla al montar un vídeo. Descríbela para poder elegirla. Responde SOLO JSON: {"resumen":"qué se ve, en 1-2 frases","etiquetas":["8-12 palabras clave en español"],"calidad":"alta|media|baja","hablando_a_camara":true|false,"planos":[{"t":segundo,"descripcion":"qué se ve en ese momento"}]}' });
-  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': ENV.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 1500, messages: [{ role: 'user', content: cont }] }) });
+  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': ENV.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 1500, messages: [{ role: 'user', content: cont }] }) });
   const j = await r.json(); const m = /\{[\s\S]*\}/.exec((j.content || []).map(b => b.text || '').join('')); if (!m) throw new Error('sin JSON'); return JSON.parse(m[0]);
 }
 

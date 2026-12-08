@@ -1,7 +1,7 @@
 // Inteligencia de edición para entrevistas largas: quién habla (y quién es quién), que NO se mezclen las voces dentro de un clip, y un editor jefe que juzga cada clip antes de darlo por bueno.
 import { ENV } from './entorno.mjs';
 
-const MODELOS = [ENV.EDITOR_MODEL, 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-sonnet-4-5-20250929'].filter(Boolean);
+const MODELOS = [ENV.EDITOR_MODEL, 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-5'].filter(Boolean);
 // Pregunta a Claude y devuelve el JSON de la respuesta; si un modelo no existe en la cuenta, prueba el siguiente.
 export async function claudeJSON(prompt, { max = 4000, modelos = MODELOS } = {}) {
   let ultimo = null;

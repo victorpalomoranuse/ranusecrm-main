@@ -11,7 +11,7 @@ import { spawnSync } from 'child_process';
 const [CARPETA, SALIDA, MAXF = '8'] = process.argv.slice(2);
 if (!CARPETA || !SALIDA) { console.log('Uso: node indexar.mjs "<carpeta>" "<salida>" [máx fotogramas]'); process.exit(1); }
 const ENV = Object.fromEntries(fs.readFileSync(new URL('../server/.env', import.meta.url), 'utf8').split(/\r?\n/).filter(l => /^[A-Z_]+=/.test(l)).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).trim().replace(/^["']|["']$/g, '')]));
-const MODELO = 'claude-sonnet-4-5-20250929';
+const MODELO = 'claude-sonnet-5-5';
 const EXT = /\.(mp4|mov|mkv|m4v|avi)$/i;
 fs.mkdirSync(path.join(SALIDA, 'miniaturas'), { recursive: true });
 const IDX = path.join(SALIDA, 'indice.json');

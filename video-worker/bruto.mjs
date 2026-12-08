@@ -41,12 +41,12 @@ const tAss = t => { const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 
 const limpiaT = t => String(t).replace(/[{}\\]/g, '');
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const claude = async (content, max = 1500) => {
-  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': ENV.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ model: 'claude-sonnet-4-5-20250929', max_tokens: max, messages: [{ role: 'user', content }] }) });
+  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': ENV.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: max, messages: [{ role: 'user', content }] }) });
   const j = await r.json(); if (!r.ok) throw new Error('Claude ' + r.status); return JSON.parse(/\{[\s\S]*\}/.exec(j.content.map(b => b.text || '').join(''))[0]);
 };
 
 // Director de edición: el modelo más capaz que tenga la cuenta (si uno no existe, se prueba el siguiente)
-const MODELOS_DIRECTOR = [ENV.EDITOR_MODEL, 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-sonnet-4-5-20250929'].filter(Boolean);
+const MODELOS_DIRECTOR = [ENV.EDITOR_MODEL, 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-5'].filter(Boolean);
 const claudeMejor = async (content, max = 2500) => {
   let ultimo = null;
   for (const modelo of MODELOS_DIRECTOR) {

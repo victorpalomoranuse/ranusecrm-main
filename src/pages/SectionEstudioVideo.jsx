@@ -1256,8 +1256,9 @@ function LeadMagnetBloque({ lm, idea }) {
   );
 }
 function TallerIdeas({ idea, onCerrar }) {
-  const [g, setG] = useState(null), [error, setError] = useState(''), [extra, setExtra] = useState(''), [msg, setMsg] = useState(''), [hist, setHist] = useState([]), [trab, setTrab] = useState(false);
-  const generar = async () => { setTrab(true); setError(''); try { const r = await api.post('/redes/guion/generar', { ...idea, extra }, { timeout: 280000 }); setG(r.data.guion); } catch (e) { setError(e.response?.data?.error || (e.code === 'ECONNABORTED' ? 'Ha tardado demasiado. Vuelve a pulsarlo (ahora es más completo y puede tardar 1-2 minutos).' : 'No se pudo crear el guion (' + (e.message || 'sin conexión con el servidor') + '). Si el servidor se estaba actualizando, vuelve a intentarlo en un minuto.')); } setTrab(false); };
+  const [g, setG] = useState(null), [error, setError] = useState(''), [extra, setExtra] = useState(''), [msg, setMsg] = useState(''), [hist, setHist] = useState([]), [trab, setTrab] = useState(false), [refs, setRefs] = useState([]), [refSel, setRefSel] = useState('');
+  useEffect(() => { api.get('/redes/referencias').then(x => setRefs((x.data.lista || []).filter(r => r.formato_guion))).catch(() => {}); }, []);
+  const generar = async () => { setTrab(true); setError(''); try { const r = await api.post('/redes/guion/generar', { ...idea, extra, referencia: refSel }, { timeout: 280000 }); setG(r.data.guion); } catch (e) { setError(e.response?.data?.error || (e.code === 'ECONNABORTED' ? 'Ha tardado demasiado. Vuelve a pulsarlo (ahora es más completo y puede tardar 1-2 minutos).' : 'No se pudo crear el guion (' + (e.message || 'sin conexión con el servidor') + '). Si el servidor se estaba actualizando, vuelve a intentarlo en un minuto.')); } setTrab(false); };
   const enviar = async () => { if (!msg.trim() || !g) return; const m = msg; setMsg(''); setTrab(true); setHist(h => [...h, { yo: true, t: m }]); try { const r = await api.post('/redes/guion/chat', { guion: g, mensaje: m }, { timeout: 280000 }); setG(r.data.guion); setHist(h => [...h, { t: r.data.respuesta || 'Hecho.' }]); } catch (e) { setHist(h => [...h, { t: e.response?.data?.error || 'No pude aplicarlo.' }]); } setTrab(false); };
   const alEstudio = () => { try { const texto = g.escenas.filter(s => s.hablado).map(s => s.hablado).join('\n'); const ind = ['Guion: ' + g.titulo, ...g.escenas.map(s => 'Escena ' + s.n + ' (' + s.tipo + ', ' + s.segundos + ' s): ' + s.que_hacer + (s.texto_pantalla ? ' · Texto: ' + s.texto_pantalla : '') + (s.edicion ? ' · Edición: ' + s.edicion : '')), 'Música: ' + [g.musica.estilo, g.musica.bpm && g.musica.bpm + ' bpm', g.musica.ambiente].filter(Boolean).join(', '), g.para_el_editor].filter(Boolean).join('\n'); localStorage.setItem('estudioPendiente', JSON.stringify({ guion: texto, notas: ind })); alert('Listo. Ve a la pestaña «Nuevo» del Estudio: el guion y las indicaciones ya están puestos. Sube ahí tu vídeo.'); } catch { /* sin almacenamiento */ } };
   const o = ORIGEN_IDEA[idea.origen];
@@ -1269,6 +1270,7 @@ function TallerIdeas({ idea, onCerrar }) {
         <div style={{ fontSize: '0.9rem' }}>{idea.idea}</div>
         {!g && <>
           <textarea className="ap-field-input" style={{ width: '100%', minHeight: 56 }} value={extra} onChange={e => setExtra(e.target.value)} placeholder="Opcional: algo que ya sepas (qué proyecto, qué tienes grabado, cuánto quieres que dure…)" />
+          {refs.length > 0 && <select className="ap-field-input" value={refSel} onChange={e => setRefSel(e.target.value)}><option value="">Formato: el que mejor encaje</option>{refs.map(r => <option key={r.id} value={r.id}>Copiar el formato de {r.nombre}{r.formato_guion?.n_puntos ? ' (' + r.formato_guion.n_puntos + ' puntos)' : ''}</option>)}</select>}
           <button className="rd-btn pri" disabled={trab} onClick={generar}>{trab ? 'Escribiendo el guion…' : '✍️ Crear guion por escenas'}</button>
         </>}
         {error && <div style={{ color: '#ff9b9b' }}>{error}</div>}
@@ -1639,7 +1641,7 @@ function EstudiaReferente() {
   const [f, setF] = useState(null), [nombre, setNombre] = useState(''), [est, setEst] = useState(''), [r, setR] = useState(null), [lista, setLista] = useState([]), [ok, setOk] = useState(false);
   useEffect(() => { api.get('/redes/referencias').then(x => setLista(x.data.lista || [])).catch(() => {}); }, []);
   const estudia = async () => { setR(null); setOk(false); try { setEst('Subiendo el vídeo…'); const ruta = await subirArchivo(f, () => {}); const { data: j } = await api.post('/redes/video/analizar', { ruta, nombre: nombre || f.name }); for (let i = 0; i < 100; i++) { await new Promise(z => setTimeout(z, 6000)); const { data: s } = await api.get('/redes/video/' + j.id); if (s.estado === 'listo') { setR(s); setEst(''); return; } if (s.estado === 'error') throw new Error(s.error || 'No se pudo analizar'); setEst((s.progreso || 'Analizando…') + ' ' + (s.pct || 0) + '%'); } throw new Error('Tarda demasiado, vuelve a mirarlo luego'); } catch (e) { setEst(e.response?.data?.error || e.message || 'No se pudo'); } };
-  const guarda = async () => { try { const x = await api.post('/redes/referencias', { nombre: nombre || f?.name, descripcion: r.descripcion, detalle: r.detalle }); setLista(x.data.lista || []); setOk(true); } catch { setEst('No se pudo guardar'); } };
+  const guarda = async () => { try { const x = await api.post('/redes/referencias', { nombre: nombre || f?.name, descripcion: r.descripcion, detalle: r.detalle, guion_formato: r.guion_formato, planos: r.planos, dur: r.dur }); setLista(x.data.lista || []); setOk(true); } catch { setEst('No se pudo guardar'); } };
   return (
     <div className="rd-card" style={{ gap: 10 }}>
       <h3>🎞 Estudiar el vídeo de otro creador</h3>
@@ -1652,6 +1654,19 @@ function EstudiaReferente() {
       {est && <div style={mut}>{est}</div>}
       {r && <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ fontSize: '0.9rem' }}>{r.descripcion}</div>
+        {r.guion_formato && <div style={{ border: '1px solid rgba(242,196,109,.4)', background: 'rgba(242,196,109,.06)', borderRadius: 12, padding: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ ...mut, fontSize: '0.78rem', letterSpacing: '.06em' }}>📝 ESTRUCTURA DEL GUION</div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <span className="rd-chip">⏱ {Math.round(r.dur)} s</span><span className="rd-chip">🎞 {r.guion_formato.n_fondos || r.planos} imágenes/fondos</span>
+            {r.guion_formato.n_puntos > 0 && <span className="rd-chip">{r.guion_formato.n_puntos} puntos · ~{Math.round(r.guion_formato.seg_por_punto)} s cada uno</span>}
+            {r.guion_formato.tono && <span className="rd-chip">{r.guion_formato.tono}</span>}
+          </div>
+          <div style={{ fontSize: '0.86rem' }}><b>Gancho ({r.guion_formato.gancho?.tipo || '—'}{r.guion_formato.gancho?.empieza_con_problema ? ', con problema' : ', sin problema'}):</b> <i>«{r.guion_formato.gancho?.frase}»</i></div>
+          {r.guion_formato.patron_punto && <div style={{ fontSize: '0.86rem' }}><b>Cada punto:</b> <span style={mut}>{r.guion_formato.patron_punto}</span></div>}
+          {(r.guion_formato.esquema || []).length > 0 && <ol style={{ margin: 0, paddingLeft: 18, fontSize: '0.82rem', lineHeight: 1.5 }}>{r.guion_formato.esquema.map((x, i) => <li key={i}><span style={mut}>{Math.round(x.de)}–{Math.round(x.hasta)} s · {x.rol}:</span> {x.resumen}</li>)}</ol>}
+          {r.guion_formato.cierre && <div style={{ fontSize: '0.86rem' }}><b>Cierre:</b> <span style={mut}>{r.guion_formato.cierre}</span></div>}
+          {r.guion_formato.plantilla && <div style={{ background: 'rgba(255,255,255,.05)', padding: 8, borderRadius: 8, fontSize: '0.82rem', whiteSpace: 'pre-wrap' }}><b>Plantilla:</b> {r.guion_formato.plantilla}</div>}
+        </div>}
         {r.detalle?.grabacion && <div style={{ fontSize: '0.84rem' }}><b>🎥 Grabación:</b> <span style={mut}>{verVal(r.detalle.grabacion)}</span></div>}
         {r.detalle?.presencia && <div style={{ fontSize: '0.84rem' }}><b>🙋 Presencia:</b> <span style={mut}>{verVal(r.detalle.presencia)}</span></div>}
         {(r.detalle?.replicar || []).length > 0 && <div><b>✅ Para copiar</b><Lista items={r.detalle.replicar} color="#8fdba0" /></div>}
