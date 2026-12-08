@@ -21,9 +21,7 @@ const heroSlides = [
   '/web/rl-1.jpg',
 ];
 
-const logos = ['afutbal2.png', 'f11.svg', 'golf.png', 'rayo.png', 'xthor1.png'];
 
-const marqueeWords = ['Alto rendimiento', 'Home gyms', 'Fuerza', 'Recuperación', 'Imagen', 'Llave en mano'];
 
 const services = [
   { title: 'Home gyms para deportistas de élite', text: 'Nuestra especialidad. Un gimnasio privado hecho a la medida de tu deporte, tu cuerpo y tu rutina.', img: '/web/raillo-1.jpg' },
@@ -244,19 +242,7 @@ export function Landing() {
           {heroSlides.map((_, i) => <span key={i} className={i === slide ? 'on' : ''} />)}
         </div>
 
-        <div className="rn-logos">
-          <div className="rn-logos-track">
-            {[...logos, ...logos].map((l, i) => <img key={i} src={`/logos/${l}`} alt="" />)}
-          </div>
-        </div>
       </section>
-
-      {/* ── MARQUEE ──────────────────────────────── */}
-      <div className="rn-marquee" aria-hidden="true">
-        <div className="rn-marquee-track">
-          {[...marqueeWords, ...marqueeWords, ...marqueeWords].map((w, i) => <span key={i}>{w}<b>✦</b></span>)}
-        </div>
-      </div>
 
       {/* ── RECORRIDO ────────────────────────────── */}
       <section className="rn-sec rn-proc" id="proceso">
