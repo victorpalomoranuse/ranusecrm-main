@@ -757,6 +757,7 @@ export async function prediccionesPendientes() {
   return out;
 }
 export async function marcaVideoAvisado(id) { const t = await leerTrabajo(id); if (t) { t.avisado = new Date().toISOString(); await guardarTrabajo(t); } }
-export async function creaTrabajoSistema(t) { await bucket(); t.ejecutor = (await nubeActiva()) ? 'nube' : 'pc'; await guardarTrabajo(t); if (t.ejecutor === 'nube' && !(await lanzarNube(t.id))) { t.ejecutor = 'pc'; await guardarTrabajo(t); } return t; }
+// El análisis de vídeos de redes va SIEMPRE al PC (el trabajador de la nube aún lleva el código viejo con modelos retirados y falla); el resto sigue como esté configurado
+export async function creaTrabajoSistema(t) { await bucket(); t.ejecutor = (t.tipo !== 'analisis_redes' && await nubeActiva()) ? 'nube' : 'pc'; await guardarTrabajo(t); if (t.ejecutor === 'nube' && !(await lanzarNube(t.id))) { t.ejecutor = 'pc'; await guardarTrabajo(t); } return t; }
 export const leeTrabajoSistema = (id) => leerTrabajo(id);
 export default router;
