@@ -4126,7 +4126,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     let flujoInterior = 0; const colorRebote = new THREE.Color(0, 0, 0);
     lucesVis.slice(0, 120).forEach(l0 => {
       const l = { ...l0, ...(luzOver[l0.id] || {}) };
-      const cat = lumCat.find(c => c.id === l.lid), lm = lucesAj[l.id]?.lm ?? (l.lm ?? cat?.lm ?? 800), K = lucesAj[l.id]?.k ?? (cat?.k || 3000);
+      const cat = lumCat.find(c => c.id === l.lid), lm = (lucesAj[l.id]?.lm ?? (l.lm ?? cat?.lm ?? 800)) * (ambiente.pLuces ?? 1), K = lucesAj[l.id]?.k ?? (cat?.k || 3000);
       const col = colorK(K), aj = lucesAj[l.id] || {};
       const ap = aj.ap ?? l.ap ?? (l.kid === 'spotl' ? 80 : 60);
       const penumbra = Math.max(0, Math.min(1, aj.penumbra ?? 0.8));
@@ -4283,7 +4283,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     }
     a.scene.add(g); a.luzG = g;
     a.despertar?.();
-  }, [lucesPl, lumCat, lucesAj, luzSel, estado, ocultas, 1, ambiente.kLuces, ambiente.rebote, luzOver, rev, calidad, modelando]);
+  }, [lucesPl, lumCat, lucesAj, luzSel, estado, ocultas, 1, ambiente.kLuces, ambiente.pLuces, ambiente.rebote, luzOver, rev, calidad, modelando]);
 
   // Luz difusa de la parte del cielo visible desde cada ventana de fachada.
   useEffect(() => {
@@ -4377,7 +4377,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (ud.fondoTex && sc.background === ud.fondoTex) sc.backgroundIntensity = modelando ? 1 : 0.9 / Math.max(0.00001, a.renderer.toneMappingExposure);
       if (a.base?.material?.color) { const bm = a.base.material; if (bm.toneMapped !== modelando) { bm.toneMapped = modelando; bm.needsUpdate = true; } bm.color.set(modelando ? 0xd9d4cd : 0x6f7d5c); if (!modelando) bm.color.multiplyScalar(0.6 / Math.max(0.00001, a.renderer.toneMappingExposure)); } // en Render el suelo exterior pasa por el tono como todo (con efectos salía negro porque la exposición es muy baja)
     }
-    try { localStorage.setItem('visor3dAmb', JSON.stringify({ exposicion: ambiente.exposicion, ev: ambiente.ev ?? 7, luces: 1, kLuces: ambiente.kLuces ?? null, kSol: ambiente.kSol ?? null, solI: ambiente.solI ?? 1, solOn: ambiente.solOn !== false, rebote: ambiente.rebote ?? 0.35 })); } catch { /* sin almacenamiento */ }
+    try { localStorage.setItem('visor3dAmb', JSON.stringify({ exposicion: ambiente.exposicion, ev: ambiente.ev ?? 7, luces: 1, kLuces: ambiente.kLuces ?? null, pLuces: ambiente.pLuces ?? 1, kSol: ambiente.kSol ?? null, solI: ambiente.solI ?? 1, solOn: ambiente.solOn !== false, rebote: ambiente.rebote ?? 0.35 })); } catch { /* sin almacenamiento */ }
   }, [hora, entRot, ambiente.ev, ambiente.exposicion, 1, ambiente.kSol, ambiente.solI, ambiente.solOn, realista, modelando, estado, rev]);
 
   // Modo cliente: se empieza dentro del espacio, en la primera parada del tour (o en el centro), con refinado por trazado de rayos si la gráfica lo aguanta
@@ -9117,7 +9117,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                 </>}
               </>)}
               {sec('Luces del proyecto', <>
-                <div style={{ marginBottom: 8 }}>Potencia nominal de las luminarias · 100 %</div>
+                {fila('Potencia de las luces', ambiente.pLuces ?? 1, 0.25, 12, 0.25, v => setAmbiente(a => ({ ...a, pLuces: v })), '×' + (ambiente.pLuces ?? 1).toFixed(2))}
+                <div style={{ marginBottom: 8, fontSize: 11, opacity: 0.65 }}>×1 = la potencia real de cada luminaria. Si el render sale oscuro, sube aquí (prueba ×4) o la exposición.</div>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, cursor: 'pointer', fontSize: 12 }}><input type="checkbox" checked={ambiente.kLuces != null} onChange={e => setAmbiente(a => ({ ...a, kLuces: e.target.checked ? 3000 : null }))} /> Misma temperatura para todas las luces</label>
                 {ambiente.kLuces != null && fila('Temperatura', ambiente.kLuces, 2200, 6500, 100, v => setAmbiente(a => ({ ...a, kLuces: v })), ambiente.kLuces + ' K')}
               </>)}
