@@ -2309,6 +2309,8 @@ function suelo(s, i) {
 
 // Techo de una sala: una sola cara que mira hacia abajo, así desde arriba se ve el interior y desde dentro se ve el techo
 // Canal de luz perimetral: la franja entre la pared y el borde interior del techo sube «p» cm y lleva el LED. Medidas en cm; sale en metros y con y=0 en el techo
+// tira LED que brilla en el render: el color se reescala con la exposición (igual que el resto de LEDs), si no salía casi negra
+function matTiraLed(col, k = 0.5) { const m = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(EXPO_R.v < 0.5 ? 40 * kLumEm(col) * k / Math.max(1e-4, EXPO_R.v) : 0.65), toneMapped: false }); m.userData.ledBloomBase = col.clone(); m.userData.ledBloomK = k; return m; }
 function canalTecho(outer, inner, p, luz) {
   const g = new THREE.Group(), P = p * CM, mt = new THREE.MeshStandardMaterial({ color: 0xf2efea, roughness: 0.95, side: THREE.DoubleSide });
   const sh = new THREE.Shape(outer.map(q => new THREE.Vector2(q[0] * CM, q[1] * CM))); sh.holes.push(new THREE.Path(inner.map(q => new THREE.Vector2(q[0] * CM, q[1] * CM))));
@@ -2319,7 +2321,7 @@ function canalTecho(outer, inner, p, luz) {
   };
   g.add(pared(outer)); g.add(pared(inner));
   if (luz) {
-    const col = new THREE.Color(luz), led = new THREE.MeshBasicMaterial({ color: col }), pasoLed = inner.length > 10 ? Math.ceil(inner.length / 8) : 1, presup = { n: 16 };
+    const col = new THREE.Color(luz), led = matTiraLed(col), pasoLed = inner.length > 10 ? Math.ceil(inner.length / 8) : 1, presup = { n: 16 };
     for (let i = 0; i < inner.length; i++) {
       const a = inner[i], b = inner[(i + 1) % inner.length], Ls = Math.hypot(b[0] - a[0], b[1] - a[1]); if (Ls < 2) continue;
       const mx = ((a[0] + b[0]) / 2) * CM, mz = ((a[1] + b[1]) / 2) * CM, ang = -Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -5002,7 +5004,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         }
         const losa = new THREE.Mesh(geo, mt); losa.position.y = sube ? H + prof : (D >= 0 ? H - prof : H); losa.castShadow = losa.receiveShadow = true; gf.add(losa);
         if (mostrarLuz && ft.luz !== false) {
-          const K = ft.k || 3000, colL = /^#[0-9a-fA-F]{6}$/.test(ft.colorLuz || '') ? new THREE.Color(ft.colorLuz) : colorK(K), led = new THREE.MeshBasicMaterial({ color: colL });
+          const K = ft.k || 3000, colL = /^#[0-9a-fA-F]{6}$/.test(ft.colorLuz || '') ? new THREE.Color(ft.colorLuz) : colorK(K), led = matTiraLed(colL);
           const cen = inner.reduce((q, p) => [q[0] + p[0] / inner.length, q[1] + p[1] / inner.length], [0, 0]), pasoLed = inner.length > 10 ? Math.ceil(inner.length / 8) : 1; // en un círculo (muchos tramos) bastan 8 luces de área repartidas por igual
           const halo = haloLed(inner, colL, (p, q) => {
             const dx = (p[0] + q[0]) / 2 - cen[0], dy = (p[1] + q[1]) / 2 - cen[1];
