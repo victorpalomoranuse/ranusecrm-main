@@ -6960,7 +6960,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     setZon({ on: false, corte: false }); if (zonRealPrev.current) { zonRealPrev.current = false; setRealista(true); }
   };
   // Vista de zonas: muros cortados a ~1,1 m, máquinas teñidas por tipo, zonas de color en el suelo y rótulos
-  const [zon, setZon] = useState({ on: false, corte: false }), [zonInfo, setZonInfo] = useState(null), zonDatos = useRef(null), zonRealPrev = useRef(false), [zonEditar, setZonEditar] = useState(false), [zonRev, setZonRev] = useState(0), [zonGrupos, setZonGrupos] = useState(false), zonasOnRef = useRef(false); zonasOnRef.current = !!axo && zon.on;
+  const [zon, setZon] = useState({ on: false, corte: false }), [zonInfo, setZonInfo] = useState(null), zonDatos = useRef(null), zonRealPrev = useRef(false), [zonEditar, setZonEditar] = useState(false), [zonRev, setZonRev] = useState(0), [zonGrupos, setZonGrupos] = useState(false), [zonMaq, setZonMaq] = useState(true), [fichaMaq, setFichaMaq] = useState(null), bibRef = useRef([]), zonasOnRef = useRef(false); zonasOnRef.current = !!axo && zon.on; bibRef.current = biblioteca || [];
   const [nuevaZonaNombre, setNuevaZonaNombre] = useState('');
   const [nuevaZonaColor, setNuevaZonaColor] = useState('#2a9d8f');
   const [guardandoZona, setGuardandoZona] = useState(false);
@@ -7096,7 +7096,10 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       L.muros = []; L.mats = []; L.extras = []; if (a.renderer?.shadowMap) a.renderer.shadowMap.needsUpdate = true;
     };
     const cortar = !!axo && zon.corte, zonas = !!axo && zon.on;
-    const verEnZonas = o => { const ob = objsRef.current.find(x => x.id === o.userData.oid); return !!ob && ['bloque', 'mueble', 'sauna', 'rack', 'escalada', 'cortina', 'escalera', 'deco', 'caja'].includes(ob.tipo); }; // lo que se ve en la vista de zonas: mobiliario y muebles reales
+    // lo que cae fuera de los muros de las plantas visibles (piezas sueltas, de otra planta o de otro proyecto) no se enseña en la vista de zonas
+    const cajasZ = (a.modelo?.plantas || (a.modelo ? [a.modelo] : [])).map((pl, i) => { if (ocultas.includes('planta:' + i)) return null; const [ox, oy] = (a.offsPl || [])[i] || [0, 0]; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; (pl.muros || []).forEach(m => [m.a, m.b].forEach(q => { if (!q) return; x0 = Math.min(x0, q[0] + ox); x1 = Math.max(x1, q[0] + ox); y0 = Math.min(y0, q[1] + oy); y1 = Math.max(y1, q[1] + oy); })); return x1 < x0 ? null : [x0 - 80, y0 - 80, x1 + 80, y1 + 80]; }).filter(Boolean);
+    const dentroPl = (xm, zm) => !cajasZ.length || cajasZ.some(b => xm / CM >= b[0] && xm / CM <= b[2] && zm / CM >= b[1] && zm / CM <= b[3]);
+    const verEnZonas = o => { const ob = objsRef.current.find(x => x.id === o.userData.oid); return !!ob && dentroPl(o.position.x, o.position.z) && ['bloque', 'mueble', 'sauna', 'rack', 'escalada', 'cortina', 'escalera', 'deco', 'caja'].includes(ob.tipo); }; // lo que se ve en la vista de zonas: mobiliario y muebles reales
     if (!cortar && !zonas) { setZonInfo(null); return; }
     let vivo = true;
     if (cortar) a.raiz.traverse(o => {
@@ -7125,10 +7128,11 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       a.raiz.traverse(o => {
         const e = o.userData && o.userData.equipo; if (!e || o.userData.capa !== 'equipos' || !o.visible) return;
         const info = mapa[zonClave(e.nombre)]; if (!info || !coloresZona[info.tipo]) return;
-        const p = new THREE.Vector3(); o.getWorldPosition(p); const th = o.rotation.y, c = Math.cos(th), sn = Math.sin(th), hw = (e.w || 60) * CM / 2, hd = (e.d || 60) * CM / 2;
+        const p = new THREE.Vector3(); o.getWorldPosition(p); if (!dentroPl(p.x, p.z)) { L.vis.push([o, o.visible]); o.visible = false; return; } const th = o.rotation.y, c = Math.cos(th), sn = Math.sin(th), hw = (e.w || 60) * CM / 2, hd = (e.d || 60) * CM / 2;
         const pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([x, z]) => [p.x + x * c + z * sn, p.z - x * sn + z * c]), xs = pts.map(q => q[0]), zs = pts.map(q => q[1]);
         maq.push({ o, info, p, pts, bb: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], top: new THREE.Box3().setFromObject(o).max.y });
       });
+      if (zonMaq) maq.forEach(m => { const e = m.o.userData.equipo, cat = e.cid ? bibRef.current.find(x => x.id === e.cid) : null, nom = String(cat?.nombre || e.nombre || e.nm || m.info.nombre || 'Máquina'); L.etq.push({ txt: nom.length > 30 ? nom.slice(0, 29) + '…' : nom, color: coloresZona[m.info.tipo], pos: new THREE.Vector3(m.p.x, m.top + 0.08, m.p.z), maq: { e, cat, info: m.info, tipoNombre: nombresZona[m.info.tipo], color: coloresZona[m.info.tipo] } }); });
       const tonos = {}; maq.forEach(m => { const t = (tonos[m.info.tipo] = tonos[m.info.tipo] || []); if (!t.includes(m.info.grupo)) t.push(m.info.grupo); });
       const cache = {}, matDe = (hex) => cache[hex] || (cache[hex] = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.05 }));
       maq.forEach(m => { const gs = tonos[m.info.tipo], k = gs.length > 1 ? gs.indexOf(m.info.grupo) / (gs.length - 1) * 0.42 : 0, mt = matDe(zonMezcla(coloresZona[m.info.tipo], k)); m.o.traverse(x => { if (!x.isMesh || !x.visible || x.userData.hit) return; const m0 = Array.isArray(x.material) ? x.material[0] : x.material; if (!m0 || m0.visible === false) return; /* la caja azul de la máquina, oculta mientras llega su modelo, se deja como está */ L.mats.push([x, x.material]); x.material = mt; }); });
@@ -7161,7 +7165,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const padreEl = a.renderer.domElement.parentElement;
       if (padreEl && L.etq.length) {
         const cont = document.createElement('div'); cont.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5'; padreEl.appendChild(cont); L.cont = cont;
-        const els = L.etq.map(q => { const d = document.createElement('div'); d.textContent = q.txt; d.style.cssText = 'position:absolute;left:0;top:0;white-space:nowrap;border-radius:999px;font:600 ' + (q.grande ? 13 : 11) + 'px Montserrat,Arial,sans-serif;padding:' + (q.grande ? '4px 12px' : '2px 9px') + ';box-shadow:0 1px 6px rgba(0,0,0,.25);color:' + (q.grande ? '#fff' : '#2b2723') + ';background:' + (q.grande ? q.color : zonMezcla(q.color, 0.55)); cont.appendChild(d); return d; });
+        const els = L.etq.map(q => { const d = document.createElement('div'); d.textContent = q.txt; if (q.maq) { d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer'; d.title = 'Pulsa para ver la ficha de la máquina'; d.onclick = ev => { ev.stopPropagation(); setFichaMaq(q.maq); }; } d.style.cssText += ';position:absolute;left:0;top:0;white-space:nowrap;border-radius:999px;font:600 ' + (q.grande ? 13 : 11) + 'px Montserrat,Arial,sans-serif;padding:' + (q.grande ? '4px 12px' : '2px 9px') + ';box-shadow:0 1px 6px rgba(0,0,0,.25);color:' + (q.grande ? '#fff' : '#2b2723') + ';background:' + (q.grande ? q.color : zonMezcla(q.color, 0.55)) + (q.maq ? ';font-size:10px;padding:1px 8px;border:1.5px solid ' + q.color + ';background:#fff;color:#2b2723' : ''); cont.appendChild(d); return d; });
         const v = new THREE.Vector3(); L.vivoEtq = true;
         const bucle = () => {
           if (!L.vivoEtq) return;
@@ -7178,7 +7182,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       }
     })();
     return () => { vivo = false; limpia(); };
-  }, [!!axo, zon.on, zon.corte, rev, estado, zonRev, zonGrupos]);
+  }, [!!axo, zon.on, zon.corte, rev, estado, zonRev, zonGrupos, zonMaq, ocultas]);
   // Zona por medidas: se escriben posición y tamaño exactos (cm) y se crea sobre el muro, el suelo o el techo que se está viendo
   const crearZonaMedidas = () => {
     const a = api3d.current, m = a.modelo, ipZ = m && alz ? plantaAlz(m, alz.tipo, alz.id) : 0, pl0 = m && (m.plantas || [m])[ipZ], [oxZ, oyZ] = (a.offsPl || [])[ipZ] || [0, 0]; if (!alz || !pl0) return;
@@ -7694,6 +7698,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       {!cliente && <label style={{ display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}><input type="checkbox" checked={zon.on} onChange={e => (e.target.checked ? entrarZonas() : apagaZonas())} />Zonas</label>}
       {zon.on && !zonInfo && <span style={{ opacity: 0.7 }}>Leyendo las máquinas…</span>}
       {zon.on && zonInfo && <label style={{ display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}><input type="checkbox" checked={zonGrupos} onChange={e => setZonGrupos(e.target.checked)} />Rótulos de grupos</label>}
+      {zon.on && zonInfo && <label style={{ display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}><input type="checkbox" checked={zonMaq} onChange={e => { setZonMaq(e.target.checked); if (!e.target.checked) setFichaMaq(null); }} />Etiqueta por máquina</label>}
+      {zon.on && fichaMaq && (() => { const F = fichaMaq, c = F.cat || {}, e = F.e || {}, nom = c.nombre || e.nombre || e.nm || F.info?.nombre || 'Máquina', foto = c.foto || (c.fotos || [])[0], w = c.w || e.w, d = c.d || e.d, fila = (k, v) => v ? <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12, padding: '3px 0', borderBottom: '1px solid rgba(0,0,0,.07)' }}><span style={{ opacity: 0.6 }}>{k}</span><span style={{ textAlign: 'right', fontWeight: 600 }}>{v}</span></div> : null; return <div style={{ position: 'fixed', right: 16, bottom: 16, width: 280, background: '#fff', color: '#2b2723', borderRadius: 14, boxShadow: '0 8px 30px rgba(0,0,0,.3)', zIndex: 60, overflow: 'hidden', fontFamily: 'Montserrat,Arial,sans-serif' }}><div style={{ height: 6, background: F.color }} />{foto && <img src={foto} alt={nom} style={{ width: '100%', height: 170, objectFit: 'contain', background: '#f6f3ee' }} />}<div style={{ padding: '10px 14px 14px' }}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}><div style={{ fontWeight: 700, fontSize: 15 }}>{nom}</div><button onClick={() => setFichaMaq(null)} style={{ border: 0, background: 'transparent', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>×</button></div>{fila('Zona', F.tipoNombre)}{fila('Grupo', F.info?.grupo)}{fila('Marca', c.marca)}{fila('Serie', c.serie)}{fila('Carga', c.carga)}{fila('Medidas', w && d ? Math.round(w) + ' × ' + Math.round(d) + (c.alto ? ' × ' + Math.round(c.alto) : '') + ' cm' : '')}{c.enlace && <a href={c.enlace} target="_blank" rel="noreferrer" style={{ display: 'block', marginTop: 10, textAlign: 'center', background: '#2b2723', color: '#fff', borderRadius: 8, padding: '7px 0', fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>Ver ficha completa</a>}</div></div>; })()}
       {zon.on && zonInfo && !cliente && <button style={bTop} onClick={copiarEnlaceZonas} title="Enlace público solo de la vista Zonas, limpio y con un muñeco que se mueve: para grabar contenido en pantalla dividida">🔗 Enlace para grabar</button>}
       {zon.on && zonInfo && <button style={bTop} onClick={exportaZonas} title="Prepara una lámina con la marca (imagen, leyenda y títulos), la guarda en la galería y te deja publicarla en la historia del cliente">📤 Lámina para el cliente</button>}
       {zon.on && zonInfo && <button style={bTop} onClick={() => setZonEditar(v => !v)} title="Cambia el tipo o el grupo de una máquina si la IA se ha equivocado">Editar / añadir zonas</button>}
