@@ -594,3 +594,15 @@
 .pg-intro-text { font-weight: 400; }
 .pg-cta-title { font-weight: 700; }
 .pg-eyebrow { color: #8a7f75; font-weight: 600; }
+
+/* Otros proyectos: más discretos que la galería */
+.pg-more { margin-top: clamp(3.5rem, 7vw, 6rem); padding-top: 2rem; border-top: 1px solid rgba(0,0,0,.12); }
+.pg-related { grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+.pg-related .pg-rel-card:nth-child(3) { display: block; }
+.pg-rel-img { aspect-ratio: 16 / 10; border-radius: 4px; }
+.pg-rel-cap b { font-size: .88rem; }
+.pg-rel-cap i { font-size: .72rem; }
+@media (max-width: 768px) {
+  .pg-related { grid-template-columns: 1fr 1fr; }
+  .pg-related .pg-rel-card:nth-child(3) { display: none; }
+}
