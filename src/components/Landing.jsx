@@ -60,9 +60,11 @@ const detalles = [
   { img: '/web/detalle-alfombra.jpg', cap: 'Alfombra de trineo con tu inicial' },
 ];
 
-const phases = [
-  { tag: 'Fase 1', title: 'Diseño 3D', sub: 'Lo ves antes de gastar', steps: ['Hablamos contigo', 'Validamos que es viable', 'Lo ves en 3D, con presupuesto orientativo', 'Eliges equipamiento, luces y ambiente'] },
-  { tag: 'Fase 2', title: 'Ejecución', sub: 'Te acompañamos', steps: ['Presupuesto cerrado y compra del equipamiento', 'Planos y obra, con visita nuestra', 'Montaje acompañado y reajustes', 'Entrega con apoyo posventa'] },
+const journey = [
+  { t: 'Hablamos', d: 'Nos cuentas tu deporte y tu espacio.' },
+  { t: 'Lo ves en 3D', d: 'Diseño y presupuesto antes de gastar.' },
+  { t: 'Lo hacemos', d: 'Equipamiento, obra y montaje contigo.' },
+  { t: 'Entrenas', d: 'Te lo entregamos listo, con apoyo posventa.' },
 ];
 
 
@@ -217,19 +219,15 @@ export function Landing() {
       <section className="rn-sec rn-proc" id="proceso">
         <div className="rn-wrap">
           <SectionHead eyebrow="Cómo trabajamos">Primero lo ves. <i>Después decides.</i></SectionHead>
-          <motion.p className="rn-det-lead" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
-            El error más caro es el que ves tarde: comprar equipo que no entra, metros mal aprovechados, rehacer la obra. Con el diseño 3D lo ves antes de gastar y decides con certeza.
-          </motion.p>
-          <motion.div className="rn-phases" initial="hidden" whileInView="visible" viewport={vp} variants={stagger}>
-            {phases.map((ph, k) => (
-              <motion.div key={ph.tag} className="rn-phase" variants={fadeUp}>
-                <span className="rn-phase-tag">{ph.tag}</span>
-                <h3>{ph.title}</h3>
-                <p className="rn-phase-sub">{ph.sub}</p>
-                <ol>{ph.steps.map((t) => <li key={t}>{t}</li>)}</ol>
-              </motion.div>
+          <motion.ol className="rn-journey" initial="hidden" whileInView="visible" viewport={vp} variants={stagger}>
+            {journey.map((j, i) => (
+              <motion.li key={j.t} variants={fadeUp}>
+                <span>{i + 1}</span>
+                <h3>{j.t}</h3>
+                <p>{j.d}</p>
+              </motion.li>
             ))}
-          </motion.div>
+          </motion.ol>
         </div>
       </section>
 
