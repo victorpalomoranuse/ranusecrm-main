@@ -4,6 +4,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { supabase } from '../config/supabase.js';
 import { authenticateToken, requirePermission } from '../middleware/auth.middleware.js';
+import sharp from 'sharp';
+import { uploadReferenceImageFile, handleMulterError } from '../middleware/upload.middleware.js';
 import { disenadorDe, proyectoEsDe } from '../utils/asignados.js';
 import { clasificaNombres, construye, laminaSvg, laminaPdf, clave, TIPOS, NOMBRE, COLOR } from '../utils/lamina-zonas.js';
 
@@ -44,7 +46,7 @@ router.get('/:id', async (req, res) => {
     const { zl, nombres } = await asegura(fila), g = construye(fila.data, zl.clasif), t = titulos(fila, zl);
     const cuenta = {}; (fila.data.eq || []).filter(e => e.s !== 'dem').forEach(e => { const k = clave(e); cuenta[k] = (cuenta[k] || 0) + 1; });
     res.json({ ...t, plano: fila.nombre, svg: laminaSvg(g, t.titulo, t.subtitulo), total: g.total, zonas: g.zonas, tipos: tiposDe(zl), grupos: gruposDe(zl),
-      maquinas: Object.keys(nombres).map(k => ({ clave: k, nombre: nombres[k], cantidad: cuenta[k] || 0, tipo: zl.clasif[k]?.tipo || 'otro', grupo: zl.clasif[k]?.grupo || 'Otros' })).sort((a, b) => a.nombre.localeCompare(b.nombre)) });
+      maquinas: Object.keys(nombres).map(k => ({ clave: k, nombre: nombres[k], cantidad: cuenta[k] || 0, tipo: zl.clasif[k]?.tipo || 'otro', grupo: zl.clasif[k]?.grupo || 'Otros', alias: zl.clasif[k]?.alias || '', foto: zl.clasif[k]?.foto || '' })).sort((a, b) => a.nombre.localeCompare(b.nombre)) });
   } catch (e) { console.error('lámina zonas:', e); res.status(500).json({ error: 'No se pudo preparar la lámina: ' + String(e.message || '').slice(0, 140) }); }
 });
 router.put('/:id', async (req, res) => {
@@ -57,11 +59,22 @@ router.put('/:id', async (req, res) => {
       if (!tiposDe(zl).some(t => t.id === id || t.nombre.toLowerCase() === nombre.toLowerCase())) zl.tipos.push({ id, nombre, color: zona.color });
     }
     const tipos = tiposDe(zl);
-    (Array.isArray(req.body?.maquinas) ? req.body.maquinas : []).slice(0, 300).forEach(m => { const k = txt(m?.clave, 120); if (!k) return; zl.clasif[k] = { ...(zl.clasif[k] || {}), tipo: tipos.some(t => t.id === m.tipo) ? m.tipo : 'otro', grupo: txt(m.grupo, 60) || 'Otros', auto: false }; });
+    (Array.isArray(req.body?.maquinas) ? req.body.maquinas : []).slice(0, 300).forEach(m => { const k = txt(m?.clave, 120); if (!k) return; zl.clasif[k] = { ...(zl.clasif[k] || {}), tipo: tipos.some(t => t.id === m.tipo) ? m.tipo : 'otro', grupo: txt(m.grupo, 60) || 'Otros', auto: false, ...(typeof m.alias === 'string' ? { alias: txt(m.alias, 80) } : {}), ...(typeof m.foto === 'string' ? { foto: m.foto.toLowerCase().startsWith('https://') ? m.foto.slice(0, 600) : '' } : {}) }; });
     if (typeof req.body?.titulo === 'string') zl.titulo = txt(req.body.titulo, 80); if (typeof req.body?.subtitulo === 'string') zl.subtitulo = txt(req.body.subtitulo, 120);
     const { error } = await supabase.from('mediciones').update({ data: d }).eq('id', fila.id); if (error) throw error;
     const g = construye(d, zl.clasif), t = titulos(fila, zl); res.json({ svg: laminaSvg(g, t.titulo, t.subtitulo), total: g.total, zonas: g.zonas, tipos: tiposDe(zl), grupos: gruposDe(zl) });
   } catch (e) { console.error('lámina zonas guarda:', e); res.status(500).json({ error: 'No se pudo guardar la clasificación' }); }
+});
+// foto propia de una máquina solo para la presentación de este proyecto
+router.post('/:id/foto', uploadReferenceImageFile, handleMulterError, async (req, res) => {
+  try {
+    const fila = await cargar(req, res); if (!fila) return; if (!req.file) return res.status(400).json({ error: 'Falta la imagen' });
+    const buf = await sharp(req.file.buffer).rotate().resize({ width: 900, height: 900, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer();
+    const ruta = `zonas-fotos/${fila.id}-${Date.now().toString(36)}.jpg`;
+    const { error: eUp } = await supabase.storage.from('project-documents').upload(ruta, buf, { contentType: 'image/jpeg', upsert: true }); if (eUp) throw eUp;
+    const { data: { publicUrl } } = supabase.storage.from('project-documents').getPublicUrl(ruta);
+    res.status(201).json({ url: publicUrl });
+  } catch (e) { console.error('lámina zonas foto:', e); res.status(500).json({ error: 'No se pudo subir la foto' }); }
 });
 router.post('/:id/pdf', async (req, res) => {
   try {

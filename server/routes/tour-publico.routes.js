@@ -145,7 +145,7 @@ router.get('/:id/:firma/zonas', async (req, res) => {
     const grupos = [...new Set(Object.values(clasif).map(c => c.grupo).filter(Boolean))];
     res.set('Cache-Control', 'no-store');
     res.json({ titulo: txt(zl.titulo, 80) || (data.nombre || 'Distribución') + ' · zonas', subtitulo: txt(zl.subtitulo, 120), plano: data.nombre, tipos, grupos,
-      maquinas: Object.keys(nombres).map(k => ({ clave: k, nombre: nombres[k], cantidad: cuenta[k] || 0, tipo: clasif[k]?.tipo || 'otro', grupo: clasif[k]?.grupo || 'Otros' })) });
+      maquinas: Object.keys(nombres).map(k => ({ clave: k, nombre: nombres[k], cantidad: cuenta[k] || 0, tipo: clasif[k]?.tipo || 'otro', grupo: clasif[k]?.grupo || 'Otros', alias: clasif[k]?.alias || '', foto: clasif[k]?.foto || '' })) });
   } catch (err) {
     console.error('tour-publico zonas:', err);
     res.status(500).json({ error: 'No se pudo cargar la vista de zonas' });
