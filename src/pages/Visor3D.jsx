@@ -5245,7 +5245,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       return top.slice().sort((p, q) => dist(p) - dist(q))[0];
     };
     A.esc.children.forEach(g => { const o = objsRef.current.find(x => x.id === g.userData.oid); if (o && ocP.includes(plantaDe(o))) g.visible = false; });
-  }, [objs, estado, ocultas, rev, biblioteca]);
+  }, [objs, selObj, selExtraKey, estado, ocultas, rev, biblioteca, texturas, ambiente.kLuces, acab.regiones, acab.modoSuelo, acab.antirepSuelos, modoRender, cliente, lucesPl, lucesAj, luzOver]); // mismas dependencias que el efecto que reconstruye los objetos: si no, al reconstruirse reaparecían los de plantas ocultas
 
   // Guardado automático de la escena (sin pisar el dibujo del plano 2D)
   useEffect(() => {
