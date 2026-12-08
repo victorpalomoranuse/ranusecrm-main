@@ -2071,8 +2071,40 @@ function PestanaAnalizador() {
 }
 
 // Estratega: chat con experto en YouTube e Instagram. Ve el vídeo que le pases y busca en la web.
-// Pinta **negritas** del texto del chat y quita almohadillas de títulos (el chat no usa markdown completo)
-const textoConNegritas = (t) => String(t || '').replace(/^#{1,4}\s+/gm, '').split(/(\*\*[^*]+\*\*)/g).map((p, i) => /^\*\*[^*]+\*\*$/.test(p) ? <b key={i}>{p.slice(2, -2)}</b> : p);
+// Texto del chat bien pintado y cómodo de leer: negritas, títulos, listas, tablas de verdad y respuestas largas plegadas
+const tintaChat = (s) => String(s).split(/(\*\*[^*]+\*\*)/g).map((p, i) => /^\*\*[^*]+\*\*$/.test(p) ? <b key={i} style={{ color: '#E3D2B8' }}>{p.slice(2, -2)}</b> : p);
+const celdasMd = (f) => f.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+function MdChat({ t }) {
+  const L = String(t || '').split('\n'), out = []; let i = 0, k = 0;
+  const esTabla = (x) => /^\s*\|.*\|\s*$/.test(x || ''), esVi = (x) => /^\s*[-•*]\s+/.test(x || ''), esNum = (x) => /^\s*\d+[.)]\s+/.test(x || '');
+  while (i < L.length) {
+    const l = L[i];
+    if (esTabla(l)) {
+      const filas = []; while (i < L.length && esTabla(L[i])) { filas.push(L[i]); i++; }
+      const cab = celdasMd(filas[0]), cuerpo = filas.slice(/^[\s|:-]+$/.test(filas[1] || '') ? 2 : 1).map(celdasMd);
+      out.push(<div key={k++} style={{ overflowX: 'auto', margin: '8px 0' }}><table style={{ borderCollapse: 'collapse', width: '100%', fontSize: '0.88rem' }}><thead><tr>{cab.map((c, j) => <th key={j} style={{ textAlign: 'left', padding: '6px 10px', color: '#E3D2B8', borderBottom: '1px solid rgba(227,210,184,.35)', whiteSpace: 'nowrap' }}>{tintaChat(c)}</th>)}</tr></thead><tbody>{cuerpo.map((f, r) => <tr key={r}>{f.map((c, j) => <td key={j} style={{ padding: '8px 10px', verticalAlign: 'top', borderBottom: '1px solid rgba(255,255,255,.08)', lineHeight: 1.5 }}>{tintaChat(c)}</td>)}</tr>)}</tbody></table></div>);
+      continue;
+    }
+    if (esVi(l)) { const it = []; while (i < L.length && esVi(L[i])) { it.push(L[i].replace(/^\s*[-•*]\s+/, '')); i++; } out.push(<ul key={k++} style={{ margin: '6px 0', paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 5 }}>{it.map((x, j) => <li key={j}>{tintaChat(x)}</li>)}</ul>); continue; }
+    if (esNum(l)) { const it = []; while (i < L.length && esNum(L[i])) { it.push(L[i].replace(/^\s*\d+[.)]\s+/, '')); i++; } out.push(<ol key={k++} style={{ margin: '6px 0', paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 8 }}>{it.map((x, j) => <li key={j}>{tintaChat(x)}</li>)}</ol>); continue; }
+    if (/^#{1,4}\s+/.test(l)) out.push(<div key={k++} style={{ fontWeight: 700, color: '#E3D2B8', margin: '12px 0 4px', fontSize: '1rem' }}>{tintaChat(l.replace(/^#{1,4}\s+/, ''))}</div>);
+    else if (/^\s*[-_]{3,}\s*$/.test(l)) out.push(<hr key={k++} style={{ border: 0, borderTop: '1px solid rgba(255,255,255,.1)', margin: '10px 0' }} />);
+    else if (!l.trim()) out.push(<div key={k++} style={{ height: 8 }} />);
+    else out.push(<div key={k++}>{tintaChat(l)}</div>);
+    i++;
+  }
+  return <>{out}</>;
+}
+function BurbujaChat({ m }) {
+  const [abierta, setAbierta] = useState(false), larga = m.rol !== 'yo' && String(m.texto || '').length > 700;
+  return (
+    <div style={{ alignSelf: m.rol === 'yo' ? 'flex-end' : 'flex-start', maxWidth: m.rol === 'yo' ? '80%' : '100%', width: m.rol === 'yo' ? 'auto' : '100%', background: m.rol === 'yo' ? 'rgba(227,210,184,.14)' : 'rgba(255,255,255,.045)', borderRadius: 14, padding: '12px 16px', fontSize: '0.95rem', lineHeight: 1.7, letterSpacing: '.005em' }}>
+      {m.video && <div style={{ ...mut, marginBottom: 6 }}>🎞 {m.video}</div>}
+      <div style={larga && !abierta ? { maxHeight: 300, overflow: 'hidden', WebkitMaskImage: 'linear-gradient(#000 70%, transparent)', maskImage: 'linear-gradient(#000 70%, transparent)' } : undefined}><MdChat t={m.texto} /></div>
+      {larga && <button className="rd-btn" style={{ marginTop: 8, fontSize: '0.8rem' }} onClick={() => setAbierta(a => !a)}>{abierta ? 'Ver menos' : 'Ver todo'}</button>}
+    </div>
+  );
+}
 function EstrategaChat() {
   const [charla, setCharla] = useState([]), [msg, setMsg] = useState(''), [trab, setTrab] = useState(false), [est, setEst] = useState(''), [vid, setVid] = useState(null), [err, setErr] = useState('');
   const fin = useRef(null);
@@ -2100,9 +2132,9 @@ function EstrategaChat() {
     <div className="rd-card" style={{ gap: 10 }}>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><h3 style={{ margin: 0, flex: 1 }}>💬 Estratega de YouTube e Instagram</h3>{charla.length > 0 && <button className="rd-btn" onClick={borra}>Borrar charla</button>}</div>
       <div style={{ ...mut, fontSize: '0.84rem' }}>Conoce tus cuentas, tu nicho y tu voz, busca en la web y ve los vídeos que le pases. Pregúntale por guiones de YouTube, ideas para un vídeo, títulos o qué funciona ahora.</div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '55vh', overflowY: 'auto', paddingRight: 4 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxHeight: '62vh', overflowY: 'auto', paddingRight: 6 }}>
         {charla.length === 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{SUG.map(x => <button key={x} className="rd-btn" style={{ fontSize: '0.78rem' }} onClick={() => enviar(x)}>{x}</button>)}</div>}
-        {charla.map((m, i) => <div key={i} style={{ alignSelf: m.rol === 'yo' ? 'flex-end' : 'flex-start', maxWidth: '88%', background: m.rol === 'yo' ? 'rgba(242,196,109,.12)' : 'rgba(255,255,255,.06)', borderRadius: 12, padding: '8px 12px', whiteSpace: 'pre-wrap', fontSize: '0.9rem', lineHeight: 1.5 }}>{m.video && <div style={{ ...mut, marginBottom: 4 }}>🎞 {m.video}</div>}{textoConNegritas(m.texto)}</div>)}
+        {charla.map((m, i) => <BurbujaChat key={i} m={m} />)}
         {trab && <div style={{ ...mut, alignSelf: 'flex-start' }}>Pensando y buscando…</div>}
         <div ref={fin} />
       </div>
