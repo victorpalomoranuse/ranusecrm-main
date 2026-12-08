@@ -4126,7 +4126,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     let flujoInterior = 0; const colorRebote = new THREE.Color(0, 0, 0);
     lucesVis.slice(0, 120).forEach(l0 => {
       const l = { ...l0, ...(luzOver[l0.id] || {}) };
-      const cat = lumCat.find(c => c.id === l.lid), lm = (lucesAj[l.id]?.lm ?? (l.lm ?? cat?.lm ?? 800)) * (ambiente.pLuces ?? 1), K = lucesAj[l.id]?.k ?? (cat?.k || 3000);
+      const cat = lumCat.find(c => c.id === l.lid), lm = (lucesAj[l.id]?.lm ?? (l.lm ?? cat?.lm ?? 800)) * (ambiente.pLuces ?? 1) * 10 /* base: la exposición está calibrada para el sol; sin este factor las luces del proyecto se veían sin fuerza si no había sol */, K = lucesAj[l.id]?.k ?? (cat?.k || 3000);
       const col = colorK(K), aj = lucesAj[l.id] || {};
       const ap = aj.ap ?? l.ap ?? (l.kid === 'spotl' ? 80 : 60);
       const penumbra = Math.max(0, Math.min(1, aj.penumbra ?? 0.8));
@@ -4291,7 +4291,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     if (modelando || !a.modelo || !a.scene) return;
     const grupo = new THREE.Group();
     const horaSolar = Math.max(0, Math.min(1, (hora - 6) / 15));
-    const dia = entorno === 'noche' ? 0 : Math.sin(Math.PI * horaSolar);
+    const dia = entorno === 'noche' ? 0 : Math.max(0.35, Math.sin(Math.PI * horaSolar)); // la luz difusa del cielo entra por las ventanas aunque el sol directo esté apagado
     const ventanas = [];
     (a.modelo.plantas || [a.modelo]).forEach((pl, ip) => {
       if (ocultas.includes('planta:' + ip)) return;

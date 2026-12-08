@@ -27,12 +27,19 @@ export function instalarAgrupacionDibujo(renderer) {
   const aid=a=>{if(!a)return '';if(!attributeIds.has(a))attributeIds.set(a,++attributeId);return attributeIds.get(a)+':'+a.version;};
   const geometryStamp=g=>g.uuid+':'+aid(g.index)+':'+Object.entries(g.attributes).map(([k,a])=>k+':'+aid(a)).join(',');
   function release(cache){cache?.batches.forEach(b=>b.proxy.geometry.dispose());}
+  // Compare local transforms numerically: moving a whole machine does not rebuild its geometry.
+  function transforms(root,sources){
+    const nodes=new Set();for(const mesh of sources)for(let p=mesh;p&&p!==root;p=p.parent)nodes.add(p);
+    return [...nodes];
+  }
+  function sameTransforms(old,nodes){return old?.nodes?.length===nodes.length&&nodes.every((n,i)=>n===old.nodes[i]&&n.matrix.elements.every((v,k)=>v===old.matrices[i][k]));}
   function prepare(root){
     const sources=[];root.traverse(o=>{if(eligible(o))sources.push(o);});
     const keys=sources.map(m=>materialKey(m.material)+'|'+[m.castShadow,m.receiveShadow,m.renderOrder,m.layers.mask,m.frustumCulled,layout(m.geometry)].join('|'));
-    const stamp=sources.map((m,i)=>[m.uuid,geometryStamp(m.geometry),keys[i],...m.matrixWorld.elements].join('|')).join('\n');
-    const old=caches.get(root);if(old?.stamp===stamp)return old;
-    release(old);const cache={stamp,batches:[]};caches.set(root,cache);
+    const stamp=sources.map((m,i)=>[m.uuid,geometryStamp(m.geometry),keys[i]].join('|')).join('\n');
+    const nodes=transforms(root,sources);
+    const old=caches.get(root);if(old?.stamp===stamp&&sameTransforms(old,nodes))return old;
+    release(old);const cache={stamp,nodes,matrices:nodes.map(n=>n.matrix.elements.slice()),batches:[]};caches.set(root,cache);
     const groups=new Map();sources.forEach((m,i)=>{if(!groups.has(keys[i]))groups.set(keys[i],[]);groups.get(keys[i]).push(m);});
     const inv=root.matrixWorld.clone().invert();
     for(const group of groups.values()){
