@@ -427,11 +427,15 @@ router.get('/public/portfolio/:slug', async (req, res) => {
       });
     }
 
-    const [{ data: moodboardImgs }, { data: renders }, needsForm] = await Promise.all([
+    const [{ data: moodboardImgs }, { data: renders }, needsForm, { data: eqSel }, { data: matSel }] = await Promise.all([
       supabase.from('project_moodboard_images').select('url').eq('project_id', project.id).order('display_order', { ascending: true }),
       supabase.from('project_renders').select('url').eq('project_id', project.id).order('display_order', { ascending: true, nullsFirst: false }),
       supabase.from('project_needs_forms').select('id').eq('project_id', project.id).maybeSingle().then(r => r.data),
+      supabase.from('project_equipment_selections').select('name, brand, image_url').eq('project_id', project.id).order('display_order', { ascending: true, nullsFirst: false }).limit(60),
+      supabase.from('project_material_selections').select('name, brand, image_url').eq('project_id', project.id).order('display_order', { ascending: true, nullsFirst: false }).limit(60),
     ]);
+    // Solo nombre, marca y foto: nunca precios ni datos del cliente. Primero los que tienen foto.
+    const publicos = (list) => { const vistos = new Set(); return (list || []).filter(i => i.name && !vistos.has(i.name.toLowerCase()) && vistos.add(i.name.toLowerCase())).sort((a, b) => (b.image_url ? 1 : 0) - (a.image_url ? 1 : 0)).slice(0, 12).map(i => ({ name: i.name, brand: i.brand || '', image_url: i.image_url || null })); };
 
     let beforePhotos = [];
     if (needsForm) {
@@ -452,6 +456,8 @@ router.get('/public/portfolio/:slug', async (req, res) => {
         before_photos: beforePhotos,
         result_images: (renders || []).map(r => r.url),
         testimonial_video_url: project.testimonial_video_url || null,
+        equipment: publicos(eqSel),
+        materials: publicos(matSel),
       },
     });
   } catch (err) {

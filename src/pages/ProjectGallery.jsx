@@ -176,6 +176,38 @@ export function ProjectGallery() {
         <div id="resultado" />
         <ImageSection wide num={num(project.result_images?.length || project.result_text)} label={soloRenders ? 'El diseño en 3D' : 'El resultado'} title={soloRenders ? 'Así será entrenar aquí' : 'Así se entrena ahora'} text={project.result_text} images={project.result_images} offset={beforeCount + moodboardCount} onOpen={openLightbox} />
 
+        {project.materials?.length > 0 && (
+          <Reveal className="pg-section">
+            <div className="pg-section-head"><span className="pg-section-num">{num(true)}</span><p className="pg-section-label">Materiales</p></div>
+            <h2 className="pg-section-title">Lo que lo hace único</h2>
+            <div className="pg-specs">
+              {project.materials.map((it, i) => (
+                <div key={i} className="pg-spec">
+                  {it.image_url ? <img src={it.image_url} alt={it.name} loading="lazy" /> : <div className="pg-spec-ph" />}
+                  {it.brand && <span className="pg-spec-brand">{it.brand}</span>}
+                  <span className="pg-spec-name">{it.name}</span>
+                </div>
+              ))}
+            </div>
+          </Reveal>
+        )}
+
+        {project.equipment?.length > 0 && (
+          <Reveal className="pg-section">
+            <div className="pg-section-head"><span className="pg-section-num">{num(true)}</span><p className="pg-section-label">Equipamiento</p></div>
+            <h2 className="pg-section-title">Con qué se entrena</h2>
+            <div className="pg-specs">
+              {project.equipment.map((it, i) => (
+                <div key={i} className="pg-spec">
+                  {it.image_url ? <img src={it.image_url} alt={it.name} loading="lazy" /> : <div className="pg-spec-ph" />}
+                  {it.brand && <span className="pg-spec-brand">{it.brand}</span>}
+                  <span className="pg-spec-name">{it.name}</span>
+                </div>
+              ))}
+            </div>
+          </Reveal>
+        )}
+
         {project.testimonial_video_url && (
           <section className="pg-section">
             <div className="pg-section-head">
