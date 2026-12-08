@@ -6523,6 +6523,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       a.ctrl.target.set(cx, 0.4, cz); a.ctrl.enablePan = false; a.ctrl.minDistance = dist * 0.35; a.ctrl.maxDistance = dist * 1.5;
       a.ctrl.minPolarAngle = 0.12; a.ctrl.maxPolarAngle = Math.PI * 0.46; a.ctrl.update();
     };
+    a.maqColoca = coloca;
     const v = new THREE.Vector3();
     // vuelo de cámara con aceleración suave (entra y sale despacio): de la vista de maqueta al rincón del render y de vuelta
     const suave = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -6581,7 +6582,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     };
     let movida = false, recoloca; const tocada = () => { movida = true; if (a.ctrl.autoRotate) a.ctrl.autoRotate = false; };
     if (!arranca()) espera = setInterval(() => { if (arranca()) clearInterval(espera); }, 200);
-    return () => { clearInterval(espera); clearTimeout(recoloca); cancelAnimationFrame(raf); a.scene.remove(luzMaq); a.ctrl?.removeEventListener('start', tocada); a.maqVuela = null; a.maqVuelve = null; if (a.ctrl) a.ctrl.autoRotate = false; };
+    return () => { clearInterval(espera); clearTimeout(recoloca); cancelAnimationFrame(raf); a.scene.remove(luzMaq); a.ctrl?.removeEventListener('start', tocada); a.maqVuela = null; a.maqVuelve = null; a.maqColoca = null; if (a.ctrl) a.ctrl.autoRotate = false; };
   }, [maquetaPub, estado, rendersMaq]); // eslint-disable-line react-hooks/exhaustive-deps
   const copiarEnlaceMaqueta = async () => {
     if (!renders.some(r => r.tipo !== '360' && r.publicado && r.meta?.camara)) setAviso('Aviso: la maqueta pone un punto en cada render publicado y aún no hay ninguno. El enlace funciona igual.');
@@ -8134,7 +8135,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           ))}
           {estado === 'listo' && fotoMaq == null && !volandoMaq && <div style={{ position: 'absolute', right: 14, top: 'calc(env(safe-area-inset-top, 0px) + 12px)', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, pointerEvents: 'auto' }}>
             {(() => { const bt = on => ({ font: '600 11px Montserrat, system-ui, sans-serif', letterSpacing: '.08em', borderRadius: 999, padding: '7px 14px', cursor: 'pointer', border: '1px solid ' + (on ? '#d2ad70' : 'rgba(255,240,220,.25)'), background: on ? '#d2ad70' : 'rgba(14,11,9,.7)', color: on ? '#1a1612' : '#f4ede3' }); return <>
-              <button type="button" style={bt(zon.on)} onClick={() => { if (zon.on) { setZon({ on: false, corte: false }); setFichaMaq(null); } else { setCargarModelos(true); setCargarPesados(true); setLimiteTri(1e12); setZon({ on: true, corte: true }); } }}>Zonas y máquinas</button>
+              <button type="button" style={bt(zon.on)} onClick={() => { const a = api3d.current; if (zon.on) { setFichaMaq(null); salirAxo(); a.maqColoca?.(); } else { setCargarModelos(true); setCargarPesados(true); setLimiteTri(1e12); entrarAxo(); if (a.ctrl) { const k = a.ctrl, d = a.cam.position.distanceTo(k.target), el = Math.atan(1 / Math.SQRT2); k.autoRotate = false; k.enablePan = false; k.minDistance = d * 0.75; k.maxDistance = d * 1.25; k.minPolarAngle = k.maxPolarAngle = Math.PI / 2 - el; k.update(); } setZon({ on: true, corte: true }); } }}>Vista axonométrica · zonas</button>
               {zon.on && <button type="button" style={bt(zon.corte)} onClick={() => setZon(z => ({ ...z, corte: !z.corte }))}>Paredes bajas</button>}
               {zon.on && <button type="button" style={bt(zonMaq)} onClick={() => { setZonMaq(v => !v); setFichaMaq(null); }}>Etiquetas</button>}
             </>; })()}
