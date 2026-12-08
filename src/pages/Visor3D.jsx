@@ -5447,11 +5447,11 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const usarColorCombi = async (c) => {
     const [nAc, pbr] = ACABADOS_COMBI[acabadoCombi] || ACABADOS_COMBI.lisa;
     const nombre = c.n + (c.ncs ? ' · ' + c.ncs : '') + ' · ' + nAc;
-    let t = texturas.find(x => x.nombre === nombre);
+    let t = texturas.find(x => x.nombre === nombre && (acabadoCombi !== 'microcemento' || x.micro)); // el microcemento antiguo era un color liso: se rehace con textura
     try {
       if (!t) {
         if (texturas.length >= 70) { setGuardado('Tienes ' + texturas.length + ' materiales en este plano (el máximo es 80): quita alguno que no uses'); return; }
-        const r = await api.post('/medicion/' + id + '/textura-color', { hex: String(c.hex).toLowerCase(), pbr, nombre }); t = r.data.textura;
+        const r = await api.post('/medicion/' + id + '/textura-color', { hex: String(c.hex).toLowerCase(), pbr, nombre, acabado: acabadoCombi }); t = r.data.textura;
         setTexturas(x => (x.some(y => y.id === t.id) ? x : [...x, t]));
       }
       setMatSel({ id: t.id }); setHerr('pincel'); setGuardado('«' + nombre + '» listo: haz clic en lo que quieras pintar');

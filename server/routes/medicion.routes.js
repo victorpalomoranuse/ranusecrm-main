@@ -923,6 +923,34 @@ router.post('/:id/imagen3d', uploadReferenceImageFile, handleMulterError, async 
     res.status(201).json({ url: publicUrl, w: png.info.width, h: png.info.height });
   } catch (err) { console.error('imagen3d:', err); res.status(500).json({ error: 'No se pudo guardar la imagen' }); }
 });
+// Microcemento: imagen de 512 px que se repite sin costuras, con nubes suaves de tono (el «aguado» de las manos de llana), algo de veta y grano fino.
+// El tono medio es exactamente el color pedido.
+function imagenMicrocemento(hex, N = 512) {
+  const base = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  let sd = 1234567;
+  const rnd = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; };
+  const capa = (gx, gy) => { // ruido de valores que se repite en los bordes
+    const lat = new Float32Array(gx * gy); for (let i = 0; i < lat.length; i++) lat[i] = rnd();
+    const out = new Float32Array(N * N), sm = f => f * f * (3 - 2 * f);
+    for (let y = 0; y < N; y++) {
+      const fy = y / N * gy, y0 = Math.floor(fy), ty = sm(fy - y0), y1 = (y0 + 1) % gy, ya = y0 % gy;
+      for (let x = 0; x < N; x++) {
+        const fx = x / N * gx, x0 = Math.floor(fx), tx = sm(fx - x0), x1 = (x0 + 1) % gx, xa = x0 % gx;
+        const a = lat[ya * gx + xa] + (lat[ya * gx + x1] - lat[ya * gx + xa]) * tx, b = lat[y1 * gx + xa] + (lat[y1 * gx + x1] - lat[y1 * gx + xa]) * tx;
+        out[y * N + x] = a + (b - a) * ty;
+      }
+    }
+    return out;
+  };
+  const c1 = capa(3, 3), c2 = capa(7, 7), c3 = capa(18, 18), vt = capa(4, 28), gr = capa(96, 96);
+  const buf = Buffer.alloc(N * N * 3);
+  for (let i = 0; i < N * N; i++) {
+    const n = (c1[i] - 0.5) * 0.11 + (c2[i] - 0.5) * 0.08 + (c3[i] - 0.5) * 0.05 + (vt[i] - 0.5) * 0.012 + (gr[i] - 0.5) * 0.035 + (rnd() - 0.5) * 0.02;
+    const f = 1 + n * 2;
+    for (let k = 0; k < 3; k++) buf[i * 3 + k] = Math.max(0, Math.min(255, Math.round(base[k] * f)));
+  }
+  return sharp(buf, { raw: { width: N, height: N, channels: 3 } }).jpeg({ quality: 90 }).toBuffer();
+}
 router.post('/:id/textura-color', async (req, res) => {
   try {
     const hex = String(req.body?.hex || '').toLowerCase();
@@ -934,9 +962,19 @@ router.post('/:id/textura-color', async (req, res) => {
     if (pb.rough != null) pbr.rough = q(pb.rough); if (pb.metal != null) pbr.metal = q(pb.metal); if (pb.env != null) pbr.env = qr(pb.env, 3); if (Number(pb.clearcoat) > 0) pbr.clearcoat = q(pb.clearcoat);
     if (Number(pb.emis) > 0 && /^#[0-9a-fA-F]{6}$/.test(pb.emisHex || '')) { pbr.emis = qr(pb.emis, 3); pbr.emisHex = pb.emisHex; }
     if (!Object.keys(pbr).length) pbr.rough = 0.6;
-    const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: hex } }).png().toBuffer();
+    const micro = req.body?.acabado === 'microcemento';
+    let url, tamTex = 100;
+    if (micro) {
+      const jpg = await imagenMicrocemento(hex), ruta = 'texturas-color/micro-' + req.params.id + '-' + hex.slice(1) + '-' + Date.now().toString(36) + '.jpg';
+      const { error: eUp } = await supabase.storage.from(BUCKET_TEX).upload(ruta, jpg, { contentType: 'image/jpeg', upsert: true });
+      if (eUp) throw eUp;
+      url = supabase.storage.from(BUCKET_TEX).getPublicUrl(ruta).data.publicUrl; tamTex = 160;
+    } else {
+      const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: hex } }).png().toBuffer();
+      url = 'data:image/png;base64,' + png.toString('base64');
+    }
     const nom = String(req.body?.nombre || '').replace(/[^\p{L}\p{N} \-.,()/%·#+]/gu, '').trim().slice(0, 80);
-    const tex = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), nombre: nom || 'Color ' + hex.toUpperCase(), url: 'data:image/png;base64,' + png.toString('base64'), tam: 100, color: hex, pbr };
+    const tex = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), nombre: nom || 'Color ' + hex.toUpperCase(), url, tam: tamTex, color: hex, pbr, ...(micro ? { micro: true } : {}) };
     const data = { ...fila.data, escena3d: { ...esc, texturas: [...(esc.texturas || []), tex].slice(-80), updated: Date.now() } };
     const { error } = await supabase.from('mediciones').update({ data }).eq('id', req.params.id);
     if (error) throw error;
