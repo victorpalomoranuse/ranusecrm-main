@@ -11,7 +11,7 @@ import { generarBloquesAuto } from '../utils/bloques-auto.js';
 import { catalogoEnCache, guardaCatalogo, vaciaCacheAlEscribir } from '../utils/cache-catalogos.js';
 import { callClaude } from '../utils/anthropic.js';
 import { urlSketchup } from './medicion-sketchup.routes.js';
-import { firmaTour, paradasDeTour, catalogoDePlano } from './tour-publico.routes.js';
+import { firmaTour, paradasDeTour, catalogoDePlano, zonasDe } from './tour-publico.routes.js';
 import { crearVersion, listarVersiones, borrarVersion, leerVersion, cambiaFotoParada, anadeParada, guardaEnlaces, renombraParada, quitaParada } from '../utils/tour-version.js';
 import { limpiaPines } from '../utils/maqueta.js';
 import { leerTexturasMias } from './biblioteca3d.routes.js';
@@ -1202,8 +1202,10 @@ router.post('/:id/tour-version', async (req, res) => {
     const { renders: _r, ...escSinRenders } = d.escena3d || {};
     const plano = { nombre: data.nombre || d.nombre || 'Tour', modelo3d: d.modelo3d || null, escena3d: d.escena3d ? escSinRenders : null, nodes: d.nodes || [], pts: (d.pts || []).filter(p => p.v === 'ilum'), id: req.params.id };
     if (!paradas.length && !plano.modelo3d) return res.status(400).json({ error: 'Todavía no hay paradas ni modelo 3D para generar el tour' });
+    // presentación fija de la maqueta: renders publicados con su cámara + clasificación de zonas, todo congelado
+    const maqueta = req.body?.maqueta === true, rendersMaq = maqueta ? (d.escena3d?.renders || []).filter(r => r.tipo !== '360' && r.tipo !== 'maqueta' && r.publicado && r.url && Number.isFinite(r.meta?.camara?.px)) : undefined;
     const nombre = String(req.body?.nombre || '').trim().slice(0, 60) || ('Versión del ' + new Date().toLocaleDateString('es-ES'));
-    const meta = await crearVersion(req.params.id, nombre, { paradas, plano, catalogo: await catalogoDePlano(d), titulo: data.nombre || 'Tour' });
+    const meta = await crearVersion(req.params.id, nombre, { paradas, plano, catalogo: await catalogoDePlano(d), titulo: data.nombre || 'Tour', ...(maqueta ? { renders: rendersMaq, zonas: zonasDe(data.nombre, d) } : {}) });
     res.status(201).json({ version: meta, firma: 'v-' + meta.tid });
   } catch (err) { console.error('tour-version:', err); res.status(500).json({ error: 'No se pudo generar el tour' }); }
 });

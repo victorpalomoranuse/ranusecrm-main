@@ -6587,9 +6587,12 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const copiarEnlaceMaqueta = async () => {
     if (!renders.some(r => r.tipo !== '360' && r.publicado && r.meta?.camara)) setAviso('Aviso: la maqueta pone un punto en cada render publicado y aún no hay ninguno. El enlace funciona igual.');
     try {
-      const f = (await api.get('/medicion/' + id + '/tour-firma')).data.firma, u = window.location.origin + '/maqueta/' + encodeURIComponent(id) + '/' + f;
-      try { await navigator.clipboard.writeText(u); setAviso('Enlace de la maqueta copiado: ' + u); } catch { window.prompt('Copia el enlace de la maqueta:', u); }
-    } catch { setAviso('No se pudo crear el enlace de la maqueta'); }
+      // presentación FIJA: se congela una copia (modelo, zonas, nombres, fotos y renders publicados). El cliente no ve cambios hasta que vuelvas a publicar
+      if (!window.confirm('Se publicará una copia fija de la presentación tal y como está ahora. El enlace nuevo no cambia aunque edites el proyecto; para actualizarla tendrás que publicar otra vez. ¿Publicar?')) return;
+      setAviso('Publicando la presentación… (puede tardar un poco)');
+      const f = (await api.post('/medicion/' + id + '/tour-version', { maqueta: true, nombre: 'Presentación del ' + new Date().toLocaleDateString('es-ES') }, { timeout: 180000 })).data.firma, u = window.location.origin + '/maqueta/' + encodeURIComponent(id) + '/' + f;
+      try { await navigator.clipboard.writeText(u); setAviso('Presentación publicada. Enlace copiado: ' + u); } catch { window.prompt('Copia el enlace de la maqueta:', u); }
+    } catch (e) { setAviso('No se pudo publicar la presentación: ' + (e?.response?.data?.error || e.message)); }
   };
   const [preparandoVista, setPreparandoVista] = useState(false);
   const editarVistaPano = async () => {
@@ -8860,6 +8863,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         <div style={{ position: 'absolute', right: 12, top: 56, bottom: 12, width: 330, background: 'rgba(24,24,24,0.95)', color: '#fff', borderRadius: 10, padding: 10, overflow: 'auto', fontSize: 13, zIndex: 6, boxShadow: '0 4px 16px rgba(0,0,0,0.3)' }}>
           <div style={{ fontWeight: 700, marginBottom: 6, display: 'flex', alignItems: 'flex-start' }}><span style={{ flex: 1 }}>4 · Postproducción IA <span style={{ fontWeight: 400, opacity: 0.55, fontSize: 11 }}>renders y panoramas guardados</span></span><span onClick={() => setGalAbierta(false)} title="Cerrar" style={{ cursor: 'pointer', opacity: 0.7, padding: '0 4px', fontSize: 15 }}>✕</span></div>
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#3f7d3a' }} onClick={() => { setToursAbierto(true); cargaToursV(); }} title="Genera el tour con las paradas marcadas «En el tour» y copia o abre su enlace">🎫 Tour del cliente: generar, ver y copiar enlace</button>
+          <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#8a6f55' }} disabled={estado !== 'listo'} onClick={copiarEnlaceMaqueta} title="Congela una copia de la presentación (maqueta axonométrica con zonas, fichas de máquina y renders publicados) y copia su enlace. El cliente no ve cambios hasta que publiques otra vez">🏠 Publicar presentación del cliente (copia fija) y copiar enlace</button>
           <div style={{ border: '1px solid #3a3a3a', borderRadius: 8, padding: 8, marginBottom: 8 }}>
             <div style={{ fontWeight: 600, marginBottom: 4 }}>🏠 Maqueta para el presentador</div>
             <div style={{ opacity: 0.65, fontSize: 11, lineHeight: 1.4, marginBottom: 6 }}>Saca la casa en isométrico (sin techos) y la IA la convierte en una imagen fotorrealista de maqueta.</div>

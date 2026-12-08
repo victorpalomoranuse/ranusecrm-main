@@ -27,15 +27,22 @@ async function copiaImagen(url, id, tid, nombre) {
   return publica(dst);
 }
 
-export async function crearVersion(id, nombre, { paradas, plano, catalogo, titulo }) {
+export async function crearVersion(id, nombre, { paradas, plano, catalogo, titulo, renders, zonas }) {
   const tid = crypto.randomBytes(9).toString('base64url').replace(/[-_]/g, 'x').slice(0, 12);
   const ps = [];
   for (let i = 0; i < paradas.length; i++) {
     const p = paradas[i];
     ps.push({ ...p, url: await copiaImagen(p.url, id, tid, 'p' + i + '.jpg'), thumb: p.thumb ? await copiaImagen(p.thumb, id, tid, 'p' + i + '-t.jpg') : p.thumb });
   }
+  // presentación de la maqueta: los renders publicados se copian a la versión (así no cambian aunque se borren de la galería)
+  let planoFinal = plano;
+  if (Array.isArray(renders)) {
+    const rs = [];
+    for (let i = 0; i < renders.length; i++) { const r = renders[i]; rs.push({ ...r, url: await copiaImagen(r.url, id, tid, 'r' + i + '.jpg'), thumb: r.thumb ? await copiaImagen(r.thumb, id, tid, 'r' + i + '-t.jpg') : r.thumb }); }
+    planoFinal = { ...plano, escena3d: { ...(plano?.escena3d || {}), renders: rs } };
+  }
   const creado = new Date().toISOString();
-  const snap = { v: 1, tid, nombre, creado, titulo, paradas: ps, plano: { ...plano, updated: Date.now() }, catalogo };
+  const snap = { v: 1, tid, nombre, creado, titulo, paradas: ps, plano: { ...planoFinal, updated: Date.now() }, catalogo, ...(zonas ? { zonas } : {}) };
   await subeJson(ruta(id, tid, '.json'), snap);
   const meta = { tid, nombre, creado, paradas: ps.length, libre: !!(plano?.modelo3d) };
   await subeJson(ruta(id, tid, '.meta.json'), meta);

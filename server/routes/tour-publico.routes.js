@@ -131,21 +131,28 @@ router.get('/:id/:firma/catalogo', async (req, res) => {
 
 // Clasificación de las máquinas por zonas (cardio, máquinas de pin, peso libre…) para la vista pública de Zonas (enlace para grabar contenido).
 // Solo lee lo ya guardado en el plano: no llama a la IA ni escribe nada.
-router.get('/:id/:firma/zonas', async (req, res) => {
-  try {
-    const { id, firma } = req.params, esperada = firmaTour(id);
-    if (String(firma).startsWith('v-') || firma.length !== esperada.length || !crypto.timingSafeEqual(Buffer.from(firma), Buffer.from(esperada))) return res.status(403).json({ error: 'Enlace no válido' });
-    const { data, error } = await supabase.from('mediciones').select('nombre, data').eq('id', id).maybeSingle();
-    if (error) throw error;
-    if (!data) return res.status(404).json({ error: 'Plano no encontrado' });
-    const d = data.data || {}, zl = d.zonasLamina || {}, clasif = zl.clasif || {}, txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+// Clasificación de zonas de un plano (la misma para el enlace en vivo y para la copia fija de la presentación)
+export function zonasDe(nombrePlano, d) {
+  const data = { nombre: nombrePlano };
+    const zl = d.zonasLamina || {}, clasif = zl.clasif || {}, txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
     const nombres = {}, cuenta = {};
     (d.eq || []).filter(e => e.s !== 'dem').forEach(e => { const k = clave(e); if (!nombres[k]) nombres[k] = txt(e.nm, 100) || k; cuenta[k] = (cuenta[k] || 0) + 1; });
     const tipos = [...TIPOS.map(tid => ({ id: tid, nombre: NOMBRE[tid], color: COLOR[tid] })), ...(zl.tipos || [])];
     const grupos = [...new Set(Object.values(clasif).map(c => c.grupo).filter(Boolean))];
-    res.set('Cache-Control', 'no-store');
-    res.json({ titulo: txt(zl.titulo, 80) || (data.nombre || 'Distribución') + ' · zonas', subtitulo: txt(zl.subtitulo, 120), plano: data.nombre, tipos, grupos,
+    return ({ titulo: txt(zl.titulo, 80) || (data.nombre || 'Distribución') + ' · zonas', subtitulo: txt(zl.subtitulo, 120), plano: data.nombre, tipos, grupos,
       maquinas: Object.keys(nombres).map(k => ({ clave: k, nombre: nombres[k], cantidad: cuenta[k] || 0, tipo: clasif[k]?.tipo || 'otro', grupo: clasif[k]?.grupo || 'Otros', alias: clasif[k]?.alias || '', foto: clasif[k]?.foto || '' })) });
+}
+
+router.get('/:id/:firma/zonas', async (req, res) => {
+  try {
+    const { id, firma } = req.params, esperada = firmaTour(id);
+    if (String(firma).startsWith('v-')) { const snap = await leerVersion(id, String(firma).slice(2)); if (!snap?.zonas) return res.status(404).json({ error: 'Esta presentación no tiene vista de zonas' }); res.set('Cache-Control', 'no-store'); return res.json(snap.zonas); }
+    if (firma.length !== esperada.length || !crypto.timingSafeEqual(Buffer.from(firma), Buffer.from(esperada))) return res.status(403).json({ error: 'Enlace no válido' });
+    const { data, error } = await supabase.from('mediciones').select('nombre, data').eq('id', id).maybeSingle();
+    if (error) throw error;
+    if (!data) return res.status(404).json({ error: 'Plano no encontrado' });
+    res.set('Cache-Control', 'no-store');
+    res.json(zonasDe(data.nombre, data.data || {}));
   } catch (err) {
     console.error('tour-publico zonas:', err);
     res.status(500).json({ error: 'No se pudo cargar la vista de zonas' });
