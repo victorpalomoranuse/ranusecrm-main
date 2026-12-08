@@ -5531,8 +5531,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const [personasMenu, setPersonasMenu] = useState(false), [mobiliarioMenu, setMobiliarioMenu] = useState(false);
   // Mobiliario moderno de la casa (sofás, mesas, recepción, taquillas, espejos, lámparas…): ligero, con medidas y colores editables
   const crearMobiliario = (kind) => {
-    const { ctrl } = api3d.current, M = MEDIDAS_DECO[kind] || [100, 60, 75], colores = { taquillas: '#2b2f36', mostrador_recepcion: '#1f1f21', banco_vestuario: '#b88a5a', panel_lamas: '#a9774a', alfombra: '#cfc7bb', espejo_pie: '#dcdcdc', espejo_pared: '#dcdcdc', lampara_pie: '#f1e6d0', lampara_colgante: '#ffe2b0', jardinera_hiedra: '#3a2b22', planta: '#8a5a3c', planta_alta: '#8a5a3c', arbusto: '#8a5a3c' };
-    const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'deco', deco: { kind, color2: kind === 'mostrador_recepcion' ? '#c9a46c' : (kind === 'jardinera_hiedra' || kind === 'planta' || kind === 'planta_alta' || kind === 'arbusto') ? '#3f7d3a' : '#222226' }, color: colores[kind] || '#8a8f98', nombre: KINDS_DECO[kind], etiqueta: 'Mobiliario', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: M[0], d: M[1], alto: M[2], z0: kind === 'lampara_colgante' ? Math.max(0, (api3d.current.modelo?.altura || 260) - M[2] - 10) : kind === 'jardinera_hiedra' ? 120 : 0 };
+    const { ctrl } = api3d.current, M = MEDIDAS_DECO[kind] || [100, 60, 75], colores = { fosa_yeso:'#eeeae2', taquillas: '#2b2f36', mostrador_recepcion: '#1f1f21', banco_vestuario: '#b88a5a', panel_lamas: '#a9774a', alfombra: '#cfc7bb', espejo_pie: '#dcdcdc', espejo_pared: '#dcdcdc', lampara_pie: '#f1e6d0', lampara_colgante: '#ffe2b0', jardinera_hiedra: '#3a2b22', planta: '#8a5a3c', planta_alta: '#8a5a3c', arbusto: '#8a5a3c' };
+    const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'deco', deco: { kind, color2: kind === 'mostrador_recepcion' ? '#c9a46c' : (kind === 'jardinera_hiedra' || kind === 'planta' || kind === 'planta_alta' || kind === 'arbusto') ? '#3f7d3a' : '#222226' }, color: colores[kind] || '#8a8f98', nombre: KINDS_DECO[kind], etiqueta: 'Mobiliario', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: M[0], d: M[1], alto: M[2], z0: kind === 'fosa_yeso' ? Math.max(0,(api3d.current.modelo?.altura || 260)-M[2]) : kind === 'lampara_colgante' ? Math.max(0, (api3d.current.modelo?.altura || 260) - M[2] - 10) : kind === 'jardinera_hiedra' ? 120 : 0 };
     setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel'); setMobiliarioMenu(false);
     setAviso('«' + KINDS_DECO[kind] + '» colocado en el centro de la vista. Cambia su color, sus medidas y el color de las patas en el panel.');
   };
@@ -10179,7 +10179,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           <div style={{ position: 'absolute', left: railW, top: 56, bottom: 12, width: 290, background: 'rgba(22,20,18,0.94)', color: '#fff', borderRadius: 8, padding: 10, overflow: 'auto', fontSize: 13, zIndex: 3 }}>
             <div style={{ display: 'flex', alignItems: 'center' }}><b style={{ flex: 1 }}>Revestimientos y arquitectura</b><span onClick={() => { setRevAbierto(false); if (herr === 'revest') setHerr('sel'); }} style={{ cursor: 'pointer', opacity: 0.6 }}>✕</span></div>
             <div style={{ fontSize: 11.5, opacity: 0.75, margin: '6px 0 8px', lineHeight: 1.45 }}><b>1.</b> Elige un modelo · <b>2.</b> Pulsa el muro · <b>3.</b> Ajusta medidas y color en su ficha.{revSel ? <div style={{ marginTop: 4, color: '#f2c46d' }}>Elegido: {presetRevest(revSel)?.nombre}. Ahora pulsa un muro.</div> : null}</div>
-            <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}}>{['paso_curvo','arco_apuntado','arco_redondo','celosia_calada'].map(k => <button key={k} style={btn} onClick={() => { crearMobiliario(k);setHerr('sel'); }} >{KINDS_DECO[k]}</button>)}</div>
+            <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}}>{['fosa_yeso','paso_curvo','arco_apuntado','arco_redondo','celosia_calada'].map(k => <button key={k} style={btn} onClick={() => { crearMobiliario(k);setHerr('sel'); }} >{KINDS_DECO[k]}</button>)}</div>
             <p style={{fontSize:11,opacity:.8}}>Los arcos son piezas independientes con paso abierto. Colócalos en un hueco existente; no perforan otro muro. Ajusta ancho, altura y fondo en su ficha.</p>
             <input aria-label="Buscar revestimientos" placeholder="Buscar panel, celosía, lamas…" value={revFiltro} onChange={e => setRevFiltro(e.target.value)} style={{...btn,width:'100%',boxSizing:'border-box',marginBottom:8}} />
             {seleccionado && <label style={{display:'block',marginBottom:10}}><input type="checkbox" checked={revCambiar} onChange={e => setRevCambiar(e.target.checked)} /> Cambiar el revestimiento seleccionado</label>}
@@ -10845,6 +10845,14 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
               </div>
             );
           })()}
+          {objSel.tipo === 'deco' && objSel.deco?.kind === 'fosa_yeso' && <div style={{borderTop:'1px solid #444',paddingTop:8}}>
+            <b>Fosa de yeso</b>
+            {[['radio','Radio de las esquinas (cm)',40],['banda','Ancho de la fosa (cm)',30]].map(([key,label,def]) => <label key={key} style={{display:'block',margin:'8px 0'}}>{label}<input type="number" min="0" max="300" value={objSel.deco[key]??def} style={{...btn,width:70}} onChange={e => cambiar(objSel.id,{deco:{...objSel.deco,[key]:Math.max(0,Math.min(300,Number(e.target.value)||0))}})} /></label>)}
+            <label><input type="checkbox" checked={!!objSel.deco.led} onChange={e => cambiar(objSel.id,{deco:{...objSel.deco,led:e.target.checked}})} /> LED dentro de la fosa</label>
+            <p>Ancho y Fondo definen el perímetro. Alto es la caída. La altura de colocación sitúa la base de la fosa.</p>
+            <button style={btn} onClick={() => cambiar(objSel.id,{z0:Math.max(0,(api3d.current.modelo?.altura||260)-objSel.alto)})}>Ajustar al techo</button>
+            <p>La tira es emisiva. El rebote de luz depende del render y de la iluminación de la escena. La pieza no recorta el techo existente.</p>
+          </div>}
           {objSel.tipo === 'deco' && objSel.deco?.kind === 'paso_curvo' && <div style={{borderTop:'1px solid #444',paddingTop:8}}>
             <b>Curvas del paso</b>
             {[['radio','Radio de las esquinas (cm)',35],['marco','Ancho del marco (cm)',15]].map(([key,label,def]) => <label key={key} style={{display:'block',margin:'8px 0'}}>{label}<input type="number" min="0" max="200" value={objSel.deco[key]??def} style={{...btn,width:70,marginLeft:8}} onChange={e => cambiar(objSel.id,{deco:{...objSel.deco,[key]:Math.max(0,Math.min(200,Number(e.target.value)||0))}})} /></label>)}

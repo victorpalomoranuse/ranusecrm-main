@@ -1,3 +1,4 @@
+import { construirFosaYeso } from './fosaYeso3d';
 import { PIEZAS_ARQUITECTURA, geometriaArquitectura } from './piezasArquitectura3d';
 // Piezas de decoración «libres»: plantas, esculturas, bancos, cuadros y columnas de luz que se construyen aquí mismo, sin depender de la biblioteca 3D.
 // La IA las puede proponer aunque en la biblioteca no haya nada parecido.
@@ -6,7 +7,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 
 const CM = 0.01;
 export const KINDS_DECO = {
-  ...PIEZAS_ARQUITECTURA,
+  ...PIEZAS_ARQUITECTURA, fosa_yeso:'Fosa de techo de yeso',
   planta: 'Planta grande en maceta', planta_alta: 'Planta alta o palmera', arbusto: 'Jardinera con arbusto',
   escultura_esfera: 'Escultura de esferas apiladas', escultura_arco: 'Escultura en arco', escultura_monolito: 'Monolito escultórico',
   banco: 'Banco', columna_luz: 'Columna de luz', cuadro: 'Cuadro grande',
@@ -21,7 +22,7 @@ export const KINDS_MOBILIARIO = ['jardinera_hiedra', 'planta', 'planta_alta', 'a
 export const KINDS_PERSONAS = ['persona_de_pie', 'persona_andando', 'persona_corriendo', 'persona_mancuernas', 'persona_sentadilla', 'persona_sentada', 'persona_estirando', 'grupo_hablando'];
 // Medidas habituales (cm) para cuando la IA no las da
 export const MEDIDAS_DECO = {
-  paso_curvo:[250,25,280], arco_apuntado:[320,25,300], arco_redondo:[300,25,280], celosia_calada:[120,4,260],
+  fosa_yeso:[400,300,20], paso_curvo:[250,25,280], arco_apuntado:[320,25,300], arco_redondo:[300,25,280], celosia_calada:[120,4,260],
   planta: [55, 55, 150], planta_alta: [60, 60, 230], arbusto: [90, 45, 110], escultura_esfera: [50, 50, 140], escultura_arco: [110, 30, 160],
   escultura_monolito: [40, 40, 190], banco: [150, 45, 45], columna_luz: [25, 25, 220], cuadro: [140, 4, 100],
   persona_de_pie: [55, 35, 175], persona_andando: [55, 70, 175], persona_corriendo: [55, 85, 175], persona_mancuernas: [60, 35, 175],
@@ -168,6 +169,7 @@ export function construirDeco(o, iluminado = true) {
   const add = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = me.receiveShadow = true; g.add(me); return me; };
   const hojas = (n, rx, ry, rz, yMin, yMax, rad, col) => { for (let i = 0; i < n; i++) { const ang = i * 2.399, k = i / Math.max(1, n - 1), me = add(new THREE.SphereGeometry(1, 14, 10), mat(col.clone().offsetHSL(0, 0, (i % 3 - 1) * 0.04), 0.85, 0), Math.cos(ang) * rad * (0.35 + 0.65 * ((i * 7) % n) / n), yMin + (yMax - yMin) * (0.15 + 0.85 * k), Math.sin(ang) * rad * (0.35 + 0.65 * ((i * 5) % n) / n)); me.scale.set(rx * (0.8 + 0.4 * ((i * 3) % 5) / 5), ry, rz * (0.8 + 0.4 * ((i * 2) % 5) / 5)); } };
   switch (kind) {
+    case 'fosa_yeso': { g.add(construirFosaYeso(w,dd,h,o.deco,iluminado,c1));break; }
     case 'paso_curvo': case 'arco_apuntado': case 'arco_redondo': case 'celosia_calada': { add(geometriaArquitectura(kind,w,h,dd,o.deco),mat(c1),0,0,0);
       if(kind==='paso_curvo' && o.deco?.led) {
         const border=Math.max(.02,Math.min(w*.4,h*.3,(o.deco.marco??15)/100)),x=w/2-border,y=h-border,rr=Math.max(0,Math.min(x,y,(o.deco.radio??35)/100)),p=new THREE.Path();
