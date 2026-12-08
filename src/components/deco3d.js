@@ -21,7 +21,7 @@ export const KINDS_MOBILIARIO = ['jardinera_hiedra', 'planta', 'planta_alta', 'a
 export const KINDS_PERSONAS = ['persona_de_pie', 'persona_andando', 'persona_corriendo', 'persona_mancuernas', 'persona_sentadilla', 'persona_sentada', 'persona_estirando', 'grupo_hablando'];
 // Medidas habituales (cm) para cuando la IA no las da
 export const MEDIDAS_DECO = {
-  arco_apuntado:[320,25,300], arco_redondo:[300,25,280], celosia_calada:[120,4,260],
+  paso_curvo:[250,25,280], arco_apuntado:[320,25,300], arco_redondo:[300,25,280], celosia_calada:[120,4,260],
   planta: [55, 55, 150], planta_alta: [60, 60, 230], arbusto: [90, 45, 110], escultura_esfera: [50, 50, 140], escultura_arco: [110, 30, 160],
   escultura_monolito: [40, 40, 190], banco: [150, 45, 45], columna_luz: [25, 25, 220], cuadro: [140, 4, 100],
   persona_de_pie: [55, 35, 175], persona_andando: [55, 70, 175], persona_corriendo: [55, 85, 175], persona_mancuernas: [60, 35, 175],
@@ -168,7 +168,15 @@ export function construirDeco(o, iluminado = true) {
   const add = (geo, m, x, y, z) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = me.receiveShadow = true; g.add(me); return me; };
   const hojas = (n, rx, ry, rz, yMin, yMax, rad, col) => { for (let i = 0; i < n; i++) { const ang = i * 2.399, k = i / Math.max(1, n - 1), me = add(new THREE.SphereGeometry(1, 14, 10), mat(col.clone().offsetHSL(0, 0, (i % 3 - 1) * 0.04), 0.85, 0), Math.cos(ang) * rad * (0.35 + 0.65 * ((i * 7) % n) / n), yMin + (yMax - yMin) * (0.15 + 0.85 * k), Math.sin(ang) * rad * (0.35 + 0.65 * ((i * 5) % n) / n)); me.scale.set(rx * (0.8 + 0.4 * ((i * 3) % 5) / 5), ry, rz * (0.8 + 0.4 * ((i * 2) % 5) / 5)); } };
   switch (kind) {
-    case 'arco_apuntado': case 'arco_redondo': case 'celosia_calada': { add(geometriaArquitectura(kind,w,h,dd),mat(c1),0,0,0);break; }
+    case 'paso_curvo': case 'arco_apuntado': case 'arco_redondo': case 'celosia_calada': { add(geometriaArquitectura(kind,w,h,dd,o.deco),mat(c1),0,0,0);
+      if(kind==='paso_curvo' && o.deco?.led) {
+        const border=Math.max(.02,Math.min(w*.4,h*.3,(o.deco.marco??15)/100)),x=w/2-border,y=h-border,rr=Math.max(0,Math.min(x,y,(o.deco.radio??35)/100)),p=new THREE.Path();
+        p.moveTo(-x,0);p.lineTo(-x,y-rr);p.quadraticCurveTo(-x,y,-x+rr,y);p.lineTo(x-rr,y);p.quadraticCurveTo(x,y,x,y-rr);p.lineTo(x,0);
+        const pts=p.getPoints(48),path=new THREE.CurvePath();for(let i=1;i<pts.length;i++)path.add(new THREE.LineCurve3(new THREE.Vector3(pts[i-1].x,pts[i-1].y,dd/2+.006),new THREE.Vector3(pts[i].x,pts[i].y,dd/2+.006)));
+        const led=new THREE.MeshStandardMaterial({color:'#fff0cc',emissive:'#ffcf85',emissiveIntensity:iluminado?(o.deco.intensidadLed??2):0,roughness:.5});
+        const strip=add(new THREE.TubeGeometry(path,Math.max(64,pts.length*2),.004,6,false),led,0,0,0);strip.castShadow=false;
+      }
+      break; }
     case 'planta': {
       const hp = h * 0.28; add(new THREE.CylinderGeometry(r * 0.62, r * 0.48, hp, 28), mat(c1, 0.6, 0.05), 0, hp / 2, 0); add(new THREE.CylinderGeometry(r * 0.58, r * 0.58, 0.01, 24), mat(new THREE.Color('#2b211c'), 1, 0), 0, hp, 0);
       hojas(9, r * 0.6, (h - hp) * 0.2, r * 0.6, hp, h * 0.92, r * 0.5, c2); break;

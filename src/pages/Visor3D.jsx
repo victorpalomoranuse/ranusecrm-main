@@ -10179,7 +10179,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           <div style={{ position: 'absolute', left: railW, top: 56, bottom: 12, width: 290, background: 'rgba(22,20,18,0.94)', color: '#fff', borderRadius: 8, padding: 10, overflow: 'auto', fontSize: 13, zIndex: 3 }}>
             <div style={{ display: 'flex', alignItems: 'center' }}><b style={{ flex: 1 }}>Revestimientos y arquitectura</b><span onClick={() => { setRevAbierto(false); if (herr === 'revest') setHerr('sel'); }} style={{ cursor: 'pointer', opacity: 0.6 }}>✕</span></div>
             <div style={{ fontSize: 11.5, opacity: 0.75, margin: '6px 0 8px', lineHeight: 1.45 }}><b>1.</b> Elige un modelo · <b>2.</b> Pulsa el muro · <b>3.</b> Ajusta medidas y color en su ficha.{revSel ? <div style={{ marginTop: 4, color: '#f2c46d' }}>Elegido: {presetRevest(revSel)?.nombre}. Ahora pulsa un muro.</div> : null}</div>
-            <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}}>{['arco_apuntado','arco_redondo','celosia_calada'].map(k => <button key={k} style={btn} onClick={() => { crearMobiliario(k);setHerr('sel'); }} >{KINDS_DECO[k]}</button>)}</div>
+            <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}}>{['paso_curvo','arco_apuntado','arco_redondo','celosia_calada'].map(k => <button key={k} style={btn} onClick={() => { crearMobiliario(k);setHerr('sel'); }} >{KINDS_DECO[k]}</button>)}</div>
             <p style={{fontSize:11,opacity:.8}}>Los arcos son piezas independientes con paso abierto. Colócalos en un hueco existente; no perforan otro muro. Ajusta ancho, altura y fondo en su ficha.</p>
             <input aria-label="Buscar revestimientos" placeholder="Buscar panel, celosía, lamas…" value={revFiltro} onChange={e => setRevFiltro(e.target.value)} style={{...btn,width:'100%',boxSizing:'border-box',marginBottom:8}} />
             {seleccionado && <label style={{display:'block',marginBottom:10}}><input type="checkbox" checked={revCambiar} onChange={e => setRevCambiar(e.target.checked)} /> Cambiar el revestimiento seleccionado</label>}
@@ -10845,6 +10845,13 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
               </div>
             );
           })()}
+          {objSel.tipo === 'deco' && objSel.deco?.kind === 'paso_curvo' && <div style={{borderTop:'1px solid #444',paddingTop:8}}>
+            <b>Curvas del paso</b>
+            {[['radio','Radio de las esquinas (cm)',35],['marco','Ancho del marco (cm)',15]].map(([key,label,def]) => <label key={key} style={{display:'block',margin:'8px 0'}}>{label}<input type="number" min="0" max="200" value={objSel.deco[key]??def} style={{...btn,width:70,marginLeft:8}} onChange={e => cambiar(objSel.id,{deco:{...objSel.deco,[key]:Math.max(0,Math.min(200,Number(e.target.value)||0))}})} /></label>)}
+            <label style={{display:'block'}}><input type="checkbox" checked={!!objSel.deco.led} onChange={e => cambiar(objSel.id,{deco:{...objSel.deco,led:e.target.checked}})} /> LED siguiendo el contorno</label>
+            <p>La tira es emisiva; no sustituye a una luminaria para iluminar la sala.</p>
+            <p>La profundidad se ajusta con Fondo. Se coloca sobre un hueco existente.</p>
+          </div>}
           {objSel.tipo === 'deco' && /^espejo_/.test(objSel.deco?.kind || '') && (() => {
             const rad = Math.round(parseFloat(objSel.deco?.radio) || 0), maxR = Math.floor(Math.min(objSel.w, objSel.alto) / 2), marco = Number.isFinite(parseFloat(objSel.deco?.marco)) ? parseFloat(objSel.deco.marco) : 3.5;
             const ponDeco = campos => cambiar(objSel.id, { deco: { ...objSel.deco, ...campos } });
