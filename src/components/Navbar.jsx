@@ -5,10 +5,10 @@ import './NavbarRn.css';
 const WA_LINK = 'https://api.whatsapp.com/message/XSSED6I72WM3P1?autoload=1&app_absent=0';
 
 const links = [
-  { id: 'servicios', label: 'Servicios' },
+  { id: 'proceso', label: 'Proceso' },
+  { id: 'personalizacion', label: 'Personalización' },
   { id: 'proyectos', label: 'Proyectos' },
   { id: 'testimonios', label: 'Clientes' },
-  { id: 'proceso', label: 'Proceso' },
 ];
 
 export function Navbar() {

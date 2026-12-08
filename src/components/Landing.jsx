@@ -62,13 +62,23 @@ const detalles = [
   { img: '/web/detalle-alfombra.jpg', cap: 'Alfombra de trineo con tu inicial' },
 ];
 
-const steps = [
-  { n: '0', title: 'Diseño previo', text: 'Vemos tu espacio antes de construirlo: renders realistas y un tour 3D que recorres tú mismo.', get: 'Renders · Tour 3D' },
-  { n: '1', title: 'Arquitectura', text: 'La distribución exacta: dónde va cada zona, medidas y planos técnicos.', get: 'Planos de distribución' },
-  { n: '2', title: 'Instalaciones', text: 'Electricidad, climatización y fontanería pensadas para un gimnasio, no para una habitación.', get: 'Planos de instalaciones' },
-  { n: '3', title: 'Interiorismo y materiales', text: 'Suelos, iluminación, acabados y tu marca en cada rincón.', get: 'Materiales · Personalización' },
-  { n: '4', title: 'Maquinaria y equipamiento', text: 'Elegimos y coordinamos las máquinas y el material que de verdad necesitas.', get: 'Listado de equipamiento' },
-  { n: '5', title: 'Entrega', text: 'Documentación completa y seguimiento hasta que entrenas en él.', get: 'Todo documentado' },
+const phases = [
+  {
+    tag: 'Fase 1', title: 'Diseño 3D', sub: 'Validación', text: 'Validamos que tu proyecto es viable antes de invertir. Primero lo ves, después decides.',
+    steps: [
+      ['Reunión 1 a 1 con Víctor', 'El arranque de tu proyecto'], ['Validación de viabilidad', 'Antes de invertir'], ['Presupuesto orientativo', 'Sabes cuánto antes de decidir'],
+      ['Diseño 3D del espacio', 'Para que veas cómo quedaría'], ['Selección de equipamiento', 'Qué equipo entra en tu espacio'], ['Distribución del equipamiento', 'Según cómo entrenas tú'],
+      ['Iluminación', 'Parte del ambiente completo'], ['Decoración', 'El ambiente completo'], ['Portal de seguimiento', 'Todo el proyecto en un mismo lugar'],
+    ],
+  },
+  {
+    tag: 'Fase 2', title: 'Ejecución', sub: 'Acompañamiento', text: 'Lo hacemos realidad contigo, sin que tengas que coordinar nada.',
+    steps: [
+      ['Comienza con la Fase 1', ''], ['Comunicación centralizada', 'Un solo punto de contacto'], ['Presupuesto 100% personalizado', ''], ['Marcas con convenio', ''],
+      ['Compra de equipamiento', 'Luces, pisos, máquinas…'], ['Planos para ejecutar la obra', ''], ['Acompañamiento del montaje', ''], ['Visita de Víctor a obra', ''],
+      ['Posibles reajustes', ''], ['Interiorismo especializado', ''], ['Tour virtual 3D', ''], ['Apoyo posventa', ''],
+    ],
+  },
 ];
 
 const plans = [
@@ -143,7 +153,6 @@ export function Landing() {
   const [slide, setSlide] = useState(0);
   const [projects, setProjects] = useState([]);
   const [playing, setPlaying] = useState(null);
-  const [svc, setSvc] = useState(0);
   const heroRef = useRef(null);
   const railRef = useRef(null);
   const vrailRef = useRef(null);
@@ -233,49 +242,27 @@ export function Landing() {
       {/* ── RECORRIDO ────────────────────────────── */}
       <section className="rn-sec rn-proc" id="proceso">
         <div className="rn-wrap">
-          <SectionHead eyebrow="Tu recorrido">De la idea a entrenar en él, <i>fase a fase.</i></SectionHead>
+          <SectionHead eyebrow="Cómo trabajamos">Primero lo ves. <i>Después decides.</i></SectionHead>
           <motion.p className="rn-det-lead" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
-            Siempre sabes en qué punto estás, qué viene después y qué recibes en cada paso. Sin sorpresas.
+            El error más caro es el que ves tarde: comprar equipo que no entra, metros mal aprovechados, rehacer la obra. Con el diseño 3D lo ves antes de gastar y decides con certeza.
           </motion.p>
-          <motion.ol className="rn-path" initial="hidden" whileInView="visible" viewport={vp} variants={stagger}>
-            {steps.map((s) => (
-              <motion.li key={s.n} className="rn-step" variants={fadeUp}>
-                <span className="rn-step-n">{s.n}</span>
-                <div>
-                  <h3>{s.title}</h3>
-                  <p>{s.text}</p>
-                  <em>{s.get}</em>
-                </div>
-              </motion.li>
-            ))}
-          </motion.ol>
-        </div>
-      </section>
-
-      {/* ── QUÉ PODEMOS HACER ────────────────────── */}
-      <section className="rn-sec rn-svc" id="servicios">
-        <div className="rn-wrap">
-          <SectionHead eyebrow="Lo que hacemos">Todo lo que tu home gym <i>necesita</i>.</SectionHead>
-          <div className="rn-svc-grid">
-            <ul className="rn-svc-list">
-              {services.map((s, i) => (
-                <li key={s.title} className={i === svc ? 'on' : ''} onMouseEnter={() => setSvc(i)} onClick={() => setSvc(i)}>
-                  <span className="rn-svc-n">{String(i + 1).padStart(2, '0')}</span>
-                  <div>
-                    <h3>{s.title}</h3>
-                    <p>{s.text}</p>
-                  </div>
-                  <Arrow />
-                </li>
-              ))}
-            </ul>
-            <div className="rn-svc-view">
-              {services.map((s, i) => (
-                <img key={s.img + i} src={s.img} alt={s.title} loading="lazy" className={i === svc ? 'on' : ''} />
-              ))}
-              <span className="rn-svc-cap">{services[svc].title}</span>
-            </div>
-          </div>
+          {phases.map((ph) => (
+            <motion.div key={ph.tag} className="rn-phase" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
+              <div className="rn-phase-head">
+                <span className="rn-phase-tag">{ph.tag}</span>
+                <h3>{ph.title} <i>({ph.sub})</i></h3>
+                <p>{ph.text}</p>
+              </div>
+              <ol className="rn-path">
+                {ph.steps.map(([t, d], i) => (
+                  <li key={t} className="rn-step">
+                    <span className="rn-step-n">{String(i + 1).padStart(2, '0')}</span>
+                    <div><h4>{t}</h4>{d && <p>{d}</p>}</div>
+                  </li>
+                ))}
+              </ol>
+            </motion.div>
+          ))}
         </div>
       </section>
 
