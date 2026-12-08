@@ -190,7 +190,6 @@ export function Landing() {
     : fallbackProjects;
   const isHG = (p) => /homes*gym|gimnasio/i.test(p.title || '');
   const mainProjects = railProjects.filter(isHG);
-  const otherProjects = railProjects.filter(p => !isHG(p));
   const renderCard = (p) => {
     const inner = (
       <>
@@ -271,15 +270,6 @@ export function Landing() {
         </div>
       </section>
 
-      {/* ── DE VEZ EN CUANDO ─────────────────────── */}
-      <div className="rn-aside">
-        <div className="rn-wrap">
-          <p>
-            A veces hacemos alguna cosa distinta: otros proyectos deportivos, como una <Link to="/proyecto/golf-park">tienda de golf <Arrow /></Link> o el diseño interior de una <Link to="/proyecto/vivienda-valdetorres">vivienda <Arrow /></Link>
-          </p>
-        </div>
-      </div>
-
       {/* ── PERSONALIZACIÓN ──────────────────────── */}
       <section className="rn-sec rn-det" id="personalizacion">
         <div className="rn-wrap">
@@ -310,14 +300,15 @@ export function Landing() {
         <div className="rn-rail" ref={railRef}>
           {(mainProjects.length ? mainProjects : railProjects).map(renderCard)}
         </div>
-        {mainProjects.length > 0 && otherProjects.length > 0 && (
-          <>
-            <div className="rn-wrap"><p className="rn-other-h">Otros proyectos</p></div>
-            <div className="rn-rail rn-rail-sm">{otherProjects.map(renderCard)}</div>
-          </>
-        )}
         <div className="rn-wrap rn-center">
           <Link to="/proyectos" className="rn-btn rn-btn-ghost">Ver todos los proyectos <Arrow /></Link>
+        </div>
+        <div className="rn-aside rn-aside-in">
+          <div className="rn-wrap">
+            <p>
+              A veces hacemos alguna cosa distinta: otros proyectos deportivos, como una <Link to="/proyecto/golf-park">tienda de golf <Arrow /></Link> o el diseño interior de una <Link to="/proyecto/vivienda-valdetorres">vivienda <Arrow /></Link>
+            </p>
+          </div>
         </div>
       </section>
 
