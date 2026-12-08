@@ -210,3 +210,6 @@
 .rn .rn-path .rn-step p { color: var(--mute); font-size: 0.85rem; margin: 0; line-height: 1.5; }
 @media (max-width: 900px) { .rn-path { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 600px) { .rn-path { grid-template-columns: 1fr; } }
+
+.rn-other-h { font-size: 0.72rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--sand); margin: 2.5rem 0 1rem; }
+.rn-rail-sm .rn-pcard { flex-basis: min(300px, 70vw); }

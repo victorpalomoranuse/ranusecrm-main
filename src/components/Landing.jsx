@@ -190,6 +190,25 @@ export function Landing() {
         return { id: p.id, title: p.title, description: p.description, img: cover, to: `/proyecto/${p.slug}` };
       })
     : fallbackProjects;
+  const isHG = (p) => /homes*gym|gimnasio/i.test(p.title || '');
+  const mainProjects = railProjects.filter(isHG);
+  const otherProjects = railProjects.filter(p => !isHG(p));
+  const renderCard = (p) => {
+    const inner = (
+      <>
+        {p.img && <img src={p.img} alt={p.title} loading="lazy" />}
+        <span className="rn-pshade" />
+        <span className="rn-pmeta">
+          <strong>{p.title}</strong>
+          {p.description && <em>{p.description}</em>}
+        </span>
+        {p.to && <span className="rn-pgo"><Arrow /></span>}
+      </>
+    );
+    return p.to
+      ? <Link key={p.id} to={p.to} className="rn-pcard">{inner}</Link>
+      : <div key={p.id} className="rn-pcard">{inner}</div>;
+  };
 
   return (
     <main className="rn">
@@ -303,23 +322,14 @@ export function Landing() {
           </div>
         </div>
         <div className="rn-rail" ref={railRef}>
-          {railProjects.map((p) => {
-            const inner = (
-              <>
-                {p.img && <img src={p.img} alt={p.title} loading="lazy" />}
-                <span className="rn-pshade" />
-                <span className="rn-pmeta">
-                  <strong>{p.title}</strong>
-                  {p.description && <em>{p.description}</em>}
-                </span>
-                {p.to && <span className="rn-pgo"><Arrow /></span>}
-              </>
-            );
-            return p.to
-              ? <Link key={p.id} to={p.to} className="rn-pcard">{inner}</Link>
-              : <div key={p.id} className="rn-pcard">{inner}</div>;
-          })}
+          {(mainProjects.length ? mainProjects : railProjects).map(renderCard)}
         </div>
+        {mainProjects.length > 0 && otherProjects.length > 0 && (
+          <>
+            <div className="rn-wrap"><p className="rn-other-h">Otros proyectos</p></div>
+            <div className="rn-rail rn-rail-sm">{otherProjects.map(renderCard)}</div>
+          </>
+        )}
         <div className="rn-wrap rn-center">
           <Link to="/proyectos" className="rn-btn rn-btn-ghost">Ver todos los proyectos <Arrow /></Link>
         </div>
