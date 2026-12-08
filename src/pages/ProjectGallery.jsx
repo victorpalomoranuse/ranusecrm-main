@@ -150,7 +150,6 @@ export function ProjectGallery() {
             Todos los proyectos
           </Link>
           <div className="pg-hero-content">
-            <p className="pg-kicker">{{ home: 'Home gym', comercial: 'Gimnasio comercial', otros: 'Proyecto' }[miCat]}</p>
             <h1>{project.title}</h1>
           </div>
         </div>
@@ -167,12 +166,11 @@ export function ProjectGallery() {
       )}
 
       {project.concept && (
-        <Reveal className="pg-statement"><p>{project.concept}</p></Reveal>
+        <Reveal className="pg-statement"><p>{(() => { const t = (project.concept || '').trim(); if (t.length <= 230) return t; const fr = t.match(/[^.!?]+[.!?]+/g) || [t]; let o = ''; for (const f of fr) { if ((o + f).length > 230) break; o += f; } return (o || t.slice(0, 227) + '…').trim(); })()}</p>{project.moodboard_palette?.length > 0 && <div className="pg-palette" style={{ marginTop: '1.5rem' }}>{project.moodboard_palette.map((hex, i) => <span key={i} className="pg-palette-dot" style={{ background: hex }} title={hex} />)}</div>}</Reveal>
       )}
 
       <main className="pg-main">
         <ImageSection num={num(project.before_photos?.length || project.before_text)} label="El punto de partida" title="Así empezamos" text={project.before_text} images={project.before_photos} offset={0} onOpen={openLightbox} />
-        <ImageSection num={num(project.moodboard_images?.length)} label="La idea" title={soloRenders ? 'Así lo hemos pensado' : 'Lo diseñamos antes de construirlo'} text="" palette={project.moodboard_palette} images={project.moodboard_images} offset={beforeCount} onOpen={openLightbox} />
         <div id="resultado" />
         <ImageSection wide num={num(project.result_images?.length || project.result_text)} label={soloRenders ? 'El diseño en 3D' : 'El resultado'} title={soloRenders ? 'Así será entrenar aquí' : 'Así se entrena ahora'} text={project.result_text} images={project.result_images} offset={beforeCount + moodboardCount} onOpen={openLightbox} />
 

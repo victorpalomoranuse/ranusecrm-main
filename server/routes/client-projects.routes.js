@@ -452,7 +452,8 @@ router.get('/public/portfolio/:slug', async (req, res) => {
         before_text: project.portfolio_before_text || '',
         result_text: project.portfolio_result_text || '',
         cover_url: project.cover_image_url,
-        moodboard_images: (moodboardImgs || []).map(m => m.url),
+        // Las imágenes del moodboard son referencias internas (inspiración de terceros): no se publican.
+        moodboard_images: [],
         moodboard_palette: project.moodboard_palette || [],
         before_photos: beforePhotos,
         result_images: (renders || []).map(r => r.url),

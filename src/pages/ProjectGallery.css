@@ -516,3 +516,6 @@
   .pg-hero { height: 62vh; min-height: 380px; }
   .pg-ed .pg-thumb, .pg-ed .pg-thumb:first-child, .pg-ed.pg-ed--even .pg-thumb:last-child { height: auto; aspect-ratio: 3 / 2; }
 }
+.pg-hero-content { padding-bottom: 2.5rem; }
+.pg-statement p { max-width: 680px; font-size: clamp(1.05rem, 1.5vw, 1.3rem); line-height: 1.55; color: rgba(255,255,255,.8); }
+.pg-hero-back { top: 6.5rem; }
