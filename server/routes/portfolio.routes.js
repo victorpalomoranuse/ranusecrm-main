@@ -5,6 +5,7 @@ import { authenticateToken, requirePermission } from '../middleware/auth.middlew
 const requireTrabajos = requirePermission('trabajos');
 import { uploadPortfolioImages, handleMulterError } from '../middleware/upload.middleware.js';
 import { uploadPortfolioImage, deletePortfolioImage } from '../utils/storage.js';
+import { callClaude } from '../utils/anthropic.js';
 
 const router = express.Router();
 
@@ -20,6 +21,33 @@ router.get('/', async (req, res) => {
     res.json({ projects: data });
   } catch (err) {
     res.status(500).json({ error: 'Error al obtener proyectos' });
+  }
+});
+
+// POST /api/portfolio/ai-text — la IA escribe la frase de presentación de un trabajo
+// (mirando hasta 3 fotos si las hay). Genera, no guarda: se revisa y se guarda a mano.
+router.post('/ai-text', authenticateToken, requireTrabajos, async (req, res) => {
+  const { title, category, notes } = req.body || {};
+  const urls = (Array.isArray(req.body?.images) ? req.body.images : []).filter(u => typeof u === 'string' && /^https:\/\//.test(u)).slice(0, 3);
+  const tipo = { home: 'un home gym privado', comercial: 'un gimnasio comercial', otros: 'un espacio deportivo' }[category] || 'un espacio deportivo';
+  const system = `Eres el redactor de la web de Ranuse Design, estudio de diseño de espacios deportivos (home gyms para deportistas de alto rendimiento) en España. Escribe la frase de presentación de un proyecto para su página pública: 2 frases (máximo 230 caracteres en total), tono sobrio, seguro y cercano, en español de España. Habla de lo que se ve (materiales, luz, distribución, ambiente) y de cómo se entrena en ese espacio. NUNCA menciones nombres de clientes ni deportistas, ubicaciones, precios ni cifras que no aparezcan claramente en la información. No uses comillas, títulos ni emojis. Responde solo con el texto.`;
+  const userText = `PROYECTO: ${title || '—'}\nTIPO: ${tipo}\nNOTAS DE VÍCTOR (si hay):\n${(notes || '').trim() || 'No hay.'}`;
+  const pedir = async (conImagenes) => {
+    const content = [
+      ...(conImagenes ? urls.map(url => ({ type: 'image', source: { type: 'url', url } })) : []),
+      { type: 'text', text: userText },
+    ];
+    const r = await callClaude({ system, messages: [{ role: 'user', content }], maxTokens: 300 });
+    return (r.content || []).find(b => b.type === 'text')?.text?.trim();
+  };
+  try {
+    let text;
+    try { text = await pedir(urls.length > 0); } catch (e) { if (!urls.length) throw e; text = await pedir(false); }
+    if (!text) return res.status(502).json({ error: 'La IA no devolvió texto' });
+    res.json({ text });
+  } catch (err) {
+    console.error('Error al generar texto IA de trabajo:', err);
+    res.status(500).json({ error: err.message || 'Error al generar el texto' });
   }
 });
 

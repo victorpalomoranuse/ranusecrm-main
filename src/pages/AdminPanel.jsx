@@ -273,6 +273,7 @@ function ProjectModal({ project, onClose, onSaved }) {
   const [title, setTitle] = useState(project?.title || '');
   const [slug, setSlug] = useState(project?.slug || '');
   const [category, setCategory] = useState(project?.category || '');
+  const [writing, setWriting] = useState(false);
   const [description, setDescription] = useState(project?.description || '');
   const [files, setFiles] = useState([]);
   const [previews, setPreviews] = useState(project?.images || []);
@@ -281,6 +282,14 @@ function ProjectModal({ project, onClose, onSaved }) {
   const [error, setError] = useState('');
   const fileInputRef = useRef();
 
+  const writeWithAI = async () => {
+    setWriting(true); setError('');
+    try {
+      const imgs = (project?.images || []).filter(u => u && !u.startsWith('blob:')).slice(0, 3);
+      const { data } = await api.post('/portfolio/ai-text', { title, category, notes: description, images: imgs });
+      setDescription(data.text || '');
+    } catch (err) { setError(err.response?.data?.error || 'No se pudo generar el texto'); } finally { setWriting(false); }
+  };
   const handleTitleChange = (e) => { setTitle(e.target.value); if (!isEdit) setSlug(slugify(e.target.value)); };
   const handleFiles = (e) => { const newFiles = Array.from(e.target.files); setFiles(prev => [...prev, ...newFiles]); setPreviews(prev => [...prev, ...newFiles.map(f => URL.createObjectURL(f))]); };
   const removeNewFile = (index) => { const existingCount = isEdit ? (project.images?.length || 0) : 0; const fileIndex = index - existingCount; if (fileIndex >= 0) setFiles(prev => prev.filter((_,i) => i !== fileIndex)); setPreviews(prev => prev.filter((_,i) => i !== index)); };
@@ -310,7 +319,7 @@ function ProjectModal({ project, onClose, onSaved }) {
           <div className="ap-field"><label>Título *</label><input value={title} onChange={handleTitleChange} placeholder="F11 · Centro de Fútbol" required /></div>
           <div className="ap-field"><label>Slug (URL) *</label><input value={slug} onChange={e => setSlug(e.target.value)} placeholder="f11-futbol" required /><span className="ap-field-hint">/proyecto/{slug || '...'}</span></div>
           <div className="ap-field"><label>Categoría en la web</label><select className="ap-select" value={category} onChange={e => setCategory(e.target.value)}></select></div>
-          <div className="ap-field"><label>Descripción</label><textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} placeholder="Descripción breve del proyecto..." /></div>
+          <div className="ap-field"><label>Descripción <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" style={{ marginLeft: 8 }} onClick={writeWithAI} disabled={writing || !title.trim()}>{writing ? 'Escribiendo…' : '✨ Escribir con IA'}</button></label><textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} placeholder="Descripción breve del proyecto..." /></div>
           <div className="ap-field">
             <label>Imágenes</label>
             <div className="ap-images-grid">
