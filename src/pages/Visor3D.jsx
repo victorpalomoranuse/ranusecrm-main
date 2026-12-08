@@ -7165,7 +7165,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const padreEl = a.renderer.domElement.parentElement;
       if (padreEl && L.etq.length) {
         const cont = document.createElement('div'); cont.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5'; padreEl.appendChild(cont); L.cont = cont;
-        const els = L.etq.map(q => { const d = document.createElement('div'); d.textContent = q.txt; if (q.maq) { d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer'; d.title = 'Pulsa para ver la ficha de la máquina'; d.onclick = ev => { ev.stopPropagation(); setFichaMaq(q.maq); }; } d.style.cssText += ';position:absolute;left:0;top:0;white-space:nowrap;border-radius:999px;font:600 ' + (q.grande ? 13 : 11) + 'px Montserrat,Arial,sans-serif;padding:' + (q.grande ? '4px 12px' : '2px 9px') + ';box-shadow:0 1px 6px rgba(0,0,0,.25);color:' + (q.grande ? '#fff' : '#2b2723') + ';background:' + (q.grande ? q.color : zonMezcla(q.color, 0.55)) + (q.maq ? ';font-size:10px;padding:1px 8px;border:1.5px solid ' + q.color + ';background:#fff;color:#2b2723' : ''); cont.appendChild(d); return d; });
+        const els = L.etq.map(q => { const d = document.createElement('div'); d.textContent = q.txt; if (q.maq) { d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer'; d.title = 'Pulsa para ver la ficha de la máquina'; d.onclick = ev => { ev.stopPropagation(); setFichaMaq(q.maq); }; } d.style.cssText += ';position:absolute;left:0;top:0;white-space:nowrap;border-radius:999px;font:600 ' + (q.grande ? 13 : 11) + 'px Montserrat,Arial,sans-serif;padding:' + (q.grande ? '4px 12px' : '2px 9px') + ';box-shadow:0 1px 6px rgba(0,0,0,.25);color:' + (q.grande ? '#fff' : '#2b2723') + ';background:' + (q.grande ? q.color : zonMezcla(q.color, 0.55)) + (q.maq ? ';font-size:10px;padding:1px 8px;border:1.5px solid ' + q.color + ';background:#fff;color:#2b2723' : '') + (maquetaPub && q.grande ? ';background:none;box-shadow:none;color:#fff;font-size:15px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;text-shadow:0 1px 8px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.9);padding:0' : ''); cont.appendChild(d); return d; });
         const v = new THREE.Vector3(); L.vivoEtq = true;
         const bucle = () => {
           if (!L.vivoEtq) return;
@@ -8139,6 +8139,16 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
               {zon.on && <button type="button" style={bt(zonMaq)} onClick={() => { setZonMaq(v => !v); setFichaMaq(null); }}>Etiquetas</button>}
             </>; })()}
           </div>}
+          {zon.on && zonInfo && fotoMaq == null && !volandoMaq && <>
+            <div style={{ position: 'absolute', left: 16, top: 'calc(env(safe-area-inset-top, 0px) + 36px)', maxWidth: '55%', textShadow: '0 1px 8px rgba(0,0,0,.7)' }}>
+              <div style={{ font: '700 clamp(15px, 3.6vw, 24px) Montserrat, system-ui, sans-serif', letterSpacing: '.16em', textTransform: 'uppercase', lineHeight: 1.15 }}>Plano axonométrico</div>
+              <div style={{ font: '500 clamp(10px, 2vw, 13px) Montserrat, system-ui, sans-serif', letterSpacing: '.3em', textTransform: 'uppercase', color: '#d2ad70', marginTop: 4 }}>{(zonDatos.current && zonDatos.current.plano) || titulo}</div>
+            </div>
+            <div style={{ position: 'absolute', right: 14, top: 'calc(env(safe-area-inset-top, 0px) + 112px)', background: 'rgba(14,11,9,.78)', border: '1px solid rgba(255,240,220,.14)', borderRadius: 14, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '55vh', overflowY: 'auto' }}>
+              <div style={{ font: '600 10px Montserrat, system-ui, sans-serif', letterSpacing: '.24em', textTransform: 'uppercase', color: '#d2ad70' }}>Zonas</div>
+              {zonInfo.map(z => <div key={z.tipo} style={{ display: 'flex', alignItems: 'center', gap: 10, font: '600 12px Montserrat, system-ui, sans-serif' }}><i style={{ width: 16, height: 16, borderRadius: 4, background: z.color, display: 'inline-block', flexShrink: 0 }} /><span style={{ flex: 1 }}>{z.nombre}</span><b style={{ opacity: 0.55, fontWeight: 600 }}>{z.n}</b></div>)}
+            </div>
+          </>}
           {estado === 'cargando' && <div style={{ position: 'absolute', left: 0, right: 0, top: '45%', textAlign: 'center', fontSize: 14, opacity: 0.8 }}>Cargando la maqueta…</div>}
           {estado === 'error' && <div style={{ position: 'absolute', left: 0, right: 0, top: '45%', textAlign: 'center', fontSize: 14 }}>No se ha podido abrir la maqueta.</div>}
           {estado === 'listo' && introMaq && fotoMaq == null && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 56px)', textAlign: 'center', padding: '0 24px', animation: 'mq-entra 1.4s ease-out both', pointerEvents: 'none' }}>
