@@ -3,6 +3,7 @@ import multer from 'multer';
 import { supabase } from '../config/supabase.js';
 import { authenticateToken, requirePermission } from '../middleware/auth.middleware.js';
 import { callClaude } from '../utils/anthropic.js';
+import sharp from 'sharp';
 import { leerJson, guardarJson } from '../utils/asistente-personal.js';
 
 // Lo que el CRM sabe del proyecto al que pertenece el plano (nombre y fase), para que las ideas encajen con el momento del proyecto. No se envía el nombre del cliente.
@@ -444,10 +445,19 @@ router.post('/chat', async (req, res) => {
       const modeloGem = await modeloEdicionGemini(clave);
       const partesBase = imagenes.map(u => { const mm = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(u); return { inlineData: { mimeType: mm[1], data: mm[2] } }; });
       const VARIAS = (i) => cantidad > 1 ? '\n\n(Imagen ' + (i + 1) + ' de ' + cantidad + ': si lo pedido admite varias tomas, que esta sea distinta de las demás en ángulo o encuadre, manteniendo exactamente el mismo espacio, materiales y luz.)' : '';
+      // mismo formato que la foto de partida (o cuadrado si lo pide) y la mayor resolución que admita el modelo: por defecto Gemini devuelve solo ~1,4 MP
+      const PROP = ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'];
+      let prop = /cuadrad/i.test(texto) ? '1:1' : null;
+      if (!prop && imagenes[0]) { try { const mt = await sharp(Buffer.from(/base64,(.+)$/.exec(imagenes[0])[1], 'base64')).metadata(), rt = mt.width / mt.height; prop = PROP.map(p => { const [a, b] = p.split(':').map(Number); return { p, d: Math.abs(Math.log(a / b / rt)) }; }).sort((x, y) => x.d - y.d)[0].p; } catch { /* sin formato */ } }
+      const llamarG = async (pedido, cfg) => {
+        const rg = await fetch(API_G + '/models/' + modeloGem + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave }, body: JSON.stringify({ contents: [{ parts: [{ text: pedido }, ...partesBase] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], ...(cfg ? { imageConfig: cfg } : {}) } }) });
+        return { rg, jg: await rg.json().catch(() => ({})) };
+      };
       const una = async i => {
         const pedido = instrucciones() + '\n\nPETICIÓN DEL USUARIO:\n' + (texto || 'Mira esta imagen.') + UNA(i);
-        const rg = await fetch(API_G + '/models/' + modeloGem + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave }, body: JSON.stringify({ contents: [{ parts: [{ text: pedido }, ...partesBase] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } }) });
-        const jg = await rg.json().catch(() => ({}));
+        let { rg, jg } = await llamarG(pedido, { ...(prop ? { aspectRatio: prop } : {}), imageSize: '4K' });
+        if (!rg.ok && /imageConfig|imageSize|aspect|unknown name|invalid/i.test(JSON.stringify(jg?.error || {}))) ({ rg, jg } = await llamarG(pedido, { ...(prop ? { aspectRatio: prop } : {}), imageSize: '2K' }));
+        if (!rg.ok && /imageConfig|imageSize|aspect|unknown name|invalid/i.test(JSON.stringify(jg?.error || {}))) ({ rg, jg } = await llamarG(pedido, null));
         if (!rg.ok) throw new Error(jg?.error?.message || ('Gemini respondió ' + rg.status));
         const ps = jg?.candidates?.[0]?.content?.parts || [];
         const ims = ps.filter(p => p.inlineData?.data || p.inline_data?.data).map(p => { const d = p.inlineData || p.inline_data; return 'data:' + (d.mimeType || d.mime_type || 'image/png') + ';base64,' + d.data; });
