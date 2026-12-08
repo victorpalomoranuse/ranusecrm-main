@@ -457,6 +457,7 @@ body.crm .top .brand{display:none}
         <button data-tool="diag" title="Cotas: arrastra de un punto a otro (se pegan a esquinas, caras de muros y zonas) y mide la distancia"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18"/><path d="M3 14v8M21 14v8"/><path d="M7 11l-3 3 3 3M17 11l3 3-3 3" transform="translate(0 -5)"/></svg><span class="lb">Cotas</span></button>
         <button data-tool="draw" title="Dibujo libre: líneas, rectángulos, círculos, polilíneas, flechas, cotas libres, textos y nubes de revisión. También para trazar tus propios bloques."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/></svg><span class="lb">Dibujo</span></button>
         <button data-tool="equip" title="Biblioteca de bloques: máquinas, cocinas, baños, mobiliario, personas…"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M6 8v8M18 8v8M21 10v4M6 12h12"/></svg><span class="lb">Bloques</span></button>
+        <button id="b-esc" type="button" title="Escalera: se calcula sola a partir de la altura. Recta, en L, en U o por puntos que marcas tú en el plano"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h5v-4h5v-4h5V8h3"/></svg><span class="lb">Escalera</span></button>
         <button id="b-cesped" title="Césped / carril: se coloca en el plano y en el 3D aparece como césped (arrastres, trineo), con sus líneas y colores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M3 13h18M3 8h18M7 6v14M13 6v14M19 6v14"/></svg><span class="lb">Césped</span></button>
         <button id="b-rack" title="Rack modular: jaula de 4 patas, media jaula a pared o estantería, con bahías de peso libre, dominadas, estantería, Smith y poleas. Sale en el 3D con su estructura"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v18M19 3v18M5 7h14M5 13h14M5 19h14M9 7v6M15 13v6"/></svg><span class="lb">Rack</span></button>
         <button data-tool="pt" id="t-pt" hidden title="Colocar punto"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg><span class="lb">Punto</span></button>
@@ -7373,6 +7374,7 @@ function panelVista(){
   HERR_OBRA_ID.forEach(function(k){if($(k))$(k).hidden=!obra});
   ['b-cesped','b-rack'].forEach(function(k){if($(k))$(k).hidden=['actual','distrib','interv'].indexOf(vw)<0});
   var eqb=document.querySelector('#tools button[data-tool="equip"]');if(eqb)eqb.hidden=['actual','distrib','interv','demol','alz'].indexOf(vw)<0;
+  var esb=$('b-esc');if(esb)esb.hidden=['actual','distrib','interv','demol'].indexOf(vw)<0;
   if(!obra&&HERR_OBRA.indexOf(st.tool)>=0)st.tool='select';
   if(eqb&&eqb.hidden&&st.tool==='equip')st.tool='select';
   /* barra de abajo: «Muros nuevos como» solo donde se dibujan muros; los ajustes de cotas, solo donde hay cotas de muros */
@@ -8835,6 +8837,7 @@ $('dimbase').addEventListener('click',function(e){
 
 $('tools').addEventListener('click',function(e){
   var b=e.target.closest('button');if(!b)return;
+  if(b.id==='b-esc'){escModal(null);return}
   if(b.id==='b-finger'){st.fingerDraws=!st.fingerDraws;fingerBtn();return}
   if(b.id==='b-curve'){st.penCurve=!st.penCurve;st.tool='pen';st.dg=null;toolbar();render();return}
   if(b.id==='b-libre'){alternarLibre();return}
