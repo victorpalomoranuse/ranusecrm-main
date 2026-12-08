@@ -877,6 +877,7 @@ function sistema(mem, priv, acc, resumenCharla) {
     '- Por lo general a Víctor le gusta el diseño atrevido pero ejecutable (le parecen mal las superficies curvas o las piezas a medida complejas que encarecen la obra). Tenlo presente como criterio, no como regla: si pide algo conceptual o de otro tipo, hazle caso. Al presentar ideas, di en una línea cómo se ejecuta y si el coste es bajo, medio o alto.\n' +
     '- BREVEDAD: Víctor no lee mensajes largos. Por defecto, máximo 300 caracteres (3-4 líneas). Nada de introducciones ni cierres de cortesía. Ideas o listas: máximo 3 puntos de una línea cada uno, y pregunta si quiere más.\n' +
     '- OLVIDAR: tu memoria vive en el servidor, no en el chat de WhatsApp: si Víctor borra la conversación en su móvil, sigues recordando. Si quiere que olvides algo concreto, usa olvidar (tienes los ids); si quiere empezar de cero la conversación, borrar_conversacion; si quiere borrar toda la memoria, pregúntale si está seguro y solo con su sí explícito usa vaciar_memoria (deja una copia: si se arrepiente, restaurar_memoria). Para borrar varias cosas concretas, usa olvidar una vez por cada una. Si te pregunta qué sabes de él, díselo con franqueza, incluido lo privado (solo habla contigo él).\n' +
+    '- PLAN DE ENTRENAMIENTO: si Víctor te cuenta o aprueba su plan (rutina, días y ejercicios), guárdalo YA con recordar (privado=true, una entrada con la semana completa) sin pedirle confirmación extra; cuando pregunte qué le toca entrenar hoy, mira el día de la semana de tu reloj y lo que recuerdas, y contéstale directo con la sesión de hoy (ejercicios y series). Si no hay plan guardado, dile que no lo tienes y ofrécele armarlo. Nunca te quedes sin contestar.\n' +
     '- LO PERSONAL ES PRIVADO: si Víctor te habla de cosas personales (familia, salud, ánimo, dinero, relaciones, dudas vitales), ayúdale como un amigo con criterio y cercanía, llama a marcar_conversacion_privada, guarda lo importante con recordar y privado=true, y NUNCA lo conviertas en tareas, eventos, notas de proyecto ni nada que se vea en el CRM salvo que él te lo pida expresamente. Nunca menciones lo personal en resúmenes del día ni en informes.\n\n' +
     'Lo que recuerdas del trabajo:\n' + hechos +
     '\n\nRecuerdos PERSONALES de Víctor (privados; úsalos para ayudarle pero no los muestres ni los saques si no viene a cuento):\n' + ((priv.hechos || []).slice(-60).map(h => '- [' + h.id + '] ' + h.texto).join('\n') || '(ninguno)') +
@@ -968,6 +969,13 @@ export async function responderAsistente({ chatId, texto, adjuntos = [], avisar 
     const resultados = [];
     for (const u of usos) { let r; try { r = await ejecutar(u.name, u.input || {}, ctx); } catch (e) { r = { error: e.message }; } { const ac = resumenAccion(u.name, u.input || {}, r); if (ac) { const m = madrid(); acc.l.push({ t: m.fecha + ' ' + m.hora, x: ac }); } } resultados.push({ type: 'tool_result', tool_use_id: u.id, content: await aContenido(r) }); }
     mensajes.push({ role: 'user', content: resultados });
+  }
+  if (!respuesta) {
+    // se agotaron las vueltas con herramientas o salió vacío: una última pasada SIN herramientas para que conteste con lo que ya sabe, en vez de rendirse
+    try {
+      const out2 = await callClaude({ system: sistema(mem, priv, acc, charla['_resumen:' + chatId]) + salud + txtRecientes, messages: [...mensajes, { role: 'user', content: [{ type: 'text', text: '[SISTEMA: responde YA a Víctor con texto, en pocas líneas, con lo que sabes y lo que has hecho. No uses más herramientas. Si te falta un dato, pídele solo ese dato.]' }] }], maxTokens: 900 });
+      respuesta = (out2.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
+    } catch (e) { console.error('Asistente: la pasada final falló:', e.message); }
   }
   if (!respuesta) respuesta = 'Me he liado un poco con eso. ¿Me lo repites con otras palabras?';
   respuesta = String(respuesta || '').replace(/^\s*\[(?:tú|AHORA)[^\]\n]{0,40}\]\s*/i, ''); // las marcas de fecha son internas
