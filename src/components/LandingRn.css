@@ -223,8 +223,7 @@
 .rn-cta-social a { color: var(--ink); opacity: 0.7; font-size: 0.78rem; letter-spacing: 0.18em; text-transform: uppercase; text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
 .rn-cta-social a:hover { opacity: 1; }
 
-.rn-me-photo { background: #000; border: 0; border-radius: 0; position: relative; }
-.rn-me-photo img { filter: grayscale(1) contrast(1.25) brightness(0.9); object-position: center 20%; -webkit-mask-image: radial-gradient(ellipse 55% 62% at 50% 62%, #000 45%, transparent 78%); mask-image: radial-gradient(ellipse 55% 62% at 50% 62%, #000 45%, transparent 78%); }
+.rn-me-photo img { filter: grayscale(1) contrast(1.12); object-position: center 20%; }
 
 @media (min-width: 1000px) {
   .rn-vrail { display: grid; grid-template-columns: repeat(5, 1fr); overflow: visible; }

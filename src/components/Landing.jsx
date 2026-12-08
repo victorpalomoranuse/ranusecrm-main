@@ -79,22 +79,6 @@ const phases = [
   },
 ];
 
-const plans = [
-  {
-    title: 'Diseño Online',
-    subtitle: '100% online, desde cualquier ciudad',
-    description: 'Definimos la identidad, la distribución, el estilo y la atmósfera del espacio con un proceso visual y estratégico que ejecutas donde estés.',
-    features: ['Diseño estratégico completo', 'Renders y planos técnicos', 'Asesoramiento continuo', 'Sin desplazamientos'],
-    link: 'https://api.whatsapp.com/send?phone=+673274303&text=Hola%20me%20llamo%20_%20vengo%20de%20la%20web%20y%20me%20interesa%20contratar%20un%20Dise%C3%B1o%20Online%20para%20_',
-  },
-  {
-    title: 'Llave en mano',
-    subtitle: 'Madrid y ciudades seleccionadas',
-    description: 'Diseño, obra y coordinación completa hasta entregártelo listo para abrir. Para quien quiere olvidarse de gestiones.',
-    features: ['Gestión integral del proyecto', 'Coordinación de profesionales', 'Control de presupuesto', 'Entrega lista para abrir'],
-    link: 'https://api.whatsapp.com/send?phone=+673274303&text=Hola%20me%20llamo%20_%20vengo%20de%20la%20web%20y%20me%20interesa%20contratar%20un%20Proyecto%20Llave%20en%20Mano%20para%20_',
-  },
-];
 
 // ── Piezas ──────────────────────────────────────────────────────────
 function Arrow() {
@@ -188,7 +172,7 @@ export function Landing() {
         return { id: p.id, title: p.title, description: p.description, img: cover, to: `/proyecto/${p.slug}` };
       })
     : fallbackProjects;
-  const isHG = (p) => /homes*gym|gimnasio/i.test(p.title || '');
+  const isHG = (p) => /home[\s-]*gym|gimnasio/i.test(p.title || '');
   const mainProjects = railProjects.filter(isHG);
   const renderCard = (p) => {
     const inner = (
@@ -349,24 +333,6 @@ export function Landing() {
               <a href="https://www.youtube.com/@victoreldise%C3%B1ador" target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-ghost">YouTube <Arrow /></a>
             </motion.div>
           </div>
-        </div>
-      </section>
-
-      {/* ── SERVICIOS / PLANES ───────────────────── */}
-      <section className="rn-sec rn-plans" id="planes">
-        <div className="rn-wrap">
-          <SectionHead eyebrow="Cómo trabajamos contigo">Dos formas de <i>empezar.</i></SectionHead>
-          <motion.div className="rn-plans-grid" initial="hidden" whileInView="visible" viewport={vp} variants={stagger}>
-            {plans.map((p) => (
-              <motion.div key={p.title} className="rn-plan" variants={fadeUp}>
-                <span className="rn-plan-sub">{p.subtitle}</span>
-                <h3>{p.title}</h3>
-                <p>{p.description}</p>
-                <ul>{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
-                <a href={p.link} target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-light">Consultar <Arrow /></a>
-              </motion.div>
-            ))}
-          </motion.div>
         </div>
       </section>
 
