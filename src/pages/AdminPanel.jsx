@@ -2996,6 +2996,8 @@ export function AdminPanel() {
   const [section,setSection]=useState(defaultSection);
   const [mobileNavOpen,setMobileNavOpen]=useState(false);
   const [asistEmpAbierto,setAsistEmpAbierto]=useState(false);
+  const [chatImgAbierto,setChatImgAbierto]=useState(false);
+  const puedeChatImg=accessibleItems.some(i=>i.id==='generador-imagenes')&&section!=='generador-imagenes';
   const navPrefs=useNavPrefs(user?.id||'x',section);
   const handleLogout=()=>{logout();navigate('/admin');};
   const currentLabel=accessibleItems.find(i=>i.id===section)?.label||'';
@@ -3058,8 +3060,10 @@ export function AdminPanel() {
         {!section&&(<div className="ap-empty-access"><Shield size={32} style={{opacity:0.25,marginBottom:'0.75rem'}}/><h2>Sin acceso asignado</h2><p>Todavía no tienes ninguna sección disponible. Pide al administrador que te asigne una categoría en "Empleados".</p></div>)}
         {section==='oficinas'?<SectionOficinas ir={pickSection} renderSeccion={seccion} etiquetas={etiquetas}/>:seccion(section)}
       </main>
-      {asistEmpAbierto&&(<div style={{position:'fixed',right:20,bottom:84,width:'min(460px,calc(100vw - 24px))',height:'min(680px,calc(100vh - 110px))',overflow:'auto',background:'#141210',border:'1px solid rgba(255,255,255,.14)',borderRadius:16,boxShadow:'0 12px 40px rgba(0,0,0,.55)',zIndex:900,padding:12}}><SectionAsistenteEmpresa/></div>)}
-      <button type="button" onClick={()=>setAsistEmpAbierto(v=>!v)} title="Asistente de la empresa" aria-label="Asistente de la empresa" style={{position:'fixed',right:20,bottom:20,width:56,height:56,borderRadius:'50%',border:'1px solid rgba(201,164,108,.6)',background:asistEmpAbierto?'#c9a46c':'#1e1b18',color:asistEmpAbierto?'#1e1b18':'#e8d3b0',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',zIndex:901,boxShadow:'0 6px 20px rgba(0,0,0,.5)'}}>{asistEmpAbierto?<X size={24}/>:<Building2 size={24}/>}</button>
+      {asistEmpAbierto&&(<div style={{position:'fixed',right:20,bottom:150,width:'min(460px,calc(100vw - 24px))',height:'min(680px,calc(100vh - 176px))',overflow:'auto',background:'#141210',border:'1px solid rgba(255,255,255,.14)',borderRadius:16,boxShadow:'0 12px 40px rgba(0,0,0,.55)',zIndex:900,padding:12}}><SectionAsistenteEmpresa/></div>)}
+      {chatImgAbierto&&puedeChatImg&&(<div style={{position:'fixed',right:20,bottom:150,width:'min(560px,calc(100vw - 24px))',height:'min(720px,calc(100vh - 176px))',background:'#141210',border:'1px solid rgba(255,255,255,.14)',borderRadius:16,boxShadow:'0 12px 40px rgba(0,0,0,.55)',zIndex:900,overflow:'hidden'}}><ChatImagenes compacto onCerrar={()=>setChatImgAbierto(false)}/></div>)}
+      {puedeChatImg&&<button type="button" onClick={()=>{setChatImgAbierto(v=>!v);setAsistEmpAbierto(false);}} title="Chat de imágenes IA" aria-label="Chat de imágenes IA" style={{position:'fixed',right:20,bottom:84,width:56,height:56,borderRadius:'50%',border:'1px solid rgba(201,164,108,.6)',background:chatImgAbierto?'#c9a46c':'#1e1b18',color:chatImgAbierto?'#1e1b18':'#e8d3b0',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',zIndex:901,boxShadow:'0 6px 20px rgba(0,0,0,.5)'}}>{chatImgAbierto?<X size={24}/>:<Sparkles size={24}/>}</button>}
+      <button type="button" onClick={()=>{setAsistEmpAbierto(v=>!v);setChatImgAbierto(false);}} title="Asistente de la empresa" aria-label="Asistente de la empresa" style={{position:'fixed',right:20,bottom:20,width:56,height:56,borderRadius:'50%',border:'1px solid rgba(201,164,108,.6)',background:asistEmpAbierto?'#c9a46c':'#1e1b18',color:asistEmpAbierto?'#1e1b18':'#e8d3b0',display:'flex',alignItems:'center',justifyContent:'center',cursor:'pointer',zIndex:901,boxShadow:'0 6px 20px rgba(0,0,0,.5)'}}>{asistEmpAbierto?<X size={24}/>:<Building2 size={24}/>}</button>
     </div>
   );
 }

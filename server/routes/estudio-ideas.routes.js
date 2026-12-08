@@ -461,6 +461,20 @@ router.post('/chat', async (req, res) => {
         (Array.isArray(h?.imagenes) ? h.imagenes : []).slice(0, 2).forEach(u => { const mm = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(String(u || '')); if (mm) partes.push({ inlineData: { mimeType: mm[1], data: mm[2] } }); });
         return partes.length ? { role: h?.rol === 'ia' ? 'model' : 'user', parts: partes } : null;
       }).filter(Boolean);
+      // CEREBRO: un modelo de texto (Claude) lee TODA la conversación y las imágenes, entiende qué se pide y prepara una instrucción exacta por cada imagen; Nano Banana solo ejecuta
+      let plan = null, respuestaPlan = '';
+      try {
+        const hist = (Array.isArray(req.body?.historial) ? req.body.historial : []).slice(-10).map(h => (h?.rol === 'ia' ? 'ASISTENTE: ' : 'USUARIO: ') + String(h?.texto || '').slice(0, 1200) + (h?.imagenes?.length ? ' [' + h.imagenes.length + ' imagen(es)]' : '')).join('\n');
+        const bloques = [];
+        for (const [k, u] of imagenes.entries()) { const mm = /^data:image\/(?:png|jpeg|webp);base64,(.+)$/.exec(u); if (!mm) continue; const jpg = await sharp(Buffer.from(mm[1], 'base64')).resize({ width: 1024, height: 1024, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer(); bloques.push({ type: 'text', text: 'Imagen ' + (k + 1) + ':' }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpg.toString('base64') } }); }
+        const SISTEMA = 'Eres el director de arte de Ranuse Design (diseño de espacios deportivos y gimnasios) y hablas en español con un compañero. Recibes la conversación hasta ahora, la petición actual y las imágenes disponibles (numeradas; si no hay adjuntas nuevas, la imagen 1 es la última que se generó). Un generador de imágenes (Nano Banana) ejecutará lo que le des; tú decides QUÉ pedirle. Devuelve SOLO un JSON válido, sin markdown: {"respuesta":"1-2 frases cercanas explicando qué vas a hacer o contestando su pregunta","imagenes":[{"instruccion":"...","formato":"1:1|16:9|4:5|null","base":1,"creativo":false}]}. Reglas: (1) tantas imágenes como pida, de 1 a 4; si solo conversa o pregunta, imagenes=[] y contestas en "respuesta". (2) "instruccion": autosuficiente, en español, para UNA sola imagen: qué conservar (por defecto TODO: encuadre, objetos, materiales, colores) y qué cambiar exactamente; nada de collages ni de mencionar otras imágenes. (3) "base": número de la imagen sobre la que se trabaja. (4) Pedir "detalles" = encuadres mucho más cercanos de zonas DISTINTAS que ya existan en la imagen (elige tú zonas interesantes y concretas: un objeto, un material, un reflejo); no inventes nada. (5) "formato" solo si lo piden (cuadrado 1:1, horizontal 16:9, vertical 4:5), si no null; respeta formatos distintos por imagen. (6) Si pide realismo: luz natural, materiales mates sin brillos, textura real, nitidez, que no parezca render, sin cambiar el contenido. (7) "creativo": true solo si pide ideas, propuestas o rediseñar; si no, false y NO se inventa nada. (8) Si algo es ambiguo, haz lo más razonable y dilo en "respuesta".';
+        const rc = await callClaude({ system: SISTEMA, maxTokens: 1800, messages: [{ role: 'user', content: [...bloques, { type: 'text', text: 'CONVERSACIÓN HASTA AHORA:\n' + (hist || '(empieza ahora)') + '\n\nPETICIÓN ACTUAL DEL USUARIO:\n' + (texto || '(solo imágenes)') + '\n\nHay ' + imagenes.length + ' imagen(es) disponible(s).' }] }] });
+        const crudo = (rc.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n'), jm = /\{[\s\S]*\}/.exec(crudo);
+        const pj = jm ? JSON.parse(jm[0]) : null;
+        if (pj && Array.isArray(pj.imagenes)) { plan = pj.imagenes.slice(0, 4).filter(x => x && String(x.instruccion || '').trim()); respuestaPlan = String(pj.respuesta || '').slice(0, 600); if (!plan.length && !respuestaPlan) plan = null; }
+      } catch (e) { console.warn('estudio-ideas: el cerebro no pudo planificar, se usa el modo directo:', String(e.message || e).slice(0, 120)); plan = null; }
+      if (plan && !plan.length) return res.json({ texto: respuestaPlan, imagenes: [], id: undefined });
+      if (plan) cantidad = plan.length;
       const llamarG = async (pedido, cfg, fotos) => {
         const rg = await fetch(API_G + '/models/' + modeloGem + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave }, body: JSON.stringify({ contents: [...histContents, { role: 'user', parts: [{ text: pedido }, ...fotos] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], ...(cfg ? { imageConfig: cfg } : {}) } }) });
         return { rg, jg: await rg.json().catch(() => ({})) };
@@ -469,13 +483,19 @@ router.post('/chat', async (req, res) => {
         // Con fotos adjuntas y sin pedir ideas nuevas: EDICIÓN ESTRICTA. Cada resultado sale de UNA foto concreta (la i-ésima, y si se piden más imágenes que fotos, un encuadre de detalle de esas mismas fotos): nada inventado
         const esDetalle = /detalle|zoom|primer plano|acerca|de cerca/i.test(texto), DET = ['el cuarto izquierdo de la imagen', 'el cuarto derecho de la imagen', 'la parte central, más cerca', 'la parte inferior (suelo, base de los equipos)'];
         const nF = partesBase.length, estricto = nF > 0 && !/inspir|ideas?\b|propuesta|redise[ñn]|sorpr[eé]nd|invent|dise[ñn]a (?:un|una|el|la)/i.test(texto);
-        const fotos = estricto ? [partesBase[i % nF]] : partesBase;
+        const it = plan?.[i] || null;
+        let fotos = estricto ? [partesBase[i % nF]] : partesBase;
         const ESTRICTO = 'Eres un retocador fotográfico profesional de renders de interiorismo. La imagen adjunta es la BASE y debe quedar IDÉNTICA en composición, encuadre, cámara, perspectiva, objetos, número de objetos, posición, materiales, colores y arquitectura. Solo haces dos cosas: (1) subir el realismo fotográfico (luz natural y creíble, materiales mates sin brillos ni reflejos plásticos, textura y nitidez sutiles, grano de cámara ligero) y (2) aplicar EXACTAMENTE los cambios concretos que pida el usuario, y nada más. PROHIBIDO añadir, quitar, mover o cambiar de modelo cualquier objeto o elemento que no se pida expresamente, rediseñar el espacio, inventar vistas o decoración, y añadir texto o logotipos. Devuelve UNA sola imagen completa, sin collage.' + (esDetalle || i >= nF ? ' Esta imagen es un ENCUADRE DE DETALLE (mucho más cercano, como un zoom o recorte fotográfico) de ' + DET[(esDetalle ? i : i - nF) % DET.length] + ' de la imagen adjunta: muestra únicamente lo que ya se ve en esa zona, sin inventar nada fuera de lo que existe. Cada detalle de la serie es de una zona distinta, nunca repitas el encuadre completo.' : '');
         const limpia = limpiaTxt(texto);
         const fmtTxt = propI0 => propI0 ? '\n\nFORMATO DE ESTA IMAGEN: ' + ({ '1:1': 'cuadrado (1:1)', '16:9': 'horizontal (16:9)', '4:5': 'vertical (4:5)' }[propI0] || propI0) + '.' : '';
         const AVISO = '\n\nIMPORTANTE: el usuario está pidiendo varias imágenes en total, pero TÚ SOLO produces UNA, la que te toca. Una única fotografía a pantalla completa. Si la devuelves dividida en cuadrantes, con varias vistas o en collage, es un error.';
-        const propI = formatos.length >= cantidad ? formatos[i] : prop;
-        const pedido = estricto ? ESTRICTO + '\n\nPETICIÓN DEL USUARIO:\n' + (limpia || 'Mejora el realismo.') + fmtTxt(propI) + AVISO : instrucciones() + '\n\nPETICIÓN DEL USUARIO:\n' + (texto || 'Mira esta imagen.') + UNA(i);
+        let propI = formatos.length >= cantidad ? formatos[i] : prop;
+        let pedido = estricto ? ESTRICTO + '\n\nPETICIÓN DEL USUARIO:\n' + (limpia || 'Mejora el realismo.') + fmtTxt(propI) + AVISO : instrucciones() + '\n\nPETICIÓN DEL USUARIO:\n' + (texto || 'Mira esta imagen.') + UNA(i);
+        if (it) {
+          if (nF > 0) fotos = [partesBase[Math.min(Math.max((parseInt(it.base, 10) || 1) - 1, 0), nF - 1)]];
+          const fm = { '1:1': '1:1', '16:9': '16:9', '4:5': '4:5' }[String(it.formato || '')]; if (fm) propI = fm; else if (formatos.length < cantidad && !prop) propI = null;
+          pedido = (it.creativo === true ? instrucciones() : ESTRICTO) + '\n\nINSTRUCCIÓN PARA ESTA IMAGEN:\n' + String(it.instruccion).slice(0, 1500) + fmtTxt(propI) + '\n\nDevuelve UNA sola fotografía a pantalla completa, sin collage ni cuadrantes.';
+        }
         let { rg, jg } = await llamarG(pedido, { ...(propI ? { aspectRatio: propI } : {}), imageSize: '4K' }, fotos);
         if (!rg.ok && /imageConfig|imageSize|aspect|unknown name|invalid/i.test(JSON.stringify(jg?.error || {}))) ({ rg, jg } = await llamarG(pedido, { ...(propI ? { aspectRatio: propI } : {}), imageSize: '2K' }, fotos));
         if (!rg.ok && /imageConfig|imageSize|aspect|unknown name|invalid/i.test(JSON.stringify(jg?.error || {}))) ({ rg, jg } = await llamarG(pedido, null, fotos));
@@ -492,6 +512,7 @@ router.post('/chat', async (req, res) => {
       const out = await Promise.all(Array.from({ length: cantidad }, (_, i) => una(i).catch(e => ({ error: String(e.message || e).slice(0, 220) }))));
       const buenas = out.filter(o => o.imagenes?.length);
       if (!buenas.length) return res.status(502).json({ error: 'Nano Banana no ha devuelto ninguna imagen' + (out[0]?.error ? ': ' + out[0].error : (out[0]?.texto ? ': ' + out[0].texto.slice(0, 200) : '')) });
+      if (respuestaPlan) { buenas[0].texto = respuestaPlan; buenas.slice(1).forEach(b => { b.texto = ''; }); }
       return buenas.length > 1 ? res.json({ propuestas: buenas, id: undefined }) : res.json(buenas[0]);
     }
 
