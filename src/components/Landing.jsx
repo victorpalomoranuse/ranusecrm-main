@@ -56,29 +56,19 @@ const videoTestimonials = [
 ];
 
 const detalles = [
-  {
-    who: 'Juan Lebrón',
-    text: 'Discos con su firma y su lobo. Mancuernas con su logo. Nada genérico.',
-    items: [
-      { img: '/web/detalle-disco.jpg', cap: 'Disco con su firma y su logo' },
-      { img: '/web/detalle-mancuerna.jpg', cap: 'Mancuerna con su lobo grabado' },
-    ],
-  },
-  {
-    who: 'Antonio Raíllo',
-    text: 'Su R en los bancos, en los racks y hasta en la alfombra de trineo.',
-    items: [
-      { img: '/web/detalle-rack.jpg', cap: 'Bancos y racks con su R' },
-      { img: '/web/detalle-alfombra.jpg', cap: 'Alfombra de trineo con su R' },
-    ],
-  },
+  { img: '/web/detalle-disco.jpg', cap: 'Discos con tu firma y tu logo' },
+  { img: '/web/detalle-mancuerna.jpg', cap: 'Mancuernas con tu emblema grabado' },
+  { img: '/web/detalle-rack.jpg', cap: 'Bancos y racks con tu marca' },
+  { img: '/web/detalle-alfombra.jpg', cap: 'Alfombra de trineo con tu inicial' },
 ];
 
 const steps = [
-  { n: '01', title: 'Hablamos', text: 'Entendemos qué necesitas, cuánto espacio hay y qué quieres lograr.' },
-  { n: '02', title: 'Lo diseñamos', text: 'Planos, distribución y renders realistas para ver el resultado antes de gastar.' },
-  { n: '03', title: 'Lo recorres en 3D', text: 'Caminas tu espacio en un tour 3D y lo ajustamos hasta que sea exactamente lo que quieres.' },
-  { n: '04', title: 'Lo hacemos realidad', text: 'Presupuesto cerrado y, si quieres, nos encargamos de la obra hasta la entrega.' },
+  { n: '0', title: 'Diseño previo', text: 'Vemos tu espacio antes de construirlo: renders realistas y un tour 3D que recorres tú mismo.', get: 'Renders · Tour 3D' },
+  { n: '1', title: 'Arquitectura', text: 'La distribución exacta: dónde va cada zona, medidas y planos técnicos.', get: 'Planos de distribución' },
+  { n: '2', title: 'Instalaciones', text: 'Electricidad, climatización y fontanería pensadas para un gimnasio, no para una habitación.', get: 'Planos de instalaciones' },
+  { n: '3', title: 'Interiorismo y materiales', text: 'Suelos, iluminación, acabados y tu marca en cada rincón.', get: 'Materiales · Personalización' },
+  { n: '4', title: 'Maquinaria y equipamiento', text: 'Elegimos y coordinamos las máquinas y el material que de verdad necesitas.', get: 'Listado de equipamiento' },
+  { n: '5', title: 'Entrega', text: 'Documentación completa y seguimiento hasta que entrenas en él.', get: 'Todo documentado' },
 ];
 
 const plans = [
@@ -240,6 +230,28 @@ export function Landing() {
         </div>
       </div>
 
+      {/* ── RECORRIDO ────────────────────────────── */}
+      <section className="rn-sec rn-proc" id="proceso">
+        <div className="rn-wrap">
+          <SectionHead eyebrow="Tu recorrido">De la idea a entrenar en él, <i>fase a fase.</i></SectionHead>
+          <motion.p className="rn-det-lead" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
+            Siempre sabes en qué punto estás, qué viene después y qué recibes en cada paso. Sin sorpresas.
+          </motion.p>
+          <motion.ol className="rn-path" initial="hidden" whileInView="visible" viewport={vp} variants={stagger}>
+            {steps.map((s) => (
+              <motion.li key={s.n} className="rn-step" variants={fadeUp}>
+                <span className="rn-step-n">{s.n}</span>
+                <div>
+                  <h3>{s.title}</h3>
+                  <p>{s.text}</p>
+                  <em>{s.get}</em>
+                </div>
+              </motion.li>
+            ))}
+          </motion.ol>
+        </div>
+      </section>
+
       {/* ── QUÉ PODEMOS HACER ────────────────────── */}
       <section className="rn-sec rn-svc" id="servicios">
         <div className="rn-wrap">
@@ -276,26 +288,19 @@ export function Landing() {
         </div>
       </div>
 
-      {/* ── DETALLE ──────────────────────────────── */}
-      <section className="rn-sec rn-det" id="detalle">
+      {/* ── PERSONALIZACIÓN ──────────────────────── */}
+      <section className="rn-sec rn-det" id="personalizacion">
         <div className="rn-wrap">
-          <SectionHead eyebrow="El detalle">Cuidamos hasta <i>el último</i> detalle.</SectionHead>
+          <SectionHead eyebrow="Personalización">Nada es genérico. <i>Todo lleva tu marca.</i></SectionHead>
           <motion.p className="rn-det-lead" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
-            Cada home gym lleva el nombre y la marca de quien entrena en él. Piezas fabricadas a medida, una a una, para cada deportista.
+            Fabricamos a medida las piezas de tu home gym: tu logo, tu firma, tu emblema. Así se ve, y se siente, que es solo tuyo.
           </motion.p>
-          <motion.div className="rn-det-grid" initial="hidden" whileInView="visible" viewport={vp} variants={stagger}>
-            {detalles.map((d) => (
-              <motion.div key={d.who} className="rn-det-panel" variants={fadeUp}>
-                <div className="rn-det-top"><h3>{d.who}</h3><p>{d.text}</p></div>
-                <div className="rn-det-imgs">
-                  {d.items.map((it) => (
-                    <figure key={it.img}>
-                      <img src={it.img} alt={it.cap} loading="lazy" />
-                      <figcaption>{it.cap}</figcaption>
-                    </figure>
-                  ))}
-                </div>
-              </motion.div>
+          <motion.div className="rn-det-imgs" initial="hidden" whileInView="visible" viewport={vp} variants={stagger}>
+            {detalles.map((it) => (
+              <motion.figure key={it.img} variants={fadeUp}>
+                <img src={it.img} alt={it.cap} loading="lazy" />
+                <figcaption>{it.cap}</figcaption>
+              </motion.figure>
             ))}
           </motion.div>
         </div>
@@ -347,22 +352,6 @@ export function Landing() {
         </div>
       </section>
       {playing && <VideoModal item={playing} onClose={() => setPlaying(null)} />}
-
-      {/* ── PROCESO ──────────────────────────────── */}
-      <section className="rn-sec rn-proc" id="proceso">
-        <div className="rn-wrap">
-          <SectionHead eyebrow="Cómo funciona">De la idea al espacio terminado, <i>sin sorpresas.</i></SectionHead>
-          <motion.div className="rn-proc-grid" initial="hidden" whileInView="visible" viewport={vp} variants={stagger}>
-            {steps.map((s) => (
-              <motion.div key={s.n} className="rn-step" variants={fadeUp}>
-                <span>{s.n}</span>
-                <h3>{s.title}</h3>
-                <p>{s.text}</p>
-              </motion.div>
-            ))}
-          </motion.div>
-        </div>
-      </section>
 
       {/* ── QUIÉN ESTÁ DETRÁS ────────────────────── */}
       <section className="rn-sec rn-me" id="victor">

@@ -193,14 +193,19 @@
 /* ── Detalle ── */
 .rn-det { background: radial-gradient(ellipse at 50% 100%, rgba(217, 201, 182, 0.1), transparent 60%), var(--bg); }
 .rn .rn-det-lead { color: var(--mute); font-size: clamp(1rem, 1.3vw, 1.2rem); line-height: 1.7; max-width: 600px; margin: -1.5rem 0 clamp(2rem, 4vw, 3.5rem); }
-.rn-det-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
-.rn-det-panel { border: 1px solid var(--line); border-radius: 30px; padding: clamp(1.2rem, 2.5vw, 2rem); background: linear-gradient(160deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01)); }
-.rn-det-top h3 { font-size: clamp(1.5rem, 2.6vw, 2.2rem); }
-.rn .rn-det-top p { color: var(--mute); line-height: 1.6; font-size: 0.95rem; margin: 0.5rem 0 1.4rem; max-width: 420px; }
-.rn-det-imgs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
+.rn .rn-det-imgs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.1rem; }
+@media (max-width: 860px) { .rn-det-imgs { grid-template-columns: 1fr 1fr; } }
 .rn-det-imgs figure { margin: 0; }
 .rn-det-imgs img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 18px; display: block; background: #111; transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
 .rn-det-imgs figure { overflow: hidden; border-radius: 18px; }
 .rn-det-imgs figure:hover img { transform: scale(1.05); }
 .rn-det-imgs figcaption { font-size: 0.8rem; color: var(--sand); margin-top: 0.7rem; letter-spacing: 0.03em; }
-@media (max-width: 860px) { .rn-det-grid { grid-template-columns: 1fr; } }
+
+.rn-path { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem 2rem; }
+.rn-path .rn-step { display: flex; gap: 1.1rem; border-top: 1px solid var(--line); padding-top: 1.4rem; }
+.rn-step-n { font-family: 'Instrument Serif', serif; font-style: italic; font-size: clamp(2.6rem, 4.5vw, 4rem); color: var(--sand); line-height: 0.9; min-width: 2.2rem; }
+.rn-path .rn-step h3 { font-size: 1.2rem; margin: 0 0 0.5rem; }
+.rn-path .rn-step p { color: var(--mute); line-height: 1.6; font-size: 0.92rem; margin: 0 0 0.8rem; }
+.rn-path .rn-step em { font-style: normal; font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sand); border: 1px solid var(--line); border-radius: 999px; padding: 0.3rem 0.8rem; display: inline-block; }
+@media (max-width: 900px) { .rn-path { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) { .rn-path { grid-template-columns: 1fr; } }
