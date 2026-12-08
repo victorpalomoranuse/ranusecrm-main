@@ -19,14 +19,15 @@ function embedUrl(url) {
   return url;
 }
 
-function ImageSection({ label, text, palette, images, offset, onOpen }) {
+function ImageSection({ num, label, title, text, palette, images, offset, onOpen, wide }) {
   if (!images?.length && !text) return null;
   return (
     <section className="pg-section">
       <div className="pg-section-head">
+        <span className="pg-section-num">{num}</span>
         <p className="pg-section-label">{label}</p>
-        {images?.length > 0 && <span className="pg-section-count">{String(images.length).padStart(2, '0')}</span>}
       </div>
+      <h2 className="pg-section-title">{title}</h2>
       {text && <p className="pg-section-text">{text}</p>}
       {palette?.length > 0 && (
         <div className="pg-palette">
@@ -34,7 +35,7 @@ function ImageSection({ label, text, palette, images, offset, onOpen }) {
         </div>
       )}
       {images?.length > 0 && (
-        <div className="pg-grid">
+        <div className={`pg-grid${wide ? ' pg-grid--wide' : ''}`}>
           {images.map((src, i) => (
             <button
               key={i}
@@ -51,11 +52,16 @@ function ImageSection({ label, text, palette, images, offset, onOpen }) {
   );
 }
 
+const WA_ICON = (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21h.004c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.85 9.85 0 0 0 12.04 2m0 1.67a8.2 8.2 0 0 1 5.83 2.42 8.2 8.2 0 0 1 2.42 5.82c0 4.55-3.7 8.25-8.25 8.25a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.4c0-4.55 3.7-8.24 8.24-8.24m-4.53 4.7c-.16 0-.42.06-.64.3-.22.24-.85.83-.85 2.03s.87 2.36.99 2.52c.12.17 1.7 2.6 4.13 3.64.58.25 1.03.4 1.38.5.58.19 1.11.16 1.53.1.47-.07 1.44-.59 1.64-1.15s.2-1.05.14-1.15c-.06-.1-.22-.16-.46-.28s-1.44-.71-1.66-.79-.39-.12-.55.12-.63.79-.78.96c-.14.16-.29.18-.53.06-.25-.12-1.03-.38-1.97-1.21-.73-.65-1.22-1.45-1.36-1.7-.14-.24-.01-.37.11-.5.11-.11.25-.28.37-.42.12-.14.16-.24.24-.4.08-.17.04-.31-.02-.43-.06-.12-.55-1.35-.76-1.84-.2-.48-.4-.42-.55-.42h-.14" /></svg>
+);
+
 export function ProjectGallery() {
   const { projectId } = useParams();
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
   const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [others, setOthers] = useState([]);
 
   useEffect(() => {
     setLoading(true);
@@ -65,6 +71,10 @@ export function ProjectGallery() {
       .catch(() => setProject(null))
       .finally(() => setLoading(false));
   }, [projectId]);
+
+  useEffect(() => {
+    fetch(`${API_URL}/client-projects/public/portfolio`).then(r => (r.ok ? r.json() : Promise.reject())).then(d => setOthers(d.projects || [])).catch(() => setOthers([]));
+  }, []);
 
   const allImages = useMemo(() => {
     if (!project) return [];
@@ -103,6 +113,8 @@ export function ProjectGallery() {
     if (e.key === 'Escape') closeLightbox();
   };
 
+  const waLink = `https://wa.me/34673274303?text=${encodeURIComponent(`Hola Víctor, he visto el proyecto "${project.title}" y quiero algo así`)}`;
+  const related = others.filter(o => o.slug !== project.slug && o.cover_url).slice(0, 3);
   const beforeCount = project.before_photos?.length || 0;
   const moodboardCount = project.moodboard_images?.length || 0;
 
@@ -122,7 +134,13 @@ export function ProjectGallery() {
             Todos los proyectos
           </Link>
           <div className="pg-hero-content">
+            <p className="pg-kicker">Home gym diseñado por Ranuse</p>
             <h1>{project.title}</h1>
+            {project.concept && <p className="pg-hero-lead">{project.concept.length > 170 ? project.concept.slice(0, 167).replace(/\s+\S*$/, '') + '…' : project.concept}</p>}
+            <div className="pg-hero-actions">
+              <a href={waLink} target="_blank" rel="noopener noreferrer" className="pg-cta-btn">{WA_ICON}Quiero uno así</a>
+              <a href="#resultado" className="pg-ghost-btn">Ver el resultado</a>
+            </div>
           </div>
         </div>
       ) : (
@@ -138,14 +156,15 @@ export function ProjectGallery() {
       )}
 
       <main className="pg-main">
-        <ImageSection label="El antes" text={project.before_text} images={project.before_photos} offset={0} onOpen={openLightbox} />
-        <ImageSection label="Moodboard" text={project.concept} palette={project.moodboard_palette} images={project.moodboard_images} offset={beforeCount} onOpen={openLightbox} />
-        <ImageSection label="El resultado" text={project.result_text} images={project.result_images} offset={beforeCount + moodboardCount} onOpen={openLightbox} />
+        <ImageSection num="01" label="El punto de partida" title="Así empezamos" text={project.before_text} images={project.before_photos} offset={0} onOpen={openLightbox} />
+        <ImageSection num="02" label="La idea" title="Lo diseñamos antes de construirlo" text={project.concept} palette={project.moodboard_palette} images={project.moodboard_images} offset={beforeCount} onOpen={openLightbox} />
+        <div id="resultado" />
+        <ImageSection wide num="03" label="El resultado" title="Así se entrena ahora" text={project.result_text} images={project.result_images} offset={beforeCount + moodboardCount} onOpen={openLightbox} />
 
         {project.testimonial_video_url && (
           <section className="pg-section">
             <div className="pg-section-head">
-              <p className="pg-section-label">Testimonio</p>
+              <span className="pg-section-num">04</span><p className="pg-section-label">Lo que dice el cliente</p>
             </div>
             <div className="pg-video">
               {isEmbeddableVideo(project.testimonial_video_url) ? (
@@ -162,23 +181,33 @@ export function ProjectGallery() {
           </section>
         )}
 
+        {related.length > 0 && (
+          <section className="pg-section">
+            <div className="pg-section-head"><p className="pg-section-label">Más proyectos</p></div>
+            <div className="pg-related">
+              {related.map(o => (
+                <Link key={o.slug} to={`/proyecto/${o.slug}`} className="pg-rel-card">
+                  <LazyImage src={o.cover_url} alt={o.title} />
+                  <span>{o.title}</span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
         <section className="pg-cta">
-          <p className="pg-cta-title">¿Quieres un proyecto como este?</p>
-          <p className="pg-cta-text">Cuéntanos tu idea por WhatsApp y te ayudamos a darle forma.</p>
-          <a
-            href={`https://wa.me/34673274303?text=${encodeURIComponent(`Hola, he visto el proyecto "${project.title}" y me gustaría más información`)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="pg-cta-btn"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21h.004c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.85 9.85 0 0 0 12.04 2m0 1.67a8.2 8.2 0 0 1 5.83 2.42 8.2 8.2 0 0 1 2.42 5.82c0 4.55-3.7 8.25-8.25 8.25a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.4c0-4.55 3.7-8.24 8.24-8.24m-4.53 4.7c-.16 0-.42.06-.64.3-.22.24-.85.83-.85 2.03s.87 2.36.99 2.52c.12.17 1.7 2.6 4.13 3.64.58.25 1.03.4 1.38.5.58.19 1.11.16 1.53.1.47-.07 1.44-.59 1.64-1.15s.2-1.05.14-1.15c-.06-.1-.22-.16-.46-.28s-1.44-.71-1.66-.79-.39-.12-.55.12-.63.79-.78.96c-.14.16-.29.18-.53.06-.25-.12-1.03-.38-1.97-1.21-.73-.65-1.22-1.45-1.36-1.7-.14-.24-.01-.37.11-.5.11-.11.25-.28.37-.42.12-.14.16-.24.24-.4.08-.17.04-.31-.02-.43-.06-.12-.55-1.35-.76-1.84-.2-.48-.4-.42-.55-.42h-.14" />
-            </svg>
-            Escríbenos por WhatsApp
-          </a>
+          <p className="pg-cta-title">¿Te imaginas el tuyo?</p>
+          <p className="pg-cta-text">Primero lo ves en 3D. Después decides. Escríbeme y vemos cómo empezar contigo.</p>
+          <ul className="pg-cta-points">
+            <li>Lo ves antes de construirlo</li>
+            <li>Diseñado para tu espacio y tu forma de entrenar</li>
+            <li>Un único equipo de principio a fin</li>
+          </ul>
+          <a href={waLink} target="_blank" rel="noopener noreferrer" className="pg-cta-btn">{WA_ICON}Hablemos por WhatsApp</a>
         </section>
       </main>
 
+      <a href={waLink} target="_blank" rel="noopener noreferrer" className="pg-sticky">{WA_ICON}Quiero uno así</a>
       <Footer />
 
       {lightboxIndex !== null && (
