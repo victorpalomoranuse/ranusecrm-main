@@ -446,3 +446,45 @@
   .pg-ed .pg-thumb, .pg-ed .pg-thumb:first-child, .pg-ed:not(.pg-ed--even) .pg-thumb:last-child:not(:first-child) { grid-column: auto; aspect-ratio: 4 / 3; }
 }
 @media (prefers-reduced-motion: reduce) { .pg-reveal { opacity: 1; transform: none; transition: none; } }
+
+/* ── Cinematográfico ── */
+.pg-hero { height: 100vh; min-height: 620px; max-height: 1000px; }
+.pg-hero-img .lazy-img, .pg-hero-img img { animation: pgKen 22s ease-out both; transform-origin: 60% 50%; }
+@keyframes pgKen { from { transform: scale(1.14); } to { transform: scale(1.02); } }
+.pg-hero-scrim { background: linear-gradient(180deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,0) 24%, rgba(5,5,5,.25) 58%, rgba(5,5,5,.92) 92%, #050505 100%); }
+.pg-hero-content { padding-bottom: clamp(2.5rem, 6vh, 4.5rem); }
+.pg-hero-content h1 { font-size: clamp(2.4rem, 6.2vw, 5.6rem); line-height: .98; font-weight: 600; letter-spacing: -.025em; max-width: 1000px; }
+.pg-kicker { font-size: .75rem; letter-spacing: .28em; margin-bottom: 1.1rem; color: #d8cfc6; }
+.pg-statement { max-width: 980px; margin: 0 auto; padding: clamp(4rem, 9vw, 8rem) 1.5rem clamp(2.5rem, 5vw, 4rem); text-align: left; position: relative; z-index: 1; }
+.pg-statement p { margin: 0; font-size: clamp(1.4rem, 2.7vw, 2.4rem); line-height: 1.35; font-weight: 300; letter-spacing: -.01em; color: rgba(255,255,255,.92); }
+.pg-main { padding-top: 1rem; }
+.pg-section-head { margin-top: 0; }
+.pg-section-title { font-size: clamp(1.7rem, 3.4vw, 3rem); font-weight: 600; letter-spacing: -.02em; }
+/* galería a sangre */
+.pg-ed { width: 100vw; margin-left: calc(50% - 50vw); gap: 6px; grid-template-columns: repeat(2, 1fr); }
+.pg-ed .pg-thumb { aspect-ratio: auto; height: clamp(320px, 62vh, 640px); border-radius: 0; }
+.pg-ed .pg-thumb:nth-child(3n+1) { grid-column: 1 / -1; height: clamp(380px, 88vh, 900px); aspect-ratio: auto; }
+.pg-ed .pg-thumb:last-child:nth-child(3n+2) { grid-column: 1 / -1; height: clamp(380px, 80vh, 820px); }
+.pg-ed .pg-thumb:first-child { aspect-ratio: auto; }
+.pg-ed:not(.pg-ed--even) .pg-thumb:last-child:not(:first-child) { aspect-ratio: auto; }
+.pg-ed .pg-thumb img { width: 100%; height: 100%; object-fit: cover; }
+@supports (animation-timeline: view()) {
+  .pg-ed .pg-thumb img { animation: pgPar linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
+  @keyframes pgPar { from { transform: scale(1.14) translateY(-5%); } to { transform: scale(1.14) translateY(5%); } }
+}
+.pg-thumb:hover::after { opacity: 0; }
+@media (max-width: 768px) {
+  .pg-hero { height: 88vh; min-height: 520px; }
+  .pg-ed { grid-template-columns: 1fr; }
+  .pg-ed .pg-thumb, .pg-ed .pg-thumb:nth-child(3n+1), .pg-ed .pg-thumb:last-child:nth-child(3n+2) { grid-column: auto; height: 62vh; }
+}
+@media (prefers-reduced-motion: reduce) { .pg-hero-img img, .pg-hero-img .lazy-img, .pg-ed .pg-thumb img { animation: none !important; } }
+.pg-statement { max-width: 1240px; }
+.pg-statement p { max-width: 900px; }
+/* reparto limpio: 1ª a sangre, el resto en parejas; si queda una suelta, a sangre */
+.pg-ed .pg-thumb:nth-child(3n+1) { grid-column: auto; height: clamp(320px, 62vh, 640px); }
+.pg-ed .pg-thumb:last-child:nth-child(3n+2) { grid-column: auto; height: clamp(320px, 62vh, 640px); }
+.pg-ed:not(.pg-ed--even) .pg-thumb:last-child:not(:first-child) { grid-column: auto; }
+.pg-ed .pg-thumb:first-child { grid-column: 1 / -1; height: clamp(380px, 88vh, 900px); }
+.pg-ed.pg-ed--even .pg-thumb:last-child { grid-column: 1 / -1; height: clamp(380px, 80vh, 820px); }
+@media (max-width: 768px) { .pg-ed .pg-thumb, .pg-ed .pg-thumb:first-child, .pg-ed.pg-ed--even .pg-thumb:last-child { grid-column: auto; height: 62vh; } }

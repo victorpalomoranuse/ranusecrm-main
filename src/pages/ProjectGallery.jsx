@@ -152,7 +152,6 @@ export function ProjectGallery() {
           <div className="pg-hero-content">
             <p className="pg-kicker">{{ home: 'Home gym', comercial: 'Gimnasio comercial', otros: 'Proyecto' }[miCat]}</p>
             <h1>{project.title}</h1>
-            {project.concept && <p className="pg-hero-lead">{project.concept.length > 170 ? project.concept.slice(0, 167).replace(/\s+\S*$/, '') + '…' : project.concept}</p>}
           </div>
         </div>
       ) : (
@@ -167,11 +166,15 @@ export function ProjectGallery() {
         </div>
       )}
 
+      {project.concept && (
+        <Reveal className="pg-statement"><p>{project.concept}</p></Reveal>
+      )}
+
       <main className="pg-main">
         <ImageSection num={num(project.before_photos?.length || project.before_text)} label="El punto de partida" title="Así empezamos" text={project.before_text} images={project.before_photos} offset={0} onOpen={openLightbox} />
-        <ImageSection num={num(project.moodboard_images?.length)} label="La idea" title={soloRenders ? 'Así lo hemos pensado' : 'Lo diseñamos antes de construirlo'} text={project.moodboard_images?.length ? project.concept : ''} palette={project.moodboard_palette} images={project.moodboard_images} offset={beforeCount} onOpen={openLightbox} />
+        <ImageSection num={num(project.moodboard_images?.length)} label="La idea" title={soloRenders ? 'Así lo hemos pensado' : 'Lo diseñamos antes de construirlo'} text="" palette={project.moodboard_palette} images={project.moodboard_images} offset={beforeCount} onOpen={openLightbox} />
         <div id="resultado" />
-        <ImageSection wide num={num(project.result_images?.length || project.result_text)} label={soloRenders ? 'El diseño en 3D' : 'El resultado'} title={soloRenders ? 'Así será entrenar aquí' : 'Así se entrena ahora'} text={project.result_text || (!project.moodboard_images?.length ? project.concept : '')} images={project.result_images} offset={beforeCount + moodboardCount} onOpen={openLightbox} />
+        <ImageSection wide num={num(project.result_images?.length || project.result_text)} label={soloRenders ? 'El diseño en 3D' : 'El resultado'} title={soloRenders ? 'Así será entrenar aquí' : 'Así se entrena ahora'} text={project.result_text} images={project.result_images} offset={beforeCount + moodboardCount} onOpen={openLightbox} />
 
         {project.testimonial_video_url && (
           <section className="pg-section">
