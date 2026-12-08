@@ -437,7 +437,7 @@ body.crm .top .brand{display:none}
           <button id="fly-img" style="width:100%;margin:6px 0" title="Pega o sube una foto de un objeto y la herramienta dibuja su planta, alzado y lateral a escala">✨ Crear bloque desde una imagen…</button>
           <button id="fly-ces" style="width:100%;margin:0 0 6px" title="Dibuja un carril o una zona de césped (arrastres, trineo). Sale en el 3D como césped de verdad, con sus líneas y colores">＋ Césped / carril (conectado al 3D)…</button>
           <button id="fly-rap" style="width:100%;margin:0 0 6px" title="Crea un bloque con su nombre y medidas al momento, sin tener que crear antes el producto en el catálogo. Luego sale en Listados y, si quieres, lo enlazas con un producto del catálogo">＋ Bloque rápido (sin catálogo)…</button>
-          <button id="fly-esc" style="width:100%;margin:0 0 6px" title="Escribe la altura que hay que salvar y la escalera se calcula sola: peldaños, huella y contrahuella según normativa. Recta, en L o en U">🪜 Crear escalera (se calcula sola)…</button>
+          <button id="fly-esc" style="width:100%;margin:0 0 6px" title="Escribe la altura que hay que salvar y la escalera se calcula sola: peldaños, huella y contrahuella según normativa. Recta, en L, en U o por puntos que marcas tú">🪜 Crear escalera (se calcula sola)…</button>
           <button id="fly-dxf" style="width:100%;margin:0 0 6px" title="Sube un archivo DXF con uno o varios bloques (de un fabricante, de tus bibliotecas o de tus planos): verás cada uno dibujado y eliges cuáles guardar en tu biblioteca">⬆ Subir bloques (DXF)…</button>
           <div class="catgrid" id="fly-cat"></div>
         </div>
@@ -4767,6 +4767,11 @@ function scene0(C,k,view,o){
       lp.forEach(function(q0,i0){h+='<circle cx="'+f2(q0.x)+'" cy="'+f2(q0.y)+'" r="'+f2((i0===0?6:4.5)*px)+'" style="fill:'+C.accent+'"/>'});
     }
   }
+  if(st.escPts&&st.escPts.length&&o.nodes){
+    var ep=st.escPts;
+    for(var ei=1;ei<ep.length;ei++)h+=ln(ep[ei-1].x,ep[ei-1].y,ep[ei].x,ep[ei].y,C.accent,3*px,'round',';stroke-dasharray:'+f2(7*px)+' '+f2(4*px));
+    ep.forEach(function(q0,i0){h+='<circle cx="'+f2(q0.x)+'" cy="'+f2(q0.y)+'" r="'+f2((i0===0?7:5)*px)+'" style="fill:'+C.accent+'"/>'});
+  }
   if(view==='distrib'&&(v.sp||[]).some(function(r){return r.k==='s'})){ /* líneas de corte del suelo: solo el contorno, muy suave */
     var cz=zoneCodes('suelos'),etqPl0=eqEtqUbica(px);
     (v.sp||[]).forEach(function(r){
@@ -6588,6 +6593,11 @@ function tap(w){
     toast(pkm.n+' colocado. Ajusta su largo, fondo, alto y posición en el panel.');return;
   }
   if(st.tool==='equip'){ponerMaquina(w);return}
+  if(st.tool==='puntos-esc'&&st.escPts){
+    var nq1=nearNode(w.x,w.y,14/st.k,null),pe=nq1?{x:nq1.x,y:nq1.y}:{x:rd5(w.x),y:rd5(w.y)},le=st.escPts[st.escPts.length-1];
+    if(le&&Math.hypot(pe.x-le.x,pe.y-le.y)<14/st.k){if(st.escPts.length>=2)escPtsFin();return} /* tocar otra vez el último punto = terminar */
+    st.escPts.push(pe);render();hint();return;
+  }
   if(st.tool==='pillar'){
     var nn=nearNode(w.x,w.y,1e9,null);
     if(!nn){toast('Dibuja primero el contorno de la sala');return}
@@ -6879,6 +6889,20 @@ function cargarDXF(cb){
 }
 $('fly-dxf').addEventListener('click',function(){$('dxf-file').click()});
 $('fly-esc').addEventListener('click',function(){flyClose();escModal(null)});
+/* marcar los puntos del recorrido de una escalera por puntos */
+function escPtsFin(){
+  var pts=st.escPts,cfg=st.escCfg;st.escPts=null;st.escCfg=null;st.tool='select';toolbar();hint();render();
+  if(!pts||pts.length<2){toast('Hacen falta al menos 2 puntos');return}
+  escModal(null,{v:cfg,pts:pts.map(function(q){return [q.x,q.y]})});
+}
+document.addEventListener('keydown',function(e){
+  var t0=e.target&&e.target.tagName;
+  if(st.escPts&&t0!=='INPUT'&&t0!=='TEXTAREA'&&t0!=='SELECT'){
+    if(e.key==='Enter'){e.preventDefault();escPtsFin()}
+    else if(e.key==='Escape'){e.preventDefault();st.escPts=null;st.escCfg=null;st.tool='select';toolbar();hint();render()}
+    else if((e.key==='Backspace'||e.key==='Delete')&&st.escPts.length){e.preventDefault();st.escPts.pop();render()}
+  }
+});
 $('fly-rap').addEventListener('click',function(){flyClose();bloqueRapido()});
 $('fly-ces').addEventListener('click',function(){flyClose();cespedRapido()});
 $('b-cesped').addEventListener('click',function(){cespedRapido()});
@@ -7320,6 +7344,7 @@ var HINTS={
 function hint(){
   var t=HINTS[st.tool];
   if(st.tool==='acz')t=st.aczFrom?'Ahora toca el segundo punto. La cota sale recta (horizontal o vertical) y se pega a los bordes.':'Acotar: toca el primer punto en un alzado (se pega a bordes de la madera, puertas, enchufes, suelo y techo).';
+  if(st.tool==='puntos-esc')t='Escalera por puntos: toca el recorrido de abajo hacia arriba (principio, giros y final). Intro o tocar el último punto = terminar. Borrar = quita el último. Esc cancela.'+(st.escPts?' Puntos: '+st.escPts.length+'.':'');
   if(st.cotasAdj)t='Ajustar cotas: toca un número o una etiqueta para seleccionarlo; arrástralo para moverlo. En el panel lo ocultas o lo vuelves a poner. Lo oculto se ve apagado.';
   if(st.cotasT&&st.tool==='draw')t='Cotas: arrastra de un punto a otro (se pegan a esquinas, caras de muros y zonas) y te dice la distancia. Para cambiarla, tócala con «Seleccionar».';
   if(st.tool==='pen'&&!st.penSeen&&!st.fingerDraws)t='Con el lápiz se dibuja. Con el dedo se mueve el plano.';
@@ -12154,7 +12179,60 @@ function escCats(){
 }
 var ESC_USO={comercial:{cMax:17.5,gMin:28,aMin:100,nom:'uso público / comercial'},vivienda:{cMax:20,gMin:22,aMin:80,nom:'vivienda'}};
 /* o = {H alto a salvar, A ancho, tipo 'recta'|'L'|'U', giro 'dcha'|'izq', uso}. Devuelve peldaños (cajas en cm, con su altura), medidas y comprobaciones */
+/* Escalera por puntos: el recorrido lo marcas tú en el plano (de abajo a arriba) y los peldaños se reparten a lo largo, perpendiculares al recorrido.
+   En las esquinas del recorrido los peldaños siguen la bisectriz (salen compensados, como en una escalera de zancas con giro). */
+function escCalcPuntos(o){
+  var H=+o.H,A=+o.A,U=ESC_USO[o.uso]||ESC_USO.comercial,P=[],i,j;
+  (o.pts||[]).forEach(function(q){var l=P[P.length-1];if(!l||Math.hypot(q[0]-l[0],q[1]-l[1])>3)P.push([+q[0],+q[1]])});
+  if(!(H>=40&&H<=1200))return {error:'La altura a salvar debe estar entre 40 y 1200 cm'};
+  if(!(A>=50&&A<=400))return {error:'El ancho debe estar entre 50 y 400 cm'};
+  if(P.length<2)return {error:'Marca al menos 2 puntos en el plano: el principio y el final del recorrido'};
+  var n=Math.max(2,Math.ceil(H/U.cMax-1e-9)),c=H/n,k=n-1,seg=[],Lt=0,hw=A/2;
+  for(i=1;i<P.length;i++){var dx=P[i][0]-P[i-1][0],dy=P[i][1]-P[i-1][1],l=Math.hypot(dx,dy);seg.push({l:l,ux:dx/l,uy:dy/l,s0:Lt});Lt+=l}
+  var g=Lt/k,vS=P.map(function(q,ix){return ix===0?0:seg[ix-1].s0+seg[ix-1].l});
+  function nv(ix){ /* normal (hacia la izquierda) en un vértice: bisectriz de las dos normales vecinas, con su escala */
+    var a=seg[ix-1],b=seg[ix];
+    if(!a)return [-b.uy,b.ux,1];if(!b)return [-a.uy,a.ux,1];
+    var mx=-a.uy-b.uy,my=a.ux+b.ux,ml=Math.hypot(mx,my);
+    if(ml<0.2)return [-a.uy,a.ux,1];
+    mx/=ml;my/=ml;var cs=mx*(-a.uy)+my*a.ux;
+    return [mx,my,1/Math.max(cs,0.35)];
+  }
+  var NV=P.map(function(q,ix){return nv(ix)});
+  function en(s){ /* punto del recorrido a la distancia s, con su normal */
+    s=Math.max(0,Math.min(Lt,s));
+    for(var ix=0;ix<vS.length;ix++)if(Math.abs(s-vS[ix])<1e-6)return {x:P[ix][0],y:P[ix][1],n:NV[ix]};
+    for(var sj=0;sj<seg.length;sj++)if(s<=seg[sj].s0+seg[sj].l+1e-9){var sg=seg[sj],d=s-sg.s0;return {x:P[sj][0]+sg.ux*d,y:P[sj][1]+sg.uy*d,n:[-sg.uy,sg.ux,1]}}
+    return {x:P[P.length-1][0],y:P[P.length-1][1],n:NV[P.length-1]};
+  }
+  function lado(pt,sg){return [pt.x+sg*pt.n[0]*hw*pt.n[2],pt.y+sg*pt.n[1]*hw*pt.n[2]]}
+  var T=[],all=[];
+  for(i=1;i<=k;i++){
+    var sa=(i-1)*g,sb=i*g,pa=en(sa),pb=en(sb),izq=[lado(pa,1)],der=[lado(pa,-1)];
+    for(j=0;j<vS.length;j++)if(vS[j]>sa+1e-6&&vS[j]<sb-1e-6){var pv={x:P[j][0],y:P[j][1],n:NV[j]};izq.push(lado(pv,1));der.push(lado(pv,-1))}
+    izq.push(lado(pb,1));der.push(lado(pb,-1));
+    var poly=izq.concat(der.reverse());
+    T.push({poly:poly,h:i*c,ini:[].concat(lado(pa,1),lado(pa,-1))});
+    poly.forEach(function(q){all.push(q)});
+  }
+  var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  all.forEach(function(q){x0=Math.min(x0,q[0]);y0=Math.min(y0,q[1]);x1=Math.max(x1,q[0]);y1=Math.max(y1,q[1])});
+  var r1=function(v){return Math.round(v*10)/10},sh=function(q){return [r1(q[0]-x0),r1(q[1]-y0)]};
+  T=T.map(function(t){
+    var pl=t.poly.map(sh),bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;
+    pl.forEach(function(q){bx0=Math.min(bx0,q[0]);by0=Math.min(by0,q[1]);bx1=Math.max(bx1,q[0]);by1=Math.max(by1,q[1])});
+    var a=sh([t.ini[0],t.ini[1]]),b=sh([t.ini[2],t.ini[3]]);
+    return {x:bx0,y:by0,w:r1(bx1-bx0),d:r1(by1-by0),h:r1(t.h),poly:pl,ini:[a[0],a[1],b[0],b[1]]};
+  });
+  var Pl=P.map(sh),largo=r1(x1-x0),fondo=r1(y1-y0),reglas=[];
+  reglas.push({ok:c<=U.cMax+1e-6&&c>=13,t:'Contrahuella '+r1(c)+' cm (entre 13 y '+U.cMax+')'});
+  reglas.push({ok:g>=U.gMin-1e-6,t:'Huella '+r1(g)+' cm (mínimo '+U.gMin+')'+(g<U.gMin-1e-6?': el recorrido que has marcado es corto, alárgalo o pon más puntos':'')});
+  reglas.push({ok:2*c+g>=54&&2*c+g<=70,t:'2 × contrahuella + huella = '+r1(2*c+g)+' cm (entre 54 y 70)'});
+  reglas.push({ok:A>=U.aMin,t:'Ancho '+A+' cm (mínimo '+U.aMin+' para '+U.nom+')'});
+  return {tipo:'puntos',n:n,peldanos:k,c:r1(c),g:r1(g),A:A,H:H,largo:largo,fondo:fondo,treads:T,flecha:Pl,reglas:reglas,nota:'Recorrido de '+Math.round(Lt)+' cm. Los peldaños siguen el recorrido que has marcado.',giro:'dcha',uso:o.uso||'comercial',corte:o.corte||'corte',hCorte:+o.hCorte>0?+o.hCorte:120,pts:Pl,ox:r1(x0),oy:r1(y0)};
+}
 function escCalc(o){
+  if(o.tipo==='puntos')return escCalcPuntos(o);
   var H=+o.H,A=+o.A,U=ESC_USO[o.uso]||ESC_USO.comercial,tipo=o.tipo||'recta';
   if(!(H>=40&&H<=1200))return {error:'La altura a salvar debe estar entre 40 y 1200 cm'};
   if(!(A>=50&&A<=400))return {error:'El ancho debe estar entre 50 y 400 cm'};
@@ -12193,10 +12271,11 @@ function escCalc(o){
   reglas.push({ok:A>=U.aMin,t:'Ancho '+A+' cm (mínimo '+U.aMin+' para '+U.nom+')'});
   return {tipo:tipo,n:n,peldanos:n-1,c:r1(c),g:g,A:A,H:H,largo:r1(largo),fondo:r1(fondo),treads:T,flecha:P,reglas:reglas,nota:nota,giro:fl?'izq':'dcha',uso:o.uso||'comercial',corte:o.corte||'corte',hCorte:+o.hCorte>0?+o.hCorte:120};
 }
-function escNombre(r){return 'Escalera '+(r.tipo==='recta'?'recta':r.tipo==='L'?'en L':'en U')+' · '+r.A+' cm · '+r.peldanos+' peldaños'}
+function escNombre(r){return 'Escalera '+(r.tipo==='recta'?'recta':r.tipo==='L'?'en L':r.tipo==='puntos'?'por puntos':'en U')+' · '+r.A+' cm · '+r.peldanos+' peldaños'}
 function escResumen(e){return e.n+' contrahuellas de '+e.c+' cm y '+e.peldanos+' peldaños de '+e.g+' cm de huella para salvar '+e.H+' cm. Ocupa '+e.largo+' × '+e.fondo+' cm.'}
 /* borde que comparten dos peldaños consecutivos (donde va la línea de corte) */
 function escBorde(a,b){
+  if(b&&b.ini)return b.ini; /* escalera por puntos: el borde de arranque del peldaño de arriba */
   var e=0.8,x0,x1,y0,y1;
   if(Math.abs(a.x+a.w-b.x)<e||Math.abs(b.x+b.w-a.x)<e){var x=Math.abs(a.x+a.w-b.x)<e?b.x:a.x;y0=Math.max(a.y,b.y);y1=Math.min(a.y+a.d,b.y+b.d);return y1>y0?[x,y0,x,y1]:null}
   if(Math.abs(a.y+a.d-b.y)<e||Math.abs(b.y+b.d-a.y)<e){var y=Math.abs(a.y+a.d-b.y)<e?b.y:a.y;x0=Math.max(a.x,b.x);x1=Math.min(a.x+a.w,b.x+b.w);return x1>x0?[x0,y,x1,y]:null}
@@ -12211,7 +12290,7 @@ function escPlanta(r,color,rol){
   var T=r.treads,k=-1,i;
   for(i=0;i<T.length;i++)if(T[i].h>cut){k=i;break}
   T.forEach(function(t,i){
-    var sobre=k>=0&&i>=k,rc='<rect x="'+t.x+'" y="'+t.y+'" width="'+t.w+'" height="'+t.d+'" data-h="'+t.h+'"';
+    var sobre=k>=0&&i>=k,rc=t.poly?'<polygon points="'+t.poly.map(function(q){return f2(q[0])+','+f2(q[1])}).join(' ')+'" data-h="'+t.h+'"':'<rect x="'+t.x+'" y="'+t.y+'" width="'+t.w+'" height="'+t.d+'" data-h="'+t.h+'"';
     if(modo==='total'){o+=rc+A+'/>';return} /* entera, en continuo */
     if(modo==='trazos'){o+=rc+AD+'/>';return} /* entera, a trazos */
     if(modo==='completa'){o+=rc+(rol==='sube'?A:AD)+'/>';return}
@@ -12237,7 +12316,7 @@ function escPlanta(r,color,rol){
 /* el bloque completo (dibujo + datos) de una escalera, según su papel en esta planta: 'sube' o 'llega' */
 function escBl(r,rol,vis){
   var rr=vis?Object.assign({},r,{corte:vis}):r;
-  return {planta:escPlanta(rr,null,rol),largo:r.largo,fondo:r.fondo,alto:r.H,esc:{tipo:r.tipo,giro:r.giro,uso:r.uso,n:r.n,peldanos:r.peldanos,c:r.c,g:r.g,A:r.A,H:r.H,largo:r.largo,fondo:r.fondo,treads:r.treads,flecha:r.flecha,corte:r.corte||'corte',hCorte:r.hCorte||120,hueco:r.hueco!==false}};
+  return {planta:escPlanta(rr,null,rol),largo:r.largo,fondo:r.fondo,alto:r.H,esc:{tipo:r.tipo,giro:r.giro,uso:r.uso,n:r.n,peldanos:r.peldanos,c:r.c,g:r.g,A:r.A,H:r.H,largo:r.largo,fondo:r.fondo,treads:r.treads,pts:r.pts,flecha:r.flecha,corte:r.corte||'corte',hCorte:r.hCorte||120,hueco:r.hueco!==false}};
 }
 function escNodoCerca(nodes,x,y){var b=null;(nodes||[]).forEach(function(n){var d=Math.hypot(n.x-x,n.y-y);if(!b||d<b.d)b={n:n,d:d}});return b&&b.n}
 /* crea la pareja de una escalera en la planta de arriba (la llegada), en el mismo sitio. Devuelve true, o un texto con el motivo si no se pudo */
@@ -12304,6 +12383,7 @@ function escSync(){
 /* peldaños para SketchUp: polígonos con su altura, con el mismo espejo que lleva la pieza */
 function escPeldanos3d(esc,e,L,T){
   return esc.treads.map(function(t){
+    if(t.poly)return {pts:t.poly.map(function(q){return [f2(e.fx?L-q[0]:q[0]),f2(e.fy?T-q[1]:q[1])]}),h:t.h};
     var x0=t.x,x1=t.x+t.w,y0=t.y,y1=t.y+t.d;
     if(e.fx){var a=L-x1,b=L-x0;x0=a;x1=b}
     if(e.fy){var c=T-y1,d=T-y0;y0=c;y1=d}
@@ -12319,15 +12399,17 @@ function escAlturaDefecto(){
   if(pisosOn()){var i=pisoIdx();if(i>=0&&i<st.v.pisos.length-1)return Math.round(pisoAltura(st.v,st.v.pisos[i])+(st.v.pisos[i+1].forj==null?25:+st.v.pisos[i+1].forj))}
   return Math.round(num(st.v.altura)||260);
 }
-function escModal(editId){
+function escModal(editId,pre){
   var ed=editId?by(st.v.eq,editId):null,prev=ed&&ed.bl&&ed.bl.esc;
   var sig=pisosOn()&&pisoIdx()>=0&&pisoIdx()<st.v.pisos.length-1;
-  var v={H:prev?prev.H:escAlturaDefecto(),A:prev?prev.A:100,tipo:prev?prev.tipo:'recta',giro:prev?prev.giro:'dcha',uso:prev?prev.uso:'comercial',hueco:prev?prev.hueco!==false:true,corte:prev?prev.corte||'corte':'corte',hCorte:prev?prev.hCorte||120:120,par:true};
+  var v={H:prev?prev.H:escAlturaDefecto(),A:prev?prev.A:100,tipo:prev?prev.tipo:'recta',giro:prev?prev.giro:'dcha',uso:prev?prev.uso:'comercial',hueco:prev?prev.hueco!==false:true,corte:prev?prev.corte||'corte':'corte',hCorte:prev?prev.hCorte||120:120,par:true,pts:(prev&&prev.tipo==='puntos')?prev.pts:null};
+  if(pre&&pre.v){v=Object.assign(v,pre.v);v.pts=pre.pts}
   var m=document.getElementById('escmod');if(m)m.remove();
   m=document.createElement('div');m.id='escmod';m.className='dxfmod';
   m.innerHTML='<div class="dxfbox" style="max-width:780px"><header><h3>Escalera</h3><p class="note" style="margin:0">Escribe la altura que hay que salvar y el resto se calcula solo: número de peldaños, huella y contrahuella según normativa.</p></header>'+
     '<div style="padding:12px 16px;overflow:auto;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))"><div>'+
-    '<label class="fld"><span>Tipo</span><select id="es-tipo"><option value="recta">Recta</option><option value="L">En L (con descansillo)</option><option value="U">En U (dos tramos)</option></select></label>'+
+    '<label class="fld"><span>Tipo</span><select id="es-tipo"><option value="recta">Recta</option><option value="L">En L (con descansillo)</option><option value="U">En U (dos tramos)</option><option value="puntos">Por puntos (los marco yo en el plano)</option></select></label>'+
+    '<div id="es-pts-w" style="margin:0 0 8px"><button id="es-marcar" class="pri" type="button">📍 Marcar los puntos en el plano</button><p class="note" id="es-pts-n" style="margin:4px 0 0"></p></div>'+
     '<label class="fld" id="es-giro-w"><span>Gira hacia</span><select id="es-giro"><option value="dcha">La derecha</option><option value="izq">La izquierda</option></select></label>'+
     '<label class="fld"><span>Altura a salvar (cm) <small id="es-hn"></small></span><input id="es-h" inputmode="decimal"></label>'+
     '<label class="fld"><span>Ancho de la escalera (cm)</span><input id="es-a" inputmode="decimal"></label>'+
@@ -12346,7 +12428,9 @@ function escModal(editId){
   function calc(){
     v.tipo=g('es-tipo').value;v.giro=g('es-giro').value;v.uso=g('es-uso').value;v.H=num(g('es-h').value);v.A=num(g('es-a').value);v.hueco=g('es-hueco').checked;v.corte=g('es-corte').value;v.hCorte=num(g('es-hc').value)||120;
     if(g('es-par'))v.par=g('es-par').checked;
-    g('es-giro-w').style.display=v.tipo==='recta'?'none':'';
+    g('es-giro-w').style.display=(v.tipo==='recta'||v.tipo==='puntos')?'none':'';
+    g('es-pts-w').style.display=v.tipo==='puntos'?'':'none';
+    if(v.tipo==='puntos'){v.pts=v.pts||(pre&&pre.pts)||null;g('es-marcar').style.display=ed?'none':'';g('es-marcar').textContent=v.pts&&v.pts.length?'📍 Marcar los puntos otra vez':'📍 Marcar los puntos en el plano';g('es-pts-n').textContent=v.pts&&v.pts.length?(v.pts.length+' puntos marcados. Los peldaños se reparten a lo largo de ese recorrido.'):'Toca en el plano el principio y el final del escalón, y los puntos intermedios si gira o se curva (de abajo hacia arriba).'}
     g('es-hc-w').style.display=v.corte==='completa'?'none':'';
     res=escCalc(v);
     if(res.error){g('es-prev').innerHTML='';g('es-res').innerHTML='<span style="color:var(--bad,#c33)">'+esc(res.error)+'</span>';g('es-ok').disabled=true;return}
@@ -12360,6 +12444,11 @@ function escModal(editId){
   ['es-tipo','es-giro','es-uso','es-hueco','es-corte','es-par'].forEach(function(i){if(g(i))g(i).addEventListener('change',calc)});
   ['es-h','es-a','es-hc'].forEach(function(i){g(i).addEventListener('input',calc)});
   function cerrar(){m.remove()}
+  g('es-marcar').addEventListener('click',function(){
+    var cfg={H:v.H,A:v.A,tipo:'puntos',giro:v.giro,uso:v.uso,hueco:v.hueco,corte:v.corte,hCorte:v.hCorte,par:v.par};
+    cerrar();st.escPts=[];st.escCfg=cfg;st.tool='puntos-esc';st.dg=null;st.sel=null;toolbar();hint();render();
+    toast('Toca los puntos del recorrido, de abajo hacia arriba. Para acabar: Intro o toca otra vez el último punto.');
+  });
   g('es-x').addEventListener('click',cerrar);
   m.addEventListener('click',function(e){if(e.target===m)cerrar()});
   g('es-ok').addEventListener('click',function(){
@@ -12367,9 +12456,13 @@ function escModal(editId){
     res.hueco=v.hueco;
     var nom=escNombre(res);
     if(ed){
-      snap();ed.bl=escBl(res,rolEd,ed.vis);ed.w=res.largo;ed.d=res.fondo;ed.nm=nom;commit();cerrar();toast('Escalera actualizada: '+escResumen(res));return;
+      snap();
+      if(res.tipo==='puntos'&&prev&&prev.tipo==='puntos'&&!ed.rot&&!ed.fx&&!ed.fy){ed.dx=f2((ed.dx||0)-ed.w/2+res.ox+res.largo/2);ed.dy=f2((ed.dy||0)-ed.d/2+res.oy+res.fondo/2)} /* el recorrido se queda donde estaba */
+      ed.bl=escBl(res,rolEd,ed.vis);ed.w=res.largo;ed.d=res.fondo;ed.nm=nom;commit();cerrar();toast('Escalera actualizada: '+escResumen(res));return;
     }
-    var cx=(W/2-st.tx)/st.k,cy=(H/2-st.ty)/st.k,nq=nearNode(cx,cy,1e9,null);
+    var cx=(W/2-st.tx)/st.k,cy=(H/2-st.ty)/st.k;
+    if(res.tipo==='puntos'){cx=res.ox+res.largo/2;cy=res.oy+res.fondo/2} /* donde se marcaron los puntos */
+    var nq=nearNode(cx,cy,1e9,null);
     if(!nq){toast('Dibuja primero el contorno de la sala');return}
     snap();
     var ne={id:uid('e'),n:nq.id,dx:f2(cx-nq.x),dy:f2(cy-nq.y),w:res.largo,d:res.fondo,rot:0,nm:nom,ty:'gen',cid:uid('esc'),ref:'',lid:uid('l'),rol:'sube',bl:escBl(res,'sube')};
