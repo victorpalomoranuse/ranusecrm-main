@@ -2071,6 +2071,8 @@ function PestanaAnalizador() {
 }
 
 // Estratega: chat con experto en YouTube e Instagram. Ve el vídeo que le pases y busca en la web.
+// Pinta **negritas** del texto del chat y quita almohadillas de títulos (el chat no usa markdown completo)
+const textoConNegritas = (t) => String(t || '').replace(/^#{1,4}\s+/gm, '').split(/(\*\*[^*]+\*\*)/g).map((p, i) => /^\*\*[^*]+\*\*$/.test(p) ? <b key={i}>{p.slice(2, -2)}</b> : p);
 function EstrategaChat() {
   const [charla, setCharla] = useState([]), [msg, setMsg] = useState(''), [trab, setTrab] = useState(false), [est, setEst] = useState(''), [vid, setVid] = useState(null), [err, setErr] = useState('');
   const fin = useRef(null);
@@ -2100,7 +2102,7 @@ function EstrategaChat() {
       <div style={{ ...mut, fontSize: '0.84rem' }}>Conoce tus cuentas, tu nicho y tu voz, busca en la web y ve los vídeos que le pases. Pregúntale por guiones de YouTube, ideas para un vídeo, títulos o qué funciona ahora.</div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '55vh', overflowY: 'auto', paddingRight: 4 }}>
         {charla.length === 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{SUG.map(x => <button key={x} className="rd-btn" style={{ fontSize: '0.78rem' }} onClick={() => enviar(x)}>{x}</button>)}</div>}
-        {charla.map((m, i) => <div key={i} style={{ alignSelf: m.rol === 'yo' ? 'flex-end' : 'flex-start', maxWidth: '88%', background: m.rol === 'yo' ? 'rgba(242,196,109,.12)' : 'rgba(255,255,255,.06)', borderRadius: 12, padding: '8px 12px', whiteSpace: 'pre-wrap', fontSize: '0.9rem', lineHeight: 1.5 }}>{m.video && <div style={{ ...mut, marginBottom: 4 }}>🎞 {m.video}</div>}{m.texto}</div>)}
+        {charla.map((m, i) => <div key={i} style={{ alignSelf: m.rol === 'yo' ? 'flex-end' : 'flex-start', maxWidth: '88%', background: m.rol === 'yo' ? 'rgba(242,196,109,.12)' : 'rgba(255,255,255,.06)', borderRadius: 12, padding: '8px 12px', whiteSpace: 'pre-wrap', fontSize: '0.9rem', lineHeight: 1.5 }}>{m.video && <div style={{ ...mut, marginBottom: 4 }}>🎞 {m.video}</div>}{textoConNegritas(m.texto)}</div>)}
         {trab && <div style={{ ...mut, alignSelf: 'flex-start' }}>Pensando y buscando…</div>}
         <div ref={fin} />
       </div>
