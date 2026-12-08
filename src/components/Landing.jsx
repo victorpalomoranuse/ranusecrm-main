@@ -321,9 +321,9 @@ export function Landing() {
           <motion.p variants={fadeUp}>Cuéntanos tu deporte y el espacio que tienes, y te respondemos por WhatsApp.</motion.p>
           <motion.a variants={fadeUp} href={WA_LINK} target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-light rn-btn-xl">Hablemos <Arrow /></motion.a>
           <motion.div variants={fadeUp} className="rn-cta-social">
-            <a href="https://www.instagram.com/ranusedesign/" target="_blank" rel="noopener noreferrer">Instagram</a>
-            <a href="https://www.tiktok.com/@victoreldisenador" target="_blank" rel="noopener noreferrer">TikTok</a>
-            <a href="https://www.youtube.com/@victoreldise%C3%B1ador" target="_blank" rel="noopener noreferrer">YouTube</a>
+            <a href="https://www.instagram.com/ranusedesign/" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2c3.2 0 3.6 0 4.8.1 3.3.1 4.8 1.7 4.9 4.9.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.8c-.1 3.2-1.7 4.8-4.9 4.9-1.3.1-1.6.1-4.8.1s-3.6 0-4.8-.1c-3.3-.1-4.8-1.7-4.9-4.9C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.8C2.4 3.9 4 2.4 7.2 2.3 8.4 2.2 8.8 2.2 12 2.2zm0 5.6a4.2 4.2 0 100 8.4 4.2 4.2 0 000-8.4zm0 6.9a2.7 2.7 0 110-5.4 2.7 2.7 0 010 5.4zm5.4-7.9a1 1 0 100 2 1 1 0 000-2z"/></svg>Instagram</a>
+            <a href="https://www.tiktok.com/@victoreldisenador" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.6 6.7a4.8 4.8 0 01-3.8-4.3V2h-3.5v13.7a2.9 2.9 0 11-2-2.8V9.4a6.4 6.4 0 105.5 6.3V8.7a8.2 8.2 0 004.8 1.5V6.8a4.9 4.9 0 01-1-.1z"/></svg>TikTok</a>
+            <a href="https://www.youtube.com/@victoreldise%C3%B1ador" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 6.2a3 3 0 00-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 00.5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 002.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 002.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8zM9.6 15.6V8.4l6.2 3.6-6.2 3.6z"/></svg>YouTube</a>
           </motion.div>
         </motion.div>
       </section>
