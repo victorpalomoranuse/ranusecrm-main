@@ -2581,11 +2581,71 @@ function ProjectManagerModal({ project, onClose }) {
   );
 }
 
+function PublicarTrabajoModal({ project, onClose }) {
+  const [cover, setCover] = useState(project.cover_image_url || '');
+  const [uploading, setUploading] = useState(false);
+  const { toast } = useToast();
+  const onFile = async (e) => {
+    const file = e.target.files?.[0]; if (!file) return;
+    setUploading(true);
+    try {
+      const form = new FormData(); form.append('file', file);
+      const { data } = await api.post(`/client-projects/${project.id}/cover`, form);
+      setCover(data.cover_image_url); project.cover_image_url = data.cover_image_url;
+      toast.success('Portada guardada');
+    } catch { toast.error('Error al subir la portada'); } finally { setUploading(false); e.target.value = ''; }
+  };
+  return (
+    <div className="ap-modal-overlay" onClick={onClose}>
+      <div className="ap-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 720, maxHeight: '90vh', overflowY: 'auto' }}>
+        <div className="ap-modal-head"><h2>Publicar en la web · {project.project_name}</h2><button className="ap-modal-close" onClick={onClose}><X size={16} /></button></div>
+        <div style={{ padding: '0 1.25rem 1.25rem' }}>
+          <div className="ap-field">
+            <label>Portada <span className="ap-optional">(la foto que sale en la web y en el carrusel)</span></label>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+              {cover ? <img src={cover} alt="" style={{ width: 120, height: 150, objectFit: 'cover', borderRadius: 10 }} /> : <div style={{ width: 120, height: 150, borderRadius: 10, background: 'rgba(255,255,255,0.06)', display: 'grid', placeItems: 'center', fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>Sin portada</div>}
+              <label className="ap-btn ap-btn-ghost ap-btn-sm" style={{ cursor: 'pointer' }}>{uploading ? 'Subiendo…' : (cover ? 'Cambiar portada' : 'Subir portada')}<input type="file" accept="image/*" onChange={onFile} style={{ display: 'none' }} /></label>
+            </div>
+          </div>
+          <TabTrabajosWeb project={project} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ElegirProyectoPublicarModal({ projects, onPick, onClose }) {
+  const [q, setQ] = useState('');
+  const list = projects.filter(p => !p.portfolio_published && (p.project_name || '').toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div className="ap-modal-overlay" onClick={onClose}>
+      <div className="ap-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 520, maxHeight: '85vh', overflowY: 'auto' }}>
+        <div className="ap-modal-head"><h2>¿Qué proyecto publicas?</h2><button className="ap-modal-close" onClick={onClose}><X size={16} /></button></div>
+        <div style={{ padding: '0 1.25rem 1.25rem' }}>
+          <input className="ap-field-input" placeholder="Buscar proyecto…" value={q} onChange={e => setQ(e.target.value)} autoFocus />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 12 }}>
+            {list.length === 0 && <p className="ap-empty-sm">No hay proyectos sin publicar{q ? ' con ese nombre' : ''}.</p>}
+            {list.map(p => (
+              <button key={p.id} className="ap-btn ap-btn-ghost" style={{ justifyContent: 'flex-start', gap: 12 }} onClick={() => onPick(p)}>
+                {p.cover_image_url ? <img src={p.cover_image_url} alt="" style={{ width: 36, height: 44, objectFit: 'cover', borderRadius: 6 }} /> : <span style={{ width: 36, height: 44, borderRadius: 6, background: 'rgba(255,255,255,0.06)' }} />}
+                <span>{p.project_name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SectionTrabajos() {
-  const [projects,setProjects]=useState([]); const [savedProjects,setSavedProjects]=useState([]); const [loading,setLoading]=useState(true); const [saving,setSaving]=useState(false); const [modal,setModal]=useState(null); const [confirmId,setConfirmId]=useState(null); const [brokenCovers,setBrokenCovers]=useState({});
+  const [projects,setProjects]=useState([]); const [savedProjects,setSavedProjects]=useState([]); const [loading,setLoading]=useState(true); const [saving,setSaving]=useState(false); const [modal,setModal]=useState(null); const [confirmId,setConfirmId]=useState(null); const [brokenCovers,setBrokenCovers]=useState({}); const [candidates,setCandidates]=useState([]); const [picker,setPicker]=useState(false); const [publishing,setPublishing]=useState(null);
   const {toasts,toast,remove}=useToast();
+  const loadCandidates=async()=>{try{const{data}=await api.get('/client-projects/portfolio/candidates');setCandidates(data.projects||[]);return data.projects||[];}catch{return [];}};
+  const openPublish=async(id)=>{const list=candidates.length?candidates:await loadCandidates();const p=list.find(x=>x.id===id);if(p)setPublishing(p);};
+  const unpublish=async(id)=>{try{await api.put(`/client-projects/${id}`,{portfolio_published:false});toast.success('Quitado de la web');loadProjects();loadCandidates();}catch{toast.error('No se pudo quitar');}};
   const loadProjects=async()=>{try{const{data}=await api.get('/client-projects/public/portfolio');const list=data.projects||[];setProjects(list);setSavedProjects(list);}catch{}finally{setLoading(false);}};
-  useEffect(()=>{loadProjects();},[]);
+  useEffect(()=>{loadProjects();loadCandidates();},[]);
   const isDirty=projects.length===savedProjects.length&&projects.some((p,i)=>savedProjects[i]?.id!==p.id);
   const handleDelete=async()=>{try{await api.delete(`/portfolio/${confirmId}`);setProjects(prev=>prev.filter(p=>p.id!==confirmId));setSavedProjects(prev=>prev.filter(p=>p.id!==confirmId));toast.success('Proyecto eliminado correctamente');}catch{toast.error('Error al eliminar el proyecto');}finally{setConfirmId(null);}};
   const handleMove=(index,direction)=>{const swapIndex=index+direction;if(swapIndex<0||swapIndex>=projects.length)return;const updated=[...projects];[updated[index],updated[swapIndex]]=[updated[swapIndex],updated[index]];setProjects(updated);};
@@ -2594,11 +2654,13 @@ function SectionTrabajos() {
   return (
     <div className="ap-section">
       <ToastContainer toasts={toasts} onRemove={remove}/>
-      <div className="ap-section-head"><div><h1>Trabajos</h1><p>Gestiona los trabajos del portfolio. Los 3 primeros aparecen en la página de inicio.</p></div><div style={{display:'flex',gap:'0.5rem',alignItems:'center',flexWrap:'wrap'}}>{isDirty&&(<><button className="ap-btn ap-btn-ghost" onClick={handleDiscardOrder} disabled={saving}><X size={14}/> Descartar</button><button className="ap-btn ap-btn-primary" onClick={handleSaveOrder} disabled={saving}><Save size={14}/> {saving?'Guardando...':'Guardar orden'}</button></>)}<button className="ap-btn ap-btn-primary" onClick={()=>setModal('new')}><Plus size={15}/> Nuevo proyecto</button></div></div>
+      <div className="ap-section-head"><div><h1>Trabajos</h1><p>Lo que se ve en la web. Pulsa «Publicar un proyecto», elige uno de tus proyectos y rellena su ficha. Ordénalos con las flechas.</p></div><div style={{display:'flex',gap:'0.5rem',alignItems:'center',flexWrap:'wrap'}}>{isDirty&&(<><button className="ap-btn ap-btn-ghost" onClick={handleDiscardOrder} disabled={saving}><X size={14}/> Descartar</button><button className="ap-btn ap-btn-primary" onClick={handleSaveOrder} disabled={saving}><Save size={14}/> {saving?'Guardando...':'Guardar orden'}</button></>)}<button className="ap-btn ap-btn-primary" onClick={async()=>{if(!candidates.length)await loadCandidates();setPicker(true);}}><Plus size={15}/> Publicar un proyecto</button><button className="ap-btn ap-btn-ghost" onClick={()=>setModal('new')}><Plus size={15}/> Trabajo suelto</button></div></div>
       {loading?<div className="ap-loading">Cargando proyectos...</div>:projects.length===0?<div className="ap-empty"><p>No hay proyectos todavía.</p></div>:(
         <><p className="ap-order-hint">Usa ↑↓ para cambiar el orden.{isDirty&&<span style={{color:'#f5b748',marginLeft:'0.5rem'}}>Tienes cambios sin guardar.</span>}</p>
-        <div className="ap-projects-grid">{projects.map((p,i)=>{const validCover=p.cover_url&&!p.cover_url.startsWith('blob:')&&!brokenCovers[p.id];const fallback=p.images?.find(u=>u&&!u.startsWith('blob:'));const src=validCover?p.cover_url:fallback;const isLinked=p.type==='linked';return(<div key={p.id} className={`ap-project-card${i<3?' is-featured':''}`}><div className="ap-project-img">{src?<img src={src} alt={p.title} onError={()=>setBrokenCovers(prev=>({...prev,[p.id]:true}))}/>:<div className="ap-project-no-img">Sin imagen</div>}{p.images?.length>0&&<span className="ap-project-count">{p.images.length} fotos</span>}{isLinked&&<span className="ap-featured-badge" style={{background:'rgba(186,175,165,0.25)'}}>Proyecto conectado</span>}{i<3&&<span className="ap-featured-badge">En inicio</span>}</div><div className="ap-project-info"><h3>{p.title}</h3>{p.description&&<p>{p.description}</p>}<span className="ap-project-slug">/{p.slug}</span></div><div className="ap-project-actions"><div className="ap-order-btns"><button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>handleMove(i,-1)} disabled={i===0}><ChevronUp size={14}/></button><button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>handleMove(i,1)} disabled={i===projects.length-1}><ChevronDown size={14}/></button></div>{isLinked?<span style={{fontSize:'0.72rem',color:'rgba(255,255,255,0.35)'}}>Edítalo desde su proyecto → Trabajos web</span>:(<><button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>setModal(p)}><Pencil size={13}/> Editar</button><button className="ap-btn ap-btn-danger ap-btn-sm" onClick={()=>setConfirmId(p.id)}><Trash2 size={13}/></button></>)}</div></div>);})}</div></>
+        <div className="ap-projects-grid">{projects.map((p,i)=>{const validCover=p.cover_url&&!p.cover_url.startsWith('blob:')&&!brokenCovers[p.id];const fallback=p.images?.find(u=>u&&!u.startsWith('blob:'));const src=validCover?p.cover_url:fallback;const isLinked=p.type==='linked';return(<div key={p.id} className={`ap-project-card${i<3?' is-featured':''}`}><div className="ap-project-img">{src?<img src={src} alt={p.title} onError={()=>setBrokenCovers(prev=>({...prev,[p.id]:true}))}/>:<div className="ap-project-no-img">Sin imagen</div>}{p.images?.length>0&&<span className="ap-project-count">{p.images.length} fotos</span>}{isLinked&&<span className="ap-featured-badge" style={{background:'rgba(186,175,165,0.25)'}}>Proyecto conectado</span>}{i<3&&<span className="ap-featured-badge">En inicio</span>}</div><div className="ap-project-info"><h3>{p.title}</h3>{p.description&&<p>{p.description}</p>}<span className="ap-project-slug">/{p.slug}</span></div><div className="ap-project-actions"><div className="ap-order-btns"><button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>handleMove(i,-1)} disabled={i===0}><ChevronUp size={14}/></button><button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>handleMove(i,1)} disabled={i===projects.length-1}><ChevronDown size={14}/></button></div>{isLinked?(<><button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>openPublish(p.id)}><Pencil size={13}/> Editar</button><button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>unpublish(p.id)}>Quitar de la web</button></>):(<><button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>setModal(p)}><Pencil size={13}/> Editar</button><button className="ap-btn ap-btn-danger ap-btn-sm" onClick={()=>setConfirmId(p.id)}><Trash2 size={13}/></button></>)}</div></div>);})}</div></>
       )}
+      {picker&&<ElegirProyectoPublicarModal projects={candidates} onClose={()=>setPicker(false)} onPick={(p)=>{setPicker(false);setPublishing(p);}}/>}
+      {publishing&&<PublicarTrabajoModal project={publishing} onClose={()=>{setPublishing(null);loadProjects();loadCandidates();}}/>}
       {modal&&<ProjectModal project={modal==='new'?null:modal} onClose={()=>setModal(null)} onSaved={()=>{setModal(null);loadProjects();toast.success('Proyecto guardado correctamente');}}/>}
       {confirmId&&<ConfirmDialog message="¿Eliminar este proyecto? Esta acción no se puede deshacer." onConfirm={handleDelete} onCancel={()=>setConfirmId(null)}/>}
     </div>

@@ -355,6 +355,22 @@ router.get('/public/portfolio', async (req, res) => {
   }
 });
 
+// GET /client-projects/portfolio/candidates — todos los proyectos reales con sus
+// datos de publicación, para el panel de Trabajos (publicar / editar / quitar).
+router.get('/portfolio/candidates', authenticateToken, requireTrabajos, async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from('client_projects')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    res.json({ projects: data || [] });
+  } catch (err) {
+    console.error('Error al listar proyectos para publicar:', err);
+    res.status(500).json({ error: 'Error al listar proyectos' });
+  }
+});
+
 // PUT /client-projects/portfolio/reorder — guarda el orden único de Trabajos
 // (mezcla proyectos antiguos sueltos y nuevos conectados). Recibe la lista
 // completa en el orden deseado: [{id, type: 'legacy'|'linked'}, ...].
