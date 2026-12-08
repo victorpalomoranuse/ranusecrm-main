@@ -7,6 +7,23 @@ import { ENV } from './entorno.mjs';
 import { transcribe } from './transcribir.mjs';
 
 const run = (c, a) => spawnSync(c, a, { encoding: 'utf8', maxBuffer: 1 << 28 });
+// Llama a Claude y devuelve un JSON ya leído. Los modelos nuevos a veces cortan la respuesta o dejan comillas sin escapar: se intenta reparar y, si no, se repite una vez pidiendo un JSON más corto y válido.
+function leeJson(txt) {
+  const i = txt.indexOf('{'); if (i < 0) return null; const t = txt.slice(i);
+  for (let e = t.lastIndexOf('}'); e > 0; e = t.lastIndexOf('}', e - 1)) { try { return JSON.parse(t.slice(0, e + 1)); } catch { /* se prueba con un cierre anterior */ } }
+  return null;
+}
+async function pideJson(contenido, maxTokens) {
+  let ultimo = '';
+  for (let intento = 0; intento < 2; intento++) {
+    const msgs = [{ role: 'user', content: contenido }]; if (intento) msgs.push({ role: 'assistant', content: ultimo.slice(0, 3000) || '{' }, { role: 'user', content: 'Ese JSON no era válido o estaba cortado. Responde de nuevo SOLO el JSON completo, más breve (frases cortas), con las comillas dobles de dentro de los textos escapadas o sustituidas por comillas simples.' });
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': ENV.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: intento ? maxTokens * 2 : maxTokens, messages: msgs }) });
+    const j = await r.json(); if (!r.ok) throw new Error('IA ' + r.status + ' ' + JSON.stringify(j).slice(0, 120));
+    ultimo = (j.content || []).filter(b => b.type === 'text').map(b => b.text || '').join(''); const d = leeJson(ultimo); if (d) return d;
+  }
+  return null;
+}
+
 
 // Instantes de corte (cambios de plano) detectados con ffmpeg
 export function detectaCortes(video, umbral = 0.28) {
@@ -53,9 +70,7 @@ export async function analisisProfundo(video, dir, { dur, cortes, hablado, ppm, 
   const datos = 'DATOS MEDIDOS: dura ' + dur.toFixed(1) + ' s; cortes (cambios de plano) en los segundos: ' + (cortes || []).slice(0, 40).map(c => c.toFixed(1)).join(', ') + '; ' + (ppm ? ppm + ' palabras por minuto' : 'sin voz hablada') + '; volumen medio ' + (mean ?? '?') + ' dB. ' + (hablado ? 'Lo que se dice: "' + hablado.slice(0, 2000) + '".' : '') + (audio ? ' AUDIO MEDIDO (no es una impresión, son mediciones): ' + JSON.stringify(audio) + '. Úsalo para el campo audio y la presencia: energía de la voz, pausas, ritmo, muletillas y si hay música o ruido de fondo.' : '');
   const prompt = datos + '\n\nEres un director de fotografía y editor de vídeo corto (Reels) con ojo clínico. Analiza este vídeo HASTA EL FONDO, como si tuvieras que reproducirlo plano a plano. Sé concreto y específico (qué se ve, en qué segundo), no genérico. Solo lo que se ve u oye en los datos y fotogramas; si algo no se puede saber, pon "no se aprecia". Devuelve SOLO JSON con esta forma exacta:\n{"gancho":{"que_se_ve":"los primeros 3 s fotograma a fotograma","gesto_o_accion":"qué hace la persona en el arranque","frase":"primera frase o texto","texto_en_pantalla":"","por_que_engancha":""},"grabacion":{"plano_predominante":"primer plano|plano medio|plano general|detalle","angulo":"a la altura de los ojos|picado|contrapicado","movimiento_camara":"fija|en mano|gimbal|travelling|zoom","encuadre_persona":"dónde está en el cuadro y cuánto ocupa","iluminacion":"natural|artificial|contraluz… y calidad","lugar_y_fondo":"dónde está grabado y qué hay detrás","calidad_imagen":"nítido|ruido|…","audio_captado":"micro de solapa|ambiente|reverb…","como_se_grabo":"deducción de cómo se grabó (quién sujeta la cámara, trípode, selfie…)"},"presencia":{"contacto_visual":"mira a cámara o no, cuánto","expresion":"","energia":"baja|media|alta y cómo cambia","gestos":[{"segundo":0,"gesto":"gesto o movimiento concreto (manos, cabeza, cejas, señalar…)","efecto":"para qué sirve en el vídeo"}],"postura_y_ropa":"","naturalidad":"cuánto parece guion y cuánto espontáneo"},"edicion":{"ritmo":"","tipos_de_plano_b_roll":["qué imágenes de apoyo usa"],"zooms_y_movimientos":"","texto_y_subtitulos":"estilo, tamaño, posición, animación","transiciones_y_efectos":"","color_y_look":""},"audio":{"musica":"hay o no, género, volumen frente a la voz","voz":"tono, velocidad, pausas","efectos_sonido":""},"narrativa":{"estructura":"gancho → desarrollo → cierre con segundos","giro_o_sorpresa":"","cierre_y_cta":"","emocion":"qué hace sentir"},"momentos_clave":[{"segundo":0,"que_pasa":"","por_que_funciona":""}],"replicar":["detalle concreto que merece copiarse"],"mejorar":["qué haría mejor el vídeo"]}';
   cont.push({ type: 'text', text: prompt });
-  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': ENV.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 5000, messages: [{ role: 'user', content: cont }] }) });
-  const j = await r.json(); const txt = (j.content || []).map(b => b.text || '').join(''); const m = /\{[\s\S]*\}/.exec(txt); if (!m) throw new Error('análisis a fondo sin respuesta');
-  return JSON.parse(m[0]);
+  const d = await pideJson(cont, 5000); if (!d) throw new Error('análisis a fondo sin respuesta'); return d;
 }
 
 // Esquema del GUION del vídeo (no de su edición): cómo abre, qué patrón repite cada punto, cuántos puntos y fondos distintos usa y cómo cierra.
@@ -65,9 +80,7 @@ export async function estructuraGuion({ hablado, palabras, cortes, dur }) {
   const linea = (palabras || []).map(w => w.de.toFixed(1) + 's ' + w.t).join(' | ').slice(0, 9000);
   const forma = '{"gancho":{"tipo":"beneficio|problema|curiosidad|reto|lista|otro","frase":"literal","empieza_con_problema":true,"nota":"qué hace el arranque"},"patron_punto":"cómo se construye cada punto, p. ej. orden con verbo + matiz que quita el miedo + porqué en una frase","n_puntos":0,"seg_por_punto":0,"esquema":[{"de":0,"hasta":0,"rol":"gancho|enmarque|punto|cierre|cta","resumen":"qué dice"}],"cierre":"cómo termina","cta":"literal o vacío","tono":"2-4 palabras","plantilla":"plantilla del guion con huecos [TEMA], [PUNTO 1]... rellenable con otro tema"}';
   const prompt = 'TRANSCRIPCIÓN CON TIEMPOS: ' + linea + '\n\nDURACIÓN: ' + dur.toFixed(1) + ' s. CAMBIOS DE FONDO/PLANO en los segundos: ' + (cortes || []).slice(0, 80).map(c => c.toFixed(1)).join(', ') + '.\n\nAnaliza el GUION de este vídeo corto (no cómo está editado) para reutilizar su estructura con otro tema. Describe solo lo que consta en la transcripción. Devuelve SOLO JSON con esta forma: ' + forma;
-  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': ENV.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 2500, messages: [{ role: 'user', content: prompt }] }) });
-  const j = await r.json(); const m = /\{[\s\S]*\}/.exec((j.content || []).map(b => b.text || '').join('')); if (!m) return null;
-  const g = JSON.parse(m[0]); g.n_fondos = (cortes || []).length + 1; return g;
+  const g = await pideJson([{ type: 'text', text: prompt }], 2500); if (!g) return null; g.n_fondos = (cortes || []).length + 1; return g;
 }
 
 export async function analizaReferencia(video, dir, avisa = () => {}) {
@@ -94,8 +107,7 @@ export async function analizaReferencia(video, dir, avisa = () => {}) {
   const datos = 'DATOS MEDIDOS: duración ' + dur.toFixed(1) + ' s; ' + tramos.length + ' planos; duración de plano media ' + est.media.toFixed(2) + ' s, mediana ' + est.mediana.toFixed(2) + ', mín ' + est.min.toFixed(2) + ', máx ' + est.max.toFixed(2) + '; ' + (ppm ? ppm + ' palabras por minuto' : 'sin voz hablada') + '; volumen medio ' + (mean ?? '?') + ' dB. ' + (hablado ? 'Lo que se dice: "' + hablado.slice(0, 1500) + '". ' : '');
   const prompt = datos + '\n\nEres un editor de vídeo experto en Reels/TikTok. Analiza CÓMO está editado este vídeo viral de referencia (no su tema) para que podamos replicar su estilo de edición con nuestro montador automático. Devuelve SOLO JSON con esta forma exacta:\n{"nombre":"nombre corto del formato (3-4 palabras)","descripcion":"2-3 frases: qué estructura tiene (gancho, desarrollo, cierre) y por qué funciona","estructura":["gancho: ...","desarrollo: ...","cierre: ..."],"receta":{"corte":{"min":nº,"max":nº},"zoomFinal":1-1.3,"whoosh":0-1,"flash":true|false,"introLetras":true|false,"collage":true|false,"estiloSubs":"normal"|"karaoke","subs":{"palabrasPorBloque":1-4,"tam":60-110,"margenV":300-900},"titulo":true|false,"barra":true|false,"resaltar":true|false,"horas":true|false,"musica":{"volumen":-24 a -8}},"criterio":"instrucciones para el montador automático sobre cómo montar este estilo (ritmo, qué se enseña en el gancho, cuándo cambia de escena, zooms, texto en pantalla), 4-8 frases concretas","parecido_a_nuestros_formatos":"cuál de estos se le parece más: un día contigo, entrevista pregunta-respuesta, one take, collage b-roll, clips dopamínicos, o ninguno"}\nUsa los datos medidos para el ritmo de cortes (corte.min y max en segundos alrededor de la mediana). No inventes lo que no se vea.';
   cont.push({ type: 'text', text: prompt });
-  const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': ENV.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' }, body: JSON.stringify({ model: 'claude-sonnet-5-5', max_tokens: 2000, messages: [{ role: 'user', content: cont }] }) });
-  const j = await r.json(); const d = JSON.parse(/\{[\s\S]*\}/.exec((j.content || []).map(b => b.text || '').join(''))[0]);
+  const d = await pideJson(cont, 2000); if (!d) throw new Error('la IA no devolvió un JSON legible en el análisis de edición');
   let detalle = null, audio = null; try { const w = path.join(dir, 'ref.wav'); if (fs.existsSync(w)) audio = rasgosAudio(w, palabras, dur); } catch (e) { avisa('Sin medir el audio: ' + e.message); }
   try { detalle = await analisisProfundo(video, dir, { dur, cortes, hablado, ppm, mean, audio }, avisa); } catch (e) { avisa('Sin análisis a fondo: ' + e.message); }
   let guion_formato = null; try { avisa('Sacando la estructura del guion…'); guion_formato = await estructuraGuion({ hablado, palabras, cortes, dur }); } catch (e) { avisa('Sin estructura de guion: ' + e.message); }
