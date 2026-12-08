@@ -3147,7 +3147,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       ultima = pl?.updated;
       if (cliente && !maquetaPub && primera && esMovil() && (pl?.escena3d?.renders || []).some(r => r.tipo === '360' && r.tour)) { navigate('/tour/' + encodeURIComponent(id) + '/' + encodeURIComponent(firma), { replace: true }); return; }
       setTitulo(pl?.nombre || 'Plano');
-      const firmaActual = JSON.stringify([pl?.modelo3d, pl?.nodes, pl?.pts]);
+      const firmaActual = JSON.stringify([pl?.modelo3d, pl?.nodes, pl?.pts, (pl?.pisos || []).map(q => [q.id, q.b?.nodes, q.b?.pts])]);
       if (!primera && firmaActual === firmaPlano) return;
       firmaPlano = firmaActual;
       if (primera && !cargadaEscena.current) { cargadaEscena.current = true; setGuardado('inicial'); setObjs((pl?.escena3d?.objetos || []).map(recuperaEscalada)); const ac = pl?.escena3d?.acabados; if (ac) setAcab({ muros: ac.muros || {}, salas: ac.salas || {}, techos: ac.techos || {}, equipos: ac.equipos || {}, pilares: ac.pilares || {}, huecos: ac.huecos || {}, regiones: ac.regiones || {}, serie: ac.serie && typeof ac.serie === 'object' ? ac.serie : undefined, todosMuros: ac.todosMuros || null, todosSuelos: ac.todosSuelos || null, todosTechos: ac.todosTechos || null, todosPilares: ac.todosPilares || null, antirepSuelos: ac.antirepSuelos === true, modoSuelo: ['moteado', 'aguas', 'liso'].includes(ac.modoSuelo) ? ac.modoSuelo : (ac.antirepSuelos === true ? 'moteado' : '') }); setTexturas(pl?.escena3d?.texturas || []); setPaleta(pl?.escena3d?.paleta || []); if (pl?.escena3d?.rodapie) setRodapie(pl.escena3d.rodapie); setGuias(pl?.escena3d?.guias || []); setLucesAj(pl?.escena3d?.luces || {}); setRenders(pl?.escena3d?.renders || []); setEscenas(pl?.escena3d?.escenas || []); setTapetas(pl?.escena3d?.tapetas || {}); setHuecosCfg(pl?.escena3d?.huecosCfg || {}); setModosEq(pl?.escena3d?.modelosEq || {}); if (pl?.escena3d?.iaPrefs) setIaTxt(t => ({ ...t, ...Object.fromEntries(Object.entries(pl.escena3d.iaPrefs).filter(([, v]) => v)) })); if (pl?.escena3d?.hora != null) setHora(pl.escena3d.hora); saltoRef.current = true; }
@@ -3198,9 +3198,17 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       // guardamos el modelo y los puntos a los que se «imanta» el dibujo (extremos de muros y esquinas de salas)
       api3d.current.modelo = modelo;
       {
-        const nodos = Object.fromEntries((pl?.nodes || []).map(n => [n.id, n]));
-        setLucesPl((pl?.pts || []).filter(p => p.v === 'ilum' && p.s !== 'dem' && nodos[p.n] && !String(p.id).startsWith('l3_')).map(p => ({ id: p.id, kid: p.k, lid: p.lid || null, h: p.h, lm: Number.isFinite(p.lm) && p.lm >= 0 ? p.lm : null, ap: p.ap > 0 ? p.ap : null, a: p.a || 0, w: p.w > 0 ? p.w : null, mo: p.mo || null, hv: p.hv > 0 ? p.hv : null, x: nodos[p.n].x + p.dx, y: nodos[p.n].y + p.dy,
-          vs: ['carril', 'led', 'lineal', 'linealc'].includes(p.k) ? ((p.vx && p.vx.length >= 2) ? p.vx.map(v => [nodos[p.n].x + v.x, nodos[p.n].y + v.y]) : [[nodos[p.n].x + p.dx, nodos[p.n].y + p.dy], [nodos[p.n].x + (p.dx2 ?? p.dx), nodos[p.n].y + (p.dy2 ?? p.dy)]]) : null })));
+        // las luces se dibujan en Planos dentro de una planta: se leen de TODAS (la activa guarda sus datos arriba y las demás en pisos[i].b) y se colocan con el desplazamiento de su planta en el 3D
+        const pisosL = Array.isArray(pl?.pisos) && pl.pisos.length > 1 ? pl.pisos : null;
+        const fuentesL = pisosL ? pisosL.map((pi, ip) => ({ ip, d: pi.id === pl.piso ? pl : (pi.b || {}) })) : [{ ip: 0, d: pl || {} }];
+        const todasL = [];
+        fuentesL.forEach(({ ip, d }) => {
+        const [oxL, oyL] = offsPl[ip] || [0, 0];
+        const nodos = Object.fromEntries((d.nodes || []).map(n => [n.id, n]));
+        (d.pts || []).filter(p => p.v === 'ilum' && p.s !== 'dem' && nodos[p.n] && !String(p.id).startsWith('l3_')).map(p => ({ ip, id: p.id, kid: p.k, lid: p.lid || null, h: p.h, lm: Number.isFinite(p.lm) && p.lm >= 0 ? p.lm : null, ap: p.ap > 0 ? p.ap : null, a: p.a || 0, w: p.w > 0 ? p.w : null, mo: p.mo || null, hv: p.hv > 0 ? p.hv : null, x: nodos[p.n].x + p.dx + oxL, y: nodos[p.n].y + p.dy + oyL,
+          vs: ['carril', 'led', 'lineal', 'linealc'].includes(p.k) ? ((p.vx && p.vx.length >= 2) ? p.vx.map(v => [nodos[p.n].x + v.x + oxL, nodos[p.n].y + v.y + oyL]) : [[nodos[p.n].x + p.dx + oxL, nodos[p.n].y + p.dy + oyL], [nodos[p.n].x + (p.dx2 ?? p.dx) + oxL, nodos[p.n].y + (p.dy2 ?? p.dy) + oyL]]) : null })).forEach(x => todasL.push(x));
+        });
+        setLucesPl(todasL);
       }
       puntosSnapRef.current = (modelo.plantas || [modelo]).flatMap((pl, ip) => { const [ox, oy] = (offsPl[ip] || [0, 0]); return [
         ...(pl.muros || []).flatMap(m => [{ x: m.a[0] + ox, y: m.a[1] + oy }, { x: m.b[0] + ox, y: m.b[1] + oy }]),
@@ -4099,30 +4107,31 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const HT = a.modelo?.altura || 260;
     const ALT = { foco: HT, plaf: HT - 1, colg: HT - 60, aplq: 180, pie: 120, suel: 5, esp: 160, mue: 90, spot: HT - 6, spotl: HT - 6 };
     // el techo que hay sobre cada luminaria: si el techo se ha bajado (de toda la sala o solo de una parte dibujada), carriles, focos y colgantes bajan con él
-    const pl0 = ((a.modelo && (a.modelo.plantas || [a.modelo])) || [])[0] || {};
-    const techoEn = (x, y) => {
+    const plsT = (a.modelo && (a.modelo.plantas || [a.modelo])) || [], pl0 = plsT[0] || {};
+    const techoEn = (x0, y0, ipT = 0) => {
+      const pl0 = plsT[ipT] || plsT[0] || {}, [oxT, oyT] = a.offsPl?.[ipT] || [0, 0], x = x0 - oxT, y = y0 - oyT; // las luces vienen en coordenadas del 3D; los techos, en las de su planta
       let mejor = null, area = 1e12;
       (pl0.cielos || []).forEach(c => { if (!(c.h > 0) || !Array.isArray(c.pts) || c.pts.length < 3 || !puntoEnPoligono([x, y], c.pts)) return; const xs = c.pts.map(p => p[0]), ys = c.pts.map(p => p[1]), ar = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)); if (ar < area) { area = ar; mejor = c.h; } });
       if (mejor != null) return mejor;
       const sa = (pl0.salas || []).find(q => q.techo && q.techo.h > 0 && Array.isArray(q.pts) && puntoEnPoligono([x, y], q.pts));
-      return sa ? sa.techo.h : HT;
+      return sa ? sa.techo.h : (pl0.altura || HT);
     };
     const altDe = (kid, Hc) => ({ foco: Hc, plaf: Hc - 1, colg: Hc - 60, aplq: 180, pie: 120, suel: 5, esp: 160, mue: 90, spot: Hc - 6, spotl: Hc - 6 })[kid];
     const matNegro = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.5, metalness: 0.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); // el desplazamiento evita que parpadee donde roza el techo
     // focos y spots: se encienden TODOS mientras la tarjeta gráfica lo aguante (el tope sube con la calidad y se limita por lo que admite la tarjeta);
     // solo si hay más de los que caben, los reales se reparten entre los más cercanos a la cámara
-    let nLuces = 0; const presupL = { n: 0 }; const cand = [], nSp = lucesPl.slice(0, 120).filter(x => ['spot', 'spotl', 'foco', 'plaf'].includes(x.kid) && !x.vs).length;
+    let nLuces = 0; const presupL = { n: 0 }; const lucesVis = lucesPl.filter(x => !ocultas.includes('planta:' + (x.ip || 0))), cand = [], nSp = lucesVis.slice(0, 120).filter(x => ['spot', 'spotl', 'foco', 'plaf'].includes(x.kid) && !x.vs).length;
     const gl0 = a.renderer && a.renderer.getContext ? a.renderer.getContext() : null, maxVec = gl0 ? (gl0.getParameter(gl0.MAX_FRAGMENT_UNIFORM_VECTORS) || 224) : 224;
     const porUnif = Math.max(8, Math.floor((maxVec - 200) / 8) - 24), porCal = { baja: 12, media: 40, alta: 64 }[calidad] || 24, POOL = Math.min(nSp, porCal, porUnif); a.luzPool = null;
     let flujoInterior = 0; const colorRebote = new THREE.Color(0, 0, 0);
-    lucesPl.slice(0, 120).forEach(l0 => {
+    lucesVis.slice(0, 120).forEach(l0 => {
       const l = { ...l0, ...(luzOver[l0.id] || {}) };
       const cat = lumCat.find(c => c.id === l.lid), lm = lucesAj[l.id]?.lm ?? (l.lm ?? cat?.lm ?? 800), K = lucesAj[l.id]?.k ?? (cat?.k || 3000);
       const col = colorK(K), aj = lucesAj[l.id] || {};
       const ap = aj.ap ?? l.ap ?? (l.kid === 'spotl' ? 80 : 60);
       const penumbra = Math.max(0, Math.min(1, aj.penumbra ?? 0.8));
       const vertical = l.kid === 'led' && l.mo === 'vert' && l.vs;
-      const longitud = vertical ? (l.hv || techoEn(l.vs[0][0], l.vs[0][1])) * CM : l.vs ? l.vs.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0]-l.vs[i][0], p[1]-l.vs[i][1]) * CM, 0) : 1;
+      const longitud = vertical ? (l.hv || techoEn(l.vs[0][0], l.vs[0][1], l.ip)) * CM : l.vs ? l.vs.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0]-l.vs[i][0], p[1]-l.vs[i][1]) * CM, 0) : 1;
       const flujo = Math.max(0, lm) * longitud;
       flujoInterior += flujo; colorRebote.add(col.clone().multiplyScalar(flujo));
       // Flujo en lúmenes, intensidad en candelas y distancias en metros.
@@ -4145,7 +4154,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         const ancho = esL ? 0.012 : esC ? 0.032 : 0.04, alto = esL ? 0.006 : esC ? 0.025 : 0.035;
         for (let i = 0; i < l.vs.length - 1; i++) {
           const p = l.vs[i], q = l.vs[i + 1], L = Math.hypot(q[0] - p[0], q[1] - p[1]) * CM; if (L < 0.01) continue;
-          const y = (l.h != null ? l.h * CM : techoEn((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) * CM) - (esL ? 0.004 : alto / 2) - (l.kid === 'linealc' ? 0.5 : 0);
+          const y = (l.h != null ? l.h * CM : techoEn((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, l.ip) * CM) - (esL ? 0.004 : alto / 2) - (l.kid === 'linealc' ? 0.5 : 0);
           const m = new THREE.Mesh(new THREE.BoxGeometry(L, alto, ancho), esL || !esC ? matBrillo() : matNegro);
           m.position.set(((p[0] + q[0]) / 2) * CM, y, ((p[1] + q[1]) / 2) * CM); m.rotation.y = -Math.atan2(q[1] - p[1], q[0] - p[0]); m.traverse(x => { x.userData.luzId = l.id; }); g.add(m);
           // tiras y lineales: luz LINEAL (de área, tan larga como el tramo) y no una luz puntual en el centro, que pegada al techo hacía un punto brillante; el tope de intensidad evita los quemados si los lúmenes están mal puestos
@@ -4155,7 +4164,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       }
       // spots de carril (orientable y lineal): cuelgan del propio carril, no flotan
       if (l.kid === 'spot' || l.kid === 'spotl') {
-        const yTop = (l.h != null ? l.h : altDe(l.kid, techoEn(l.x, l.y))) * CM, grp = new THREE.Group(), lin = l.kid === 'spotl';
+        const yTop = (l.h != null ? l.h : altDe(l.kid, techoEn(l.x, l.y, l.ip))) * CM, grp = new THREE.Group(), lin = l.kid === 'spotl';
         const glow = new THREE.MeshBasicMaterial({ color: col });
         const tallo = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.02), matNegro); tallo.position.y = 0.02; grp.add(tallo);
         let luzPos, dir = new THREE.Vector3(0, -1, 0);
@@ -4175,7 +4184,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         cand.push({ penumbra, seleccionada: !!sel2(l.id, luzSel), lp: grp.position.clone().add(luzPos), col, i: intSp, ang: anguloExteriorFoco(ap, penumbra), dirE: dir.clone().multiplyScalar(2.5) });
         return;
       }
-      const hcm = l.h != null ? l.h : (altDe(l.kid, techoEn(l.x, l.y)) ?? 250);
+      const hcm = l.h != null ? l.h : (altDe(l.kid, techoEn(l.x, l.y, l.ip)) ?? 250);
       const { grupo: marca, luzPos, dir: dirL } = construirLuminaria(l.kid, col, sel2(l.id, luzSel), aj.v, aj.tilt, aj.yaw);
       marca.position.set(l.x * CM, hcm * CM, l.y * CM); marca.traverse(x => { x.userData.luzId = l.id; }); g.add(marca);
       const esPared = l.kid === 'aplq' || l.kid === 'esp';
