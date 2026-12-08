@@ -20,3 +20,6 @@
 .proyectos-card-cap em { grid-row: 1 / span 2; grid-column: 2; font-style: normal; font-size: 1.15rem; align-self: center; }
 .proyectos-card .lazy-skeleton { background: #e8e6e2; animation: none; }
 @media (max-width: 720px) { .proyectos-grid { grid-template-columns: 1fr; gap: 4px; } }
+.proyectos-page, .proyectos-page * { font-family: 'Montserrat', ui-sans-serif, system-ui, sans-serif; }
+.proyectos-header h1 { font-weight: 700; text-transform: none; letter-spacing: -.02em; font-size: clamp(2rem, 4.4vw, 3.4rem); }
+.proyectos-sec-title, .proyectos-eyebrow { font-weight: 600; }
