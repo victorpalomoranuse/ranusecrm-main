@@ -1,3 +1,4 @@
+import { instalarSeleccionRapida } from '../utils/seleccionRapida3d';
 import { instalarAgrupacionDibujo } from '../utils/agrupacionDibujo3d';
 import TourAcabado from '../components/TourAcabado';
 import { recortarRanura, colocarEmpotrado, normalizarGiroLed } from '../components/ledEmpotrado3d';
@@ -4639,7 +4640,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         if (usados + triMm > limiteTri && seleccion?.id !== e.id) { g.userData.modeloCargado = true; g.userData.limitada = true; setLimitadasN(n => n + 1); return; }
         mm.userData.tri = triMm;
         setMtick(v => v + 1);
-        sobrescribirModelo(mm, {}, texturas); mm.userData.modeloEq = true; mm.rotation.y = -(rotE * Math.PI) / 180;
+        sobrescribirModelo(mm, {}, texturas); mm.userData.modeloEq = true; instalarSeleccionRapida(mm); mm.rotation.y = -(rotE * Math.PI) / 180;
         if (acabRef.current?.serie?.on && !aplicaSerie(mm, ((prod && prod.marca) || '').trim() || 'Sin marca', acabRef.current.serie)) a.serieFallos = (a.serieFallos || 0) + 1;
         { // posición, elevación y espejo propios del modelo (solo esta copia): el bloque del plano no se mueve
           const me2 = modosEq[e.id] || {}, phi = g.rotation.y;
@@ -5184,7 +5185,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           const mm = ajustarModelo(raw, giroO ? d : w, giroO ? w : d, h, o.ajuste || 'estirar');
           if (!mm) return;
           sobrescribirModelo(mm, o, texturas);
-          mm.userData.modeloImportado = true;
+          mm.userData.modeloImportado = true; instalarSeleccionRapida(mm);
           if (o.ocultosPartes?.length) mm.traverse(x => { if (x.isMesh && o.ocultosPartes.includes(x.userData.comp || x.name)) x.visible = false; });
           mm.rotation.y = -rotO * Math.PI / 180;
           mm.position.y = (o.z0 || 0) * CM;
@@ -5546,6 +5547,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   });
   const [rackMenu, setRackMenu] = useState(false);
   const [escaladaMenu, setEscaladaMenu] = useState(false);
+  const [revFiltro, setRevFiltro] = useState('');
+  const [revCambiar, setRevCambiar] = useState(false);
   const [revSel, setRevSel] = useState(null);
   const revSelRef = useRef(null); revSelRef.current = revSel;
   const PLANTILLAS_MUEBLE = {
@@ -10169,17 +10172,25 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         );
       })()}
       {revAbierto && (() => {
-        const cats = [...new Set(PRESETS_REVEST.map(p => p.cat))];
+        const visibles = PRESETS_REVEST.filter(p => (p.nombre+' '+p.cat+' '+p.desc).toLocaleLowerCase().includes(revFiltro.toLocaleLowerCase()));
+        const cats = [...new Set(visibles.map(p => p.cat))];
+        const seleccionado = objs.find(o => o.id === selObj && o.tipo === 'revest');
         return (
           <div style={{ position: 'absolute', left: railW, top: 56, bottom: 12, width: 290, background: 'rgba(22,20,18,0.94)', color: '#fff', borderRadius: 8, padding: 10, overflow: 'auto', fontSize: 13, zIndex: 3 }}>
-            <div style={{ display: 'flex', alignItems: 'center' }}><b style={{ flex: 1 }}>🧱 Revestimientos</b><span onClick={() => { setRevAbierto(false); if (herr === 'revest') setHerr('sel'); }} style={{ cursor: 'pointer', opacity: 0.6 }}>✕</span></div>
+            <div style={{ display: 'flex', alignItems: 'center' }}><b style={{ flex: 1 }}>Revestimientos y arquitectura</b><span onClick={() => { setRevAbierto(false); if (herr === 'revest') setHerr('sel'); }} style={{ cursor: 'pointer', opacity: 0.6 }}>✕</span></div>
             <div style={{ fontSize: 11.5, opacity: 0.75, margin: '6px 0 8px', lineHeight: 1.45 }}><b>1.</b> Elige un modelo · <b>2.</b> Pulsa el muro · <b>3.</b> Ajusta medidas y color en su ficha.{revSel ? <div style={{ marginTop: 4, color: '#f2c46d' }}>Elegido: {presetRevest(revSel)?.nombre}. Ahora pulsa un muro.</div> : null}</div>
+            <div style={{display:'flex',gap:6,flexWrap:'wrap',marginBottom:10}}>{['arco_apuntado','arco_redondo','celosia_calada'].map(k => <button key={k} style={btn} onClick={() => { crearMobiliario(k);setHerr('sel'); }} >{KINDS_DECO[k]}</button>)}</div>
+            <p style={{fontSize:11,opacity:.8}}>Los arcos son piezas independientes con paso abierto. Colócalos en un hueco existente; no perforan otro muro. Ajusta ancho, altura y fondo en su ficha.</p>
+            <input aria-label="Buscar revestimientos" placeholder="Buscar panel, celosía, lamas…" value={revFiltro} onChange={e => setRevFiltro(e.target.value)} style={{...btn,width:'100%',boxSizing:'border-box',marginBottom:8}} />
+            {seleccionado && <label style={{display:'block',marginBottom:10}}><input type="checkbox" checked={revCambiar} onChange={e => setRevCambiar(e.target.checked)} /> Cambiar el revestimiento seleccionado</label>}
+            {revCambiar && seleccionado && <p>Elige otra opción para conservar posición, medidas y huecos. Ctrl+Z deshace el cambio.</p>}
+            {!visibles.length && <p>No hay modelos con ese nombre.</p>}
             {cats.map(cat => (
               <div key={cat} style={{ marginBottom: 10 }}>
                 <div style={{ fontSize: 11, opacity: 0.6, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>{cat}</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                  {PRESETS_REVEST.filter(p => p.cat === cat).map(p => (
-                    <div key={p.id} onClick={() => { setRevSel(p.id); setHerr('revest'); }} title={p.desc} style={{ cursor: 'pointer', borderRadius: 6, padding: 6, background: revSel === p.id ? '#3a342f' : '#2a2a2a', border: '1px solid ' + (revSel === p.id ? '#f2c46d' : '#444'), textAlign: 'center' }}>
+                  {visibles.filter(p => p.cat === cat).map(p => (
+                    <div key={p.id} onClick={() => { setRevSel(p.id); if (revCambiar && seleccionado) { setObjs(prev => prev.map(o => { if(o.id !== seleccionado.id) return o; const nuevo={...o,nombre:p.nombre,color:p.color,revest:{...o.revest,id:p.id,tipo:p.tipo,p:{...p.p}}}; return {...nuevo,d:espesorRevest(nuevo)}; })); setHerr('sel'); } else setHerr('revest'); }} title={p.desc} style={{ cursor: 'pointer', borderRadius: 6, padding: 6, background: revSel === p.id ? '#3a342f' : '#2a2a2a', border: '1px solid ' + (revSel === p.id ? '#f2c46d' : '#444'), textAlign: 'center' }}>
                       <MiniRev p={p} />
                       <div style={{ fontSize: 11.5, marginTop: 3, lineHeight: 1.2 }}>{p.nombre}</div>
                     </div>
