@@ -4,6 +4,7 @@ import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
 import { LazyImage } from '../components/LazyImage';
 import { Stars } from '../components/Stars';
+import { categoriaDe } from '../utils/categoriaProyecto';
 import './ProjectGallery.css';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
@@ -125,13 +126,12 @@ export function ProjectGallery() {
   };
 
   const waLink = `https://wa.me/34673274303?text=${encodeURIComponent(`Hola Víctor, he visto el proyecto "${project.title}" y quiero algo así`)}`;
-  const related = others.filter(o => o.slug !== project.slug && o.cover_url).slice(0, 3);
+  const miCat = categoriaDe(others.find(o => o.slug === project.slug) || { slug: project.slug, title: project.title });
+  const related = others.filter(o => o.slug !== project.slug && o.cover_url && categoriaDe(o) === miCat).slice(0, 3);
   // Proyecto solo con renders (sin fotos del antes ni texto de resultado): se cuenta como diseño 3D, no como obra terminada.
   const soloRenders = !(project.before_photos?.length) && !project.result_text;
   let n = 0; const num = (has) => (has ? String(++n).padStart(2, '0') : '');
-  const catKey = others.find(o => o.slug === project.slug)?.category;
-  const catLabel = { home: 'Home gym', comercial: 'Gimnasio comercial', otros: 'Proyecto' }[catKey] || 'Home gym';
-  const beforeCount = project.before_photos?.length || 0;
+    const beforeCount = project.before_photos?.length || 0;
   const moodboardCount = project.moodboard_images?.length || 0;
 
   return (
@@ -150,7 +150,7 @@ export function ProjectGallery() {
             Todos los proyectos
           </Link>
           <div className="pg-hero-content">
-            <p className="pg-kicker">{catLabel}</p>
+            <p className="pg-kicker">{{ home: 'Home gym', comercial: 'Gimnasio comercial', otros: 'Proyecto' }[miCat]}</p>
             <h1>{project.title}</h1>
             {project.concept && <p className="pg-hero-lead">{project.concept.length > 170 ? project.concept.slice(0, 167).replace(/\s+\S*$/, '') + '…' : project.concept}</p>}
           </div>
@@ -193,7 +193,7 @@ export function ProjectGallery() {
           </section>
         )}
 
-        {related.length > 0 && (
+        {related.length >= 2 && (
           <section className="pg-section">
             <div className="pg-section-head"><p className="pg-section-label">Más proyectos</p></div>
             <div className="pg-related">
