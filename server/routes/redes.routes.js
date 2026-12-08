@@ -1,5 +1,7 @@
 import express from 'express';
 import crypto from 'crypto';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
 import { authenticateToken, requirePermission } from '../middleware/auth.middleware.js';
 import { leerJson, guardarJson } from '../utils/asistente-personal.js';
 import { callClaude } from '../utils/anthropic.js';
@@ -224,9 +226,17 @@ const limpiaGuion = (g) => ({
   escenas: (g?.escenas || []).slice(0, 25).map((s, i) => ({ n: i + 1, tipo: ['a_camara', 'broll', 'render', 'pantalla', 'voz_en_off'].includes(s?.tipo) ? s.tipo : 'broll', micro: !!s?.micro || s?.tipo === 'a_camara' || s?.tipo === 'voz_en_off', segundos: Math.max(0, Number(s?.segundos) || 0), recurso: limpia(s?.recurso, 200), como_grabar: limpia(s?.como_grabar, 380), que_hacer: limpia(s?.que_hacer, 400), hablado: limpia(s?.hablado, 600), texto_pantalla: limpia(s?.texto_pantalla, 120), edicion: limpia(s?.edicion, 240) })),
   cta: limpia(g?.cta, 240), musica: { estilo: limpia(g?.musica?.estilo, 100), bpm: limpia(g?.musica?.bpm, 20), ambiente: limpia(g?.musica?.ambiente, 120), nota: limpia(g?.musica?.nota, 240) }, para_el_editor: limpia(g?.para_el_editor, 900), preguntas: (g?.preguntas || []).slice(0, 6).map(x => limpia(x, 220)),
 });
+// Biblioteca de 100 hooks virales (PDF de Víctor): plantillas con huecos por tipo de emoción, para inspirar el gancho de guiones, ideas y títulos
+let _hooks = null;
+function hooksTexto() {
+  try {
+    if (!_hooks) _hooks = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../data/hooks_virales.json', import.meta.url)), 'utf8'));
+    return '\n\nBIBLIOTECA DE HOOKS VIRALES (plantillas con huecos ___ por tipo de emoción; úsalas como inspiración para el gancho, adaptadas al tema de Víctor y a su voz, nunca copiadas tal cual sin adaptar; elige el tipo que encaje con la idea): ' + _hooks.categorias.map(c => c.nombre + ': ' + c.hooks.join(' | ')).join(' // ');
+  } catch { return ''; }
+}
 async function contextoCreativo() {
   const vm = await leerJson(RUTA_VOZ_MARCA, null), ap = await leerJson(RUTA_APRENDIZAJE, null), ni = await leerJson(RUTA_NICHO, {}), obj = await objetivoActual();
-  return textoObjetivo(obj) + (vm ? '\nSU VOZ REAL (escribe así): ' + JSON.stringify({ rasgos: vm.rasgos, muletillas: vm.muletillas, como_abre: vm.como_abre, frases: vm.frases_tipo, evitar: vm.evitar }) : '') + '\nLO QUE SE HA APRENDIDO DE SU CUENTA: ' + JSON.stringify(ap ? { funciona: ap.lo_que_funciona, no: ap.lo_que_no, ganchos: ap.ganchos_ganadores, editor: ap.para_el_editor } : 'sin analizar') + '\nNICHO: ' + JSON.stringify({ ig: ni.instagram ? { patrones: ni.instagram.patrones, ganchos: ni.instagram.ganchos } : null, yt: ni.youtube ? { patrones: ni.youtube.patrones } : null });
+  return textoObjetivo(obj) + (vm ? '\nSU VOZ REAL (escribe así): ' + JSON.stringify({ rasgos: vm.rasgos, muletillas: vm.muletillas, como_abre: vm.como_abre, frases: vm.frases_tipo, evitar: vm.evitar }) : '') + '\nLO QUE SE HA APRENDIDO DE SU CUENTA: ' + JSON.stringify(ap ? { funciona: ap.lo_que_funciona, no: ap.lo_que_no, ganchos: ap.ganchos_ganadores, editor: ap.para_el_editor } : 'sin analizar') + '\nNICHO: ' + JSON.stringify({ ig: ni.instagram ? { patrones: ni.instagram.patrones, ganchos: ni.instagram.ganchos } : null, yt: ni.youtube ? { patrones: ni.youtube.patrones } : null }) + hooksTexto();
 }
 async function textoFormatoGuion(id) {
   if (!id) return '';

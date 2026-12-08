@@ -1,0 +1,153 @@
+{
+  "titulo": "100 HOOKS VIRALES PARA CUALQUIER NICHO",
+  "resumen": "Lista de plantillas de ganchos (hooks) en español para abrir vídeos cortos, organizadas por tipo de emoción o estrategia. Los espacios en blanco (___) se rellenan con el tema o nicho de cada creador. Nota: en el PDF no aparecen los números 10, 23, 36, 49, 62, 75, 87 y 100, porque quedan cortados en los saltos de página (la página 9 está en blanco), así que no se pueden transcribir.",
+  "categorias": [
+    {
+      "nombre": "CURIOSIDAD",
+      "explicacion": "",
+      "hooks": [
+        "Nadie te está contando esto sobre ___",
+        "El secreto que ___ no quiere que sepas",
+        "Esto que estás viendo no debería existir",
+        "Lo que descubrí después de ___ años haciendo ___ me dejó sin palabras",
+        "El truco que usan los expertos y nunca enseñan",
+        "Hay algo que nadie te dice sobre ___",
+        "Esto lo hacen todos pero nadie sabe por qué funciona",
+        "El método que los de arriba usan y los de abajo desconocen",
+        "Te voy a mostrar algo que el 99% nunca verá",
+        "La verdad incómoda sobre ___ que nadie quiere admitir",
+        "Llevo ___ años en esto y recién descubrí esto",
+        "Esto no lo vas a encontrar en Google",
+        "El dato sobre ___ que cambia todo lo que creías saber",
+        "Lo que pasa detrás de cámaras en ___"
+      ]
+    },
+    {
+      "nombre": "CONTROVERSIA",
+      "explicacion": "",
+      "hooks": [
+        "Estaba completamente equivocado sobre ___",
+        "Me dijeron que esto era imposible — lo hice igual",
+        "Hice lo que nadie recomendaba y funcionó",
+        "Todo lo que te enseñaron sobre ___ está mal",
+        "Dejé de hacer ___ por 30 días y esto pasó",
+        "La razón por la que ___ no te funciona no es lo que crees",
+        "Me cancelaron por decir esto pero lo voy a decir igual",
+        "Paré de escuchar a los expertos e hice esto",
+        "El consejo más peligroso que se da sobre ___",
+        "Por qué estás perdiendo tiempo haciendo ___",
+        "Nadie habla de esto porque da miedo",
+        "Lo intenté 100 veces y fallé — hasta que encontré esto"
+      ]
+    },
+    {
+      "nombre": "URGENCIA",
+      "explicacion": "",
+      "hooks": [
+        "Si tienes menos de 30 años necesitas ver esto ahora",
+        "Esto desaparece en ___ días y nadie lo sabe",
+        "Para todo lo que estás haciendo y mira esto",
+        "Antes de que sigas con tu día necesito mostrarte algo",
+        "Guarda este video antes de que lo borre",
+        "Esto cambia completamente en ___ meses, prepárate",
+        "El tiempo se acaba para hacer esto y la mayoría lo ignora",
+        "Esto que ves ahora no va a estar disponible siempre",
+        "La ventana para hacer ___ se está cerrando",
+        "En 60 segundos te doy lo que me tomó ___ años aprender",
+        "Lo que nadie está aprovechando todavía pero pronto todos querrán"
+      ]
+    },
+    {
+      "nombre": "TRANSFORMACIÓN",
+      "explicacion": "",
+      "hooks": [
+        "Cómo pasé de ___ a ___ en solo ___ días",
+        "Lo que cambié para finalmente lograr ___",
+        "Hice una sola cosa diferente y los resultados fueron estos",
+        "El sistema exacto que uso para ___",
+        "Cómo logré ___ sin ___ ni ___",
+        "La fórmula que nadie te da para ___",
+        "Esto me tomó ___ años aprenderlo, a ti te toma 60 segundos",
+        "Por qué la gente exitosa en ___ hace exactamente lo contrario",
+        "Lo que separa a los que logran ___ de los que no",
+        "Gané ___ haciendo solo esto — sin complicarlo",
+        "Cambié ___ cosa y mis resultados se duplicaron",
+        "La diferencia entre los que triunfan y los que no en ___"
+      ]
+    },
+    {
+      "nombre": "IDENTIFICACIÓN & DOLOR",
+      "explicacion": "",
+      "hooks": [
+        "Si alguna vez sentiste que ___ este video es para ti",
+        "Para todos los que están cansados de ___",
+        "Si llevas tiempo intentando ___ sin resultados, escucha esto",
+        "El problema no eres tú, es que nadie te enseñó esto",
+        "¿Por qué a ti no te funciona lo que a otros sí?",
+        "Si te pasa esto con ___ no estás solo",
+        "La razón real por la que sigues atascado en ___",
+        "Todos sienten esto pero nadie lo dice en voz alta",
+        "Esto es exactamente lo que yo sentía antes de descubrir ___",
+        "Si estás en ___ situación, esto va a cambiar tu perspectiva",
+        "El error que cometen el 90% de las personas en ___"
+      ]
+    },
+    {
+      "nombre": "LISTAS",
+      "explicacion": "",
+      "hooks": [
+        "___ errores que estás cometiendo en ___ sin saberlo",
+        "Las ___ reglas que nadie te dice sobre ___",
+        "___ cosas que hacen diferente los que triunfan en ___",
+        "Los ___ tipos de ___ y cuál te está costando dinero",
+        "___ señales de que estás haciendo ___ mal",
+        "Las ___ mentiras que te vendieron sobre ___",
+        "___ formas de ___ que funcionan de verdad",
+        "Los ___ pasos que nadie te explica completos",
+        "___ razones por las que ___ no te está dando resultados"
+      ]
+    },
+    {
+      "nombre": "AUTORIDAD",
+      "explicacion": "",
+      "hooks": [
+        "Analicé ___ casos de éxito y encontré esto en común",
+        "Entrevisté a ___ expertos en ___ y todos dijeron lo mismo",
+        "Después de ___ años haciendo esto aprendí una sola cosa",
+        "Lo que hacen diferente las personas top en ___",
+        "Estudié a los mejores en ___ y copié exactamente esto",
+        "Trabajé con ___ personas en ___ y el patrón siempre es el mismo",
+        "Lo que los más grandes en ___ nunca revelan en público",
+        "El patrón que encontré después de revisar ___ casos",
+        "Así es como lo hacen los que realmente saben de ___",
+        "Lo que aprendí trabajando con alguien que gana ___"
+      ]
+    },
+    {
+      "nombre": "COMPARACIÓN",
+      "explicacion": "",
+      "hooks": [
+        "La diferencia entre ___ y ___ que nadie te explica",
+        "Por qué ___ funciona y ___ no, aunque parezcan iguales",
+        "Lo que creía antes vs lo que sé ahora sobre ___",
+        "El antes y después real de hacer ___",
+        "___ barato vs ___ caro — cuál vale la pena de verdad",
+        "Lo que dice la gente común vs lo que hacen los exitosos en ___",
+        "La versión fácil vs la versión que realmente funciona de ___"
+      ]
+    },
+    {
+      "nombre": "STORYTELLING",
+      "explicacion": "",
+      "hooks": [
+        "Hace ___ años tomé una decisión que cambió todo",
+        "Nadie creyó que podía hacer ___ — hasta que pasó esto",
+        "El día que perdí ___ fue el mejor día de mi vida, aquí por qué",
+        "Me dijeron que era una locura — tenían razón, pero lo hice igual",
+        "La historia que nunca había contado sobre ___",
+        "Esto empezó como un fracaso total y terminó siendo lo mejor que me pasó"
+      ]
+    }
+  ],
+  "consejos": []
+}
