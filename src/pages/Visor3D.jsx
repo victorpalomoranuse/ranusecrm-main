@@ -5228,7 +5228,9 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const plantaDe = o => {
       const z0 = o.z0 || 0, c = pls.map((p, i) => i).filter(i => (pls[i].z || 0) <= z0 + 1); if (!c.length) return 0;
       const zm = Math.max(...c.map(i => pls[i].z || 0)), top = c.filter(i => (pls[i].z || 0) >= zm - 1); if (top.length === 1) return top[0];
-      return top.find(i => o.cx >= cajas[i][0] && o.cx <= cajas[i][2] && o.cy >= cajas[i][1] && o.cy <= cajas[i][3]) ?? top[0];
+      // dentro de la caja de muros de una planta; si cae fuera de todas (objetos junto a los muros o en su zona), la planta más cercana (no la primera)
+      const dist = i => { const b = cajas[i]; return Math.hypot(Math.max(b[0] - o.cx, 0, o.cx - b[2]), Math.max(b[1] - o.cy, 0, o.cy - b[3])); };
+      return top.slice().sort((p, q) => dist(p) - dist(q))[0];
     };
     A.esc.children.forEach(g => { const o = objsRef.current.find(x => x.id === g.userData.oid); if (o && ocP.includes(plantaDe(o))) g.visible = false; });
   }, [objs, estado, ocultas, rev, biblioteca]);
