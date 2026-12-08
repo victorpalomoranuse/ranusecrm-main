@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo, memo } from 'react';
 import api from '../services/api';
 import { AprobarFormato, CrearConFormato, BibliotecaAprobados } from './FormatosAprobados';
 import { AntesDespues } from './AntesDespues';
-import { Film, Upload, Mic, Video, Trash2, RefreshCw, Download, Plus, Check, Wand2, Settings2, Loader2, Music, Folder, ArrowLeft, Image as ImagenIcono, Play, X, Scissors } from 'lucide-react';
+import { Film, Upload, Mic, Video, Trash2, RefreshCw, Download, Plus, Check, Wand2, Settings2, Loader2, Music, Folder, ArrowLeft, Image as ImagenIcono, Play, X, Scissors, MessageCircle } from 'lucide-react';
 
 const card = { background: 'linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.02))', border: '1px solid rgba(255,255,255,0.09)', borderRadius: 18, padding: '1.2rem 1.3rem' };
 const mut = { color: 'rgba(255,255,255,0.45)', fontSize: '0.78rem' };
@@ -2070,13 +2070,58 @@ function PestanaAnalizador() {
   );
 }
 
+// Estratega: chat con experto en YouTube e Instagram. Ve el vídeo que le pases y busca en la web.
+function EstrategaChat() {
+  const [charla, setCharla] = useState([]), [msg, setMsg] = useState(''), [trab, setTrab] = useState(false), [est, setEst] = useState(''), [vid, setVid] = useState(null), [err, setErr] = useState('');
+  const fin = useRef(null);
+  useEffect(() => { api.get('/redes/estratega').then(r => setCharla(r.data.charla || [])).catch(() => {}); }, []);
+  useEffect(() => { fin.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [charla, trab]);
+  const adjunta = async (f) => {
+    if (!f) return; setErr(''); setVid(null);
+    try {
+      setEst('Subiendo el vídeo…'); const ruta = await subirArchivo(f, () => {});
+      const { data: j } = await api.post('/redes/video/analizar', { ruta, nombre: f.name });
+      for (let i = 0; i < 100; i++) { await new Promise(z => setTimeout(z, 6000)); const { data: s } = await api.get('/redes/video/' + j.id); if (s.estado === 'listo') { setVid({ id: j.id, nombre: f.name }); setEst(''); return; } if (s.estado === 'error') throw new Error(s.error || 'No se pudo ver el vídeo'); setEst((s.progreso || 'Viendo el vídeo…') + ' ' + (s.pct || 0) + '%'); }
+      throw new Error('Tarda demasiado, vuelve a intentarlo');
+    } catch (e) { setEst(''); setErr(e.response?.data?.error || e.message || 'No se pudo ver el vídeo'); }
+  };
+  const enviar = async (texto) => {
+    const m = (texto ?? msg).trim(); if (!m || trab) return; setMsg(''); setErr(''); setTrab(true);
+    setCharla(c => [...c, { rol: 'yo', texto: m, video: vid?.nombre }]);
+    try { const r = await api.post('/redes/estratega/chat', { mensaje: m, trabajo: vid?.id, nombre_video: vid?.nombre }, { timeout: 280000 }); setCharla(c => [...c, { rol: 'ia', texto: r.data.respuesta }]); setVid(null); }
+    catch (e) { setErr(e.response?.data?.error || (e.code === 'ECONNABORTED' ? 'Ha tardado demasiado. Vuelve a preguntarlo.' : 'No he podido contestar')); }
+    setTrab(false);
+  };
+  const borra = async () => { try { await api.delete('/redes/estratega'); setCharla([]); } catch { /* se queda */ } };
+  const SUG = ['Dame ideas para este vídeo', 'Escríbeme un guion de YouTube sobre montar un home gym con 500 €', '¿Qué vídeos de mi nicho están funcionando ahora en YouTube?', '¿Qué títulos usarías para un vídeo de racks para home gym?'];
+  return (
+    <div className="rd-card" style={{ gap: 10 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><h3 style={{ margin: 0, flex: 1 }}>💬 Estratega de YouTube e Instagram</h3>{charla.length > 0 && <button className="rd-btn" onClick={borra}>Borrar charla</button>}</div>
+      <div style={{ ...mut, fontSize: '0.84rem' }}>Conoce tus cuentas, tu nicho y tu voz, busca en la web y ve los vídeos que le pases. Pregúntale por guiones de YouTube, ideas para un vídeo, títulos o qué funciona ahora.</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '55vh', overflowY: 'auto', paddingRight: 4 }}>
+        {charla.length === 0 && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{SUG.map(x => <button key={x} className="rd-btn" style={{ fontSize: '0.78rem' }} onClick={() => enviar(x)}>{x}</button>)}</div>}
+        {charla.map((m, i) => <div key={i} style={{ alignSelf: m.rol === 'yo' ? 'flex-end' : 'flex-start', maxWidth: '88%', background: m.rol === 'yo' ? 'rgba(242,196,109,.12)' : 'rgba(255,255,255,.06)', borderRadius: 12, padding: '8px 12px', whiteSpace: 'pre-wrap', fontSize: '0.9rem', lineHeight: 1.5 }}>{m.video && <div style={{ ...mut, marginBottom: 4 }}>🎞 {m.video}</div>}{m.texto}</div>)}
+        {trab && <div style={{ ...mut, alignSelf: 'flex-start' }}>Pensando y buscando…</div>}
+        <div ref={fin} />
+      </div>
+      {est && <div style={mut}>{est}</div>}
+      {vid && <div style={{ ...mut, color: '#8fdba0' }}>🎞 Vídeo listo: {vid.nombre}. Ya puedes preguntarle por él.</div>}
+      {err && <div style={{ color: '#ff9b9b', fontSize: '0.84rem' }}>{err}</div>}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <label className="rd-btn" style={{ cursor: 'pointer' }}>{est ? '⏳' : '🎞 Adjuntar vídeo'}<input type="file" accept="video/*" style={{ display: 'none' }} disabled={!!est || trab} onChange={e => { adjunta(e.target.files?.[0]); e.target.value = ''; }} /></label>
+        <textarea className="ap-field-input" style={{ flex: '1 1 260px', minHeight: 44 }} value={msg} onChange={e => setMsg(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(); } }} placeholder={vid ? 'Pregunta por el vídeo (o pulsa enviar para pedir ideas)…' : 'Escribe tu pregunta…'} />
+        <button className="rd-btn pri" disabled={trab || !!est || (!msg.trim() && !vid)} onClick={() => enviar(msg.trim() || 'Dame ideas de qué hacer con este vídeo')}>{trab ? '…' : 'Enviar'}</button>
+      </div>
+    </div>
+  );
+}
 // Departamento de redes: ideas, calendario y las reglas de marca (se irá ampliando con publicar y medir)
 export function SectionRedes() {
   const [vistas, setVistas] = useState({});
   const [seccion, setSeccion] = useState(() => { try { return new URLSearchParams(window.location.search).get('redes') ? 'medir' : 'medir'; } catch { return 'medir'; } });
   useEffect(() => { setVistas(v => (v[seccion] ? v : { ...v, [seccion]: true })); }, [seccion]);
   const mont = (k, el) => ((vistas[k] || seccion === k) ? <div style={{ display: seccion === k ? 'block' : 'none' }}>{el}</div> : null);
-  const TABS = [['medir', Film, 'Analizador'], ['ideas', Wand2, 'Ideas y calendario'], ['guion', Music, 'Guionizador'], ['marca', Settings2, 'Voz de marca']];
+  const TABS = [['medir', Film, 'Analizador'], ['ideas', Wand2, 'Ideas y calendario'], ['guion', Music, 'Guionizador'], ['estratega', MessageCircle, 'Estratega'], ['marca', Settings2, 'Voz de marca']];
   return (
     <div className="ev-root rd-wrap">
       <style>{ESTILO_SELECT + ESTILO_REDES}</style>
@@ -2086,6 +2131,7 @@ export function SectionRedes() {
       </div>
       {mont('ideas', <PestanaIdeas />)}
       {mont('guion', <Guionizador />)}
+      {mont('estratega', <EstrategaChat />)}
       {mont('marca', <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}><VozMarca /><div className="rd-card"><CajaReglas /></div></div>)}
       {mont('medir', <PestanaAnalizador />)}
     </div>

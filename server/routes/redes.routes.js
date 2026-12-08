@@ -804,4 +804,44 @@ router.post('/plan', async (req, res) => {
 });
 router.get('/nicho', async (req, res) => { try { res.json(await leerJson(RUTA_NICHO, { cuentas: [] })); } catch { res.status(500).json({ error: 'No se pudo leer' }); } });
 
+// ── ESTRATEGA: chat con experto en YouTube e Instagram. Ve el vídeo que le pases, conoce las cuentas de Víctor (Instagram y YouTube), su nicho, voz y referentes, y busca en la web.
+const RUTA_ESTRATEGA = 'crm/redes/estratega.json';
+async function textoVideoAdjunto(id) {
+  const t = id ? await leeTrabajoSistema(String(id).replace(/[^\w-]/g, '')) : null; const a = t?.analisis_videos?.[0]?.analisis; if (!a) return '';
+  const g = a.guion_formato, d = a.detalle;
+  return 'VÍDEO ADJUNTO (ya lo has visto y oído, medido por la IA): dura ' + Math.round(a.dur) + ' s, ' + a.planos + ' planos (plano medio ' + a.plano_medio + ' s), ' + (a.palabras_por_min ? a.palabras_por_min + ' palabras/min' : 'sin voz') + '.' +
+    (a.descripcion ? '\nQué es: ' + limpia(a.descripcion, 500) : '') + (a.estructura?.length ? '\nEstructura: ' + a.estructura.map(x => limpia(x, 200)).join(' | ') : '') +
+    (d?.gancho ? '\nGancho: ' + JSON.stringify(d.gancho).slice(0, 500) : '') + (d?.grabacion ? '\nGrabación: ' + JSON.stringify(d.grabacion).slice(0, 400) : '') +
+    (g ? '\nEsquema del guion: ' + JSON.stringify({ gancho: g.gancho, patron_punto: g.patron_punto, n_puntos: g.n_puntos, seg_por_punto: g.seg_por_punto, n_fondos: g.n_fondos, cierre: g.cierre, cta: g.cta }).slice(0, 1200) : '') +
+    (a.hablado ? '\nLo que se dice: «' + limpia(a.hablado, 2500) + '»' : '');
+}
+async function contextoEstratega() {
+  const yt = await leerJson('crm/redes/youtube_canal.json', null), yi = await leerJson(RUTA_YT_IG, null), refs = await leerJson('crm/redes/referencias.json', { lista: [] });
+  const ed = await leerJson('crm/estudio-video/editor.json', null), prefs = await leerJson(RUTA_PREFS, { reglas: [] }), ig = await leerJson(RUTA_IG, {});
+  const ytT = yt ? JSON.stringify({ canal: yt.canal, suscriptores: yt.suscriptores, videos_total: yt.videos_total, mejores: (yt.videos || []).slice().sort((a, b) => b.vistas - a.vistas).slice(0, 8).map(v => ({ titulo: v.titulo, vistas: v.vistas, dur_s: v.dur || v.duracion, short: v.short })), analisis: yt.analisis }).slice(0, 5000) : 'sin analizar (si pregunta por su canal, díselo y propón analizarlo en el Analizador)';
+  return (await contextoCreativo()) + '\n\nSU CANAL DE YOUTUBE: ' + ytT + (yi?.aprendizaje ? '\nSHORTS DE YOUTUBE QUE FUNCIONARON: ' + JSON.stringify(yi.aprendizaje).slice(0, 800) : '') +
+    (ig?.usuario ? '\nSU INSTAGRAM: @' + ig.usuario + ' · ' + (ig.seguidores || '?') + ' seguidores' : '') +
+    ((refs.lista || []).length ? '\nREFERENTES GUARDADOS: ' + JSON.stringify((refs.lista || []).slice(-6).map(r => ({ nombre: r.nombre, descripcion: r.descripcion, formato_guion: r.formato_guion ? { gancho: r.formato_guion.gancho, patron_punto: r.formato_guion.patron_punto, n_puntos: r.formato_guion.n_puntos, plantilla: r.formato_guion.plantilla } : undefined }))).slice(0, 3500) : '') +
+    ((prefs.reglas || []).length ? '\nSUS REGLAS: ' + (prefs.reglas || []).map(r => r.texto || r).join(' | ').slice(0, 1500) : '') + ((ed?.hechos || []).length ? '\nLO QUE EL EDITOR HA APRENDIDO DE ÉL: ' + ed.hechos.slice(-25).map(h => h.texto).join(' | ').slice(0, 1800) : '');
+}
+const SISTEMA_ESTRATEGA = 'Eres el estratega de contenido de Víctor Palomo (Ranuse Design: diseño y montaje de gimnasios y home gyms). Eres EXPERTO en YouTube (guiones de vídeo largo y Shorts, retención, estructura de gancho/promesa/desarrollo/cierre, títulos y miniaturas, búsqueda y tendencias del nicho, cómo crece un canal, ritmo de publicación) y en Instagram (reels, historias, carruseles, alcance, guardados, compartidos). Hablas en español de España, cercano y directo, como un compañero con criterio; breve (4-8 frases) salvo que pida un guion o una lista. Opinas con argumentos y si algo no funciona se lo dices con tacto. NUNCA inventes datos: usa SOLO lo del contexto (sus números reales) y lo que encuentres buscando en la web; si no tienes un dato, dilo. Tienes una herramienta de búsqueda web: úsala cuando pregunte por lo que funciona ahora en el nicho (vídeos, títulos, búsquedas, competidores, tendencias, precios de productos) y cita de dónde sale. Si te pasa un vídeo (verás "VÍDEO ADJUNTO"), ya lo has visto: dile qué haces con él: 3-5 ideas concretas (reel recortado, Short de YouTube, vídeo largo, historia, carrusel), con gancho propuesto, qué parte usar (con segundos si los tienes), y qué mejorar; ordénalas de más a menos recomendable. Si pide un guion de YouTube, dáselo completo (gancho de 30 s, promesa, bloques con qué se ve en cada uno, cierre, 3 títulos y 3 ideas de miniatura) con su voz. No te presentes ni repitas lo que ya sabe.';
+router.get('/estratega', async (req, res) => { try { const d = await leerJson(RUTA_ESTRATEGA, { charla: [] }); res.json({ charla: (d.charla || []).slice(-40).map(m => ({ rol: m.rol, texto: m.texto, video: m.video, t: m.t })) }); } catch { res.status(500).json({ error: 'No se pudo leer la charla' }); } });
+router.delete('/estratega', async (req, res) => { try { await guardarJson(RUTA_ESTRATEGA, { charla: [] }); res.json({ ok: true }); } catch { res.status(500).json({ error: 'No se pudo borrar' }); } });
+router.post('/estratega/chat', async (req, res) => {
+  try {
+    const msg = limpia(req.body?.mensaje, 3000); if (!msg) return res.status(400).json({ error: 'Escribe algo' });
+    const d = await leerJson(RUTA_ESTRATEGA, { charla: [] }); const charla = d.charla || [];
+    const adj = await textoVideoAdjunto(req.body?.trabajo), nombreVideo = limpia(req.body?.nombre_video, 80);
+    const historial = charla.slice(-12).map(m => ({ role: m.rol === 'yo' ? 'user' : 'assistant', content: m.llm || m.texto }));
+    const userLlm = (adj ? adj + '\n\n' : '') + msg;
+    const sistema = SISTEMA_ESTRATEGA + ' Fecha de hoy: ' + new Date().toISOString().slice(0, 10) + '.\n\nCONTEXTO REAL DE VÍCTOR:\n' + await contextoEstratega();
+    let r, busco = true;
+    try { r = await callClaude({ system: sistema, messages: [...historial, { role: 'user', content: userLlm }], tools: [{ type: 'web_search_20250305', name: 'web_search', max_uses: 5 }], maxTokens: 4000 }); }
+    catch (e) { busco = false; r = await callClaude({ system: sistema + '\nNo tienes búsqueda web ahora mismo: dilo si hace falta.', messages: [...historial, { role: 'user', content: userLlm }], maxTokens: 4000 }); }
+    const respuesta = (r.content || []).filter(b => b.type === 'text').map(b => b.text || '').join('').trim() || 'No he podido responder, prueba otra vez.';
+    charla.push({ rol: 'yo', texto: msg, llm: userLlm.slice(0, 6000), video: adj ? (nombreVideo || 'vídeo adjunto') : undefined, t: Date.now() }, { rol: 'ia', texto: respuesta, t: Date.now() });
+    await guardarJson(RUTA_ESTRATEGA, { charla: charla.slice(-60) });
+    res.json({ respuesta, busco });
+  } catch (e) { console.error('estratega/chat', e); res.status(500).json({ error: 'No he podido contestar: ' + String(e.message || '').slice(0, 160) }); }
+});
 export default router;
