@@ -3,7 +3,6 @@ import { useParams, Link } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
 import { Footer } from '../components/Footer';
 import { LazyImage } from '../components/LazyImage';
-import { Stars } from '../components/Stars';
 import { categoriaDe } from '../utils/categoriaProyecto';
 import './ProjectGallery.css';
 
@@ -95,7 +94,7 @@ export function ProjectGallery() {
 
   if (loading) return (
     <div className="pg-not-found">
-      <Stars count={140} style={{ position: 'fixed' }} />
+      
       <Navbar />
       <div className="pg-not-found-body"><p style={{color:'rgba(255,255,255,0.35)'}}>Cargando...</p></div>
     </div>
@@ -104,7 +103,7 @@ export function ProjectGallery() {
   if (!project) {
     return (
       <div className="pg-not-found">
-        <Stars count={140} style={{ position: 'fixed' }} />
+        
         <Navbar />
         <div className="pg-not-found-body">
           <h2>Proyecto no encontrado</h2>
@@ -136,7 +135,7 @@ export function ProjectGallery() {
 
   return (
     <div className="pg-page">
-      <Stars count={140} style={{ position: 'fixed' }} />
+      
       <Navbar />
 
       {project.cover_url ? (
@@ -165,8 +164,21 @@ export function ProjectGallery() {
         </div>
       )}
 
-      {project.concept && (
-        <Reveal className="pg-statement"><p>{(() => { const t = (project.concept || '').trim(); if (t.length <= 230) return t; const fr = t.match(/[^.!?]+[.!?]+/g) || [t]; let o = ''; for (const f of fr) { if ((o + f).length > 230) break; o += f; } return (o || t.slice(0, 227) + '…').trim(); })()}</p>{project.moodboard_palette?.length > 0 && <div className="pg-palette" style={{ marginTop: '1.5rem' }}>{project.moodboard_palette.map((hex, i) => <span key={i} className="pg-palette-dot" style={{ background: hex }} title={hex} />)}</div>}</Reveal>
+      {(project.concept || project.materials?.length > 0 || project.equipment?.length > 0) && (
+        <Reveal className="pg-intro">
+          <div className="pg-intro-left">
+            <p className="pg-eyebrow">Sobre el proyecto</p>
+            {project.concept && <p className="pg-intro-text">{(() => { const t = (project.concept || '').trim(); if (t.length <= 260) return t; const fr = t.match(/[^.!?]+[.!?]+/g) || [t]; let o = ''; for (const f of fr) { if ((o + f).length > 260) break; o += f; } return (o || t.slice(0, 257) + '…').trim(); })()}</p>}
+          </div>
+          <div className="pg-intro-right">
+            {project.materials?.length > 0 && (
+              <div><p className="pg-eyebrow">Materiales</p><p className="pg-facts-list">{project.materials.map(m => [m.brand, m.name].filter(Boolean).join(' ')).join(' · ')}</p></div>
+            )}
+            {project.equipment?.length > 0 && (
+              <div><p className="pg-eyebrow">Equipamiento</p><p className="pg-facts-list">{project.equipment.map(m => [m.brand, m.name].filter(Boolean).join(' ')).join(' · ')}</p></div>
+            )}
+          </div>
+        </Reveal>
       )}
 
       <main className="pg-main">
@@ -179,17 +191,6 @@ export function ProjectGallery() {
                 </button>
               ))}
             </div>
-          </Reveal>
-        )}
-
-        {(project.materials?.length > 0 || project.equipment?.length > 0) && (
-          <Reveal className="pg-facts">
-            {project.materials?.length > 0 && (
-              <div><p className="pg-facts-label">Materiales</p><p className="pg-facts-list">{project.materials.map(m => [m.brand, m.name].filter(Boolean).join(' ')).join(' · ')}</p></div>
-            )}
-            {project.equipment?.length > 0 && (
-              <div><p className="pg-facts-label">Equipamiento</p><p className="pg-facts-list">{project.equipment.map(m => [m.brand, m.name].filter(Boolean).join(' ')).join(' · ')}</p></div>
-            )}
           </Reveal>
         )}
 
@@ -206,12 +207,13 @@ export function ProjectGallery() {
         )}
 
         {related.length >= 2 && (
-          <section className="pg-section">
+          <section className="pg-more">
+            <p className="pg-eyebrow">Otros proyectos</p>
             <div className="pg-related">
               {related.map(o => (
                 <Link key={o.slug} to={`/proyecto/${o.slug}`} className="pg-rel-card">
-                  <LazyImage src={o.cover_url} alt={o.title} />
-                  <span>{o.title}</span>
+                  <span className="pg-rel-img"><LazyImage src={o.cover_url} alt={o.title} /></span>
+                  <span className="pg-rel-cap"><b>{o.title}</b><i>{{ home: 'Home gym', comercial: 'Gimnasio comercial', otros: 'Proyecto' }[miCat]}</i><em aria-hidden="true">↗</em></span>
                 </Link>
               ))}
             </div>
@@ -219,6 +221,7 @@ export function ProjectGallery() {
         )}
 
         <section className="pg-cta">
+          <p className="pg-eyebrow">Tu proyecto</p>
           <p className="pg-cta-title">¿Te imaginas el tuyo?</p>
           <a href={waLink} target="_blank" rel="noopener noreferrer" className="pg-cta-btn">{WA_ICON}Hablemos por WhatsApp</a>
         </section>

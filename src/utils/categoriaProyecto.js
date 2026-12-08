@@ -4,7 +4,7 @@ const CATEGORIA_POR_SLUG = {
   'np-19-home-gym': 'home',
   'rl-home-gym': 'home',
   'diseno-de-home-gym-familiar-con-jacuzzi': 'home',
-  'javier-entrenamiento-y-recuperacion': 'home',
+  'javier-entrenamiento-y-recuperacion': 'comercial',
   'f11-futbol': 'comercial',
   'gym-xthor': 'comercial',
   'golf-park': 'otros',

@@ -10,9 +10,9 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
 import { categoriaDe } from '../utils/categoriaProyecto';
 
 const SECCIONES = [
-  { id: 'home', titulo: 'Home gyms' },
-  { id: 'comercial', titulo: 'Gimnasios comerciales' },
-  { id: 'otros', titulo: 'Otros proyectos' },
+  { id: 'home', titulo: 'Home gyms', etiqueta: 'Home gym' },
+  { id: 'comercial', titulo: 'Gimnasios comerciales', etiqueta: 'Gimnasio comercial' },
+  { id: 'otros', titulo: 'Otros proyectos', etiqueta: 'Proyecto' },
 ];
 
 export function Proyectos() {
@@ -33,7 +33,8 @@ export function Proyectos() {
 
       <main className="proyectos-main">
         <div className="proyectos-header">
-          <h1>Proyectos</h1>
+          <p className="proyectos-eyebrow">Proyectos seleccionados</p>
+          <h1>Espacios que se entrenan</h1>
         </div>
 
         {loading && <p className="proyectos-loading">Cargando proyectos...</p>}
@@ -51,9 +52,8 @@ export function Proyectos() {
                     : project.images?.find(u => u && !u.startsWith('blob:'));
                   return (
                     <Link key={project.id} to={`/proyecto/${project.slug}`} className="proyectos-card">
-                      <LazyImage src={cover} alt={project.title} />
-                      <span className="proyectos-card-shade" />
-                      <span className="proyectos-card-name">{project.title}</span>
+                      <span className="proyectos-card-img"><LazyImage src={cover} alt={project.title} /></span>
+                      <span className="proyectos-card-cap"><b>{project.title}</b><i>{sec.etiqueta}</i><em aria-hidden="true">↗</em></span>
                     </Link>
                   );
                 })}

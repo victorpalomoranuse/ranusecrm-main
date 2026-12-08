@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { categoriaDe } from '../utils/categoriaProyecto';
 import './Landing.css';
 import './LandingRn.css';
 
@@ -160,7 +161,7 @@ export function Landing() {
         return { id: p.id, title: p.title, description: p.description, img: cover, to: `/proyecto/${p.slug}` };
       })
     : fallbackProjects;
-  const isHG = (p) => /home[\s-]*gym|gimnasio/i.test(p.title || '');
+  const isHG = (p) => categoriaDe(p) === 'home';
   const mainProjects = railProjects.filter(isHG);
   const renderCard = (p) => {
     const inner = (
