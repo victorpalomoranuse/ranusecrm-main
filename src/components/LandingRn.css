@@ -218,3 +218,7 @@
 .rn-me-stats strong { display: block; font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; font-size: clamp(2rem, 4vw, 3.2rem); color: var(--sand); line-height: 1; }
 .rn-me-stats span { font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--mute); }
 .rn-me-photo img { object-position: center 30%; }
+
+.rn-cta-social { display: flex; gap: 1.6rem; justify-content: center; margin-top: 1.6rem; flex-wrap: wrap; }
+.rn-cta-social a { color: var(--ink); opacity: 0.7; font-size: 0.78rem; letter-spacing: 0.18em; text-transform: uppercase; text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+.rn-cta-social a:hover { opacity: 1; }

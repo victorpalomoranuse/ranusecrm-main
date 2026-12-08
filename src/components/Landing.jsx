@@ -400,6 +400,11 @@ export function Landing() {
           <motion.h2 variants={fadeUp}>El rendimiento no es casual.<br /><i>Es diseño.</i></motion.h2>
           <motion.p variants={fadeUp}>Cuéntanos tu deporte y el espacio que tienes, y te respondemos por WhatsApp.</motion.p>
           <motion.a variants={fadeUp} href={WA_LINK} target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-light rn-btn-xl">Hablemos <Arrow /></motion.a>
+          <motion.div variants={fadeUp} className="rn-cta-social">
+            <a href="https://www.instagram.com/ranusedesign/" target="_blank" rel="noopener noreferrer">Instagram</a>
+            <a href="https://www.tiktok.com/@victoreldisenador" target="_blank" rel="noopener noreferrer">TikTok</a>
+            <a href="https://www.youtube.com/@victoreldiseñador" target="_blank" rel="noopener noreferrer">YouTube</a>
+          </motion.div>
         </motion.div>
       </section>
 

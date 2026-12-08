@@ -19,7 +19,7 @@ export function Footer() {
           {/* Enlaces de navegación */}
           <nav className="footer-nav">
             <a href="/proyectos" className="footer-link">Proyectos</a>
-            <a href="/#servicios" className="footer-link">Servicios</a>
+            <a href="/#proceso" className="footer-link">Proceso</a>
           </nav>
 
           {/* Datos de contacto y redes sociales */}
@@ -39,7 +39,7 @@ export function Footer() {
             {/* Redes sociales */}
             <div className="footer-socials">
               <a 
-                href="https://www.instagram.com/ranuse.design/" 
+                href="https://www.instagram.com/ranusedesign/" 
                 target="_blank" 
                 rel="noopener noreferrer"
                 className="footer-social-link instagram"
@@ -51,7 +51,7 @@ export function Footer() {
               </a>
 
               <a 
-                href="https://www.tiktok.com/@ranuse.design" 
+                href="https://www.tiktok.com/@victoreldisenador" 
                 target="_blank" 
                 rel="noopener noreferrer"
                 className="footer-social-link tiktok"
@@ -74,6 +74,18 @@ export function Footer() {
             </button>
             <span className="footer-separator">•</span>
             <a href="/equipo" className="footer-legal-link">Acceso equipo</a>
+
+              <a
+                href="https://www.youtube.com/@victoreldiseñador"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="footer-social-link youtube"
+                aria-label="YouTube"
+              >
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2C0 8.1 0 12 0 12s0 3.9.5 5.8a3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1c.5-1.9.5-5.8.5-5.8s0-3.9-.5-5.8zM9.6 15.6V8.4l6.2 3.6-6.2 3.6z"/>
+                </svg>
+              </a>
             <span className="footer-separator">•</span>
             <button onClick={() => setModalOpen('terms')} className="footer-legal-link">
               Términos y Condiciones
