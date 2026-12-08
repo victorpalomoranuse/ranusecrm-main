@@ -357,9 +357,9 @@ export function Landing() {
             <img src="/web/victor-gym.jpg" alt="Víctor Palomo, fundador de Ranuse Design, en uno de sus home gyms" loading="lazy" />
           </motion.div>
           <div>
-            <SectionHead eyebrow="Quién está detrás">Soy Víctor. Diseño el espacio donde <i>se entrena</i> el alto rendimiento.</SectionHead>
+            <SectionHead eyebrow="Quién está detrás">Víctor Palomo. Diseño el espacio donde <i>se entrena</i> el alto rendimiento.</SectionHead>
             <motion.p className="rn-me-text" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
-              Soy Víctor Palomo, fundador de Ranuse Design. Más de 280.000 personas siguen cómo diseño home gyms para deportistas. Trato yo mismo con cada deportista: lo hablamos, lo diseñamos y cuidamos hasta el último detalle, desde la distribución hasta el logo grabado en cada pieza.
+              Fundador de Ranuse Design. Más de 280.000 personas siguen cómo diseño home gyms para deportistas. Trato yo mismo con cada deportista: lo hablamos, lo diseñamos y cuidamos hasta el último detalle, desde la distribución hasta el logo grabado en cada pieza.
             </motion.p>
             <motion.ul className="rn-me-stats" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
               <li><strong>206 mil</strong><span>Instagram</span></li>
