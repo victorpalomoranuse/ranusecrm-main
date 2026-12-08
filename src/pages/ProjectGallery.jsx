@@ -140,10 +140,6 @@ export function ProjectGallery() {
             <p className="pg-kicker">Home gym diseñado por Ranuse</p>
             <h1>{project.title}</h1>
             {project.concept && <p className="pg-hero-lead">{project.concept.length > 170 ? project.concept.slice(0, 167).replace(/\s+\S*$/, '') + '…' : project.concept}</p>}
-            <div className="pg-hero-actions">
-              <a href={waLink} target="_blank" rel="noopener noreferrer" className="pg-cta-btn">{WA_ICON}Quiero uno así</a>
-              <a href="#resultado" className="pg-ghost-btn">{soloRenders ? 'Ver el diseño' : 'Ver el resultado'}</a>
-            </div>
           </div>
         </div>
       ) : (
@@ -210,7 +206,6 @@ export function ProjectGallery() {
         </section>
       </main>
 
-      <a href={waLink} target="_blank" rel="noopener noreferrer" className="pg-sticky">{WA_ICON}Quiero uno así</a>
       <Footer />
 
       {lightboxIndex !== null && (
