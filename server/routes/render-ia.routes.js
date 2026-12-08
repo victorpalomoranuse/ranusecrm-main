@@ -222,7 +222,7 @@ const DATA_IMG = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/;
 const PIDE_TEXTURA = /rugos|textur|\bvetas?\b|veteado|relieve|grano|gotel|estuc|microcement|acabado|satinad|rústic|rustic|más\s+liso|mas\s+liso|áspero|aspero/i;
 // Modelo de Gemini para EDITAR: el más nuevo de la familia «pro … image» que vea la cuenta («Nano Banana Pro»); si no hay, el de imagen normal
 let edicionGemini = null;
-async function modeloEdicionGemini(clave) {
+export async function modeloEdicionGemini(clave) {
   if (process.env.GEMINI_EDIT_MODEL) return process.env.GEMINI_EDIT_MODEL;
   if (edicionGemini) return edicionGemini;
   try {

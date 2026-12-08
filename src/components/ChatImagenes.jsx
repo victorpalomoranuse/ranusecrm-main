@@ -130,6 +130,7 @@ export default function ChatImagenes({ compacto = false, capturarVista = null, o
   const [texto, setTexto] = useState(''), [adj, setAdj] = useState([]), [trabajando, setTrabajando] = useState(false), [error, setError] = useState(''), [soloImg, setSoloImg] = useState(false);
   const [marcas, setMarcas] = useState([]), [marcaId, setMarcaId] = useState(''), [vista, setVista] = useState('chats'), [galeria, setGaleria] = useState([]), [grande, setGrande] = useState(null);
   const [envio, setEnvio] = useState(null), [arrastra, setArrastra] = useState(false), [guardadas, setGuardadas] = useState({}), [menu, setMenu] = useState(false), [usarCtx, setUsarCtx] = useState(false), [libre, setLibre] = useState(true);
+  const [motor, setMotor] = useState(() => { try { return localStorage.getItem('ciMotor') || 'openai'; } catch { return 'openai'; } }), [cantidad, setCantidad] = useState(1);
   const fin = useRef(null), fichero = useRef(null), area = useRef(null);
 
   const cargaChats = () => api.get('/ia-chats').then(r => setChats(r.data?.chats || [])).catch(() => {});
@@ -174,7 +175,10 @@ export default function ChatImagenes({ compacto = false, capturarVista = null, o
     const nuevos = [...mensajes, delUsuario];
     setMensajes(nuevos); setTexto(''); setAdj([]); setError(''); setTrabajando(true);
     let contexto; if (obtenerContexto && usarCtx) { try { contexto = (await obtenerContexto())?.texto; } catch { contexto = undefined; } }
-    const cuerpo = (extra = {}) => ({ contexto, texto: [t, lista].filter(Boolean).join('\n\n'), imagenes: delUsuario.imagenes, previousResponseId: previo || undefined, soloDiseno: soloImg, marcaId: marcaId || undefined, modo: libre ? 'libre' : 'respetar', ...extra });
+    // Nano Banana no guarda la conversación: si no se adjunta nada nuevo, se parte de la última imagen que hizo
+    let imgsEnvio = delUsuario.imagenes;
+    if (motor === 'gemini' && !imgsEnvio.length) { const ult = [...mensajes].reverse().find(m => m.rol === 'ia' && m.imagenes?.length); if (ult) { try { imgsEnvio = [await aDataUrl(ult.imagenes[0])]; } catch { /* sin imagen previa */ } } }
+    const cuerpo = (extra = {}) => ({ motor, cantidad, contexto, texto: [t, lista].filter(Boolean).join('\n\n'), imagenes: imgsEnvio, previousResponseId: motor === 'gemini' ? undefined : (previo || undefined), soloDiseno: soloImg, marcaId: marcaId || undefined, modo: libre ? 'libre' : 'respetar', ...extra });
     try {
       let r;
       try { r = await api.post('/estudio-ideas/chat', cuerpo(), { timeout: 290000 }); }
@@ -186,7 +190,7 @@ export default function ChatImagenes({ compacto = false, capturarVista = null, o
       }
       const nuevosIa = r.data.propuestas?.length ? r.data.propuestas : [r.data];
       const ia = nuevosIa.map(p => ({ id: uid(), rol: 'ia', texto: p.texto || '', imagenes: p.imagenes || [], idResp: p.id }));
-      const prev = nuevosIa[0].id || previo, todos = [...nuevos, ...ia];
+      const prev = motor === 'gemini' ? previo : (nuevosIa[0].id || previo), todos = [...nuevos, ...ia];
       setMensajes(todos); setPrevio(prev); setTrabajando(false);
       await guarda(todos, prev, chatId, titulo);
     } catch (e) {
@@ -317,6 +321,8 @@ export default function ChatImagenes({ compacto = false, capturarVista = null, o
                     <input ref={fichero} type="file" accept="image/*" multiple hidden onChange={e => { adjunta(e.target.files); e.target.value = ''; }} />
                     <button type="button" className="ci-clip" title="Adjuntar fotos, logo o referencias" onClick={() => fichero.current?.click()}>📎</button>
                     {capturarVista && <button type="button" className="ci-clip" title="Adjuntar la vista actual del 3D" onClick={usaVista}>🖼</button>}
+                    <select className="ci-sel" value={motor} onChange={e => { setMotor(e.target.value); try { localStorage.setItem('ciMotor', e.target.value); } catch { /* sin almacenamiento */ } }} title="Qué IA hace la imagen"><option value="openai">ChatGPT</option><option value="gemini">Nano Banana</option></select>
+                    <select className="ci-sel" value={cantidad} onChange={e => setCantidad(Number(e.target.value))} title="Cuántas imágenes saca de una vez (distintas tomas del mismo espacio)">{[1, 2, 3, 4].map(n => <option key={n} value={n}>{n === 1 ? '1 imagen' : n + ' imágenes'}</option>)}</select>
                     <label className="ci-chk" title="Como escribirle a ChatGPT: casi sin reglas, mejor calidad y más libertad. Desmárcalo si quieres que respete al máximo tu diseño"><input type="checkbox" checked={libre} onChange={e => setLibre(e.target.checked)} /> ✨ Libre (como ChatGPT)</label>
                     {obtenerContexto && <label className="ci-chk" title="La IA recibe una descripción de tu modelo (espacio, medidas, acabados y equipos) y no inventa lo que no le pidas"><input type="checkbox" checked={usarCtx} onChange={e => setUsarCtx(e.target.checked)} /> 🧠 Conoce el modelo</label>}
                     <label className="ci-chk" title="La IA devuelve solo el dibujo o producto, sin escena ni fondo de ambiente"><input type="checkbox" checked={soloImg} onChange={e => setSoloImg(e.target.checked)} /> Solo la imagen, sin escena</label>

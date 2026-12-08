@@ -31,6 +31,7 @@ const router = express.Router();
 router.use(authenticateToken, requirePermission('proyectos'));
 
 const OPENAI = 'https://api.openai.com/v1';
+const API_G = 'https://generativelanguage.googleapis.com/v1beta';
 let modeloElegido = null;
 const versionDe = id => (String(id).match(/\d+(\.\d+)?/g) || ['0']).map(Number);
 
@@ -401,9 +402,12 @@ router.delete('/marcas/:id', async (req, res) => {
 });
 
 router.post('/chat', async (req, res) => {
-  const clave = process.env.OPENAI_API_KEY;
+  const motorG = req.body?.motor === 'gemini';
+  const clave = motorG ? process.env.GEMINI_API_KEY : process.env.OPENAI_API_KEY;
+  if (motorG && !clave) return res.status(503).json({ error: 'Falta la clave de Google en el servidor (GEMINI_API_KEY en Railway).' });
   if (!clave) return res.status(503).json({ error: 'Falta la clave de OpenAI en el servidor (variable OPENAI_API_KEY en Railway).' });
   try {
+    const cantidad = Math.max(1, Math.min(4, parseInt(req.body?.cantidad, 10) || 1));
     const texto = String(req.body?.texto || '').trim().slice(0, 4000);
     const imagenes = (Array.isArray(req.body?.imagenes) ? req.body.imagenes : []).slice(0, 4).filter(x => /^data:image\/(png|jpeg|webp);base64,/.test(String(x || '')));
     if (!texto && !imagenes.length) return res.status(400).json({ error: 'Escribe algo o adjunta una imagen' });
@@ -428,6 +432,27 @@ router.post('/chat', async (req, res) => {
     const herramienta = solo ? { ...base, action: 'generate', ...(tam ? { size: tam } : {}), ...(transp ? { background: 'transparent', output_format: 'png' } : {}) } : (hayBase ? { ...base, action: 'edit' } : base);
     if (objetos) contenido[0].text += EXTRA_OBJETOS;
     if (solo) contenido[0].text += EXTRA_SOLO + (transp ? ' Sin fondo: el fondo debe ser totalmente transparente (solo el dibujo, recortado).' : '');
+
+    if (motorG) {
+      // Nano Banana (Gemini): edita o genera a partir de las fotos adjuntas; varias imágenes = varias peticiones en paralelo
+      const { modeloEdicionGemini } = await import('./render-ia.routes.js');
+      const modeloGem = await modeloEdicionGemini(clave);
+      const partesBase = imagenes.map(u => { const mm = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(u); return { inlineData: { mimeType: mm[1], data: mm[2] } }; });
+      const VARIAS = (i) => cantidad > 1 ? '\n\n(Imagen ' + (i + 1) + ' de ' + cantidad + ': si lo pedido admite varias tomas, que esta sea distinta de las demás en ángulo o encuadre, manteniendo exactamente el mismo espacio, materiales y luz.)' : '';
+      const una = async i => {
+        const pedido = instrucciones() + '\n\nPETICIÓN DEL USUARIO:\n' + (texto || 'Mira esta imagen.') + VARIAS(i);
+        const rg = await fetch(API_G + '/models/' + modeloGem + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave }, body: JSON.stringify({ contents: [{ parts: [{ text: pedido }, ...partesBase] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'] } }) });
+        const jg = await rg.json().catch(() => ({}));
+        if (!rg.ok) throw new Error(jg?.error?.message || ('Gemini respondió ' + rg.status));
+        const ps = jg?.candidates?.[0]?.content?.parts || [];
+        const ims = ps.filter(p => p.inlineData?.data || p.inline_data?.data).map(p => { const d = p.inlineData || p.inline_data; return 'data:' + (d.mimeType || d.mime_type || 'image/png') + ';base64,' + d.data; });
+        return { texto: ps.filter(p => p.text).map(p => p.text).join('\n').trim(), imagenes: ims, id: undefined, modelo: modeloGem };
+      };
+      const out = await Promise.all(Array.from({ length: cantidad }, (_, i) => una(i).catch(e => ({ error: String(e.message || e).slice(0, 220) }))));
+      const buenas = out.filter(o => o.imagenes?.length);
+      if (!buenas.length) return res.status(502).json({ error: 'Nano Banana no ha devuelto ninguna imagen' + (out[0]?.error ? ': ' + out[0].error : (out[0]?.texto ? ': ' + out[0].texto.slice(0, 200) : '')) });
+      return buenas.length > 1 ? res.json({ propuestas: buenas, id: undefined }) : res.json(buenas[0]);
+    }
 
     const llama = async (modelo, extra = '', simple = false, textoUsuario = null) => {
       const cont = textoUsuario ? [{ ...contenido[0], text: textoUsuario }, ...contenido.slice(1)] : contenido;
@@ -462,7 +487,10 @@ router.post('/chat', async (req, res) => {
 
     let modelo = process.env.OPENAI_CHAT_MODEL || modeloElegido || 'gpt-5';
     const sorprende = modo === 'sorprende' && hayBase && !preguntar;
-    const lanzar = () => sorprende
+    const varias = !sorprende && !preguntar && cantidad > 1;
+    const lanzar = () => varias
+      ? Promise.all(Array.from({ length: cantidad }, (_, i) => unaVez(modelo, '', (texto || 'Haz una imagen.') + '\n\n(Imagen ' + (i + 1) + ' de ' + cantidad + ': si lo pedido admite varias tomas, que esta sea distinta de las demás en ángulo o encuadre, manteniendo exactamente el mismo espacio, materiales y luz.)')))
+      : sorprende
       ? Promise.all(ANGULOS.map((a, i) => unaVez(modelo, '\n\n' + a, (texto || 'Dame una idea para este espacio.') + '\n\n(Propuesta ' + (i + 1) + ' de 3: tiene que ser MUY distinta de las otras dos.)')))
       : unaVez(modelo).then(o => [o]);
     let res1 = await lanzar();
@@ -473,7 +501,7 @@ router.post('/chat', async (req, res) => {
     const buenas = res1.filter(o => o.r.ok);
     if (!buenas.length) { const j = res1[0].j; console.error('estudio-ideas', res1[0].r.status, j?.error?.message); return res.status(502).json({ error: /An error occurred while processing|server_error/i.test(JSON.stringify(j?.error || {})) ? 'OpenAI ha tenido un fallo temporal (se ha reintentado y sigue fallando). Pulsa enviar otra vez en un minuto.' : 'ChatGPT no ha podido contestar' + (j?.error?.message ? ': ' + String(j.error.message).slice(0, 260) : '') }); }
     const lecturas = buenas.map(o => lee(o.j, modelo));
-    if (sorprende) return res.json({ propuestas: lecturas, id: lecturas[0].id, modelo: lecturas[0].modelo });
+    if (sorprende || varias) return res.json({ propuestas: lecturas, id: lecturas[0].id, modelo: lecturas[0].modelo });
     res.json(lecturas[0]);
   } catch (e) {
     console.error('estudio-ideas:', e);
