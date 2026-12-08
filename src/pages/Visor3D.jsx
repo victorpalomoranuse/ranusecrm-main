@@ -4086,7 +4086,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (o.userData.capa) o.visible = !ocultas.includes(o.userData.capa) && !oculto; else if (k && o.userData.equipo) o.visible = !oculto;
     };
     a.raiz.traverse(aplica);
-    a.esc.children.forEach(g => { if (zonasOnRef.current) return; const ob = objsRef.current.find(x => x.id === g.userData.oid); g.visible = !ocultas.includes('obj:' + (ob?.etiqueta || '')) && !ocultas.includes('id:' + g.userData.oid) && !(ob && ob.tipo === 'zona' && ob.plano === 'techo' && ocultas.includes('techos')); });
+    a.esc.children.forEach(g => { if (zonasOnRef.current) return; const ob = objsRef.current.find(x => x.id === g.userData.oid); g.visible = !ocultas.includes('obj:' + (ob?.etiqueta || '')) && !ocultas.includes('id:' + g.userData.oid) && !(ob && ((ob.tipo === 'zona' && ob.plano === 'techo') || ob.tipo === 'falsotecho') && ocultas.includes('techos')); });
     // Los techos que se ocultan solo mientras estás en Planta 2D o Axonométrica no se recuerdan: si cierras la pestaña en ese modo, el siguiente proyecto no se abre sin techo
     try { localStorage.setItem('visor3dOcultas:' + id, JSON.stringify(planta2d?.ocultasAntes ?? axo?.ocultasAntes ?? ocultas)); } catch {}
   }, [ocultas, rev, objs, estado, modosEq, modelando]);
