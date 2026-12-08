@@ -284,11 +284,12 @@ function texMapa(url, alt) {
   cacheMapas.set(url, e);
   const alAcabar = () => { e.listo = true; espejoSucio = true; try { window.dispatchEvent(new Event('visor3d-tex')); } catch { /* sin ventana */ } };
   if (/\.ktx2(\?|$)/i.test(url) && KTX2L) {
-    e.tex = KTX2L.load(url, alAcabar, undefined, () => { if (alt) { const e2 = texMapa(alt); cacheMapas.set(url, e2); espejoSucio = true; } });
+    // KTX2Loader.load no devuelve la textura (llega después): antes e.tex quedaba sin definir y se rompía todo el dibujado de la escena
+    KTX2L.loadAsync(url).then(t => { t.anisotropy = 4; e.tex = t; alAcabar(); }).catch(() => { if (alt) { const e2 = texMapa(alt); cacheMapas.set(url, e2); espejoSucio = true; } });
   } else {
     e.tex = new THREE.TextureLoader().load(url, alAcabar);
+    e.tex.anisotropy = 4;
   }
-  e.tex.anisotropy = 4;
   return e;
 }
 const COPIA_MAT = ['name', 'color', 'map', 'roughness', 'metalness', 'side', 'transparent', 'opacity', 'emissive', 'emissiveIntensity', 'flatShading', 'vertexColors', 'polygonOffset', 'polygonOffsetFactor', 'polygonOffsetUnits', 'depthWrite', 'alphaTest', 'bumpMap', 'bumpScale'];
@@ -349,7 +350,7 @@ function aplicaEspejos(scene, renderActivo) {
         // se esperan a que todos los mapas estén descargados; al terminar de cargar se vuelve a pasar por aquí
         if (ents.every(([, e]) => e.listo) && m.userData.mapasClave !== clave) {
           m.userData.mapasClave = clave;
-          const mk = k => { const e = ents.find(x => x[0] === k); if (!e) return null; const t = e[1].tex.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.repeat.copy(B.repeat); t.rotation = B.rotation; t.center.copy(B.center); t.offset.copy(B.offset); t.needsUpdate = true; return t; };
+          const mk = k => { const e = ents.find(x => x[0] === k); if (!e || !e[1].tex) return null; /* un mapa que no se pudo descargar no debe romper todo el dibujado */ const t = e[1].tex.clone(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.repeat.copy(B.repeat); t.rotation = B.rotation; t.center.copy(B.center); t.offset.copy(B.offset); t.needsUpdate = true; return t; };
           m.normalMap = mk('normal'); m.roughnessMap = mk('rough'); m.aoMap = mk('ao'); m.metalnessMap = mk('metal'); if (m.isMeshPhysicalMaterial) m.specularColorMap = mk('espec');
         }
         // Los techos pintados son mates incluso si un color guardado conserva rugosidad cero.

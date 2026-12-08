@@ -25,7 +25,7 @@ async function cargar(req, res) {
   return fila;
 }
 // clasifica con IA los nombres que aún no tienen clasificación; lo ya clasificado (o corregido a mano) no se toca
-async function asegura(fila) {
+export async function asegura(fila) {
   const d = fila.data || {}, zl = (d.zonasLamina = d.zonasLamina || { clasif: {} }); zl.clasif = zl.clasif || {};
   const nombres = {}; (d.eq || []).filter(e => e.s !== 'dem').forEach(e => { const k = clave(e); if (!nombres[k]) nombres[k] = txt(e.nm, 100) || k; });
   const faltan = Object.keys(nombres).filter(k => !zl.clasif[k]);

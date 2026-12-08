@@ -12,6 +12,7 @@ import { catalogoEnCache, guardaCatalogo, vaciaCacheAlEscribir } from '../utils/
 import { callClaude } from '../utils/anthropic.js';
 import { urlSketchup } from './medicion-sketchup.routes.js';
 import { firmaTour, paradasDeTour, catalogoDePlano, zonasDe } from './tour-publico.routes.js';
+import { asegura as aseguraZonas } from './lamina-zonas.routes.js';
 import { crearVersion, listarVersiones, borrarVersion, leerVersion, cambiaFotoParada, anadeParada, guardaEnlaces, renombraParada, quitaParada } from '../utils/tour-version.js';
 import { limpiaPines } from '../utils/maqueta.js';
 import { leerTexturasMias } from './biblioteca3d.routes.js';
@@ -1203,7 +1204,10 @@ router.post('/:id/tour-version', async (req, res) => {
     const plano = { nombre: data.nombre || d.nombre || 'Tour', modelo3d: d.modelo3d || null, escena3d: d.escena3d ? escSinRenders : null, nodes: d.nodes || [], pts: (d.pts || []).filter(p => p.v === 'ilum'), id: req.params.id };
     if (!paradas.length && !plano.modelo3d) return res.status(400).json({ error: 'Todavía no hay paradas ni modelo 3D para generar el tour' });
     // presentación fija de la maqueta: renders publicados con su cámara + clasificación de zonas, todo congelado
-    const maqueta = req.body?.maqueta === true, rendersMaq = maqueta ? (d.escena3d?.renders || []).filter(r => r.tipo !== '360' && r.tipo !== 'maqueta' && r.publicado && r.url && Number.isFinite(r.meta?.camara?.px)) : undefined;
+    const maqueta = req.body?.maqueta === true;
+    // antes de congelar, las máquinas sin clasificar se clasifican por zonas (lo que ya estaba corregido a mano no se toca)
+    if (maqueta) { try { await aseguraZonas({ id: req.params.id, data: d }); } catch (e) { console.error('tour-version zonas:', e.message); } }
+    const rendersMaq = maqueta ? (d.escena3d?.renders || []).filter(r => r.tipo !== '360' && r.tipo !== 'maqueta' && r.publicado && r.url && Number.isFinite(r.meta?.camara?.px)) : undefined;
     const nombre = String(req.body?.nombre || '').trim().slice(0, 60) || ('Versión del ' + new Date().toLocaleDateString('es-ES'));
     const meta = await crearVersion(req.params.id, nombre, { paradas, plano, catalogo: await catalogoDePlano(d), titulo: data.nombre || 'Tour', ...(maqueta ? { renders: rendersMaq, zonas: zonasDe(data.nombre, d) } : {}) });
     // la presentación también queda publicada en el panel del cliente (sustituye a la anterior de este mismo plano)
