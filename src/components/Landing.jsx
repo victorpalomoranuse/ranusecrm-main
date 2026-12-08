@@ -61,22 +61,8 @@ const detalles = [
 ];
 
 const phases = [
-  {
-    tag: 'Fase 1', title: 'Diseño 3D', sub: 'Validación', text: 'Validamos que tu proyecto es viable antes de invertir. Primero lo ves, después decides.',
-    steps: [
-      ['Reunión 1 a 1 con Víctor', 'El arranque de tu proyecto'], ['Validación de viabilidad', 'Antes de invertir'], ['Presupuesto orientativo', 'Sabes cuánto antes de decidir'],
-      ['Diseño 3D del espacio', 'Para que veas cómo quedaría'], ['Selección de equipamiento', 'Qué equipo entra en tu espacio'], ['Distribución del equipamiento', 'Según cómo entrenas tú'],
-      ['Iluminación', 'Parte del ambiente completo'], ['Decoración', 'El ambiente completo'], ['Portal de seguimiento', 'Todo el proyecto en un mismo lugar'],
-    ],
-  },
-  {
-    tag: 'Fase 2', title: 'Ejecución', sub: 'Acompañamiento', text: 'Lo hacemos realidad contigo, sin que tengas que coordinar nada.',
-    steps: [
-      ['Comienza con la Fase 1', ''], ['Comunicación centralizada', 'Un solo punto de contacto'], ['Presupuesto 100% personalizado', ''], ['Marcas con convenio', ''],
-      ['Compra de equipamiento', 'Luces, pisos, máquinas…'], ['Planos para ejecutar la obra', ''], ['Acompañamiento del montaje', ''], ['Visita de Víctor a obra', ''],
-      ['Posibles reajustes', ''], ['Interiorismo especializado', ''], ['Tour virtual 3D', ''], ['Apoyo posventa', ''],
-    ],
-  },
+  { tag: 'Fase 1', title: 'Diseño 3D', sub: 'Lo ves antes de gastar', steps: ['Hablamos contigo', 'Validamos que es viable', 'Lo ves en 3D, con presupuesto orientativo', 'Eliges equipamiento, luces y ambiente'] },
+  { tag: 'Fase 2', title: 'Ejecución', sub: 'Te acompañamos', steps: ['Presupuesto cerrado y compra del equipamiento', 'Planos y obra, con visita nuestra', 'Montaje acompañado y reajustes', 'Entrega con apoyo posventa'] },
 ];
 
 
@@ -234,23 +220,16 @@ export function Landing() {
           <motion.p className="rn-det-lead" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
             El error más caro es el que ves tarde: comprar equipo que no entra, metros mal aprovechados, rehacer la obra. Con el diseño 3D lo ves antes de gastar y decides con certeza.
           </motion.p>
-          {phases.map((ph) => (
-            <motion.div key={ph.tag} className="rn-phase" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
-              <div className="rn-phase-head">
+          <motion.div className="rn-phases" initial="hidden" whileInView="visible" viewport={vp} variants={stagger}>
+            {phases.map((ph, k) => (
+              <motion.div key={ph.tag} className="rn-phase" variants={fadeUp}>
                 <span className="rn-phase-tag">{ph.tag}</span>
-                <h3>{ph.title} <i>({ph.sub})</i></h3>
-                <p>{ph.text}</p>
-              </div>
-              <ol className="rn-path">
-                {ph.steps.map(([t, d], i) => (
-                  <li key={t} className="rn-step">
-                    <span className="rn-step-n">{String(i + 1).padStart(2, '0')}</span>
-                    <div><h4>{t}</h4>{d && <p>{d}</p>}</div>
-                  </li>
-                ))}
-              </ol>
-            </motion.div>
-          ))}
+                <h3>{ph.title}</h3>
+                <p className="rn-phase-sub">{ph.sub}</p>
+                <ol>{ph.steps.map((t) => <li key={t}>{t}</li>)}</ol>
+              </motion.div>
+            ))}
+          </motion.div>
         </div>
       </section>
 

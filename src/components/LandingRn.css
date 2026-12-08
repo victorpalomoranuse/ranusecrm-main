@@ -198,37 +198,13 @@
 .rn-det-imgs figure:hover img { transform: scale(1.05); }
 .rn-det-imgs figcaption { font-size: 0.8rem; color: var(--sand); margin-top: 0.7rem; letter-spacing: 0.03em; }
 
-.rn-phase { border: 1px solid var(--line); border-radius: 30px; padding: clamp(1.4rem, 3vw, 2.4rem); margin-bottom: 1.25rem; background: linear-gradient(160deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)); }
-.rn-phase-tag { font-size: 0.72rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--sand); }
-.rn-phase-head h3 { font-size: clamp(1.6rem, 3vw, 2.4rem); margin: 0.4rem 0 0.5rem; }
-.rn-phase-head h3 i { font-family: 'Instrument Serif', serif; color: var(--sand); font-weight: 400; }
-.rn .rn-phase-head p { color: var(--mute); margin: 0 0 1.6rem; max-width: 560px; line-height: 1.6; }
-.rn-path { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.1rem 1.6rem; }
-.rn-path .rn-step { display: flex; align-items: flex-start; gap: 0.9rem; border-top: 1px solid var(--line); padding-top: 1rem; }
-.rn-path .rn-step .rn-step-n { flex: none; width: 2.3rem; height: 2.3rem; border-radius: 50%; border: 1px solid var(--sand); color: var(--sand); display: grid; place-items: center; font-size: 0.78rem; }
-.rn .rn-path .rn-step h4 { font-size: 1rem; margin: 0.35rem 0 0.2rem; font-weight: 600; }
-.rn .rn-path .rn-step p { color: var(--mute); font-size: 0.85rem; margin: 0; line-height: 1.5; }
-@media (max-width: 900px) { .rn-path { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 600px) { .rn-path { grid-template-columns: 1fr; } }
-
-.rn-other-h { font-size: 0.72rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--sand); margin: 2.5rem 0 1rem; }
-.rn-rail-sm .rn-pcard { flex-basis: min(300px, 70vw); }
-
-.rn-me-stats { list-style: none; display: flex; gap: clamp(1.2rem, 3vw, 2.5rem); margin: 0 0 2rem; padding: 0; }
-.rn-me-stats strong { display: block; font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; font-size: clamp(2rem, 4vw, 3.2rem); color: var(--sand); line-height: 1; }
-.rn-me-stats span { font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--mute); }
-.rn-me-photo img { object-position: center 30%; }
-
-.rn-cta-social { display: flex; gap: 1.6rem; justify-content: center; margin-top: 1.6rem; flex-wrap: wrap; }
-.rn-cta-social a { color: var(--ink); opacity: 0.7; font-size: 0.78rem; letter-spacing: 0.18em; text-transform: uppercase; text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
-.rn-cta-social a:hover { opacity: 1; }
-
-.rn-me-photo img { filter: grayscale(1) contrast(1.12); object-position: center 20%; }
-
-@media (min-width: 1000px) {
-  .rn-vrail { display: grid; grid-template-columns: repeat(5, 1fr); overflow: visible; }
-  .rn-vrail .rn-vcard { flex: none; width: 100%; }
-  .rn-vid .rn-arrows { display: none; }
-}
-.rn-aside-in { padding: clamp(2rem, 4vw, 3rem) 0 0; }
-.rn-aside-in p { border-top: 0; padding-top: 0; text-align: center; }
+.rn-phases { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; max-width: 920px; }
+.rn-phase { border: 1px solid var(--line); border-radius: 26px; padding: clamp(1.3rem, 2.4vw, 2rem); background: linear-gradient(160deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01)); }
+.rn-phase-tag { font-size: 0.7rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--sand); }
+.rn-phase h3 { font-size: clamp(1.4rem, 2.2vw, 1.9rem); margin: 0.4rem 0 0.2rem; }
+.rn .rn-phase-sub { font-family: 'Instrument Serif', serif; font-style: italic; color: var(--sand); font-size: 1.1rem; margin: 0 0 1.1rem; }
+.rn-phase ol { list-style: none; margin: 0; padding: 0; counter-reset: s; display: grid; gap: 0.7rem; }
+.rn-phase li { counter-increment: s; display: flex; gap: 0.8rem; align-items: baseline; font-size: 0.92rem; line-height: 1.45; color: var(--ink); border-top: 1px solid var(--line); padding-top: 0.7rem; }
+.rn-phase li::before { content: counter(s); flex: none; color: var(--sand); font-size: 0.75rem; width: 1.2rem; }
+@media (max-width: 760px) { .rn-phases { grid-template-columns: 1fr; } }
+.rn-pcard { flex: 0 0 clamp(230px, 22vw, 320px) !important; }
