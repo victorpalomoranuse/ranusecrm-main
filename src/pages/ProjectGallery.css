@@ -519,3 +519,10 @@
 .pg-hero-content { padding-bottom: 2.5rem; }
 .pg-statement p { max-width: 680px; font-size: clamp(1.05rem, 1.5vw, 1.3rem); line-height: 1.55; color: rgba(255,255,255,.8); }
 .pg-hero-back { top: 6.5rem; }
+
+/* Versión mínima */
+.pg-gallery { margin-bottom: 3rem; }
+.pg-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 2rem; margin: 0 0 4rem; padding-top: 2rem; border-top: 1px solid rgba(186,175,165,.25); max-width: 980px; }
+.pg-facts-label { margin: 0 0 .5rem; font-size: .72rem; letter-spacing: .18em; text-transform: uppercase; color: #baafa5; font-weight: 600; }
+.pg-facts-list { margin: 0; font-size: .95rem; line-height: 1.6; color: rgba(255,255,255,.75); }
+.pg-cta-title { margin-bottom: 1.5rem; }

@@ -170,55 +170,34 @@ export function ProjectGallery() {
       )}
 
       <main className="pg-main">
-        <ImageSection num={num(project.before_photos?.length || project.before_text)} label="El punto de partida" title="Así empezamos" text={project.before_text} images={project.before_photos} offset={0} onOpen={openLightbox} />
-        <div id="resultado" />
-        <ImageSection wide num={num(project.result_images?.length || project.result_text)} label={soloRenders ? 'El diseño en 3D' : 'El resultado'} title={soloRenders ? 'Así será entrenar aquí' : 'Así se entrena ahora'} text={project.result_text} images={project.result_images} offset={beforeCount + moodboardCount} onOpen={openLightbox} />
-
-        {project.materials?.length > 0 && (
-          <Reveal className="pg-section">
-            <div className="pg-section-head"><span className="pg-section-num">{num(true)}</span><p className="pg-section-label">Materiales</p></div>
-            <h2 className="pg-section-title">Lo que lo hace único</h2>
-            <div className="pg-specs">
-              {project.materials.map((it, i) => (
-                <div key={i} className="pg-spec">
-                  {it.image_url ? <img src={it.image_url} alt={it.name} loading="lazy" /> : <div className="pg-spec-ph" />}
-                  {it.brand && <span className="pg-spec-brand">{it.brand}</span>}
-                  <span className="pg-spec-name">{it.name}</span>
-                </div>
+        {allImages.length > 0 && (
+          <Reveal className="pg-gallery">
+            <div className={`pg-grid pg-ed${allImages.length % 2 === 0 ? ' pg-ed--even' : ''}`}>
+              {allImages.map((src, i) => (
+                <button key={i} className="pg-thumb" onClick={() => openLightbox(i)} aria-label={`Ver imagen ${i + 1}`}>
+                  <LazyImage src={src} alt={`${project.title} · ${i + 1}`} />
+                </button>
               ))}
             </div>
           </Reveal>
         )}
 
-        {project.equipment?.length > 0 && (
-          <Reveal className="pg-section">
-            <div className="pg-section-head"><span className="pg-section-num">{num(true)}</span><p className="pg-section-label">Equipamiento</p></div>
-            <h2 className="pg-section-title">Con qué se entrena</h2>
-            <div className="pg-specs">
-              {project.equipment.map((it, i) => (
-                <div key={i} className="pg-spec">
-                  {it.image_url ? <img src={it.image_url} alt={it.name} loading="lazy" /> : <div className="pg-spec-ph" />}
-                  {it.brand && <span className="pg-spec-brand">{it.brand}</span>}
-                  <span className="pg-spec-name">{it.name}</span>
-                </div>
-              ))}
-            </div>
+        {(project.materials?.length > 0 || project.equipment?.length > 0) && (
+          <Reveal className="pg-facts">
+            {project.materials?.length > 0 && (
+              <div><p className="pg-facts-label">Materiales</p><p className="pg-facts-list">{project.materials.map(m => [m.brand, m.name].filter(Boolean).join(' ')).join(' · ')}</p></div>
+            )}
+            {project.equipment?.length > 0 && (
+              <div><p className="pg-facts-label">Equipamiento</p><p className="pg-facts-list">{project.equipment.map(m => [m.brand, m.name].filter(Boolean).join(' ')).join(' · ')}</p></div>
+            )}
           </Reveal>
         )}
 
         {project.testimonial_video_url && (
           <section className="pg-section">
-            <div className="pg-section-head">
-              <span className="pg-section-num">{String(n + 1).padStart(2, '0')}</span><p className="pg-section-label">Lo que dice el cliente</p>
-            </div>
             <div className="pg-video">
               {isEmbeddableVideo(project.testimonial_video_url) ? (
-                <iframe
-                  src={embedUrl(project.testimonial_video_url)}
-                  title="Testimonio del cliente"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
+                <iframe src={embedUrl(project.testimonial_video_url)} title="Testimonio del cliente" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
               ) : (
                 <video src={project.testimonial_video_url} controls playsInline />
               )}
@@ -228,7 +207,6 @@ export function ProjectGallery() {
 
         {related.length >= 2 && (
           <section className="pg-section">
-            <div className="pg-section-head"><p className="pg-section-label">Más proyectos</p></div>
             <div className="pg-related">
               {related.map(o => (
                 <Link key={o.slug} to={`/proyecto/${o.slug}`} className="pg-rel-card">
@@ -241,13 +219,7 @@ export function ProjectGallery() {
         )}
 
         <section className="pg-cta">
-          <p className="pg-cta-title">{soloRenders ? 'Esto lo ves antes de construirlo. ¿Hacemos el tuyo?' : '¿Te imaginas el tuyo?'}</p>
-          <p className="pg-cta-text">Primero lo ves en 3D. Después decides. Escríbeme y vemos cómo empezar contigo.</p>
-          <ul className="pg-cta-points">
-            <li>Lo ves antes de construirlo</li>
-            <li>Diseñado para tu espacio y tu forma de entrenar</li>
-            <li>Un único equipo de principio a fin</li>
-          </ul>
+          <p className="pg-cta-title">¿Te imaginas el tuyo?</p>
           <a href={waLink} target="_blank" rel="noopener noreferrer" className="pg-cta-btn">{WA_ICON}Hablemos por WhatsApp</a>
         </section>
       </main>
