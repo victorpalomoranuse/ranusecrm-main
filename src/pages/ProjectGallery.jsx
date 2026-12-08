@@ -129,7 +129,7 @@ export function ProjectGallery() {
   const miCat = categoriaDe(others.find(o => o.slug === project.slug) || { slug: project.slug, title: project.title });
   const related = others.filter(o => o.slug !== project.slug && o.cover_url && categoriaDe(o) === miCat).slice(0, 3);
   // Proyecto solo con renders (sin fotos del antes ni texto de resultado): se cuenta como diseño 3D, no como obra terminada.
-  const soloRenders = !(project.before_photos?.length) && !project.result_text;
+  const soloRenders = project.kind !== 'legacy' && !(project.before_photos?.length) && !project.result_text;
   let n = 0; const num = (has) => (has ? String(++n).padStart(2, '0') : '');
     const beforeCount = project.before_photos?.length || 0;
   const moodboardCount = project.moodboard_images?.length || 0;

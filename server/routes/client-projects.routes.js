@@ -412,6 +412,7 @@ router.get('/public/portfolio/:slug', async (req, res) => {
       if (!legacy) return res.status(404).json({ error: 'No encontrado' });
       return res.json({
         project: {
+          kind: 'legacy',
           slug: legacy.slug,
           title: legacy.title,
           concept: legacy.description || '',
