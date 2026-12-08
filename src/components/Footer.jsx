@@ -76,7 +76,7 @@ export function Footer() {
             <a href="/equipo" className="footer-legal-link">Acceso equipo</a>
 
               <a
-                href="https://www.youtube.com/@victoreldiseñador"
+                href="https://www.youtube.com/@victoreldise%C3%B1ador"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="footer-social-link youtube"

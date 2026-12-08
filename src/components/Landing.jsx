@@ -369,7 +369,7 @@ export function Landing() {
             <motion.div className="rn-me-links" initial="hidden" whileInView="visible" viewport={vp} variants={fadeUp}>
               <a href="https://www.instagram.com/victoreldisenador/" target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-ghost">Instagram <Arrow /></a>
               <a href="https://www.tiktok.com/@victoreldisenador" target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-ghost">TikTok <Arrow /></a>
-              <a href="https://www.youtube.com/@victoreldiseñador" target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-ghost">YouTube <Arrow /></a>
+              <a href="https://www.youtube.com/@victoreldise%C3%B1ador" target="_blank" rel="noopener noreferrer" className="rn-btn rn-btn-ghost">YouTube <Arrow /></a>
             </motion.div>
           </div>
         </div>
@@ -403,7 +403,7 @@ export function Landing() {
           <motion.div variants={fadeUp} className="rn-cta-social">
             <a href="https://www.instagram.com/ranusedesign/" target="_blank" rel="noopener noreferrer">Instagram</a>
             <a href="https://www.tiktok.com/@victoreldisenador" target="_blank" rel="noopener noreferrer">TikTok</a>
-            <a href="https://www.youtube.com/@victoreldiseñador" target="_blank" rel="noopener noreferrer">YouTube</a>
+            <a href="https://www.youtube.com/@victoreldise%C3%B1ador" target="_blank" rel="noopener noreferrer">YouTube</a>
           </motion.div>
         </motion.div>
       </section>
