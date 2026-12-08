@@ -413,7 +413,7 @@ router.post('/chat', async (req, res) => {
     // si en el texto pide «4 imágenes», «cuatro fotos»… se sacan así, cada una por separado (nunca un collage)
     if (cantidad === 1) { const nm = /\b(2|3|4|dos|tres|cuatro)\s+(?:im[aá]genes|fotos|renders|vistas|tomas|versiones)\b/i.exec(texto); if (nm) cantidad = { dos: 2, tres: 3, cuatro: 4 }[nm[1].toLowerCase()] || Number(nm[1]); }
     const nImgsIn = (Array.isArray(req.body?.imagenes) ? req.body.imagenes : []).length;
-    const UNA = (i) => '\n\nDevuelve UNA SOLA imagen completa a pantalla completa: PROHIBIDO hacer un collage, mosaico, cuadrícula o varias imágenes dentro de una.' + (cantidad > 1 ? ' Es la imagen ' + (i + 1) + ' de ' + cantidad + ', totalmente independiente de las demás' + (nImgsIn >= cantidad ? '; trabaja sobre la imagen adjunta nº ' + (i + 1) + ' (mejórala sin cambiar su composición ni su contenido)' : '; que sea una toma distinta (otro ángulo o encuadre) del mismo espacio, con los mismos materiales y luz') + '.' : '');
+    const UNA = (i) => '\n\nDevuelve UNA SOLA imagen completa a pantalla completa: PROHIBIDO hacer un collage, mosaico, cuadrícula o varias imágenes dentro de una.' + (cantidad > 1 ? ' Es la imagen ' + (i + 1) + ' de ' + cantidad + ', totalmente independiente de las demás' + (nImgsIn >= cantidad ? '; trabaja sobre la imagen adjunta nº ' + (i + 1) + ' (mejórala sin cambiar su composición ni su contenido)' : '; ' + (nImgsIn > 0 ? 'que sea un ENCUADRE DE DETALLE más cercano de una parte de las imágenes adjuntas, mostrando solo lo que ya existe en ellas, sin inventar nada' : 'que sea una toma distinta del mismo espacio, con los mismos materiales y luz')) + '.' : '');
     const imagenes = (Array.isArray(req.body?.imagenes) ? req.body.imagenes : []).slice(0, 4).filter(x => /^data:image\/(png|jpeg|webp);base64,/.test(String(x || '')));
     if (!texto && !imagenes.length) return res.status(400).json({ error: 'Escribe algo o adjunta una imagen' });
     const previo = /^resp_[A-Za-z0-9_-]{5,100}$/.test(String(req.body?.previousResponseId || '')) ? String(req.body.previousResponseId) : null;
@@ -422,7 +422,8 @@ router.post('/chat', async (req, res) => {
     const solo = req.body?.soloDiseno === true || PIDE_SOLO.test(texto);
     const objetos = !solo && PIDE_OBJETOS.test(texto) && (imagenes.length > 0 || !!previo);
     const preguntar = req.body?.fase === 'preguntar' && !solo && !objetos;
-    const modo = solo ? 'solo' : objetos ? 'respetar' : (req.body?.modo === 'libre' ? 'libre' : req.body?.modo === 'sorprende' ? 'sorprende' : 'respetar');
+    const pideIdeas = /inspir|ideas?\b|propuesta|redise[ñn]|sorpr[eé]nd|invent/i.test(texto);
+    const modo = solo ? 'solo' : objetos ? 'respetar' : (req.body?.modo === 'libre' && (!imagenes.length || pideIdeas) ? 'libre' : req.body?.modo === 'sorprende' ? 'sorprende' : 'respetar');
     const marcaId = objetos ? '' : String(req.body?.marcaId || ''); // al poner objetos en el render no se aplica la marca (si no, hacía carteles)
     let ficha = '', logoUrl = null, marcaNombre = ''; if (marcaId) { const m = (await leerMarcas()).find(x => x.id === marcaId); if (m) { marcaNombre = m.nombre; if (!preguntar) logoUrl = await logoDe(m).catch(() => null); ficha = '\n\nMARCA DEL CLIENTE (obligatoria: toda idea debe ser reconocible como de esta marca, con su paleta, su tono y sus materiales; nunca uses colores o estilos que la marca desaconseje). Marca «' + m.nombre + '»:\n' + m.ficha + (m.logo ? '\n\nEl logo oficial de la marca está guardado y se usará tal cual.' : '\n\nNo hay logo oficial guardado: no inventes uno ni dibujes uno «parecido»; si la idea lo necesita, deja el hueco o pide que lo adjunten.'); } }
     if (logoUrl) { contenido[0].text += '\n\n(Última imagen adjunta = LOGO OFICIAL de ' + (marcaNombre || 'la marca') + '. Si el diseño lleva logo, colócalo EXACTAMENTE así: misma forma, proporciones, letras y colores. Prohibido redibujarlo, deformarlo o inventar otro.)'; contenido.push({ type: 'input_image', image_url: logoUrl }); }
@@ -452,16 +453,20 @@ router.post('/chat', async (req, res) => {
       // formatos distintos por imagen: «2 en formato cuadrado y 2 en formato horizontal»
       const NUMS = { un: 1, una: 1, dos: 2, tres: 3, cuatro: 4 }, formatos = [];
       for (const m of texto.matchAll(/\b(\d|un|una|dos|tres|cuatro)\s+(?:de ellos\s+|de ellas\s+)?(?:en\s+)?(?:formato\s+)?(cuadrad[oa]s?|horizontal(?:es)?|apaisad[oa]s?|vertical(?:es)?)/gi)) { const n = NUMS[m[1].toLowerCase()] || Number(m[1]), k = /cuadr/i.test(m[2]) ? '1:1' : /vert/i.test(m[2]) ? '4:5' : '16:9'; for (let j = 0; j < n; j++) formatos.push(k); }
-      const llamarG = async (pedido, cfg) => {
-        const rg = await fetch(API_G + '/models/' + modeloGem + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave }, body: JSON.stringify({ contents: [{ parts: [{ text: pedido }, ...partesBase] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], ...(cfg ? { imageConfig: cfg } : {}) } }) });
+      const llamarG = async (pedido, cfg, fotos) => {
+        const rg = await fetch(API_G + '/models/' + modeloGem + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave }, body: JSON.stringify({ contents: [{ parts: [{ text: pedido }, ...fotos] }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], ...(cfg ? { imageConfig: cfg } : {}) } }) });
         return { rg, jg: await rg.json().catch(() => ({})) };
       };
       const una = async i => {
-        const pedido = instrucciones() + '\n\nPETICIÓN DEL USUARIO:\n' + (texto || 'Mira esta imagen.') + UNA(i);
+        // Con fotos adjuntas y sin pedir ideas nuevas: EDICIÓN ESTRICTA. Cada resultado sale de UNA foto concreta (la i-ésima, y si se piden más imágenes que fotos, un encuadre de detalle de esas mismas fotos): nada inventado
+        const nF = partesBase.length, estricto = nF > 0 && !/inspir|ideas?\b|propuesta|redise[ñn]|sorpr[eé]nd|invent|dise[ñn]a (?:un|una|el|la)/i.test(texto);
+        const fotos = estricto ? [partesBase[i % nF]] : partesBase;
+        const ESTRICTO = 'Eres un retocador fotográfico profesional de renders de interiorismo. La imagen adjunta es la BASE y debe quedar IDÉNTICA en composición, encuadre, cámara, perspectiva, objetos, número de objetos, posición, materiales, colores y arquitectura. Solo haces dos cosas: (1) subir el realismo fotográfico (luz natural y creíble, materiales mates sin brillos ni reflejos plásticos, textura y nitidez sutiles, grano de cámara ligero) y (2) aplicar EXACTAMENTE los cambios concretos que pida el usuario, y nada más. PROHIBIDO añadir, quitar, mover o cambiar de modelo cualquier objeto o elemento que no se pida expresamente, rediseñar el espacio, inventar vistas o decoración, y añadir texto o logotipos. Devuelve UNA sola imagen completa, sin collage.' + (i >= nF ? ' Esta imagen es un ENCUADRE DE DETALLE (más cercano, como un zoom o recorte fotográfico) de una parte de la imagen adjunta: muestra únicamente lo que ya se ve en ella, sin inventar nada fuera de lo que existe.' : '');
+        const pedido = estricto ? ESTRICTO + '\n\nPETICIÓN DEL USUARIO:\n' + (texto || 'Mejora el realismo.') : instrucciones() + '\n\nPETICIÓN DEL USUARIO:\n' + (texto || 'Mira esta imagen.') + UNA(i);
         const propI = formatos.length >= cantidad ? formatos[i] : prop;
-        let { rg, jg } = await llamarG(pedido, { ...(propI ? { aspectRatio: propI } : {}), imageSize: '4K' });
-        if (!rg.ok && /imageConfig|imageSize|aspect|unknown name|invalid/i.test(JSON.stringify(jg?.error || {}))) ({ rg, jg } = await llamarG(pedido, { ...(propI ? { aspectRatio: propI } : {}), imageSize: '2K' }));
-        if (!rg.ok && /imageConfig|imageSize|aspect|unknown name|invalid/i.test(JSON.stringify(jg?.error || {}))) ({ rg, jg } = await llamarG(pedido, null));
+        let { rg, jg } = await llamarG(pedido, { ...(propI ? { aspectRatio: propI } : {}), imageSize: '4K' }, fotos);
+        if (!rg.ok && /imageConfig|imageSize|aspect|unknown name|invalid/i.test(JSON.stringify(jg?.error || {}))) ({ rg, jg } = await llamarG(pedido, { ...(propI ? { aspectRatio: propI } : {}), imageSize: '2K' }, fotos));
+        if (!rg.ok && /imageConfig|imageSize|aspect|unknown name|invalid/i.test(JSON.stringify(jg?.error || {}))) ({ rg, jg } = await llamarG(pedido, null, fotos));
         if (!rg.ok) throw new Error(jg?.error?.message || ('Gemini respondió ' + rg.status));
         const ps = jg?.candidates?.[0]?.content?.parts || [];
         const ims = ps.filter(p => p.inlineData?.data || p.inline_data?.data).map(p => { const d = p.inlineData || p.inline_data; return 'data:' + (d.mimeType || d.mime_type || 'image/png') + ';base64,' + d.data; });
