@@ -115,6 +115,9 @@ export function ProjectGallery() {
 
   const waLink = `https://wa.me/34673274303?text=${encodeURIComponent(`Hola Víctor, he visto el proyecto "${project.title}" y quiero algo así`)}`;
   const related = others.filter(o => o.slug !== project.slug && o.cover_url).slice(0, 3);
+  // Proyecto solo con renders (sin fotos del antes ni texto de resultado): se cuenta como diseño 3D, no como obra terminada.
+  const soloRenders = !(project.before_photos?.length) && !project.result_text;
+  let n = 0; const num = (has) => (has ? String(++n).padStart(2, '0') : '');
   const beforeCount = project.before_photos?.length || 0;
   const moodboardCount = project.moodboard_images?.length || 0;
 
@@ -139,7 +142,7 @@ export function ProjectGallery() {
             {project.concept && <p className="pg-hero-lead">{project.concept.length > 170 ? project.concept.slice(0, 167).replace(/\s+\S*$/, '') + '…' : project.concept}</p>}
             <div className="pg-hero-actions">
               <a href={waLink} target="_blank" rel="noopener noreferrer" className="pg-cta-btn">{WA_ICON}Quiero uno así</a>
-              <a href="#resultado" className="pg-ghost-btn">Ver el resultado</a>
+              <a href="#resultado" className="pg-ghost-btn">{soloRenders ? 'Ver el diseño' : 'Ver el resultado'}</a>
             </div>
           </div>
         </div>
@@ -156,15 +159,15 @@ export function ProjectGallery() {
       )}
 
       <main className="pg-main">
-        <ImageSection num="01" label="El punto de partida" title="Así empezamos" text={project.before_text} images={project.before_photos} offset={0} onOpen={openLightbox} />
-        <ImageSection num="02" label="La idea" title="Lo diseñamos antes de construirlo" text={project.concept} palette={project.moodboard_palette} images={project.moodboard_images} offset={beforeCount} onOpen={openLightbox} />
+        <ImageSection num={num(project.before_photos?.length || project.before_text)} label="El punto de partida" title="Así empezamos" text={project.before_text} images={project.before_photos} offset={0} onOpen={openLightbox} />
+        <ImageSection num={num(project.moodboard_images?.length || project.concept)} label="La idea" title={soloRenders ? 'Así lo hemos pensado' : 'Lo diseñamos antes de construirlo'} text={project.concept} palette={project.moodboard_palette} images={project.moodboard_images} offset={beforeCount} onOpen={openLightbox} />
         <div id="resultado" />
-        <ImageSection wide num="03" label="El resultado" title="Así se entrena ahora" text={project.result_text} images={project.result_images} offset={beforeCount + moodboardCount} onOpen={openLightbox} />
+        <ImageSection wide num={num(project.result_images?.length || project.result_text)} label={soloRenders ? 'El diseño en 3D' : 'El resultado'} title={soloRenders ? 'Así será entrenar aquí' : 'Así se entrena ahora'} text={project.result_text} images={project.result_images} offset={beforeCount + moodboardCount} onOpen={openLightbox} />
 
         {project.testimonial_video_url && (
           <section className="pg-section">
             <div className="pg-section-head">
-              <span className="pg-section-num">04</span><p className="pg-section-label">Lo que dice el cliente</p>
+              <span className="pg-section-num">{String(n + 1).padStart(2, '0')}</span><p className="pg-section-label">Lo que dice el cliente</p>
             </div>
             <div className="pg-video">
               {isEmbeddableVideo(project.testimonial_video_url) ? (
@@ -196,7 +199,7 @@ export function ProjectGallery() {
         )}
 
         <section className="pg-cta">
-          <p className="pg-cta-title">¿Te imaginas el tuyo?</p>
+          <p className="pg-cta-title">{soloRenders ? 'Esto lo ves antes de construirlo. ¿Hacemos el tuyo?' : '¿Te imaginas el tuyo?'}</p>
           <p className="pg-cta-text">Primero lo ves en 3D. Después decides. Escríbeme y vemos cómo empezar contigo.</p>
           <ul className="pg-cta-points">
             <li>Lo ves antes de construirlo</li>
