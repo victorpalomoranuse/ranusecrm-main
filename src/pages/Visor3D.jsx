@@ -7283,18 +7283,20 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const L = { mats: [], lineas: [], bg: a.scene.background, base: a.base ? a.base.visible : null, luces: [] };
     const blanco = new THREE.MeshLambertMaterial({ color: 0xf5f5f3, side: THREE.DoubleSide }), lineaM = new THREE.LineBasicMaterial({ color: 0x151515 });
     const enEquipo = o => { for (let q = o; q; q = q.parent) if (q.userData && (q.userData.equipo || q.userData.cuerpoDe)) return true; return false; };
+    const ayudasG = [a.gizmoG, a.cotasG, a.nodoG, a.guiaG].filter(Boolean), enAyuda = o => { for (let q = o; q; q = q.parent) if (ayudasG.includes(q)) return true; return false; };
     const pon = raiz => raiz && raiz.traverse(o => {
+      if (enAyuda(o) || (o.material && !Array.isArray(o.material) && o.material.transparent && o.material.depthWrite === false)) return;
       if (!o.isMesh || !o.visible || o.userData.hit || o.userData.overlay || o.userData.esReflejo || o.userData.luzId || o.userData.estiloSk || !o.geometry || !o.material) return;
       const m0 = Array.isArray(o.material) ? o.material[0] : o.material; if (!m0 || m0.visible === false || m0.userData?.ledColor) return;
       L.mats.push([o, o.material]); o.material = blanco;
       const n = o.geometry.attributes.position ? o.geometry.attributes.position.count : 0;
       if (n > 0 && n < 40000 && !enEquipo(o)) { try { const l = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 25), lineaM); l.raycast = () => {}; l.userData.estiloSk = true; l.renderOrder = 1; o.add(l); L.lineas.push([o, l]); } catch { /* sin aristas */ } }
     });
-    pon(a.raiz); pon(a.esc);
+    pon(a.scene);
     a.scene.background = new THREE.Color(0xffffff); if (a.base) a.base.visible = false;
     const rd = a.renderer; L.tm = rd ? rd.toneMapping : null; if (rd) rd.toneMapping = THREE.NoToneMapping; // sin tonemapping: el blanco sale blanco
     const prev = []; a.scene.traverse(o => { if (o.isLight && o.visible) { prev.push(o); o.visible = false; } });
-    const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8a88, 2.6), sol = new THREE.DirectionalLight(0xffffff, 1.6); sol.position.set(-4, 9, 6); a.scene.add(hemi, sol); L.luces.push(hemi, sol); L.prev = prev;
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xc4c4c0, 2.6), sol = new THREE.DirectionalLight(0xffffff, 1.6); sol.position.set(-4, 9, 6); a.scene.add(hemi, sol); L.luces.push(hemi, sol); L.prev = prev;
     blanco.needsUpdate = true;
     a.despierta = performance.now() + 600;
     return () => {
