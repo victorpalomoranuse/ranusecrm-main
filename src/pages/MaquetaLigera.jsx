@@ -50,15 +50,15 @@ export default function MaquetaLigera() {
     const scene = new THREE.Scene(); scene.background = new THREE.Color(oscuro ? '#2b2b2e' : PAPEL);
     const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     const cam = new THREE.PerspectiveCamera(36, 1, 0.1, 400), ctrl = new OrbitControls(cam, renderer.domElement);
-    ctrl.enableDamping = true; ctrl.enablePan = false; ctrl.autoRotate = true; ctrl.autoRotateSpeed = 0.5;
+    ctrl.enableDamping = true; ctrl.enablePan = false; ctrl.autoRotate = false;
     // límites del edificio entero
     const xs = [], zs = []; datos.plantas.forEach(p => p.muros.forEach(w => { xs.push(w.a[0], w.b[0]); zs.push(w.a[1], w.b[1]); }));
     const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), c = new THREE.Vector3((x0 + x1) / 2 * CM, 0, (z0 + z1) / 2 * CM), R = Math.hypot(x1 - x0, z1 - z0) * CM / 2;
     A.c = c; A.R = R; 
     const M = {
-      muro: new THREE.MeshStandardMaterial({ color: 0xe9e4dc, roughness: 0.85 }), corte: new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.7 }),
+      muro: new THREE.MeshStandardMaterial({ color: 0xa7a398, roughness: 0.92 }), corte: new THREE.MeshStandardMaterial({ color: 0x8f8b82, roughness: 0.9 }),
       vidrio: new THREE.MeshStandardMaterial({ color: 0xbfd6e0, roughness: 0.1, transparent: true, opacity: 0.35 }), suelo: new THREE.MeshStandardMaterial({ color: 0x8a847b, roughness: 0.95 }),
-      base: new THREE.MeshStandardMaterial({ color: oscuro ? 0x1f1f22 : 0x1a1a1a, roughness: 1 }), pilar: new THREE.MeshStandardMaterial({ color: 0xe8e3db, roughness: 0.9 }),
+      base: new THREE.MeshStandardMaterial({ color: oscuro ? 0x1f1f22 : 0x1a1a1a, roughness: 1 }), pilar: new THREE.MeshStandardMaterial({ color: 0xaaa69c, roughness: 0.9 }),
     };
     const zocalo = new THREE.Mesh(new RoundedBoxGeometry((x1 - x0) * CM + 3, 0.3, (z1 - z0) * CM + 3, 4, 0.08), M.base); zocalo.position.set(c.x, -0.17, c.z); zocalo.receiveShadow = true; scene.add(zocalo);
     scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc6b8, 1.1));
@@ -79,7 +79,7 @@ export default function MaquetaLigera() {
       for (const w of p.muros) {
         const mw = w.f ? matAcab(w.f, M.muro, null) : M.muro;
         const [ax, ay] = w.a, [bx, by] = w.b, L = Math.hypot(bx - ax, by - ay); if (L < 1) continue;
-        const H = Math.min(w.h, 115), ang = Math.atan2(by - ay, bx - ax), tr = []; let cur = 0;
+        const H = w.h || 260, ang = Math.atan2(by - ay, bx - ax), tr = []; let cur = 0;
         for (const o of [...w.ab].sort((u, v) => u.p - v.p)) { const p0 = Math.max(0, o.p), p1 = Math.min(L, o.p + o.w); if (p0 > cur) tr.push([cur, p0, 0, H]); if (o.k === 'win' && o.s > 0) tr.push([p0, p1, 0, Math.min(o.s, H)]); if (o.k === 'win') tr.push([p0, p1, Math.min(o.s, H), Math.min(o.s + o.h, H), 1]); cur = Math.max(cur, p1); }
         if (cur < L) tr.push([cur, L, 0, H]);
         for (const [d0, d1, h0, h1, vid] of tr) {
@@ -94,9 +94,9 @@ export default function MaquetaLigera() {
       const g = new THREE.Group(); g.visible = ip === 0; scene.add(g); grupos.push(g);
       p.salas.forEach((s, i) => { if (s.pts.length < 3) return; const geo = new THREE.ShapeGeometry(new THREE.Shape(s.pts.map(q => new THREE.Vector2(q[0] * CM, -q[1] * CM)))); geo.rotateX(-Math.PI / 2); if (s.f?.t) { const uv = geo.attributes.uv, ps = geo.attributes.position, k = 1 / ((s.f.tam || 100) * CM); for (let q = 0; q < uv.count; q++) uv.setXY(q, ps.getX(q) * k, ps.getZ(q) * k); } const m = new THREE.Mesh(geo, matAcab(s.f, M.suelo, null)); m.position.y = 0.002 + i * 0.001; m.receiveShadow = true; g.add(m); });
       construyeMuros(p, g);
-      p.pilares.forEach(q => { const m = new THREE.Mesh(new THREE.BoxGeometry(q.w * CM, 1.15, q.d * CM), M.pilar); m.position.set(q.cx * CM, 0.575, q.cy * CM); m.rotation.y = -q.rot * Math.PI / 180; m.castShadow = m.receiveShadow = true; g.add(m); });
+      p.pilares.forEach(q => { const m = new THREE.Mesh(new THREE.BoxGeometry(q.w * CM, (p.altura || 260) * CM, q.d * CM), M.pilar); m.position.set(q.cx * CM, (p.altura || 260) * CM / 2, q.cy * CM); m.rotation.y = -q.rot * Math.PI / 180; m.castShadow = m.receiveShadow = true; g.add(m); });
       p.equipos.forEach(e => {
-        const eg = new THREE.Group(); eg.position.set(e.cx * CM, e.z0 * CM, e.cy * CM); eg.rotation.y = -e.rot * Math.PI / 180; if (e.fx) eg.scale.x = -1; if (e.fy) eg.scale.z = -1; g.add(eg); (A.porId = A.porId || {})[e.i || Math.random()] = { eg, e };
+        const eg = new THREE.Group(); eg.position.set(e.cx * CM, e.z0 * CM, e.cy * CM); eg.rotation.y = -e.rot * Math.PI / 180; if (e.fx) eg.scale.x = -1; if (e.fy) eg.scale.z = -1; eg.userData.eq = e; g.add(eg); (A.porId = A.porId || {})[e.i || Math.random()] = { eg, e };
         const col = GRUPO_COLOR[e.grupo] || null, top = Math.min(e.alto, 260) * CM;
         if (col && !e.cesped) { const pad = new THREE.Mesh(new RoundedBoxGeometry(e.w * CM + 0.5, 0.02, e.d * CM + 0.5, 2, 0.08), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: e.oc ? 0.08 : 0.5, depthWrite: false })); pad.position.y = 0.008; pad.renderOrder = 1; eg.add(pad); }
         const bloque = () => { if (e.cesped) { try { let C = e.cc; if (!C) { C = cespedPorDefecto(e.cp || 'gris').cesped; if (e.cd) aplicaPresetMarcaje(C, e.cd); C.carriles = Math.max(1, Math.min(8, Math.ceil(e.d / 400))); C.anchoCarril = Math.max(60, Math.min(400, e.d / C.carriles)); } const cont = construirCesped({ id: 'c', tipo: 'cesped', w: e.w, d: e.d, cesped: C, alto: C.grosor }); cont.position.y = e.z0 * CM; cont.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); eg.add(cont); } catch { const m = new THREE.Mesh(new THREE.BoxGeometry(e.w * CM, 0.03, e.d * CM), mat('#5f8f4e')); m.position.y = 0.016; eg.add(m); } return; } if (!col) { const m = new THREE.Mesh(new THREE.BoxGeometry(e.w * CM, 0.05, e.d * CM), mat('#c9c2b6')); m.position.y = 0.03; m.receiveShadow = true; eg.add(m); return; } const al = Math.min(e.alto, 120); const m = new THREE.Mesh(new RoundedBoxGeometry(e.w * CM, al * CM, e.d * CM, 3, Math.min(e.w, e.d, al) * CM * 0.1), matAcab(e.f, mat('#8d8780'), null)); m.position.y = al * CM / 2; m.castShadow = m.receiveShadow = true; eg.add(m); };
@@ -104,12 +104,22 @@ export default function MaquetaLigera() {
         if (!e.cesped && e.grupo && (editar || !e.oc)) pines.push({ ip, e, pos: new THREE.Vector3(e.cx * CM, e.z0 * CM + top + 0.25, e.cy * CM), col: col || '#8d8780' });
       });
     });
+    // tocar una máquina (sin arrastrar) abre su ficha
+    const ray = new THREE.Raycaster(), pt = new THREE.Vector2(); let d0 = null;
+    const dn = ev => { d0 = [ev.clientX, ev.clientY, performance.now()]; };
+    const up = ev => {
+      if (!d0 || Math.hypot(ev.clientX - d0[0], ev.clientY - d0[1]) > 6 || performance.now() - d0[2] > 500) { d0 = null; return; } d0 = null;
+      const r = renderer.domElement.getBoundingClientRect(); pt.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(pt, cam);
+      const g = grupos[A.ipAct || 0]; if (!g) return; const hit = ray.intersectObjects(g.children, true).find(h => { for (let o = h.object; o; o = o.parent) if (o.userData.eq) return true; return false; });
+      if (!hit) { setSel(null); return; } let o = hit.object; while (o && !o.userData.eq) o = o.parent; if (o && !o.userData.eq.cesped) setSel(o.userData.eq);
+    };
+    renderer.domElement.addEventListener('pointerdown', dn); renderer.domElement.addEventListener('pointerup', up);
     A.grupos = grupos; A.pines = pines; A.rpos = (datos.renders || []).map(r => ({ ip: r.ip, pos: new THREE.Vector3(r.px, r.py + 0.25, r.pz) }));
     // cámara: tres cuartos desde arriba, inclinación fija y poco recorrido de zoom
     const coloca = () => {
-      const asp = cam.aspect || 1, fov = asp < 1 ? 50 : 34, el = 50 * Math.PI / 180, d = R / Math.sin(fov * Math.PI / 360 * Math.min(1, asp)) * 0.82;
+      const asp = cam.aspect || 1, fov = asp < 1 ? 50 : 34, el = 58 * Math.PI / 180, d = R / Math.sin(fov * Math.PI / 360 * Math.min(1, asp)) * 0.82;
       cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(c.x + Math.sin(Math.PI / 4) * Math.cos(el) * d, Math.sin(el) * d, c.z + Math.cos(Math.PI / 4) * Math.cos(el) * d);
-      ctrl.target.set(c.x, 0.3, c.z); ctrl.minDistance = d * 0.78; ctrl.maxDistance = d * 1.08; ctrl.minPolarAngle = Math.PI / 2 - el - 0.12; ctrl.maxPolarAngle = Math.PI / 2 - el + 0.12; ctrl.update();
+      ctrl.target.set(c.x, 0.3, c.z); ctrl.minDistance = d * 0.78; ctrl.maxDistance = d * 1.08; ctrl.minAzimuthAngle = Math.PI / 4 - 0.75; ctrl.maxAzimuthAngle = Math.PI / 4 + 0.75; ctrl.minPolarAngle = Math.PI / 2 - el - 0.12; ctrl.maxPolarAngle = Math.PI / 2 - el + 0.12; ctrl.update();
     };
     const tam = () => { const w = cont.clientWidth, h = cont.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; coloca(); };
     new ResizeObserver(tam).observe(cont); tam();
@@ -175,8 +185,9 @@ export default function MaquetaLigera() {
       {editar && <div style={{ position: 'absolute', left: 'max(20px, env(safe-area-inset-left, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 20px)', ...cap, color: ORO, zIndex: 3 }}>Modo edición · {ocultosN} oculta{ocultosN === 1 ? '' : 's'} · toca un punto</div>}
       {sel && <div style={{ position: 'absolute', right: 'max(20px, env(safe-area-inset-right, 0px))', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 22px)', width: 'min(300px, calc(100% - 40px))', background: NEGRO, color: '#fff', padding: '18px 20px 18px 22px', borderLeft: '4px solid ' + (GRUPO_COLOR[sel.grupo] || '#8d8780'), zIndex: 4 }}>
         <button type="button" onClick={() => setSel(null)} style={{ position: 'absolute', right: 10, top: 6, border: 0, background: 'none', fontSize: 20, cursor: 'pointer', color: '#baafa5' }} aria-label="Cerrar">×</button>
+        {sel.fo && <img src={sel.fo} alt="" style={{ width: '100%', height: 130, objectFit: 'cover', display: 'block', margin: '0 0 12px', background: '#222' }} />}
         <div style={{ ...cap, color: GREIGE }}>{sel.grupo || 'Máquina'}</div>
-        <div style={{ font: '600 17px ' + titulo, marginTop: 8, lineHeight: 1.25 }}>{sel.n || 'Máquina'}{sel.oc ? ' · oculta' : ''}</div>
+        <div style={{ font: '600 17px ' + titulo, marginTop: 8, lineHeight: 1.25 }}>{sel.al || sel.n || 'Máquina'}{sel.oc ? ' · oculta' : ''}</div>
         <div style={{ fontSize: 11, color: GREIGE, marginTop: 8, letterSpacing: '.08em' }}>{Math.round(sel.w)} × {Math.round(sel.d)} cm</div>
         {editar && <button type="button" onClick={() => alternaOculto(sel)} style={{ ...cap, marginTop: 14, width: '100%', border: '1px solid #fff', background: sel.oc ? '#fff' : 'transparent', color: sel.oc ? NEGRO : '#fff', padding: '10px 0', cursor: 'pointer' }}>{sel.oc ? 'Mostrar en la presentación' : 'Ocultar en la presentación'}</button>}
       </div>}
