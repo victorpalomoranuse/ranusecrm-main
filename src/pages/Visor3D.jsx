@@ -7127,9 +7127,13 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const up = e => {
       if (!d0 || Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) > 6) return; d0 = null;
       const r = dom.getBoundingClientRect(), v = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(v, a.cam);
-      const h = rc.intersectObject(a.scene, true).find(x => x.object.isMesh && x.object.visible && !x.object.userData.overlay); if (!h) { setFichaMaq(null); return; }
-      let o = h.object; while (o && !(o.userData && o.userData.equipo && o.userData.capa === 'equipos') && !(o.parent === a.esc && o.userData.oid)) o = o.parent;
-      const m = o && [...(a.zonMaqLista || []), ...(a.zonEscLista || [])].find(q => q.o === o); setFichaMaq(m ? m.ficha : null);
+      const lista = [...(a.zonMaqLista || []), ...(a.zonEscLista || [])], ayudas = [a.gizmoG, a.cotasG, a.nodoG, a.guiaG].filter(Boolean); let ficha = null;
+      for (const h of rc.intersectObject(a.scene, true)) { // el primer golpe que sea de una máquina (se saltan flechas, cotas y demás ayudas)
+        if (!h.object.isMesh || h.object.userData.overlay) continue; let o = h.object, ayuda = false;
+        while (o) { if (ayudas.includes(o)) { ayuda = true; break; } if (o.userData && ((o.userData.equipo && o.userData.capa === 'equipos') || (o.parent === a.esc && o.userData.oid))) break; o = o.parent; }
+        if (ayuda || !o) continue; const m = lista.find(q => q.o === o); if (m) { ficha = m.ficha; break; }
+      }
+      setFichaMaq(ficha);
     };
     dom.addEventListener('pointerdown', dn); dom.addEventListener('pointerup', up);
     return () => { dom.removeEventListener('pointerdown', dn); dom.removeEventListener('pointerup', up); };
