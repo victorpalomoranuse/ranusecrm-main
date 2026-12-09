@@ -202,6 +202,7 @@ export async function hazContinua(buf, lado = 2048) {
   for (let y = 0; y < H; y++) { const sy = (y + hy) % H; for (let x = 0; x < W; x++) { const sx = (x + hx) % W, m = wx[x] * wy[y], a = (y * W + x) * C, b = (sy * W + sx) * C; for (let c = 0; c < C; c++) out[a + c] = Math.round(plano[a + c] * m + plano[b + c] * (1 - m)); } }
   return sharp(out, { raw: { width: W, height: H, channels: C } }).jpeg({ quality: 92 }).toBuffer();
 }
+const clasifMat = b => { const t = (v, n) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n); return { ...(t(b?.cat3, 40) ? { cat3: t(b.cat3, 40) } : {}), ...(t(b?.sub3, 40) ? { sub3: t(b.sub3, 40) } : {}), ...(t(b?.marca, 40) ? { marca: t(b.marca, 40) } : {}) }; }; // categoría, subcategoría y marca que elige quien sube la textura
 const guardarTexturasMias = lista => supabase.storage.from(BUCKET).upload(RUTA_TEX_MIAS, Buffer.from(JSON.stringify(lista)), { contentType: 'application/json', upsert: true, cacheControl: '0' });
 router.post('/mis-texturas', uploadReferenceImageFile, handleMulterError, async (req, res) => {
   try {
@@ -212,7 +213,7 @@ router.post('/mis-texturas', uploadReferenceImageFile, handleMulterError, async 
     if (eUp) throw eUp;
     const tam = Math.max(5, Math.min(1000, parseFloat(req.body?.tam) || 60)), tamH = parseFloat(req.body?.tamH) > 0 ? Math.max(5, Math.min(1000, parseFloat(req.body.tamH))) : undefined;
     const nombre = String(req.body?.nombre || nombreOk(req.file.originalname).replace(/\.[^.]+$/, '')).replace(/[_-]+/g, ' ').trim().slice(0, 60) || 'Mi textura';
-    const t = { id, nombre, categoria: 'Mis texturas', url: supabase.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl, tam, ...(tamH ? { tamH } : {}), mia: true };
+    const t = { id, nombre, categoria: 'Mis texturas', url: supabase.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl, tam, ...(tamH ? { tamH } : {}), ...clasifMat(req.body), mia: true };
     const lista = await leerTexturasMias(); lista.push(t);
     const { error } = await guardarTexturasMias(lista); if (error) throw error;
     res.status(201).json({ textura: t });
@@ -233,7 +234,7 @@ router.post('/mis-texturas/zip', uploadZipTexturas, handleMulterError, async (re
         const out = req.body?.continua === '1' ? await hazContinua(buf) : await sharp(buf).rotate().resize({ width: 2048, height: 2048, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer();
         const { error: eUp } = await supabase.storage.from(BUCKET).upload(ruta, out, { contentType: 'image/jpeg', upsert: true }); if (eUp) throw eUp;
         const base = e.name.split('/').pop().replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Mi textura';
-        nuevas.push({ id, nombre: base, categoria: 'Mis texturas', url: supabase.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl, tam, ...(tamH ? { tamH } : {}), mia: true });
+        nuevas.push({ id, nombre: base, categoria: 'Mis texturas', url: supabase.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl, tam, ...(tamH ? { tamH } : {}), ...clasifMat(req.body), mia: true });
       } catch (err) { omitidas++; console.warn('mis-texturas zip: no se pudo', e.name, err.message); }
     }
     if (!nuevas.length) return res.status(500).json({ error: 'No se pudo guardar ninguna textura del .zip' });
@@ -259,6 +260,7 @@ router.put('/mis-texturas/:id', async (req, res) => {
     if (!t) return res.status(404).json({ error: 'No encontrada' });
     if (typeof req.body?.nombre === 'string' && req.body.nombre.trim()) t.nombre = req.body.nombre.trim().slice(0, 60);
     if (parseFloat(req.body?.tam) > 0) t.tam = Math.max(5, Math.min(1000, parseFloat(req.body.tam)));
+    for (const k of ['cat3', 'sub3', 'marca']) if (typeof req.body?.[k] === 'string') { const v = clasifMat({ [k]: req.body[k] })[k]; if (v) t[k] = v; else delete t[k]; }
     const { error } = await guardarTexturasMias(lista); if (error) throw error;
     res.json({ textura: t });
   } catch (e) { res.status(500).json({ error: 'No se pudo cambiar' }); }

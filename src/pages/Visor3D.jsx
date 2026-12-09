@@ -1624,6 +1624,36 @@ const ACABADOS_COMBI = {
   tapizado: ['Tapizado / terciopelo', { rough: 1 }, 'tapiz, terciopelo, cuero'],
   melamina: ['Panel lacado / melamina', { rough: 0.5, clearcoat: 0.2 }, 'panel'],
 };
+// Materiales: categorías y subcategorías (todo en un solo panel). El clasificador reparte por palabras lo que ya existe; lo que se sube lo clasifica quien lo sube
+const CATS_MAT = [
+  ['Suelos', '🟫', ['Caucho deportivo', 'Césped artificial', 'Parquet y madera', 'Microcemento y cemento', 'Vinilo y PVC', 'Cerámica y porcelánico']],
+  ['Paredes y revestimientos', '🧱', ['Pintura lisa mate', 'Pintura satinada', 'Esmalte / lacado', 'Microcemento', 'Paneles lacados / melamina', 'Papel y vinilo', 'Ladrillo y piedra']],
+  ['Madera y derivados', '🪵', ['Roble y claros', 'Nogal y oscuros', 'Lamas y listones', 'Tableros / DM']],
+  ['Metales', '⚙️', ['Lacado', 'Cepillado', 'Aluminio anodizado', 'Bronce / latón', 'Acero negro', 'Cromado']],
+  ['Espejos y cristales', '🪞', ['Espejos', 'Cristal']],
+  ['Tapizados y tejidos', '🛋️', ['Tapizado / terciopelo', 'Piel y polipiel', 'Moqueta', 'Cortinas y telas']],
+  ['Techos', '⬜', ['Falso techo (placa)', 'Lama / acústico', 'Foseado y LED']],
+  ['Emisivos / Luz', '💡', ['Tiras LED', 'Paneles luminosos', 'Neón']],
+];
+// subcategorías que son un acabado con colores (pintura, metal, tapizado): al elegirlas salen los colores del Combinador
+const ACAB_SUB = { 'Paredes y revestimientos|Pintura lisa mate': 'lisa', 'Paredes y revestimientos|Pintura satinada': 'satinada', 'Paredes y revestimientos|Esmalte / lacado': 'brillo', 'Paredes y revestimientos|Microcemento': 'microcemento', 'Paredes y revestimientos|Paneles lacados / melamina': 'melamina', 'Metales|Lacado': 'metal_lacado', 'Metales|Cepillado': 'metal_cepillado', 'Metales|Aluminio anodizado': 'anodizado', 'Metales|Bronce / latón': 'bronce', 'Tapizados y tejidos|Tapizado / terciopelo': 'tapizado' };
+const REGLAS_MAT = [
+  [/espejo|mirror/, 'Espejos y cristales', 'Espejos'], [/cristal|vidrio|glass/, 'Espejos y cristales', 'Cristal'],
+  [/neon/, 'Emisivos / Luz', 'Neón'], [/tira led|led strip|strip/, 'Emisivos / Luz', 'Tiras LED'], [/panel luminos|emisiv|\bled\b|\bluz\b/, 'Emisivos / Luz', 'Paneles luminosos'],
+  [/foseado/, 'Techos', 'Foseado y LED'], [/acustic|lama.*techo|techo.*lama/, 'Techos', 'Lama / acústico'], [/techo|ceiling|placa de yeso/, 'Techos', 'Falso techo (placa)'],
+  [/caucho|rubber|epdm/, 'Suelos', 'Caucho deportivo'], [/cesped|grass|turf|artificial/, 'Suelos', 'Césped artificial'], [/parquet|tarima|wood floor|floor.*wood|wooden floor|suelo.*madera|madera.*suelo/, 'Suelos', 'Parquet y madera'],
+  [/vinil.*suelo|suelo.*vinil|pvc|linoleo|lvt/, 'Suelos', 'Vinilo y PVC'], [/ceramic|porcelan|gres|baldosa|azulejo|\btile|terrazo/, 'Suelos', 'Cerámica y porcelánico'],
+  [/(microcemento|concrete|hormigon|cemento).*(suelo|floor)|(suelo|floor).*(microcemento|concrete|hormigon|cemento)/, 'Suelos', 'Microcemento y cemento'],
+  [/acero negro|black steel|negro.*acero/, 'Metales', 'Acero negro'], [/cromad|chrome/, 'Metales', 'Cromado'], [/anodiz|aluminio|aluminium|aluminum/, 'Metales', 'Aluminio anodizado'], [/bronce|laton|brass|bronze|cobre|copper/, 'Metales', 'Bronce / latón'],
+  [/cepillad|brushed/, 'Metales', 'Cepillado'], [/metal.*lacad|lacad.*metal/, 'Metales', 'Lacado'], [/metal|acero|steel|hierro|iron|inox|chapa|corten/, 'Metales', 'Cepillado'],
+  [/terciopelo|velvet|tapiz/, 'Tapizados y tejidos', 'Tapizado / terciopelo'], [/cuero|leather|piel|polipiel/, 'Tapizados y tejidos', 'Piel y polipiel'], [/moqueta|carpet|alfombra/, 'Tapizados y tejidos', 'Moqueta'], [/tela|fabric|lino|linen|canvas|cortina|curtain|textil/, 'Tapizados y tejidos', 'Cortinas y telas'],
+  [/lama|slat|liston/, 'Madera y derivados', 'Lamas y listones'], [/\bdm\b|tablero|plywood|contrachapado|mdf|osb|aglomerad/, 'Madera y derivados', 'Tableros / DM'],
+  [/nogal|walnut|wenge|ebano|ebony|cerezo|cherry|teak|teca|oscur/, 'Madera y derivados', 'Nogal y oscuros'], [/madera|wood|roble|oak|pino|pine|fresno|haya|beech|bamboo|bambu|abedul|birch|plank/, 'Madera y derivados', 'Roble y claros'],
+  [/ladrillo|brick|piedra|stone|rock|marmol|marble|granito|granite|pizarra|slate|travertino/, 'Paredes y revestimientos', 'Ladrillo y piedra'], [/papel|wallpaper|wall paper/, 'Paredes y revestimientos', 'Papel y vinilo'],
+  [/melamina|lacad|alvic|panel/, 'Paredes y revestimientos', 'Paneles lacados / melamina'], [/microcemento|concrete|hormigon|cemento|estuco|stucco|mortero|plaster|yeso/, 'Paredes y revestimientos', 'Microcemento'], [/pintura|paint|\bwall|pared|revoc/, 'Paredes y revestimientos', 'Pintura lisa mate'],
+];
+const normMat = s => String(s || '').normalize('NFD').replace(new RegExp('[' + String.fromCharCode(768) + '-' + String.fromCharCode(879) + ']', 'g'), '').toLowerCase();
+const clasificaMat = txt => { const t = normMat(txt); for (const [re, c, sc] of REGLAS_MAT) if (re.test(t)) return [c, sc]; return ['Sin clasificar', '']; };
 // Asistente de prompt del 360° con IA: plantillas y apartados (foto, luz, materiales, añadir, no tocar)
 const PROMPT_FOTO = { revista: 'fotografía profesional de interiorismo, cámara full frame, nitidez alta, aspecto de revista de arquitectura', natural: 'fotografía real de interiorismo, aspecto natural y cálido, como hecha por un fotógrafo de inmobiliaria de alta gama', comercial: 'fotografía comercial muy luminosa y limpia, colores vivos pero naturales, nitidez alta', ninguna: '' };
 const PROMPT_LUZ = { tal: 'respeta la iluminación del render tal cual (mismas luces, misma intensidad y temperatura)', dia: 'luz natural de día suave entrando por las ventanas, con las luces interiores encendidas en tono cálido; sombras suaves y realistas, sin zonas quemadas', tarde: 'luz de tarde cálida y dorada entrando por las ventanas, ambiente acogedor, luces interiores encendidas', noche: 'de noche: fuera oscuro, el espacio iluminado solo por sus luces (tiras LED y focos) en tono cálido, con brillos y halos realistas', estudio: 'luz de estudio fotográfico uniforme y suave, sin sombras duras, colores muy fieles' };
@@ -5144,6 +5174,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       }
       if (o.tipo === 'extr' && Array.isArray(o.pl) && o.pl.length >= 3 && o.o3) {
         const ge = new THREE.Group(), val = o.color, mt = new THREE.MeshStandardMaterial({ color: color(/^#/.test(val || '') ? val : null, '#9aa3ad'), roughness: 0.55, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissive: selIdsRef.current.has(o.id) ? 0x335577 : 0x000000 });
+        const planaE = Math.abs(o.dist || 0) < 0.05;
+        if (planaE && (!val || val === '#9aa3ad')) mt.color.set('#8fc3f0');
         const tx = val && String(val).startsWith('tex:') ? texturas.find(x => 'tex:' + x.id === val) : null;
         if (tx) { const mp = texturaDe(tx, true).clone(); mp.needsUpdate = true; mp.repeat.set(1 / Math.max(10, tx.tam), 1 / Math.max(10, tx.tamH || tx.tam)); mt.map = mp; mt.color.setHex(0xffffff); }
         ledEm(mt, val);
@@ -5155,7 +5187,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         const matCara = led ? new THREE.MeshBasicMaterial({ color: baseCara.clone().multiplyScalar(kExp), toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) : mt;
         if (led) matCara.userData.ledFaceBase = baseCara;
         const me = new THREE.Mesh(geometriaExtr(o), matCara); me.castShadow = me.receiveShadow = !led; ge.add(me);
-        if (selIdsRef.current.has(o.id)) ge.add(new THREE.LineSegments(new THREE.EdgesGeometry(me.geometry), new THREE.LineBasicMaterial({ color: 0x1b6dd6, depthTest: false })));
+        if (selIdsRef.current.has(o.id) || planaE) ge.add(new THREE.LineSegments(new THREE.EdgesGeometry(me.geometry), new THREE.LineBasicMaterial({ color: 0x1b6dd6, depthTest: false })));
         if (led) { // brillo suave alrededor de la cara (como el resplandor de D5); solo en el visor, no se exporta al render
           const us2 = o.pl.map(p => p[0]), vs2 = o.pl.map(p => p[1]), wU2 = (Math.max(...us2) - Math.min(...us2)) * CM, hV2 = (Math.max(...vs2) - Math.min(...vs2)) * CM, cu2 = (Math.min(...us2) + Math.max(...us2)) / 2, cv2 = (Math.min(...vs2) + Math.max(...vs2)) / 2;
           const nn2 = new THREE.Vector3(...o.o3.n), uu2 = new THREE.Vector3(...o.o3.u), vv2 = new THREE.Vector3(...o.o3.v);
@@ -5306,9 +5338,9 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const modeloDe = o => o.mod || (o.cid && biblioteca?.find(m => m.id === o.cid)?.modelo3d) || null;
 
   useEffect(() => {
-    if ((!b3dAbierta && !bibAbierta) || b3d) return;
+    if ((!b3dAbierta && !bibAbierta && !matAbierto) || b3d) return;
     api.get('/biblioteca3d').then(r => { const d = r.data || { modelos: [], texturas: [] }; setB3d({ ...d, mistex: d.texturasMias || [] }); }).catch(() => setB3d({ modelos: [], texturas: [], error: true }));
-  }, [b3dAbierta, bibAbierta, b3d]);
+  }, [b3dAbierta, bibAbierta, matAbierto, b3d]);
   // «Mis modelos»: sube un modelo suelto (planta, mueble…), mide su tamaño real y lo deja en la biblioteca
   const [subiendoMio, setSubiendoMio] = useState('');
   const subirMio = async (archivos, categoria) => {
@@ -5502,15 +5534,18 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     } catch (e) { setGuardado(e.response?.data?.error || 'No se pudo usar el material'); }
   };
   const [subiendoTex, setSubiendoTex] = useState('');
+  const [busMat, setBusMat] = useState(''), [catMat, setCatMat] = useState('Suelos'), [subMat, setSubMat] = useState(''), [marcaMat, setMarcaMat] = useState('');
+  const [upCat, setUpCat] = useState(''), [upSub, setUpSub] = useState(''), [upMarca, setUpMarca] = useState(''), [edTex, setEdTex] = useState(null), [subirAb, setSubirAb] = useState(false);
   const [texContinua, setTexContinua] = useState(false);
   const [texTam, setTexTam] = useState(60), [texAlto, setTexAlto] = useState(0); // alto 0 = igual que el ancho (baldosa cuadrada)
   const subirMisTexturas = async (archivos) => {
     const todos = Array.from(archivos || []), zips = todos.filter(f => /\.zip$/i.test(f.name || '')), lista = todos.filter(f => String(f.type).startsWith('image'));
     if (!lista.length && !zips.length) { setSubiendoTex('Elige imágenes (jpg, png o webp) o un .zip con una carpeta de texturas'); return; }
+    if (!upCat) { setSubiendoTex('Elige primero la categoría de la textura (obligatorio)'); return; }
     // una carpeta de texturas comprimida (p. ej. la de Drive): se crean todas de una vez
     for (const z of zips) {
       setSubiendoTex('Subiendo y creando las texturas de «' + z.name + '»… puede tardar un minuto');
-      try { const fd = new FormData(); fd.append('file', z); fd.append('tam', String(texTam)); if (texAlto > 0) fd.append('tamH', String(texAlto)); if (texContinua) fd.append('continua', '1'); const r = await api.post('/biblioteca3d/mis-texturas/zip', fd, { timeout: 280000 }); setB3d(b => ({ ...(b || {}), mistex: [...(r.data.texturas || []), ...((b?.mistex) || [])] })); setB3dTab('mistex'); setB3dCat(''); setSubiendoTex((r.data.texturas || []).length + ' texturas añadidas desde el .zip ✓' + (r.data.omitidas ? ' (' + r.data.omitidas + ' omitidas)' : '')); }
+      try { const fd = new FormData(); fd.append('file', z); fd.append('tam', String(texTam)); fd.append('cat3', upCat); fd.append('sub3', upSub); fd.append('marca', upMarca); if (texAlto > 0) fd.append('tamH', String(texAlto)); if (texContinua) fd.append('continua', '1'); const r = await api.post('/biblioteca3d/mis-texturas/zip', fd, { timeout: 280000 }); setB3d(b => ({ ...(b || {}), mistex: [...(r.data.texturas || []), ...((b?.mistex) || [])] })); setB3dTab('mistex'); setB3dCat(''); setSubiendoTex((r.data.texturas || []).length + ' texturas añadidas desde el .zip ✓' + (r.data.omitidas ? ' (' + r.data.omitidas + ' omitidas)' : '')); }
       catch (e) { setSubiendoTex('«' + z.name + '»: ' + (e.response?.data?.error || 'no se pudo subir')); return; }
     }
     if (!lista.length) return;
@@ -5518,12 +5553,12 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     for (let i = 0; i < lista.length; i++) {
       setSubiendoTex('Subiendo ' + (lista.length > 1 ? (i + 1) + '/' + lista.length + ' · ' : '') + '«' + lista[i].name + '»…');
       try {
-        const fd = new FormData(); fd.append('file', lista[i]); fd.append('tam', String(texTam)); if (texAlto > 0) fd.append('tamH', String(texAlto)); if (texContinua) fd.append('continua', '1');
+        const fd = new FormData(); fd.append('file', lista[i]); fd.append('tam', String(texTam)); fd.append('cat3', upCat); fd.append('sub3', upSub); fd.append('marca', upMarca); if (texAlto > 0) fd.append('tamH', String(texAlto)); if (texContinua) fd.append('continua', '1');
         const r = await api.post('/biblioteca3d/mis-texturas', fd);
         setB3d(b => ({ ...(b || {}), mistex: [r.data.textura, ...((b?.mistex) || [])] })); ok++;
       } catch (e) { setSubiendoTex('«' + lista[i].name + '»: ' + (e.response?.data?.error || 'no se pudo subir')); return; }
     }
-    setB3dTab('mistex'); setB3dCat(''); setSubiendoTex(ok + (ok === 1 ? ' textura añadida' : ' texturas añadidas') + ' ✓ Pulsa una para usarla.');
+    setCatMat(upCat); setSubMat(''); setB3dTab('mistex'); setB3dCat(''); setSubiendoTex(ok + (ok === 1 ? ' textura añadida' : ' texturas añadidas') + ' ✓ Pulsa una para usarla.');
   };
   // Oscurecer o teñir una parte de un modelo sin perder su textura: se guarda como «tinte:#rrggbb» en esa parte (solo esa; las demás no cambian)
   const aplicarTinte = (hex) => {
@@ -7666,18 +7701,18 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   // Un solo bloque «Materiales» (Pintura · Texturas · Mis texturas) y un solo bloque «Componentes» (Catálogo · Muebles · Mis modelos)
   const enMat = matAbierto || (b3dAbierta && (b3dTab === 'texturas' || b3dTab === 'mistex')), enComp = bibAbierta || (b3dAbierta && (b3dTab === 'modelos' || b3dTab === 'mios'));
   const irTab = (k) => {
-    if (k === 'pintura') { ultTab.current.mat = k; setMatAbierto(true); }
+    if (k === 'pintura' || k === 'texturas' || k === 'mistex') { ultTab.current.mat = 'pintura'; setMatAbierto(true); }
     else if (k === 'catalogo') { ultTab.current.comp = k; setBibAbierta(true); }
     else { ultTab.current[k === 'texturas' || k === 'mistex' ? 'mat' : 'comp'] = k; setB3dTab(k); setB3dCat(''); setB3dAbierta(true); }
   };
   const cierraBloque = () => { setMatAbierto(false); setBibAbierta(false); setB3dAbierta(false); if (herr === 'pincel') setHerr('sel'); };
   const tabsGrupo = (grupo) => {
-    const defs = grupo === 'mat' ? [['pintura', '🎨 Pintura'], ['texturas', 'Texturas'], ['mistex', 'Mis texturas' + ((b3d?.mistex || []).length ? ' (' + b3d.mistex.length + ')' : '')]] : [['catalogo', 'Biblioteca'], ['mios', '＋ Subir mis modelos']];
+    const defs = grupo === 'mat' ? [] : [['catalogo', 'Biblioteca'], ['mios', '＋ Subir mis modelos']];
     const act = grupo === 'mat' ? (matAbierto ? 'pintura' : b3dTab) : (bibAbierta ? 'catalogo' : b3dTab);
     return (
       <div style={{ marginBottom: 8 }}>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 4 }}><b style={{ flex: 1 }}>{grupo === 'mat' ? '🎨 Materiales' : '🧰 Componentes'}</b><span onClick={cierraBloque} title="Cerrar" style={{ cursor: 'pointer', opacity: 0.6, padding: '0 4px' }}>✕</span></div>
-        {grupo === 'mat' && <details style={{ marginBottom: 8 }} open>
+        {false && <details style={{ marginBottom: 8 }} open>
           <summary style={{ cursor: 'pointer', padding: '6px 0' }}>Espejos y cristales</summary>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
             {[...ESPEJOS.filter(t => t.id !== 'cromo'), ...CRISTALES].map(t => <button key={t.id}
@@ -9648,9 +9683,106 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         const quitarTex = async (t) => {
           try { await api.delete('/medicion/' + id + '/textura/' + t.id); setTexturas(x => x.filter(y => y.id !== t.id)); if (matSel?.id === t.id) setMatSel(null); } catch { setGuardado('No se pudo quitar'); }
         };
+        const catalogoMat = (() => {
+          const items = [];
+          [...ESPEJOS.filter(t => t.id !== 'cromo'), ...CRISTALES].forEach(t => items.push({ k: 'e-' + t.id, nombre: t.nombre, cat: 'Espejos y cristales', sub: /cristal/i.test(t.nombre) ? 'Cristal' : 'Espejos', url: t.espejo ? t.url : undefined, hex: t.espejo ? undefined : (t.pbr?.tinte || '#dfe8ea'), sel: matSel?.id === t.id, fn: () => { setMatSel(t); setHerr('pincel'); setGuardado(t.nombre + ': haz clic en la superficie para aplicarlo.'); } }));
+          (matsRanuse || []).forEach(m => { const [c, sc] = clasificaMat(m.nombre + ' ' + (m.categoria || '')); items.push({ k: 'r-' + m.id, nombre: m.nombre, cat: c, sub: sc, url: m.url, fn: () => usarMatRanuse(m) }); });
+          matsCat.forEach(mc => { const [c, sc] = clasificaMat(mc.n + ' ' + (mc.cat || '')); items.push({ k: 'c-' + mc.id, nombre: mc.n, cat: c, sub: sc, url: mc.url, fn: () => usarMatCatalogo(mc) }); });
+          (b3d?.texturas || []).forEach(t => { const [c, sc] = clasificaMat(t.nombre + ' ' + (t.categoria || '')); items.push({ k: 'p-' + t.id, nombre: t.nombre, cat: c, sub: sc, url: t.url, sel: matSel?.id === 'b_' + t.id, fn: () => usarTexturaB3d(t) }); });
+          (b3d?.mistex || []).forEach(t => { const [c0, s0] = clasificaMat(t.nombre + ' ' + (t.categoria && t.categoria !== 'Mis texturas' ? t.categoria : '')); items.push({ k: 'm-' + t.id, nombre: t.nombre, cat: t.cat3 || c0, sub: t.cat3 ? (t.sub3 || '') : s0, marca: t.marca || '', url: t.url, mia: t, sel: matSel?.id === 'b_' + t.id, fn: () => usarTexturaB3d(t) }); });
+          const q = normMat(busMat.trim()), marcas = [...new Set(items.map(i => i.marca).filter(Boolean))].sort();
+          const vis = items.filter(i => (!q || normMat(i.nombre + ' ' + i.cat + ' ' + i.sub + ' ' + (i.marca || '')).includes(q)) && (!marcaMat || i.marca === marcaMat));
+          const hayOtras = vis.some(i => i.cat === 'Sin clasificar');
+          const subsDe = c => [...new Set([...(CATS_MAT.find(x => x[0] === c)?.[2] || []), ...items.filter(i => i.cat === c && i.sub).map(i => i.sub)])];
+          const tarjeta = i => (
+            <div key={i.k} onClick={i.fn} title={i.nombre + ' · ' + i.cat + (i.sub ? ' › ' + i.sub : '') + (i.marca ? ' · ' + i.marca : '')} style={{ cursor: 'pointer', outline: i.sel ? '2px solid #e3d5bf' : undefined, border: '1px solid #555', borderRadius: 4, overflow: 'hidden', position: 'relative' }}>
+              {i.url ? <img src={i.url} alt={i.nombre} loading="lazy" style={{ width: '100%', height: 52, objectFit: 'cover', display: 'block' }} /> : <div style={{ height: 52, background: i.hex || '#777' }} />}
+              <div style={{ fontSize: 10, padding: '1px 3px', background: '#111', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{i.nombre}</div>
+              {i.marca && <span style={{ position: 'absolute', bottom: 14, left: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 9 }}>{i.marca}</span>}
+              {i.mia && <>
+                <span onClick={e => { e.stopPropagation(); setSubiendoTex('Haciendo continua «' + i.nombre + '»…'); api.post('/biblioteca3d/mis-texturas/' + i.mia.id + '/continua', {}, { timeout: 120000 }).then(r => { setB3d(b => ({ ...b, mistex: [r.data.textura, ...(b.mistex || [])] })); setSubiendoTex('Copia continua creada ✓ («' + r.data.textura.nombre + '»)'); }).catch(er => setSubiendoTex(er.response?.data?.error || 'No se pudo hacer continua')); }} title="Crear una copia continua (sin juntas)" style={{ position: 'absolute', bottom: 14, right: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>∞</span>
+                <span onClick={e => { e.stopPropagation(); if (window.confirm('¿Quitar «' + i.nombre + '» de tus texturas? Los planos que ya la usan la conservan.')) api.delete('/biblioteca3d/mis-texturas/' + i.mia.id).then(() => setB3d(b => ({ ...b, mistex: (b.mistex || []).filter(x => x.id !== i.mia.id) }))).catch(() => setSubiendoTex('No se pudo quitar')); }} title="Quitar" style={{ position: 'absolute', top: 1, right: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>✕</span>
+                <span onClick={e => { e.stopPropagation(); setEdTex({ id: i.mia.id, nombre: i.mia.nombre, tam: i.mia.tam || 60, cat: i.cat === 'Sin clasificar' ? '' : i.cat, sub: i.sub || '', marca: i.marca || '' }); }} title="Cambiar nombre, tamaño, categoría y marca" style={{ position: 'absolute', top: 1, left: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>✎</span>
+              </>}
+            </div>
+          );
+          const rejilla = lista => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, margin: '6px 0 8px' }}>{lista.map(tarjeta)}</div>;
+          const selCat = (opts, valor, onCh, vacio) => <select value={valor} onChange={e => onCh(e.target.value)} style={{ ...btn, width: '100%', boxSizing: 'border-box', marginTop: 4 }}><option value="">{vacio}</option>{opts.map(o => <option key={o} value={o}>{o}</option>)}</select>;
+          const nuevaSub = (setter) => { const n = (window.prompt('Nombre de la subcategoría nueva:') || '').trim().slice(0, 40); if (n) setter(n); };
+          return (
+            <div style={{ marginBottom: 8 }}>
+              <input value={busMat} onChange={e => setBusMat(e.target.value)} placeholder="Buscar material, categoría o marca…" style={{ ...btn, width: '100%', boxSizing: 'border-box', marginBottom: 6 }} />
+              {marcas.length > 0 && <select value={marcaMat} onChange={e => setMarcaMat(e.target.value)} style={{ ...btn, width: '100%', boxSizing: 'border-box', marginBottom: 6 }}><option value="">Todas las marcas</option>{marcas.map(m => <option key={m} value={m}>{m}</option>)}</select>}
+              <details open={subirAb} onToggle={e => setSubirAb(e.currentTarget.open)} style={{ marginBottom: 8, border: '1px solid #4f4842', borderRadius: 6, padding: '4px 8px' }}>
+                <summary style={{ cursor: 'pointer', padding: '3px 0' }}>⬆ Subir mis texturas</summary>
+                {selCat(CATS_MAT.map(c => c[0]), upCat, v => { setUpCat(v); setUpSub(''); }, 'Categoría (obligatoria)…')}
+                {upCat && <div style={{ display: 'flex', gap: 4 }}>{selCat(subsDe(upCat), upSub, setUpSub, 'Subcategoría…')}<button style={{ ...btn, marginTop: 4, padding: '2px 8px' }} onClick={() => nuevaSub(setUpSub)} title="Crear una subcategoría nueva">＋</button></div>}
+                {upSub && !subsDe(upCat).includes(upSub) && <div style={{ fontSize: 11, opacity: 0.7, marginTop: 2 }}>Subcategoría nueva: «{upSub}»</div>}
+                <input value={upMarca} onChange={e => setUpMarca(e.target.value)} list="dl-marcas-mat" placeholder="Marca (opcional): Alvic, Pladur…" style={{ ...btn, width: '100%', boxSizing: 'border-box', marginTop: 4 }} />
+                <datalist id="dl-marcas-mat">{marcas.map(m => <option key={m} value={m} />)}</datalist>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, fontSize: 12, flexWrap: 'wrap' }}><span style={{ opacity: 0.7 }}>Lo que mide la imagen (cm)</span><input type="number" min="5" max="1000" value={texTam} onChange={e => setTexTam(parseFloat(e.target.value) || 60)} style={{ ...btn, width: 58, padding: '2px 5px' }} /><span style={{ opacity: 0.6 }}>×</span><input type="number" min="0" max="1000" value={texAlto || ''} placeholder="igual" onChange={e => setTexAlto(parseFloat(e.target.value) || 0)} style={{ ...btn, width: 58, padding: '2px 5px' }} /></label>
+                <div style={{ display: 'flex', gap: 4, marginTop: 4 }}><button style={{ ...btn, padding: '2px 8px', fontSize: 11 }} onClick={() => { setTexTam(240); setTexAlto(120); }}>Tablero 240 × 120</button><button style={{ ...btn, padding: '2px 8px', fontSize: 11 }} onClick={() => { setTexTam(60); setTexAlto(0); }}>Baldosa 60</button></div>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize: 12, cursor: 'pointer' }} title="Quita las manchas grandes y hace que los bordes encajen"><input type="checkbox" checked={texContinua} onChange={e => setTexContinua(e.target.checked)} /> Hacerla continua (sin juntas)</label>
+                <label style={{ ...btn, display: 'block', textAlign: 'center', marginTop: 6, background: upCat ? '#6b6159' : '#3a3633', opacity: upCat ? 1 : 0.6, cursor: upCat ? 'pointer' : 'not-allowed' }}>{upCat ? '⬆ Elegir imágenes o .zip' : 'Elige antes la categoría'}
+                  <input type="file" multiple accept="image/*,.zip" disabled={!upCat} style={{ display: 'none' }} onChange={e => { subirMisTexturas(e.target.files); e.target.value = ''; }} />
+                </label>
+                {subiendoTex && <div style={{ fontSize: 11, marginTop: 4, color: '#d4c9bb' }}>{subiendoTex}</div>}
+              </details>
+              {edTex && <div style={{ border: '1px solid #6b6159', borderRadius: 6, padding: 8, marginBottom: 8 }}>
+                <b style={{ fontSize: 12 }}>Editar textura</b>
+                <input value={edTex.nombre} onChange={e => setEdTex(x => ({ ...x, nombre: e.target.value }))} style={{ ...btn, width: '100%', boxSizing: 'border-box', marginTop: 4 }} placeholder="Nombre" />
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize: 12 }}><span style={{ opacity: 0.7 }}>Mide (cm)</span><input type="number" min="5" max="1000" value={edTex.tam} onChange={e => setEdTex(x => ({ ...x, tam: parseFloat(e.target.value) || 60 }))} style={{ ...btn, width: 70, padding: '2px 5px' }} /></label>
+                {selCat(CATS_MAT.map(c => c[0]), edTex.cat, v => setEdTex(x => ({ ...x, cat: v, sub: '' })), 'Categoría…')}
+                {edTex.cat && <div style={{ display: 'flex', gap: 4 }}>{selCat(subsDe(edTex.cat), edTex.sub, v => setEdTex(x => ({ ...x, sub: v })), 'Subcategoría…')}<button style={{ ...btn, marginTop: 4, padding: '2px 8px' }} onClick={() => nuevaSub(v => setEdTex(x => ({ ...x, sub: v })))}>＋</button></div>}
+                <input value={edTex.marca} onChange={e => setEdTex(x => ({ ...x, marca: e.target.value }))} list="dl-marcas-mat" placeholder="Marca (opcional)" style={{ ...btn, width: '100%', boxSizing: 'border-box', marginTop: 4 }} />
+                <div style={{ display: 'flex', gap: 4, marginTop: 6 }}>
+                  <button style={{ ...btn, flex: 1, background: '#6b6159' }} onClick={() => { if (!edTex.cat) { setSubiendoTex('Elige la categoría'); return; } api.put('/biblioteca3d/mis-texturas/' + edTex.id, { nombre: edTex.nombre, tam: edTex.tam, cat3: edTex.cat, sub3: edTex.sub, marca: edTex.marca }).then(r => { setB3d(b => ({ ...b, mistex: (b.mistex || []).map(x => (x.id === edTex.id ? r.data.textura : x)) })); setEdTex(null); }).catch(() => setSubiendoTex('No se pudo guardar')); }}>Guardar</button>
+                  <button style={{ ...btn, flex: 1 }} onClick={() => setEdTex(null)}>Cancelar</button>
+                </div>
+              </div>}
+              {q || marcaMat
+                ? <>{vis.length === 0 && <div style={{ opacity: 0.6, fontSize: 12 }}>No hay nada que coincida.</div>}{rejilla(vis.slice(0, 90))}</>
+                : [...CATS_MAT, ...(hayOtras ? [['Sin clasificar', '❔', []]] : [])].map(([c, ic]) => {
+                  const dentro = vis.filter(i => i.cat === c), abierta = catMat === c;
+                  const subs = [...subsDe(c), ...(dentro.some(i => !i.sub) && c !== 'Sin clasificar' ? ['Otros'] : [])];
+                  const clave = ACAB_SUB[c + '|' + subMat], lis = dentro.filter(i => !subMat || (subMat === 'Otros' ? !i.sub : i.sub === subMat));
+                  return (
+                    <div key={c} style={{ marginBottom: 4 }}>
+                      <div onClick={() => { setCatMat(abierta ? '' : c); setSubMat(''); }} style={{ cursor: 'pointer', padding: '5px 6px', borderRadius: 5, background: abierta ? '#3a342f' : '#2a2724', display: 'flex', gap: 6, alignItems: 'center' }}><span>{ic}</span><b style={{ flex: 1, fontSize: 12.5 }}>{c}</b><span style={{ opacity: 0.55, fontSize: 11 }}>{dentro.length}</span><span style={{ opacity: 0.5 }}>{abierta ? '▾' : '▸'}</span></div>
+                      {abierta && <div style={{ padding: '4px 2px' }}>
+                        {subs.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 4 }}>
+                          {['', ...subs].map(sc => <span key={sc || 'todas'} onClick={() => { setSubMat(sc); const k2 = ACAB_SUB[c + '|' + sc]; if (k2) setAcabadoCombi(k2); }} style={{ padding: '2px 8px', borderRadius: 10, cursor: 'pointer', fontSize: 11, border: '1px solid #4f4842', background: subMat === sc ? '#6b6159' : 'transparent' }}>{sc || 'Todas'}</span>)}
+                        </div>}
+                        {clave && <div style={{ marginBottom: 6 }}>
+                          <div style={{ opacity: 0.7, fontSize: 11, marginBottom: 4 }}>Elige el color ({ACABADOS_COMBI[clave][0]}): se crea un material con ese color exacto y ese acabado.</div>
+            {combiColores === null && <div style={{ opacity: 0.6, fontSize: 11, marginBottom: 6 }}>Cargando los colores del Combinador…</div>}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 6 }}>
+              {(combiColores || []).map(c => {
+                const m = acabadoCombi.startsWith('metal') || acabadoCombi === 'anodizado' || acabadoCombi === 'bronce', br = acabadoCombi === 'brillo';
+                const fondo = m ? 'linear-gradient(135deg, ' + c.hex + ' 0%, #ffffffaa 38%, ' + c.hex + ' 55%, #00000055 100%)' : br ? 'radial-gradient(circle at 30% 28%, #ffffffcc 0%, ' + c.hex + ' 38%)' : c.hex;
+                const nombre = c.n + (c.ncs ? ' · ' + c.ncs : '') + ' · ' + ACABADOS_COMBI[acabadoCombi][0], sel = matSel?.id && texturas.find(x => x.id === matSel.id)?.nombre === nombre;
+                return (
+                  <div key={c.id} onClick={() => usarColorCombi(c)} title={c.n + ' · ' + (c.ncs || 'color propio') + ' · ' + c.hex + (c.usos ? ' · usos: ' + c.usos : '')} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 3px', cursor: 'pointer', borderRadius: 4, background: sel ? '#3a342f' : 'transparent' }}>
+                    <span style={{ width: 24, height: 24, background: fondo, borderRadius: 4, border: '1px solid #555', flex: 'none' }} />
+                    <span style={{ flex: 1, minWidth: 0, lineHeight: 1.15 }}>{c.n}<br /><span style={{ opacity: 0.55, fontSize: 11 }}>{c.ncs || 'color propio'} · {c.hex}</span></span>
+                  </div>
+                );
+              })}
+            </div>
+                        </div>}
+                        {lis.length ? rejilla(lis) : (!clave && <div style={{ opacity: 0.55, fontSize: 11, margin: '4px 0 8px' }}>Todavía no hay nada aquí. Sube una textura y elige esta categoría.</div>)}
+                      </div>}
+                    </div>
+                  );
+                })}
+            </div>
+          );
+        })();
         return (
           <div style={{ position: 'absolute', left: railW, top: 56, bottom: 12, width: 300, background: 'rgba(22,20,18,0.94)', color: '#fff', borderRadius: 8, padding: 10, overflow: 'auto', fontSize: 13, zIndex: 3 }}>
             {tabsGrupo('mat')}
+            {catalogoMat}
+            <details style={{ marginBottom: 8 }} open={herr === 'pincel'}><summary style={{ cursor: 'pointer', padding: '6px 0' }}>🖌 Pincel, colores básicos y mi paleta</summary>
             <div style={{ opacity: 0.65, fontSize: 11, marginBottom: 6 }}>Elige un acabado y color y haz clic en lo que quieras pintar. Alt + clic copia el material de lo que toques (gotero).</div>
             <div style={{ display: 'flex', gap: 4, marginBottom: 4 }}>
               {[['cara', 'Cara'], ['pieza', 'Pieza'], ['todo', 'Entero']].map(([v, n]) => <button key={v} style={{ ...btn, flex: 1, ...(modoPincel === v ? { background: '#6b6159' } : {}) }} onClick={() => setModoPincel(v)}>{n}</button>)}
@@ -9669,25 +9801,6 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 8 }}>
               {base.map(c => <span key={c} onClick={() => elegir({ hex: c })} title={c} style={{ width: 24, height: 24, background: c, borderRadius: 4, cursor: 'pointer', border: esSel({ hex: c }) ? '2px solid #baafa5' : '1px solid #555' }} />)}
             </div>
-            <div style={{ opacity: 0.85, marginBottom: 4, fontWeight: 700 }}>Pintura: elige el acabado y luego el color</div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
-              {Object.entries(ACABADOS_COMBI).map(([k, [n]]) => <span key={k} onClick={() => setAcabadoCombi(k)} style={{ padding: '2px 8px', borderRadius: 10, cursor: 'pointer', fontSize: 11, border: '1px solid #4f4842', background: acabadoCombi === k ? '#6b6159' : 'transparent' }}>{n}</span>)}
-            </div>
-            {combiColores === null && <div style={{ opacity: 0.6, fontSize: 11, marginBottom: 6 }}>Cargando los colores del Combinador…</div>}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 6 }}>
-              {(combiColores || []).map(c => {
-                const m = acabadoCombi.startsWith('metal') || acabadoCombi === 'anodizado' || acabadoCombi === 'bronce', br = acabadoCombi === 'brillo';
-                const fondo = m ? 'linear-gradient(135deg, ' + c.hex + ' 0%, #ffffffaa 38%, ' + c.hex + ' 55%, #00000055 100%)' : br ? 'radial-gradient(circle at 30% 28%, #ffffffcc 0%, ' + c.hex + ' 38%)' : c.hex;
-                const nombre = c.n + (c.ncs ? ' · ' + c.ncs : '') + ' · ' + ACABADOS_COMBI[acabadoCombi][0], sel = matSel?.id && texturas.find(x => x.id === matSel.id)?.nombre === nombre;
-                return (
-                  <div key={c.id} onClick={() => usarColorCombi(c)} title={c.n + ' · ' + (c.ncs || 'color propio') + ' · ' + c.hex + (c.usos ? ' · usos: ' + c.usos : '')} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 3px', cursor: 'pointer', borderRadius: 4, background: sel ? '#3a342f' : 'transparent' }}>
-                    <span style={{ width: 24, height: 24, background: fondo, borderRadius: 4, border: '1px solid #555', flex: 'none' }} />
-                    <span style={{ flex: 1, minWidth: 0, lineHeight: 1.15 }}>{c.n}<br /><span style={{ opacity: 0.55, fontSize: 11 }}>{c.ncs || 'color propio'} · {c.hex}</span></span>
-                  </div>
-                );
-              })}
-            </div>
-            <div style={{ opacity: 0.5, fontSize: 11, marginBottom: 8 }}>Elige primero el acabado y luego el color: se crea un material propio con ese color exacto y ese acabado (lo reutiliza si ya existe) y queda listo para pintar. Se ajusta después en el Inspector.</div>
             <div style={{ opacity: 0.7, marginBottom: 4 }}>Tu paleta (NCS, RAL, marcas…)</div>
             {paleta.map((p, i) => (
               <div key={i} onClick={() => elegir({ hex: p.hex })} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 2px', cursor: 'pointer', background: esSel({ hex: p.hex }) ? '#3a342f' : 'transparent', borderRadius: 4 }}>
@@ -9702,6 +9815,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
               <input id="mat-hex" type="color" defaultValue="#d9cfc0" style={{ width: 34, height: 30, padding: 0, border: 'none', background: 'none' }} />
               <button style={btn} onClick={anadirColor}>+</button>
             </div>
+            </details>
             {matSel?.id && !(renderAbierto && pestanaRender === 'inspector') && editorTextura()}
             {herr === 'pincel' && <button style={{ ...btn, marginTop: 10, width: '100%' }} onClick={() => { setHerr('sel'); }}>Terminar pincel</button>}
           </div>
