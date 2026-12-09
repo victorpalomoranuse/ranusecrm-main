@@ -5295,13 +5295,15 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const caja = (pl, i) => { const [ox, oy] = offs[i] || [0, 0]; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; (pl.muros || []).forEach(m => [m.a, m.b].forEach(p => { if (!p) return; x0 = Math.min(x0, p[0] + ox); x1 = Math.max(x1, p[0] + ox); y0 = Math.min(y0, p[1] + oy); y1 = Math.max(y1, p[1] + oy); })); return [x0 - 60, y0 - 60, x1 + 60, y1 + 60]; };
     const cajas = pls.map(caja);
     const plantaDe = o => {
-      const z0 = o.z0 || 0, c = pls.map((p, i) => i).filter(i => (pls[i].z || 0) <= z0 + 1); if (!c.length) return 0;
-      const zm = Math.max(...c.map(i => pls[i].z || 0)), top = c.filter(i => (pls[i].z || 0) >= zm - 1); if (top.length === 1) return top[0];
+      const z0 = o.z0 || 0, c = pls.map((p, i) => i).filter(i => (pls[i].z || 0) <= z0 + 1); if (!c.length) return [0];
+      const zm = Math.max(...c.map(i => pls[i].z || 0)), top = c.filter(i => (pls[i].z || 0) >= zm - 1); if (top.length === 1) return top;
       // dentro de la caja de muros de una planta; si cae fuera de todas (objetos junto a los muros o en su zona), la planta más cercana (no la primera)
       const dist = i => { const b = cajas[i]; return Math.hypot(Math.max(b[0] - o.cx, 0, o.cx - b[2]), Math.max(b[1] - o.cy, 0, o.cy - b[3])); };
-      return top.slice().sort((p, q) => dist(p) - dist(q))[0];
+      // si el objeto cae a la vez en varias plantas a la misma altura (se solapan), solo se oculta cuando TODAS están ocultas: antes se asignaba a una sola y lo modelado en una planta aparecía solo al activar otra
+      const dm = Math.min(...top.map(dist));
+      return top.filter(i => dist(i) <= dm + 1);
     };
-    A.esc.children.forEach(g => { const o = objsRef.current.find(x => x.id === g.userData.oid); if (o && ocP.includes(plantaDe(o))) g.visible = false; });
+    A.esc.children.forEach(g => { const o = objsRef.current.find(x => x.id === g.userData.oid); if (o && plantaDe(o).every(i => ocP.includes(i))) g.visible = false; });
   }, [objs, selObj, selExtraKey, estado, ocultas, rev, biblioteca, texturas, ambiente.kLuces, acab.regiones, acab.modoSuelo, acab.antirepSuelos, modoRender, cliente, lucesPl, lucesAj, luzOver]); // mismas dependencias que el efecto que reconstruye los objetos: si no, al reconstruirse reaparecían los de plantas ocultas
 
   // Guardado automático de la escena (sin pisar el dibujo del plano 2D)
