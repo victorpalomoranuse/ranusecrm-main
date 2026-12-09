@@ -104,6 +104,13 @@ export default function MaquetaLigera() {
       const g = new THREE.Group(); g.visible = ip === 0; scene.add(g); grupos.push(g);
       p.salas.forEach((s, i) => { if (s.pts.length < 3) return; const geo = new THREE.ShapeGeometry(new THREE.Shape(s.pts.map(q => new THREE.Vector2(q[0] * CM, -q[1] * CM)))); geo.rotateX(-Math.PI / 2); if (s.f?.t || s.f?.loseta) { const uv = geo.attributes.uv, ps = geo.attributes.position, k = 1 / ((s.f.tam || 100) * CM); for (let q = 0; q < uv.count; q++) uv.setXY(q, ps.getX(q) * k, ps.getZ(q) * k); } const m = new THREE.Mesh(geo, matAcab(s.f, M.suelo, null)); m.position.y = 0.002 + i * 0.001; m.receiveShadow = true; g.add(m); });
       construyeMuros(p, g);
+      // accesos: las puertas se marcan en el suelo con una franja y su rótulo, para entender desde dónde se entra a cada zona
+      p.muros.forEach(w => { const [ax, ay] = w.a, [bx, by] = w.b, L = Math.hypot(bx - ax, by - ay); if (L < 1) return; w.ab.filter(o => o.k === 'door').forEach(o => {
+        const m = (o.p + o.w / 2) / L, x = (ax + (bx - ax) * m) * CM, z = (ay + (by - ay) * m) * CM, ang = Math.atan2(by - ay, bx - ax);
+        const franja = new THREE.Mesh(new THREE.BoxGeometry(o.w * CM, 0.015, 1.1), new THREE.MeshBasicMaterial({ color: 0xbaafa5, transparent: true, opacity: 0.85 })); franja.position.set(x, 0.03, z); franja.rotation.y = -ang; franja.renderOrder = 2; g.add(franja);
+        const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c2 = cv.getContext('2d'); c2.fillStyle = '#111'; c2.fillRect(0, 0, 256, 64); c2.fillStyle = '#fff'; c2.font = '600 26px Montserrat, sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText('A C C E S O', 128, 34);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false })); sp.scale.set(2.2, 0.55, 1); sp.position.set(x, 0.9, z); sp.renderOrder = 5; g.add(sp);
+      }); });
       p.pilares.forEach(q => { const m = new THREE.Mesh(new THREE.BoxGeometry(q.w * CM, (p.altura || 260) * CM, q.d * CM), q.f ? matAcab(q.f, M.pilar, null) : M.pilar); m.position.set(q.cx * CM, (p.altura || 260) * CM / 2, q.cy * CM); m.rotation.y = -q.rot * Math.PI / 180; m.castShadow = m.receiveShadow = true; g.add(m); });
       p.equipos.forEach(e => {
         const eg = new THREE.Group(); eg.position.set(e.cx * CM, e.z0 * CM, e.cy * CM); eg.rotation.y = -e.rot * Math.PI / 180; if (e.fx) eg.scale.x = -1; if (e.fy) eg.scale.z = -1; eg.userData.eq = e; g.add(eg); (A.porId = A.porId || {})[e.i || Math.random()] = { eg, e };
