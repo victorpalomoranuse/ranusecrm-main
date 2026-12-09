@@ -143,7 +143,28 @@ export function crearModelador(c) {
   };
   const reinicia = () => { plano = null; pts = []; abajo = null; iniDown = false; escrito = ''; cur = null; lockDir = null; linea = quita(linea); relleno = quita(relleno); marca = quita(marca); c.setMedida(''); c.ctrl.enabled = true; };
 
+  // Arco dibujado sobre una forma modelada (cara lateral o de arriba) con los dos extremos en sus bordes: la parte en dos, como en SketchUp
+  const partirArco = () => {
+    const ob0 = c.getObjs().find(x => x.id === plano.obId); if (!ob0 || ob0.tipo !== 'extr' || !ob0.modelado || pts.length < 3) return false;
+    let ob = ob0; const nF = plano.n.clone(), nO = new V3(...ob0.o3.n), par = Math.abs(nF.dot(nO));
+    if (par < 0.999) {
+      if (par > 0.01 || ob0.pl.length !== 4 || Math.abs(ob0.dist || 0) < 0.5) return false;
+      const org = new V3(ob0.cx * CM, ((ob0.o3.y || 0) + (ob0.z0 || 0)) * CM, ob0.cy * CM), U = new V3(...ob0.o3.u), W = new V3(...ob0.o3.v), cs = [];
+      ob0.pl.forEach(q => [0, ob0.dist || 0].forEach(al => cs.push(org.clone().addScaledVector(U, q[0] * CM).addScaledVector(W, q[1] * CM).addScaledVector(nO, al * CM))));
+      const pr = cs.map(q => q.dot(nF)), dmin = Math.min(...pr), dmax = Math.max(...pr);
+      if (Math.abs(plano.o.dot(nF) - dmax) > 0.03) return false;
+      const O2 = plano.o.clone().addScaledVector(nF, -(plano.o.dot(nF) - dmin)), xs = [], ys = [];
+      cs.forEach(q => { const d = q.clone().sub(O2); xs.push(d.dot(plano.u) / CM); ys.push(d.dot(plano.v) / CM); });
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      ob = { ...ob0, cx: O2.x / CM, cy: O2.z / CM, z0: 0, o3: { y: O2.y / CM, u: plano.u.toArray(), v: plano.v.toArray(), n: nF.toArray() }, pl: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], dist: (dmax - dmin) / CM, hueco: undefined, marco: undefined, plBase: undefined, radio: undefined, radioArriba: undefined };
+    }
+    const loc = q => locDePunto(ob, aMundo(q)), A0 = loc(pts[0]), B0 = loc(pts[pts.length - 1]), M0 = loc(pts[Math.floor(pts.length / 2)]);
+    const A = puntoBorde(ob.pl, A0), B = puntoBorde(ob.pl, B0); if (A.d > 25 || B.d > 25 || A.i === B.i) return false;
+    const l = Math.hypot(B.q[0] - A.q[0], B.q[1] - A.q[1]) || 1, sg = ((M0[0] - A.q[0]) * (-(B.q[1] - A.q[1])) + (M0[1] - A.q[1]) * (B.q[0] - A.q[0])) / l;
+    cutAplica(ob, A, B, Math.abs(sg) < 1 ? 0 : sg); return true;
+  };
   const cerrar = () => {
+    if (c.getForma() === 'arco' && plano && plano.obId && partirArco()) { reinicia(); return; }
     if (!plano || pts.length < 3) { reinicia(); return; }
     const us = pts.map(p => p[0]), vs = pts.map(p => p[1]);
     const o = plano.o.clone().addScaledVector(plano.n, 0.0005); // medio milímetro por delante de la cara para que no parpadee
@@ -160,7 +181,8 @@ export function crearModelador(c) {
   const iniciar = (e) => {
     const cand = candidato(e); if (!cand) return false;
     const b = baseDePlano(cand.n);
-    plano = { o: cand.P, u: b.u, v: b.v, n: b.n, ip: cand.ip }; pts = [[0, 0]]; marca = quita(marca); lockDir = null; escrito = ''; dibuja(null);
+    const h0 = golpe(e); let g0 = h0 && h0.object; while (g0 && !g0.userData.oid) g0 = g0.parent;
+    plano = { o: cand.P, u: b.u, v: b.v, n: b.n, ip: cand.ip, obId: g0 ? g0.userData.oid : null }; pts = [[0, 0]]; marca = quita(marca); lockDir = null; escrito = ''; dibuja(null);
     return true;
   };
 
@@ -287,8 +309,10 @@ export function crearModelador(c) {
       if (B.d > 25 || B.i === cut.A.i) { c.setAviso(B.i === cut.A.i ? 'El corte tiene que acabar en otro lado distinto del que empezó.' : 'Acaba el corte en el borde de la cara.'); return true; }
       cut.B = B; cut.stage = 2; c.setMedida('Mueve para curvarlo (o no muevas para línea recta) y haz clic · Esc cancela'); return true;
     }
-    // stage 2: confirmar
-    const { ob } = cut; let A = cut.A, B = cut.B, pts = cutPuntos(A.q, B.q, cut.s);
+    return cutAplica(cut.ob, cut.A, cut.B, cut.s);
+  };
+  const cutAplica = (ob, A, B, sflecha) => {
+    let pts = cutPuntos(A.q, B.q, sflecha);
     if (A.i > B.i || (A.i === B.i && A.t > B.t)) { const x = A; A = B; B = x; pts = pts.slice().reverse(); }
     const pl = ob.pl, n = pl.length, inte = pts.slice(1, -1), lim = (x) => { const o = []; for (const q2 of x) { const u = o[o.length - 1]; if (!u || Math.hypot(u[0] - q2[0], u[1] - q2[1]) > 0.05) o.push([q2[0], q2[1]]); } if (o.length > 1 && Math.hypot(o[0][0] - o[o.length - 1][0], o[0][1] - o[o.length - 1][1]) <= 0.05) o.pop(); return o; };
     const p1 = [A.q]; for (let k = A.i + 1; k <= B.i; k++) p1.push(pl[k]); p1.push(B.q); for (let k = inte.length - 1; k >= 0; k--) p1.push(inte[k]);
@@ -296,8 +320,10 @@ export function crearModelador(c) {
     const mk = (poli, k) => { const o2 = { ...ob, id: k === 0 ? ob.id : 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), pl: lim(poli), hueco: undefined, marco: undefined, plBase: undefined, radio: undefined }, dm = dimsExtr(o2); return { ...o2, w: dm.w, d: dm.d, alto: dm.alto }; };
     const nuevos = [mk(p1, 0), mk(p2, 1)];
     c.setObjs(prev => { const i = prev.findIndex(x => x.id === ob.id); if (i < 0) return prev; return [...prev.slice(0, i), ...nuevos, ...prev.slice(i + 1)]; });
-    c.setSelObj(nuevos[1].id); cutReset();
-    c.setAviso('Cortada en dos. Selecciona la parte que sobre y pulsa Supr (Borrar).');
+    const area = pl => Math.abs(pl.reduce((a, q, i) => { const r = pl[(i + 1) % pl.length]; return a + q[0] * r[1] - r[0] * q[1]; }, 0)) / 2;
+    const chica = area(nuevos[0].pl) <= area(nuevos[1].pl) ? nuevos[0] : nuevos[1];
+    c.setSelObj(chica.id); cutReset();
+    c.setAviso('Cortada en dos. La parte pequeña queda seleccionada: pulsa Supr para quitarla (o usa el Borrador sobre la que sobre).');
     return true;
   };
   // ── Borrador (como en SketchUp): clic en una forma modelada y desaparece ──
