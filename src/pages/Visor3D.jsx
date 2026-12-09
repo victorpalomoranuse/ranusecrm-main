@@ -2896,6 +2896,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const [rev, setRev] = useState(0);             // sube cada vez que se rehace el plano 3D
   const [capasAbierto, setCapasAbierto] = useState(false);
   const [ocultas, setOcultas] = useState(() => { try { return JSON.parse(localStorage.getItem('visor3dOcultas:' + id) || '[]'); } catch { return []; } });
+  const ocultasRef = useRef(ocultas); ocultasRef.current = ocultas;
   const selAcabRef = useRef(null);
   useEffect(() => { selAcabRef.current = selAcab; }, [selAcab]);
   useEffect(() => { objsRef.current = objs; }, [objs]);
@@ -3455,7 +3456,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       return o && o.visible ? o : null;
     };
     let arrastre = null, trazo = null, previa = null;
-    const modelador = crearModelador({ scene, cam, dom, rayo, raiz, esc, ctrl, snap, setObjs, setSelObj, setMedida: setMedidaMuro, setAviso, getObjs: () => objsRef.current, getHerr: () => herrRef.current, setHerr, getForma: () => formaRef.current, puntosForma, impactoVisible, puedeModelar: () => espacioRef.current === 'modelado', getSel: () => [selObjRef.current, ...selExtraRef.current].filter(Boolean), seleccionar: ids => { setSelObj(ids[0] || null); setMulti({ base: ids[0] || null, ids: ids.slice(1) }); } });
+    const modelador = crearModelador({ scene, cam, dom, rayo, raiz, esc, ctrl, snap, setObjs, setSelObj, setMedida: setMedidaMuro, setAviso, getObjs: () => objsRef.current, plantaEn: (x, z, y) => { const m = api3d.current.modelo; return m ? plantaDeCamara(m, api3d.current.offsPl, ocultasRef.current, x, z, y) : 0; }, getHerr: () => herrRef.current, setHerr, getForma: () => formaRef.current, puntosForma, impactoVisible, puedeModelar: () => espacioRef.current === 'modelado', getSel: () => [selObjRef.current, ...selExtraRef.current].filter(Boolean), seleccionar: ids => { setSelObj(ids[0] || null); setMulti({ base: ids[0] || null, ids: ids.slice(1) }); } });
     api3d.current.modelador = modelador;
     try { window.__ranuseVisor = api3d.current; } catch { /* solo para diagnóstico */ }
     let poli = [], poliLinea = null, poliAbajo = null, poliIniDown = false, empuje = null, escrito = '', ultCur = null;
@@ -5295,6 +5296,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const caja = (pl, i) => { const [ox, oy] = offs[i] || [0, 0]; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; (pl.muros || []).forEach(m => [m.a, m.b].forEach(p => { if (!p) return; x0 = Math.min(x0, p[0] + ox); x1 = Math.max(x1, p[0] + ox); y0 = Math.min(y0, p[1] + oy); y1 = Math.max(y1, p[1] + oy); })); return [x0 - 60, y0 - 60, x1 + 60, y1 + 60]; };
     const cajas = pls.map(caja);
     const plantaDe = o => {
+      if (Number.isInteger(o.ip) && o.ip >= 0 && o.ip < pls.length) return [o.ip];
       const z0 = o.z0 || 0, c = pls.map((p, i) => i).filter(i => (pls[i].z || 0) <= z0 + 1); if (!c.length) return [0];
       const zm = Math.max(...c.map(i => pls[i].z || 0)), top = c.filter(i => (pls[i].z || 0) >= zm - 1); if (top.length === 1) return top;
       // dentro de la caja de muros de una planta; si cae fuera de todas (objetos junto a los muros o en su zona), la planta más cercana (no la primera)
