@@ -1627,7 +1627,7 @@ const ACABADOS_COMBI = {
 // Materiales: categorías y subcategorías (todo en un solo panel). El clasificador reparte por palabras lo que ya existe; lo que se sube lo clasifica quien lo sube
 const CATS_MAT = [
   ['Suelos', '🟫', ['Caucho deportivo', 'Césped artificial', 'Parquet y madera', 'Microcemento y cemento', 'Vinilo y PVC', 'Cerámica y porcelánico']],
-  ['Paredes y revestimientos', '🧱', ['Pintura lisa mate', 'Pintura satinada', 'Esmalte / lacado', 'Microcemento', 'Paneles lacados / melamina', 'Papel y vinilo', 'Ladrillo y piedra']],
+  ['Paredes y revestimientos', '🧱', ['Pintura lisa mate', 'Pintura satinada', 'Esmalte / lacado', 'Microcemento', 'Paneles lacados / melamina', 'Papel y vinilo', 'Ladrillo y piedra', 'Azulejos y mosaico', 'Cerámica y porcelánico']],
   ['Madera y derivados', '🪵', ['Roble y claros', 'Nogal y oscuros', 'Lamas y listones', 'Tableros / DM']],
   ['Metales', '⚙️', ['Lacado', 'Cepillado', 'Aluminio anodizado', 'Bronce / latón', 'Acero negro', 'Cromado']],
   ['Espejos y cristales', '🪞', ['Espejos', 'Cristal']],
@@ -1638,6 +1638,7 @@ const CATS_MAT = [
 // subcategorías que son un acabado con colores (pintura, metal, tapizado): al elegirlas salen los colores del Combinador
 const ACAB_SUB = { 'Paredes y revestimientos|Pintura lisa mate': 'lisa', 'Paredes y revestimientos|Pintura satinada': 'satinada', 'Paredes y revestimientos|Esmalte / lacado': 'brillo', 'Paredes y revestimientos|Microcemento': 'microcemento', 'Paredes y revestimientos|Paneles lacados / melamina': 'melamina', 'Metales|Lacado': 'metal_lacado', 'Metales|Cepillado': 'metal_cepillado', 'Metales|Aluminio anodizado': 'anodizado', 'Metales|Bronce / latón': 'bronce', 'Tapizados y tejidos|Tapizado / terciopelo': 'tapizado' };
 const REGLAS_MAT = [
+  [/(ceramic|porcelan|gres).*(pared|wall|revest)|(pared|wall|revest).*(ceramic|porcelan|gres)/, 'Paredes y revestimientos', 'Cerámica y porcelánico'], [/azulejo|mosaico|zellige|subway|metro tile|wall tile|tile.*wall|wall.*tile/, 'Paredes y revestimientos', 'Azulejos y mosaico'],
   [/espejo|mirror/, 'Espejos y cristales', 'Espejos'], [/cristal|vidrio|glass/, 'Espejos y cristales', 'Cristal'],
   [/neon/, 'Emisivos / Luz', 'Neón'], [/tira led|led strip|strip/, 'Emisivos / Luz', 'Tiras LED'], [/panel luminos|emisiv|\bled\b|\bluz\b/, 'Emisivos / Luz', 'Paneles luminosos'],
   [/foseado/, 'Techos', 'Foseado y LED'], [/acustic|lama.*techo|techo.*lama/, 'Techos', 'Lama / acústico'], [/techo|ceiling|placa de yeso/, 'Techos', 'Falso techo (placa)'],
@@ -9783,15 +9784,15 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                         {clave && <div style={{ marginBottom: 6 }}>
                           <div style={{ opacity: 0.7, fontSize: 11, marginBottom: 4 }}>Elige el color ({ACABADOS_COMBI[clave][0]}): se crea un material con ese color exacto y ese acabado.</div>
             {combiColores === null && <div style={{ opacity: 0.6, fontSize: 11, marginBottom: 6 }}>Cargando los colores del Combinador…</div>}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 6 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginBottom: 6 }}>
               {(combiColores || []).map(c => {
                 const m = acabadoCombi.startsWith('metal') || acabadoCombi === 'anodizado' || acabadoCombi === 'bronce', br = acabadoCombi === 'brillo';
                 const fondo = m ? 'linear-gradient(135deg, ' + c.hex + ' 0%, #ffffffaa 38%, ' + c.hex + ' 55%, #00000055 100%)' : br ? 'radial-gradient(circle at 30% 28%, #ffffffcc 0%, ' + c.hex + ' 38%)' : c.hex;
                 const nombre = c.n + (c.ncs ? ' · ' + c.ncs : '') + ' · ' + ACABADOS_COMBI[acabadoCombi][0], sel = matSel?.id && texturas.find(x => x.id === matSel.id)?.nombre === nombre;
                 return (
-                  <div key={c.id} onClick={() => usarColorCombi(c)} title={c.n + ' · ' + (c.ncs || 'color propio') + ' · ' + c.hex + (c.usos ? ' · usos: ' + c.usos : '')} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '3px 3px', cursor: 'pointer', borderRadius: 4, background: sel ? '#3a342f' : 'transparent' }}>
-                    <span style={{ width: 24, height: 24, background: fondo, borderRadius: 4, border: '1px solid #555', flex: 'none' }} />
-                    <span style={{ flex: 1, minWidth: 0, lineHeight: 1.15 }}>{c.n}<br /><span style={{ opacity: 0.55, fontSize: 11 }}>{c.ncs || 'color propio'} · {c.hex}</span></span>
+                  <div key={c.id} onClick={() => usarColorCombi(c)} title={c.n + ' · ' + (c.ncs || 'color propio') + ' · ' + c.hex + (c.usos ? ' · usos: ' + c.usos : '')} style={{ cursor: 'pointer', outline: sel ? '2px solid #e3d5bf' : undefined, border: '1px solid #555', borderRadius: 4, overflow: 'hidden' }}>
+                    <div style={{ height: 52, background: fondo }} />
+                    <div style={{ fontSize: 10, padding: '1px 3px', background: '#111', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.n}</div>
                   </div>
                 );
               })}
