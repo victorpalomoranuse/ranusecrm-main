@@ -160,3 +160,68 @@ router.get('/:id/:firma/zonas', async (req, res) => {
 });
 
 export default router;
+
+// ── Maqueta ligera: todo lo que necesita una página sencilla (sin el visor del editor) para dibujar el edificio por plantas con las máquinas
+// ya aligeradas. Cada modelo se reduce una sola vez (unos 3.500 triángulos) y se guarda; el cliente descarga poco y no depende de su dispositivo.
+const BUCKET_LIGERO = 'project-documents';
+// misma alineación que el editor (los objetos sueltos van en sus coordenadas)
+function alinearEditor(plantas) {
+  const nodos = pl => (pl.muros || []).flatMap(w => [w.a, w.b]);
+  const caja = pl => { const n = nodos(pl); return n.length ? [Math.min(...n.map(q => q[0])), Math.min(...n.map(q => q[1]))] : [0, 0]; };
+  const offs = [[0, 0]];
+  for (let k = 1; k < plantas.length; k++) {
+    const ref = nodos(plantas[k - 1]).map(q => [q[0] + offs[k - 1][0], q[1] + offs[k - 1][1]]), mio = nodos(plantas[k]), votos = new Map();
+    for (const q of mio) for (const r of ref) { const dx = r[0] - q[0], dy = r[1] - q[1], c = Math.round(dx / 6) + ',' + Math.round(dy / 6), e = votos.get(c) || { n: 0, sx: 0, sy: 0 }; e.n++; e.sx += dx; e.sy += dy; votos.set(c, e); }
+    let mejor = null; for (const e of votos.values()) if (!mejor || e.n > mejor.n) mejor = e;
+    if (mejor && mejor.n >= 6) offs.push([mejor.sx / mejor.n, mejor.sy / mejor.n]);
+    else { const c0 = caja(plantas[k - 1]), c1 = caja(plantas[k]); offs.push([c0[0] + offs[k - 1][0] - c1[0], c0[1] + offs[k - 1][1] - c1[1]]); }
+  }
+  return offs;
+}
+// cada planta se centra sobre la de abajo (la maqueta enseña una planta cada vez, así que lo que importa es que todas queden en el mismo sitio)
+function alinear(plantas) {
+  const centro = pl => { const n = (pl.muros || []).flatMap(w => [w.a, w.b]); if (!n.length) return [0, 0]; const xs = n.map(q => q[0]), ys = n.map(q => q[1]); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; };
+  const c0 = plantas.length ? centro(plantas[0]) : [0, 0];
+  return plantas.map(pl => { const c = centro(pl); return [c0[0] - c[0], c0[1] - c[1]]; });
+}
+async function modeloLigero(url) {
+  const h = crypto.createHash('sha1').update(url).digest('hex').slice(0, 20), ruta = 'maqueta-ligera/' + h + '.glb';
+  const pub = supabase.storage.from(BUCKET_LIGERO).getPublicUrl(ruta).data.publicUrl;
+  try { const r = await fetch(pub, { method: 'HEAD' }); if (r.ok) return pub; } catch { /* se genera */ }
+  const { aligeraGlb } = await import('../utils/aligerar-glb.js');
+  const r0 = await fetch(url); if (!r0.ok) return null;
+  const buf = Buffer.from(await r0.arrayBuffer()), { glb } = await aligeraGlb(buf, 3500);
+  const { error } = await supabase.storage.from(BUCKET_LIGERO).upload(ruta, Buffer.from(glb), { contentType: 'model/gltf-binary', upsert: true });
+  return error ? null : pub;
+}
+router.get('/:id/:firma/ligera', async (req, res) => {
+  try {
+    const { id, firma } = req.params, esperada = firmaTour(id);
+    if (firma.length !== esperada.length || !crypto.timingSafeEqual(Buffer.from(firma), Buffer.from(esperada))) return res.status(403).json({ error: 'Enlace no válido' });
+    const { data, error } = await supabase.from('mediciones').select('nombre, data').eq('id', id).maybeSingle();
+    if (error) throw error; if (!data) return res.status(404).json({ error: 'Plano no encontrado' });
+    const d = data.data || {}, m = d.modelo3d || {}, plantas = m.plantas || (m.muros ? [m] : []), offs = alinear(plantas), offsEd = alinearEditor(plantas);
+    const cat = await catalogoDePlano(d), porId = {}; for (const q of cat.maquinas) porId[q.id] = q;
+    const zonas = zonasDe(data.nombre, d), zmap = {}; for (const q of zonas.maquinas) zmap[q.clave] = q;
+    const zdeNombre = n => zmap[String(n || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120)];
+    const urls = new Set(), pend = [];
+    const fuente = (cid, mod) => { const u = mod?.url || (cid && porId[cid]?.modelo3d?.url) || (cid && cat.modelosGen?.[cid]?.url) || null; if (u) urls.add(u); return u ? { u, rot: Number(mod?.rot ?? porId[cid]?.modelo3d?.rot ?? cat.modelosGen?.[cid]?.rot) || 0 } : null; };
+    const out = plantas.map((p, i) => ({ nombre: p.nombre || 'Planta ' + (i + 1), z: p.z || 0, altura: p.altura || 260, ox: offs[i][0], oy: offs[i][1],
+      salas: (p.salas || []).map(s => ({ pts: (s.pts || []).map(q => [q[0] + offs[i][0], q[1] + offs[i][1]]), c: s.suelo?.c || null })),
+      muros: (p.muros || []).map(w => ({ a: [w.a[0] + offs[i][0], w.a[1] + offs[i][1]], b: [w.b[0] + offs[i][0], w.b[1] + offs[i][1]], h: w.h || p.altura || 260, t: w.t || 12, ab: (w.ab || []).map(o => ({ k: o.tipo === 'win' ? 'win' : 'door', p: o.p, w: o.w, h: o.h, s: o.tipo === 'win' ? (o.sill ?? 90) : 0 })) })),
+      pilares: (p.pilares || []).map(q => ({ cx: q.cx + offs[i][0], cy: q.cy + offs[i][1], w: q.w, d: q.d, rot: q.rot || 0 })),
+      equipos: (p.equipos || []).filter(e => e.estado !== 'dem').map(e => { const z = zdeNombre(e.nombre); return { cx: e.cx + offs[i][0], cy: e.cy + offs[i][1], w: e.w || e.largo || 100, d: e.d || e.fondo || 100, alto: e.alto || 110, rot: e.rot || 0, fx: !!e.fx, fy: !!e.fy, z0: e.z0 || 0, n: e.nombre || '', cesped: !!e.cesped, rack: !!e.rack, g: fuente(e.cid, null), grupo: z?.grupo || null, tipo: z?.tipo || null }; }) }));
+    // objetos sueltos colocados en la escena (máquinas de la biblioteca): ya van en coordenadas absolutas; se asignan a la planta por su altura
+    for (const o of (d.escena3d?.objetos || []).filter(o => o.tipo === 'bloque' && (o.mod?.url || o.cid))) {
+      let ip = Number.isInteger(o.ip) ? o.ip : 0; if (!Number.isInteger(o.ip)) out.forEach((p, i) => { if (p.z <= (o.z0 || 0) + 20) ip = i; });
+      if (!out[ip]) continue; const z = zdeNombre(o.nombre), g = fuente(o.cid, o.mod);
+      out[ip].equipos.push({ cx: o.cx + offs[ip][0] - offsEd[ip][0], cy: o.cy + offs[ip][1] - offsEd[ip][1], w: o.w || 100, d: o.d || 100, alto: o.alto || 110, rot: o.rot || 0, fx: false, fy: false, z0: Math.max(0, (o.z0 || 0) - out[ip].z), n: o.nombre || '', cesped: false, rack: false, g, grupo: z?.grupo || null, tipo: z?.tipo || null });
+    }
+    // reducir cada modelo (3 a la vez); si alguno falla, esa máquina se dibuja como bloque suave
+    const lista = [...urls], ligero = {}; let k = 0;
+    await Promise.all(Array.from({ length: 3 }, async () => { while (k < lista.length) { const u = lista[k++]; try { ligero[u] = await modeloLigero(u); } catch (e) { console.error('ligera modelo:', e.message); ligero[u] = null; } } }));
+    out.forEach(p => p.equipos.forEach(e => { if (e.g) e.g = ligero[e.g.u] ? { u: ligero[e.g.u], rot: e.g.rot } : null; }));
+    res.set('Cache-Control', 'no-store');
+    res.json({ titulo: data.nombre || 'Proyecto', plano: zonas.plano, plantas: out, tipos: Object.fromEntries((zonas.tipos || []).map(t => [t.id, { n: t.nombre, c: t.color }])), pendientes: lista.filter(u => !ligero[u]).length });
+  } catch (err) { console.error('tour-publico ligera:', err); res.status(500).json({ error: 'No se pudo preparar la maqueta' }); }
+});

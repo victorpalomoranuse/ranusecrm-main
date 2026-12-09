@@ -16,6 +16,7 @@ import { ClienteLogin } from './pages/ClienteLogin';
 const ClientePanel = lazy(() => import('./pages/ClientePanel').then(m => ({ default: m.ClientePanel })));
 import { RestablecerContrasena } from './pages/RestablecerContrasena';
 const PlanosEditor = lazy(() => import('./pages/PlanosEditor').then(m => ({ default: m.PlanosEditor })));
+const MaquetaLigera = lazy(() => import('./pages/MaquetaLigera'));
 const Visor3D = lazy(() => import('./pages/Visor3D')); // el visor 3D es lo más pesado: solo se descarga al abrirlo
 const SubirFotos = lazy(() => import('./pages/SubirFotos').then(m => ({ default: m.SubirFotos })));
 const Rapido = lazy(() => import('./pages/Rapido').then(m => ({ default: m.Rapido })));
@@ -80,6 +81,7 @@ function App() {
               {/* Subir fotos del estado actual desde el móvil (sin entrar al CRM) */}
               <Route path="/tour/:id/:firma" element={<TourPublico />} />
               <Route path="/recorrido/:id/:firma" element={<Visor3D cliente />} />
+              <Route path="/maqueta-ligera/:id/:firma" element={<MaquetaLigera />} />
               <Route path="/maqueta/:id/:firma" element={<Visor3D cliente maquetaPub />} />
               <Route path="/presentador/:id/:firma" element={<Presentador />} />
               <Route path="/zonas/:id/:firma" element={<Visor3D cliente zonasPub />} />
