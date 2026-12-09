@@ -28,7 +28,7 @@ function m2PorGrupo(equipos) {
   return res;
 }
 const GRUPO_COLOR = { Pecho: '#d9534f', Espalda: '#2f7fc4', Hombro: '#e08a1e', Brazos: '#8e5bc7', Pierna: '#3a9d5d', 'Glúteo': '#d6458f', Abdomen: '#c9a21a', Cardio: '#1fa6a0', Funcional: '#6b7a8c', 'Peso libre': '#c48a2c', Otros: '#8d8780' };
-const ORO = '#8a6a45', NEGRO = '#111111', PAPEL = '#ece8e1';
+const ORO = '#baafa5', NEGRO = '#111111', PAPEL = '#ece8e1';
 
 export default function MaquetaLigera() {
   const { id, firma } = useParams(), editar = typeof window !== 'undefined' && /[?&]editar=1/.test(window.location.search), oscuro = !(typeof window !== 'undefined' && /[?&]fondo=claro/.test(window.location.search));
@@ -135,7 +135,7 @@ export default function MaquetaLigera() {
   const pls = datos?.plantas || [], pinesPl = api3.current.pines || [];
   const usados = [...new Set(pls[planta]?.equipos.map(e => e.grupo).filter(Boolean) || [])];
   const cuenta = g => (pls[planta]?.equipos || []).filter(e => e.grupo === g && !e.oc).length, m2 = pls[planta] ? m2PorGrupo(pls[planta].equipos) : {}, m2Tot = Object.values(m2).reduce((a, b) => a + b, 0);
-  const fuente = 'Montserrat, system-ui, sans-serif', titulo = 'Poppins, Montserrat, system-ui, sans-serif', GREIGE = '#a39b8f';
+  const fuente = 'Montserrat, system-ui, sans-serif', titulo = 'Poppins, Montserrat, system-ui, sans-serif', GREIGE = '#baafa5';
   const alternaOculto = async (e) => {
     e.oc = !e.oc; const lista = datos.plantas.flatMap(p => p.equipos).filter(x => x.oc && x.i).map(x => x.i);
     try { await api.put('/medicion/' + id + '/ligera-ocultos', { ocultos: lista }); } catch { e.oc = !e.oc; return; }
@@ -174,7 +174,7 @@ export default function MaquetaLigera() {
       </div>}
       {editar && <div style={{ position: 'absolute', left: 'max(20px, env(safe-area-inset-left, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 20px)', ...cap, color: ORO, zIndex: 3 }}>Modo edición · {ocultosN} oculta{ocultosN === 1 ? '' : 's'} · toca un punto</div>}
       {sel && <div style={{ position: 'absolute', right: 'max(20px, env(safe-area-inset-right, 0px))', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 22px)', width: 'min(300px, calc(100% - 40px))', background: NEGRO, color: '#fff', padding: '18px 20px 18px 22px', borderLeft: '4px solid ' + (GRUPO_COLOR[sel.grupo] || '#8d8780'), zIndex: 4 }}>
-        <button type="button" onClick={() => setSel(null)} style={{ position: 'absolute', right: 10, top: 6, border: 0, background: 'none', fontSize: 20, cursor: 'pointer', color: '#a39b8f' }} aria-label="Cerrar">×</button>
+        <button type="button" onClick={() => setSel(null)} style={{ position: 'absolute', right: 10, top: 6, border: 0, background: 'none', fontSize: 20, cursor: 'pointer', color: '#baafa5' }} aria-label="Cerrar">×</button>
         <div style={{ ...cap, color: GREIGE }}>{sel.grupo || 'Máquina'}</div>
         <div style={{ font: '600 17px ' + titulo, marginTop: 8, lineHeight: 1.25 }}>{sel.n || 'Máquina'}{sel.oc ? ' · oculta' : ''}</div>
         <div style={{ fontSize: 11, color: GREIGE, marginTop: 8, letterSpacing: '.08em' }}>{Math.round(sel.w)} × {Math.round(sel.d)} cm</div>
