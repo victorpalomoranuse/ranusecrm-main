@@ -1626,7 +1626,7 @@ const ACABADOS_COMBI = {
 };
 // Materiales: categorías y subcategorías (todo en un solo panel). El clasificador reparte por palabras lo que ya existe; lo que se sube lo clasifica quien lo sube
 const CATS_MAT = [
-  ['Suelos', '🟫', ['Caucho deportivo', 'Césped artificial', 'Parquet y madera', 'Microcemento y cemento', 'Vinilo y PVC', 'Cerámica y porcelánico']],
+  ['Suelos', '🟫', ['Caucho deportivo', 'Césped artificial', 'Parquet y madera', 'Microcemento y cemento', 'Vinilo y PVC', 'Baldosa lisa y de color', 'Cerámica imitación madera', 'Cerámica imitación piedra y mármol', 'Cerámica imitación cemento', 'Terracota', 'Mosaico y espiga', 'Terrazo', 'Adoquín y pavimento']],
   ['Paredes y revestimientos', '🧱', ['Pintura lisa mate', 'Pintura satinada', 'Esmalte / lacado', 'Microcemento', 'Paneles lacados / melamina', 'Papel y vinilo', 'Ladrillo y piedra', 'Azulejos y mosaico', 'Cerámica y porcelánico']],
   ['Madera y derivados', '🪵', ['Roble y claros', 'Nogal y oscuros', 'Lamas y listones', 'Tableros / DM']],
   ['Metales', '⚙️', ['Lacado', 'Cepillado', 'Aluminio anodizado', 'Bronce / latón', 'Acero negro', 'Cromado']],
@@ -1638,12 +1638,19 @@ const CATS_MAT = [
 // subcategorías que son un acabado con colores (pintura, metal, tapizado): al elegirlas salen los colores del Combinador
 const ACAB_SUB = { 'Paredes y revestimientos|Pintura lisa mate': 'lisa', 'Paredes y revestimientos|Pintura satinada': 'satinada', 'Paredes y revestimientos|Esmalte / lacado': 'brillo', 'Paredes y revestimientos|Microcemento': 'microcemento', 'Paredes y revestimientos|Paneles lacados / melamina': 'melamina', 'Metales|Lacado': 'metal_lacado', 'Metales|Cepillado': 'metal_cepillado', 'Metales|Aluminio anodizado': 'anodizado', 'Metales|Bronce / latón': 'bronce', 'Tapizados y tejidos|Tapizado / terciopelo': 'tapizado' };
 const REGLAS_MAT = [
+  [/\b(denim|jersey|satin|jacquard|hessian|stretch|caban|crepe|cotton|wool|boucle|knit|knitted|fleece|melange|poplin|terlenka|corduroy|gingham|terry|pique|waffle|fabric|tweed|twill|canvas)\b/, 'Tapizados y tejidos', 'Cortinas y telas'],
+  [/terrazo/, 'Suelos', 'Terrazo'], [/terracot|terracota/, 'Suelos', 'Terracota'], [/facade|fachada/, 'Paredes y revestimientos', 'Azulejos y mosaico'],
+  [/pavement|paver|paving|patio|adoquin/, 'Suelos', 'Adoquín y pavimento'],
+  [/(?=.*(tile|baldosa|floor))(?=.*(herringbone|espiga|hexagon|mosaic|checker|damero|chevron))/, 'Suelos', 'Mosaico y espiga'],
+  [/(?=.*(tile|baldosa|ceramic|porcelan|gres))(?=.*(wood|madera|roble|oak))/, 'Suelos', 'Cerámica imitación madera'],
+  [/(?=.*(tile|baldosa|ceramic|porcelan|gres))(?=.*(marble|marmol|granite|granito|stone|piedra|sandstone|slate|pizarra))/, 'Suelos', 'Cerámica imitación piedra y mármol'],
+  [/(?=.*(tile|baldosa|ceramic|porcelan|gres))(?=.*(concrete|cemento|hormigon))/, 'Suelos', 'Cerámica imitación cemento'],
   [/(ceramic|porcelan|gres).*(pared|wall|revest)|(pared|wall|revest).*(ceramic|porcelan|gres)/, 'Paredes y revestimientos', 'Cerámica y porcelánico'], [/azulejo|mosaico|zellige|subway|metro tile|wall tile|tile.*wall|wall.*tile/, 'Paredes y revestimientos', 'Azulejos y mosaico'],
   [/espejo|mirror/, 'Espejos y cristales', 'Espejos'], [/cristal|vidrio|glass/, 'Espejos y cristales', 'Cristal'],
   [/neon/, 'Emisivos / Luz', 'Neón'], [/tira led|led strip|strip/, 'Emisivos / Luz', 'Tiras LED'], [/panel luminos|emisiv|\bled\b|\bluz\b/, 'Emisivos / Luz', 'Paneles luminosos'],
   [/foseado/, 'Techos', 'Foseado y LED'], [/acustic|lama.*techo|techo.*lama/, 'Techos', 'Lama / acústico'], [/techo|ceiling|placa de yeso/, 'Techos', 'Falso techo (placa)'],
   [/caucho|rubber|epdm/, 'Suelos', 'Caucho deportivo'], [/cesped|grass|turf|artificial/, 'Suelos', 'Césped artificial'], [/parquet|tarima|wood floor|floor.*wood|wooden floor|suelo.*madera|madera.*suelo/, 'Suelos', 'Parquet y madera'],
-  [/vinil.*suelo|suelo.*vinil|pvc|linoleo|lvt/, 'Suelos', 'Vinilo y PVC'], [/ceramic|porcelan|gres|baldosa|azulejo|\btile|terrazo/, 'Suelos', 'Cerámica y porcelánico'],
+  [/vinil.*suelo|suelo.*vinil|pvc|linoleo|lvt/, 'Suelos', 'Vinilo y PVC'], [/ceramic|porcelan|gres|baldosa|azulejo|\btile|terrazo/, 'Suelos', 'Baldosa lisa y de color'],
   [/(microcemento|concrete|hormigon|cemento).*(suelo|floor)|(suelo|floor).*(microcemento|concrete|hormigon|cemento)/, 'Suelos', 'Microcemento y cemento'],
   [/acero negro|black steel|negro.*acero/, 'Metales', 'Acero negro'], [/cromad|chrome/, 'Metales', 'Cromado'], [/anodiz|aluminio|aluminium|aluminum/, 'Metales', 'Aluminio anodizado'], [/bronce|laton|brass|bronze|cobre|copper/, 'Metales', 'Bronce / latón'],
   [/cepillad|brushed/, 'Metales', 'Cepillado'], [/metal.*lacad|lacad.*metal/, 'Metales', 'Lacado'], [/metal|acero|steel|hierro|iron|inox|chapa|corten/, 'Metales', 'Cepillado'],
@@ -1654,7 +1661,7 @@ const REGLAS_MAT = [
   [/melamina|lacad|alvic|panel/, 'Paredes y revestimientos', 'Paneles lacados / melamina'], [/microcemento|concrete|hormigon|cemento|estuco|stucco|mortero|plaster|yeso/, 'Paredes y revestimientos', 'Microcemento'], [/pintura|paint|\bwall|pared|revoc/, 'Paredes y revestimientos', 'Pintura lisa mate'],
 ];
 const normMat = s => String(s || '').normalize('NFD').replace(new RegExp('[' + String.fromCharCode(768) + '-' + String.fromCharCode(879) + ']', 'g'), '').toLowerCase();
-const clasificaMat = txt => { const t = normMat(txt); for (const [re, c, sc] of REGLAS_MAT) if (re.test(t)) return [c, sc]; return ['Sin clasificar', '']; };
+const clasificaMat = (txt, extra = '') => { const f = x => { const t = normMat(x); for (const [re, c, sc] of REGLAS_MAT) if (re.test(t)) return [c, sc]; return null; }; return f(txt) || (extra ? f(txt + ' ' + extra) : null) || ['Sin clasificar', '']; };
 // Asistente de prompt del 360° con IA: plantillas y apartados (foto, luz, materiales, añadir, no tocar)
 const PROMPT_FOTO = { revista: 'fotografía profesional de interiorismo, cámara full frame, nitidez alta, aspecto de revista de arquitectura', natural: 'fotografía real de interiorismo, aspecto natural y cálido, como hecha por un fotógrafo de inmobiliaria de alta gama', comercial: 'fotografía comercial muy luminosa y limpia, colores vivos pero naturales, nitidez alta', ninguna: '' };
 const PROMPT_LUZ = { tal: 'respeta la iluminación del render tal cual (mismas luces, misma intensidad y temperatura)', dia: 'luz natural de día suave entrando por las ventanas, con las luces interiores encendidas en tono cálido; sombras suaves y realistas, sin zonas quemadas', tarde: 'luz de tarde cálida y dorada entrando por las ventanas, ambiente acogedor, luces interiores encendidas', noche: 'de noche: fuera oscuro, el espacio iluminado solo por sus luces (tiras LED y focos) en tono cálido, con brillos y halos realistas', estudio: 'luz de estudio fotográfico uniforme y suave, sin sombras duras, colores muy fieles' };
@@ -9716,10 +9723,10 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           const items = [];
           [...ESPEJOS.filter(t => t.id !== 'cromo'), ...CRISTALES].forEach(t => items.push({ k: 'e-' + t.id, nombre: t.nombre, cat: 'Espejos y cristales', sub: /cristal/i.test(t.nombre) ? 'Cristal' : 'Espejos', url: t.espejo ? t.url : undefined, hex: t.espejo ? undefined : (t.pbr?.tinte || '#dfe8ea'), sel: matSel?.id === t.id, fn: () => { setMatSel(t); setHerr('pincel'); setGuardado(t.nombre + ': haz clic en la superficie para aplicarlo.'); } }));
           SUELOS_TEC.forEach(t => items.push({ k: 's-' + t.id, nombre: t.nombre.replace('Paviflex · ', 'Paviflex ').replace('Loseta 1×1 ', 'Loseta '), cat: 'Suelos', sub: 'Caucho deportivo', url: t.url, sel: matSel?.id === t.id, fn: () => { setMatSel({ id: t.id }); setHerr('pincel'); setGuardado('«' + t.nombre + '» listo: haz clic en el suelo'); } }));
-          (matsRanuse || []).forEach(m => { const [c, sc] = clasificaMat(m.nombre + ' ' + (m.categoria || '')); items.push({ k: 'r-' + m.id, nombre: m.nombre, cat: c, sub: sc, url: m.url, fn: () => usarMatRanuse(m) }); });
-          matsCat.forEach(mc => { const [c, sc] = clasificaMat(mc.n + ' ' + (mc.cat || '')); items.push({ k: 'c-' + mc.id, nombre: mc.n, cat: c, sub: sc, url: mc.url, fn: () => usarMatCatalogo(mc) }); });
-          (b3d?.texturas || []).forEach(t => { const [c, sc] = clasificaMat(t.nombre + ' ' + (t.categoria || '')); items.push({ k: 'p-' + t.id, nombre: t.nombre, cat: c, sub: sc, url: t.url, sel: matSel?.id === 'b_' + t.id, fn: () => usarTexturaB3d(t) }); });
-          (b3d?.mistex || []).forEach(t => { const [c0, s0] = clasificaMat(t.nombre + ' ' + (t.categoria && t.categoria !== 'Mis texturas' ? t.categoria : '')); items.push({ k: 'm-' + t.id, nombre: t.nombre, cat: t.cat3 || c0, sub: t.cat3 ? (t.sub3 || '') : s0, marca: t.marca || '', url: t.url, mia: t, sel: matSel?.id === 'b_' + t.id, fn: () => usarTexturaB3d(t) }); });
+          (matsRanuse || []).forEach(m => { const [c, sc] = clasificaMat(m.nombre, m.categoria || ''); items.push({ k: 'r-' + m.id, nombre: m.nombre, cat: c, sub: sc, url: m.url, fn: () => usarMatRanuse(m) }); });
+          matsCat.forEach(mc => { const [c, sc] = clasificaMat(mc.n, mc.cat || ''); items.push({ k: 'c-' + mc.id, nombre: mc.n, cat: c, sub: sc, url: mc.url, fn: () => usarMatCatalogo(mc) }); });
+          (b3d?.texturas || []).forEach(t => { const [c, sc] = clasificaMat(t.nombre, t.categoria || ''); items.push({ k: 'p-' + t.id, nombre: t.nombre, cat: c, sub: sc, url: t.url, sel: matSel?.id === 'b_' + t.id, fn: () => usarTexturaB3d(t) }); });
+          (b3d?.mistex || []).forEach(t => { const [c0, s0] = clasificaMat(t.nombre, t.categoria && t.categoria !== 'Mis texturas' ? t.categoria : ''); items.push({ k: 'm-' + t.id, nombre: t.nombre, cat: t.cat3 || c0, sub: t.cat3 ? (t.sub3 || '') : s0, marca: t.marca || '', url: t.url, mia: t, sel: matSel?.id === 'b_' + t.id, fn: () => usarTexturaB3d(t) }); });
           const q = normMat(busMat.trim()), marcas = [...new Set(items.map(i => i.marca).filter(Boolean))].sort();
           const vis = items.filter(i => (!q || normMat(i.nombre + ' ' + i.cat + ' ' + i.sub + ' ' + (i.marca || '')).includes(q)) && (!marcaMat || i.marca === marcaMat));
           const hayOtras = vis.some(i => i.cat === 'Sin clasificar');
