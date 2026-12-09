@@ -2352,7 +2352,7 @@ function suelo(s, i) {
   if (pts.length < 3) return null;
   const g = new THREE.ShapeGeometry(new THREE.Shape(pts));
   g.rotateX(Math.PI / 2); // el plano XY pasa a XZ (mirando hacia arriba)
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: color(s.suelo?.c, '#cfc9c2'), roughness: 0.85, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 })); /* se aparta un poco hacia atrás: si otro suelo (pintado, de gimnasio) cae en el mismo plano, ya no parpadea ni se ve a rayas */
+  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: color(s.suelo?.c, '#cfc9c2'), roughness: 0.85, side: THREE.DoubleSide })); /* sin desplazamiento de profundidad: empujar el suelo hacia atrás lo dejaba por detrás del plano de fondo y salían rayas */
   mesh.position.y = 0.002;
   mesh.receiveShadow = true;
   mesh.userData = { capa: 'suelos', salaKey: s.idS || ('s' + i) };
