@@ -39,6 +39,15 @@ export default function MaquetaLigera() {
     api.get(editar ? '/medicion/' + id + '/ligera' : '/tour-publico/' + id + '/' + firma + '/ligera', { timeout: 240000 }).then(r => { setDatos(r.data); setOcultosN(r.data.plantas.reduce((n, p) => n + p.equipos.filter(e => e.oc).length, 0)); }).catch(() => setError('No se ha podido abrir la maqueta.'));
     return () => f.remove();
   }, [id, firma, editar]);
+  // en modo edición, los cambios hechos en el modelo se reflejan solos: se vuelve a pedir cada pocos segundos y solo se redibuja si algo cambió
+  useEffect(() => {
+    if (!editar) return; let vivo = true, huella = null, t;
+    const vuelta = async () => {
+      if (!document.hidden) { try { const r = await api.get('/medicion/' + id + '/ligera', { timeout: 240000 }); const h = JSON.stringify(r.data); if (vivo && huella && h !== huella) { setDatos(r.data); setOcultosN(r.data.plantas.reduce((n, p) => n + p.equipos.filter(e => e.oc).length, 0)); } huella = h; } catch { /* se reintenta */ } }
+      if (vivo) t = setTimeout(vuelta, 6000);
+    };
+    t = setTimeout(vuelta, 6000); return () => { vivo = false; clearTimeout(t); };
+  }, [id, editar]);
 
   useEffect(() => {
     if (!datos || !caja.current) return;
