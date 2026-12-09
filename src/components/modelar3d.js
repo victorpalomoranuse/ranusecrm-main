@@ -42,7 +42,7 @@ export function crearModelador(c) {
   let plano = null;         // { o, u, v, n } cuando ya hay primer punto
   let pts = [];             // puntos [u, v] en cm respecto al origen del plano
   let abajo = null, iniDown = false, escrito = '', cur = null, lockDir = null, pull = null;
-  let marca = null, linea = null;
+  let marca = null, linea = null, relleno = null; // relleno: la cara que se va formando (translúcida), como en SketchUp
 
   const colorDe = n => (Math.abs(n.y) > 0.9 ? AZUL : Math.abs(n.x) > 0.9 ? ROJO : Math.abs(n.z) > 0.9 ? VERDE : AZUL);
   const quita = o => { if (o) { c.scene.remove(o); o.geometry.dispose(); o.material.dispose(); } return null; };
@@ -104,7 +104,7 @@ export function crearModelador(c) {
     return [c.snap(d.dot(plano.u) / CM), c.snap(d.dot(plano.v) / CM)];
   };
   const dibuja = (cursor) => {
-    linea = quita(linea);
+    linea = quita(linea); relleno = quita(relleno);
     let L = pts.slice();
     const forma = c.getForma();
     if (plano && cursor && forma !== 'poli' && pts.length === 1) { L = c.puntosForma(forma, 0, 0, cursor[0], cursor[1]); L = [...L, L[0]]; }
@@ -112,6 +112,17 @@ export function crearModelador(c) {
     if (!plano || L.length < 2) return;
     linea = new THREE.Line(new THREE.BufferGeometry().setFromPoints(L.map(aMundo)), new THREE.LineBasicMaterial({ color: colorDe(plano.n), depthTest: false }));
     linea.renderOrder = 999; c.scene.add(linea);
+    // cara translúcida: en rectángulos y círculos desde el primer movimiento; en polígonos cuando ya hay 3 puntos
+    try {
+      const P = L.length > 2 && Math.hypot(L[0][0] - L[L.length - 1][0], L[0][1] - L[L.length - 1][1]) < 1e-6 ? L.slice(0, -1) : L;
+      if (P.length >= 3) {
+        const g2 = new THREE.ShapeGeometry(new THREE.Shape(P.map(q => new THREE.Vector2(q[0], q[1])))), a = g2.attributes.position, w = [];
+        for (let i = 0; i < a.count; i++) { const m = aMundo([a.getX(i), a.getY(i)]); w.push(m.x, m.y, m.z); }
+        const g3 = new THREE.BufferGeometry(); g3.setAttribute('position', new THREE.Float32BufferAttribute(w, 3)); g3.setIndex(g2.index); g2.dispose();
+        relleno = new THREE.Mesh(g3, new THREE.MeshBasicMaterial({ color: colorDe(plano.n), transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+        relleno.renderOrder = 998; relleno.raycast = () => {}; c.scene.add(relleno);
+      }
+    } catch { /* sin relleno */ }
   };
   const dibujaMarca = (cand) => {
     marca = quita(marca);
@@ -121,7 +132,7 @@ export function crearModelador(c) {
     marca = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(q), new THREE.LineBasicMaterial({ color: colorDe(cand.n), depthTest: false }));
     marca.renderOrder = 999; c.scene.add(marca);
   };
-  const reinicia = () => { plano = null; pts = []; abajo = null; iniDown = false; escrito = ''; cur = null; lockDir = null; linea = quita(linea); marca = quita(marca); c.setMedida(''); c.ctrl.enabled = true; };
+  const reinicia = () => { plano = null; pts = []; abajo = null; iniDown = false; escrito = ''; cur = null; lockDir = null; linea = quita(linea); relleno = quita(relleno); marca = quita(marca); c.setMedida(''); c.ctrl.enabled = true; };
 
   const cerrar = () => {
     if (!plano || pts.length < 3) { reinicia(); return; }
@@ -305,13 +316,15 @@ export function crearModelador(c) {
       if (!abajo) return true;
       const d0 = Math.hypot(e.clientX - abajo[0], e.clientY - abajo[1]); abajo = null; c.ctrl.enabled = true;
       const forma = c.getForma();
+      // este clic acaba de poner el primer punto: la marca se borra SIEMPRE (antes, si el ratón se movía 4 px en ese clic, la marca quedaba puesta y el segundo clic se gastaba y no dibujaba nada)
+      const eraPrimero = iniDown; iniDown = false;
       if (d0 >= 4) { // arrastrar dibuja el rectángulo o el óvalo de una vez
         if (forma !== 'poli' && pts.length === 1 && plano) { const p = puntoPlano(e); if (p && Math.hypot(p[0], p[1]) > 3) { pts = c.puntosForma(forma, 0, 0, p[0], p[1]); cerrar(); } }
         return true;
       }
-      if (iniDown) { iniDown = false; return true; }
+      if (eraPrimero) return true;
       if (!plano) { iniciar(e); return true; }
-      let p = puntoPlano(e); if (!p) return true;
+      let p = puntoPlano(e) || cur; if (!p) return true;
       if (forma !== 'poli') { if (pts.length === 1 && Math.hypot(p[0], p[1]) > 3) { pts = c.puntosForma(forma, 0, 0, p[0], p[1]); cerrar(); } return true; }
       const a = pts[pts.length - 1];
       if (lockDir === 'u') p = [p[0], a[1]]; else if (lockDir === 'v') p = [a[0], p[1]]; else if (e.shiftKey) p = Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]) ? [p[0], a[1]] : [a[0], p[1]];
