@@ -110,11 +110,13 @@ export function crearModelador(c) {
     const d = pt.clone().sub(plano.o);
     return [c.snap(d.dot(plano.u) / CM), c.snap(d.dot(plano.v) / CM)];
   };
+  const arcoFlecha = (p) => { const A = pts[0], B = pts[1], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1; return ((p[0] - A[0]) * (-(B[1] - A[1])) + (p[1] - A[1]) * (B[0] - A[0])) / l; };
   const dibuja = (cursor) => {
     linea = quita(linea); relleno = quita(relleno);
     let L = pts.slice();
     const forma = c.getForma();
-    if (plano && cursor && forma !== 'poli' && pts.length === 1) { L = formaDe(forma, cursor); L = [...L, L[0]]; }
+    if (plano && cursor && forma === 'arco') { if (pts.length === 1) L = [pts[0], cursor]; else if (pts.length === 2) { const sg = arcoFlecha(cursor); const ar = Math.abs(sg) >= 1 ? cutPuntos(pts[0], pts[1], sg) : [pts[0], pts[1]]; L = [...ar, ar[0]]; } }
+    else if (plano && cursor && forma !== 'poli' && pts.length === 1) { L = formaDe(forma, cursor); L = [...L, L[0]]; }
     else if (plano && cursor) L = [...L, cursor];
     if (!plano || L.length < 2) return;
     linea = new THREE.Line(new THREE.BufferGeometry().setFromPoints(L.map(aMundo)), new THREE.LineBasicMaterial({ color: colorDe(plano.n), depthTest: false }));
@@ -418,6 +420,7 @@ export function crearModelador(c) {
         else if (e.shiftKey) p = Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]) ? [p[0], a[1]] : [a[0], p[1]];
       }
       cur = p; dibuja(p);
+      if (forma === 'arco') { c.setMedida(pts.length === 1 ? 'Clic en el punto final del arco · ' + Math.round(Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1])) + ' cm' : 'Mueve para curvar (flecha ' + Math.round(Math.abs(arcoFlecha(p))) + ' cm) y haz clic'); return true; }
       if (!escrito) c.setMedida(forma === 'oval' && pts.length === 1 ? 'Radio ' + Math.round(Math.hypot(p[0], p[1])) + ' cm' : forma !== 'poli' && pts.length === 1 ? Math.abs(Math.round(p[0])) + ' × ' + Math.abs(Math.round(p[1])) + ' cm' : Math.round(Math.hypot(p[0] - a[0], p[1] - a[1])) + ' cm' + (lockDir ? (lockDir === 'u' ? '  · eje rojo' : '  · eje verde') : ''));
       return true;
     },
@@ -431,12 +434,18 @@ export function crearModelador(c) {
       // este clic acaba de poner el primer punto: la marca se borra SIEMPRE (antes, si el ratón se movía 4 px en ese clic, la marca quedaba puesta y el segundo clic se gastaba y no dibujaba nada)
       const eraPrimero = iniDown; iniDown = false;
       if (d0 >= 4) { // arrastrar dibuja el rectángulo o el óvalo de una vez
+        if (forma === 'arco' && pts.length === 1 && plano) { const p = puntoPlano(e); if (p && Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]) > 3) { pts.push(p); dibuja(null); } return true; }
         if (forma !== 'poli' && pts.length === 1 && plano) { const p = puntoPlano(e); if (p && Math.hypot(p[0], p[1]) > 3) { pts = formaDe(forma, p); cerrar(); } }
         return true;
       }
       if (eraPrimero) return true;
       if (!plano) { iniciar(e); return true; }
       let p = puntoPlano(e) || cur; if (!p) return true;
+      if (forma === 'arco') {
+        if (pts.length === 1) { if (Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]) > 3) { pts.push(p); dibuja(null); } return true; }
+        const sg = arcoFlecha(p); if (Math.abs(sg) < 1) { c.setAviso('Mueve el ratón hacia un lado para curvar el arco y haz clic.'); return true; }
+        pts = cutPuntos(pts[0], pts[1], sg); cerrar(); return true;
+      }
       if (forma !== 'poli') { if (pts.length === 1 && Math.hypot(p[0], p[1]) > 3) { pts = formaDe(forma, p); cerrar(); } return true; }
       const a = pts[pts.length - 1];
       if (lockDir === 'u') p = [p[0], a[1]]; else if (lockDir === 'v') p = [a[0], p[1]]; else if (e.shiftKey) p = Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]) ? [p[0], a[1]] : [a[0], p[1]];

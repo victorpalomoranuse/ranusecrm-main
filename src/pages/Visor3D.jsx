@@ -8400,10 +8400,11 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         {grupoRail([
           railBtn(herr === 'dibCara' && formaDib === 'rect', 'rect', 'Rectángulo', 'Dibuja en CUALQUIER cara (suelo, techo, pared, objeto) como en SketchUp. Antes del primer clic: ↑ plano horizontal · → vertical rojo · ← vertical verde · ↓ libre. Escribe ancho;alto y Enter', () => { setFormaDib('rect'); setHerr('dibCara'); }),
           railBtn(herr === 'dibCara' && formaDib === 'oval', 'circ', 'Círculo', 'Círculo o elipse sobre cualquier cara', () => { setFormaDib('oval'); setHerr('dibCara'); }),
+          railBtn(herr === 'dibCara' && formaDib === 'arco', '◠', 'Arco', 'Dibuja un arco sobre cualquier cara: clic en el inicio, clic en el final y clic por dónde curva. Queda una cara en forma de medialuna lista para empujar', () => { setFormaDib('arco'); setHerr('dibCara'); }),
           railBtn(herr === 'dibCara' && formaDib === 'poli', 'poli', 'Polígono', 'Clic punto a punto sobre cualquier cara; Enter cierra. Flechas: bloquean el plano y la dirección', () => { setFormaDib('poli'); setHerr('dibCara'); }),
         ], false, 'Dibujar')}
         {grupoRail([
-          railBtn(herr === 'corta', 'corta', 'Cortar', 'Línea o arco dentro de una cara: clic en un borde, clic en otro borde y clic para curvarlo. La cara queda en dos y borras la que sobre', () => setHerr('corta')),
+          railBtn(herr === 'corta', '✂', 'Cortar', 'Línea o arco dentro de una cara: clic en un borde, clic en otro borde y clic para curvarlo. La cara queda en dos y borras la que sobre', () => setHerr('corta')),
           railBtn(herr === 'empujar', 'empujar', 'Empujar', 'Tira de una cara en su propia dirección y escribe la medida + Enter', () => setHerr('empujar')),
           railBtn(herr === 'mover', 'mover', 'Mover', 'Clic en un punto, mueve y clic. Flechas: ↑ azul · → rojo · ← verde · ↓ libre. Se pega a muros y objetos', () => setHerr('mover')),
           railBtn(herr === 'pincel', 'pintar', 'Pintar', 'Pinta la cara que toques (también la de lo que acabas de dibujar)', () => { setMatAbierto(true); setHerr('pincel'); }),

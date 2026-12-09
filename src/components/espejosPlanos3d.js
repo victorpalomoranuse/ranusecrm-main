@@ -21,9 +21,10 @@ function caraPlana(mesh, centroSala) {
   const g = mesh.geometry; g.computeBoundingBox(); const bb = g.boundingBox, tam = bb.getSize(new THREE.Vector3()), c = bb.getCenter(new THREE.Vector3());
   const pos = g.attributes.position; if (!pos) return null;
   const unicos = new Set(); for (let i = 0; i < pos.count; i++) unicos.add(Math.round(pos.getX(i) * 1000) + ',' + Math.round(pos.getY(i) * 1000) + ',' + Math.round(pos.getZ(i) * 1000));
-  if (unicos.size > 16) return null; // forma curva o compleja
+  const compleja = unicos.size > 16; // esquinas redondeadas o forma curva: se refleja igual si es plana (el reflejo toma su contorno)
   const dims = [tam.x, tam.y, tam.z], eje = dims.indexOf(Math.min(...dims)), a1 = (eje + 1) % 3, a2 = (eje + 2) % 3;
   if (dims[a1] < 0.1 || dims[a2] < 0.1) return null;
+  if (compleja && dims[eje] * new THREE.Vector3().setFromMatrixScale(mesh.matrixWorld).getComponent(eje) > 0.03) return null; // un volumen, no una luna plana
   mesh.updateWorldMatrix(true, false);
   const nL = new THREE.Vector3(); nL.setComponent(eje, 1);
   const mundo = mesh.matrixWorld, escala = new THREE.Vector3().setFromMatrixScale(mundo);
@@ -40,7 +41,15 @@ function caraPlana(mesh, centroSala) {
   if (Math.abs(uy.y) > Math.abs(ux.y)) { v = uy; u = ux; an = dims[a1] * escala.getComponent(a1); al = dims[a2] * escala.getComponent(a2); } else { v = ux; u = uy; an = dims[a2] * escala.getComponent(a2); al = dims[a1] * escala.getComponent(a1); }
   // base derecha: u × v = n
   const n = cara.n.clone(); v = v.clone().sub(n.clone().multiplyScalar(v.dot(n))).normalize(); u = new THREE.Vector3().crossVectors(v, n).normalize();
-  return { p: cara.p, n, u, v, an, al };
+  // contorno real del espejo en el plano de la cara (para esquinas redondeadas): vértices proyectados sobre u y v respecto al centro de la cara
+  let geo2d = null;
+  if (compleja) {
+    const w = new THREE.Vector3(), pp = [], dd = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) { w.fromBufferAttribute(pos, i).applyMatrix4(mundo); dd.copy(w).sub(cara.p); pp.push(dd.dot(u), dd.dot(v), 0); }
+    geo2d = new THREE.BufferGeometry(); geo2d.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3));
+    if (g.index) geo2d.setIndex(Array.from(g.index.array));
+  }
+  return { p: cara.p, n, u, v, an, al, geo2d };
 }
 
 // Pone (o quita) los reflejos planos. Se llama cuando cambian los materiales o el modo; es idempotente.
@@ -74,7 +83,8 @@ export function planosEspejo(a, scene, activo, directo = false) {
       });
       if (sale > 0) cara.p = cara.p.clone().addScaledVector(cara.n, sale);
     } catch { /* sin cambio */ }
-    const refl = new Reflector(new THREE.PlaneGeometry(cara.an, cara.al), { textureWidth: 1024, textureHeight: Math.max(256, Math.round(1024 * cara.al / Math.max(0.01, cara.an))), clipBias: 0.003, color: new THREE.Color(0.92, 0.92, 0.92), multisample: 0, shader: directo ? SHADER_DIRECTO : SHADER_ESPEJO });
+    const refl = new Reflector(cara.geo2d || new THREE.PlaneGeometry(cara.an, cara.al), { textureWidth: 1024, textureHeight: Math.max(256, Math.round(1024 * cara.al / Math.max(0.01, cara.an))), clipBias: 0.003, color: new THREE.Color(0.92, 0.92, 0.92), multisample: 0, shader: directo ? SHADER_DIRECTO : SHADER_ESPEJO });
+    if (cara.geo2d) refl.material.side = THREE.DoubleSide;
     refl.matrixAutoUpdate = false;
     refl.matrix.makeBasis(cara.u, cara.v, cara.n); refl.matrix.setPosition(cara.p.clone().addScaledVector(cara.n, 0.003));
     refl.matrixWorld.copy(refl.matrix); refl.matrixWorldNeedsUpdate = false;
