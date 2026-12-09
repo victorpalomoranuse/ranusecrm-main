@@ -117,10 +117,18 @@ export default function MaquetaLigera() {
     renderer.domElement.addEventListener('pointerdown', dn); renderer.domElement.addEventListener('pointerup', up);
     A.grupos = grupos; A.pines = pines; A.rpos = (datos.renders || []).map(r => ({ ip: r.ip, pos: new THREE.Vector3(r.px, r.py + 0.25, r.pz) }));
     // cámara: tres cuartos desde arriba, inclinación fija y poco recorrido de zoom
-    const coloca = () => {
+    const coloca = () => { ctrl.enabled = true;
       const asp = cam.aspect || 1, fov = asp < 1 ? 50 : 34, el = 58 * Math.PI / 180, d = R / Math.sin(fov * Math.PI / 360 * Math.min(1, asp)) * 0.82;
       cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(c.x + Math.sin(Math.PI / 4) * Math.cos(el) * d, Math.sin(el) * d, c.z + Math.cos(Math.PI / 4) * Math.cos(el) * d);
       ctrl.target.set(c.x, 0.3, c.z); ctrl.minDistance = d * 0.78; ctrl.maxDistance = d * 1.08; ctrl.minAzimuthAngle = Math.PI / 4 - 0.75; ctrl.maxAzimuthAngle = Math.PI / 4 + 0.75; ctrl.minPolarAngle = Math.PI / 2 - el - 0.12; ctrl.maxPolarAngle = Math.PI / 2 - el + 0.12; ctrl.update();
+    };
+    A.coloca = coloca;
+    // zoom hacia el punto del render y, al llegar, se abre a pantalla completa
+    A.zoomA = (i, fin) => {
+      const pt = A.rpos[i]?.pos; if (!pt) { fin(); return; } ctrl.autoRotate = false; ctrl.enabled = false; ctrl.minDistance = 0; ctrl.minAzimuthAngle = -Infinity; ctrl.maxAzimuthAngle = Infinity; ctrl.minPolarAngle = 0; ctrl.maxPolarAngle = Math.PI;
+      const p0 = cam.position.clone(), t0 = ctrl.target.clone(), dir = p0.clone().sub(pt).normalize(), p1 = pt.clone().add(dir.multiplyScalar(1.6)), t1 = pt.clone(), ini = performance.now(), dur = 900;
+      const paso = () => { const k = Math.min(1, (performance.now() - ini) / dur), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; cam.position.lerpVectors(p0, p1, e); ctrl.target.lerpVectors(t0, t1, e); if (k < 1) requestAnimationFrame(paso); else fin(); };
+      paso();
     };
     const tam = () => { const w = cont.clientWidth, h = cont.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; coloca(); };
     new ResizeObserver(tam).observe(cont); tam();
@@ -169,9 +177,9 @@ export default function MaquetaLigera() {
         {listo && pinesPl.map((p, i) => <button key={i} type="button" onClick={() => setSel(p.e)} style={{ position: 'absolute', left: 0, top: 0, display: 'none', width: 16, height: 16, borderRadius: '50%', background: p.col, border: '2px solid #fff', boxShadow: '0 0 0 1px rgba(17,17,17,.35)', padding: 0, cursor: 'pointer', pointerEvents: 'auto' }} aria-label={p.e.n} />)}
       </div>
       <div ref={rBox} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 3 }}>
-        {listo && (datos.renders || []).map((r, i) => <button key={r.id} type="button" onClick={() => setFoto(i)} aria-label={'Ver ' + limpiaNombreRender(r.nombre)} style={{ position: 'absolute', left: 0, top: 0, display: 'none', pointerEvents: 'auto', background: 'none', border: 0, padding: 0, cursor: 'pointer', flexDirection: 'column', alignItems: 'center', gap: 5 }}><span style={{ ...cap, background: NEGRO, color: '#fff', padding: '5px 9px', whiteSpace: 'nowrap', fontSize: 9 }}>{limpiaNombreRender(r.nombre)}</span><span style={{ width: 26, height: 26, borderRadius: '50%', background: NEGRO, color: '#fff', border: '2px solid #fff', boxShadow: '0 0 0 1px rgba(17,17,17,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '600 11px ' + fuente }}>{i + 1}</span></button>)}
+        {listo && (datos.renders || []).map((r, i) => <button key={r.id} type="button" onClick={() => api3.current.zoomA(i, () => setFoto(i))} aria-label={'Ver ' + limpiaNombreRender(r.nombre)} style={{ position: 'absolute', left: 0, top: 0, display: 'none', pointerEvents: 'auto', background: 'none', border: 0, padding: 0, cursor: 'pointer', flexDirection: 'column', alignItems: 'center', gap: 5 }}><span style={{ ...cap, background: NEGRO, color: '#fff', padding: '5px 9px', whiteSpace: 'nowrap', fontSize: 9 }}>{limpiaNombreRender(r.nombre)}</span><span style={{ width: 26, height: 26, borderRadius: '50%', background: NEGRO, color: '#fff', border: '2px solid #fff', boxShadow: '0 0 0 1px rgba(17,17,17,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '600 11px ' + fuente }}>{i + 1}</span></button>)}
       </div>
-      {foto != null && <div style={{ position: 'absolute', inset: 0, zIndex: 20 }}><VisorFoto fotos={datos.renders} inicio={foto} onCerrar={() => setFoto(null)} cerrarTexto="Volver a la distribución" cinematico marca={'Ranuse Design · ' + (datos.plano || datos.titulo || '')} /></div>}
+      {foto != null && <div style={{ position: 'absolute', inset: 0, zIndex: 20 }}><VisorFoto fotos={datos.renders} inicio={foto} onCerrar={() => { setFoto(null); api3.current.coloca?.(); }} cerrarTexto="Volver a la distribución" cinematico marca={'Ranuse Design · ' + (datos.plano || datos.titulo || '')} /></div>}
       {/* cabecera como la de la historia del proyecto: logo, marca y botón de contorno */}
       <div style={{ position: 'absolute', left: 'max(24px, env(safe-area-inset-left, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 20px)', display: 'flex', alignItems: 'center', gap: 12, pointerEvents: 'none', zIndex: 3 }}>
         <img src="/iconoNegro.svg" alt="" style={{ height: 30, filter: 'brightness(0) invert(1)' }} /><span style={{ ...cap, fontSize: 12, letterSpacing: '.28em', color: '#f2eee7', fontWeight: 700 }}>Ranuse Design</span>
