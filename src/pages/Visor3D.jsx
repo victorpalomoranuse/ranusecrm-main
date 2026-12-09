@@ -5298,7 +5298,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const cajas = pls.map(caja);
     const plantaDe = o => {
       if (Number.isInteger(o.ip) && o.ip >= 0 && o.ip < pls.length) return [o.ip];
-      const z0 = o.z0 || 0, c = pls.map((p, i) => i).filter(i => (pls[i].z || 0) <= z0 + 1); if (!c.length) return [0];
+      const z0 = (o.tipo === 'extr' && o.o3 && Number.isFinite(o.o3.y) ? o.o3.y : o.z0) || 0, c = pls.map((p, i) => i).filter(i => (pls[i].z || 0) <= z0 + 1); if (!c.length) return [0]; // las formas modeladas guardan su altura real en o3.y (su z0 es 0)
       const zm = Math.max(...c.map(i => pls[i].z || 0)), top = c.filter(i => (pls[i].z || 0) >= zm - 1); if (top.length === 1) return top;
       // dentro de la caja de muros de una planta; si cae fuera de todas (objetos junto a los muros o en su zona), la planta más cercana (no la primera)
       const dist = i => { const b = cajas[i]; return Math.hypot(Math.max(b[0] - o.cx, 0, o.cx - b[2]), Math.max(b[1] - o.cy, 0, o.cy - b[3])); };
