@@ -46,7 +46,7 @@ import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import apiReal from '../services/api';
-import { crearModelador, geometriaExtr, dimsExtr } from '../components/modelar3d';
+import { crearModelador, geometriaExtr, dimsExtr, redondeaPl, conectadasExtr } from '../components/modelar3d';
 import { planosEspejo } from '../components/espejosPlanos3d';
 import { vistaDePano, pegaEnPano } from '../utils/editarPano';
 // En modo cliente (enlace público del recorrido) el visor solo lee: el plano sale del enlace firmado y cualquier escritura se rechaza
@@ -3387,6 +3387,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       let g0 = h0.object; while (g0 && !g0.userData.oid) g0 = g0.parent;
       const ob = g0 && objsRef.current.find(o => o.id === g0.userData.oid);
       if (ob && ob.tipo === 'bloque') setEditMod(ob.id);
+      if (ob && ob.tipo === 'extr' && ob.modelado) { const ids = conectadasExtr(objsRef.current, ob.id); setSelObj(ids[0]); setMulti({ base: ids[0], ids: ids.slice(1) }); setAviso(ids.length > 1 ? ids.length + ' caras unidas seleccionadas: pulsa «Agrupar» para convertirlas en un grupo.' : 'Esta cara no está unida a otras.'); }
     };
     dom.addEventListener('dblclick', onDbl);
 
@@ -4613,7 +4614,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       a.scene.add(g); a.cotasG = g;
     }
     const gz = (dx && ob ? { ...ob, cx: dx.cx, cy: dx.cy, z0: dx.z0, alto: dx.alto, w: dx.w, d: dx.d } : ob) || (seleccion ? { cx: seleccion.cx, cy: seleccion.cy, z0: 0, alto: seleccion.alto || 110, w: seleccion.w || seleccion.largo, d: seleccion.d || seleccion.fondo, plan: true } : null);
-    if (gz && !(gz.tipo === 'zona' && gz.plano === 'pared') && gz.tipo !== 'falsotecho' && (ob ? puedeMoverObj(ob) : espacioRef.current !== 'render')) {
+    if (gz && !(gz.tipo === 'zona' && gz.plano === 'pared') && gz.tipo !== 'falsotecho' && !(ob && ob.tipo === 'extr' && ob.modelado && herrRef.current !== 'mover') && (ob ? puedeMoverObj(ob) : espacioRef.current !== 'render')) {
       const G = new THREE.Group(); G.position.set((gz.cx + (ob ? 0 : offE[0])) * CM, ((gz.z0 || 0) + (ob ? 0 : offE[2])) * CM + (gz.alto * CM) / 2, (gz.cy + (ob ? 0 : offE[1])) * CM);
       const L = Math.max(0.5, Math.max(gz.w, gz.d, gz.alto) * CM * 0.6 + 0.25);
       const flecha = (col, eje) => {
@@ -4633,7 +4634,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       }
       a.scene.add(G); a.gizmoG = G;
     }
-  }, [objs, selObj, seleccion, estado, rev, mtick, modosEq, espacio]);
+  }, [objs, selObj, seleccion, estado, rev, mtick, modosEq, espacio, herr]);
 
   // Asas azules en los extremos del muro seleccionado: arrastrarlas mueve el muro (y los muros conectados) en el plano
   useEffect(() => {
@@ -10701,7 +10702,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             const aplica = (eje, nuevo) => {
               if (!(nuevo > 0)) return; const mn = Math.min(...objSel.pl.map(p => p[eje])), e0 = ext(eje); if (e0 <= 0) return; const k = nuevo / e0;
               const pl2 = objSel.pl.map(p => { const q = [...p]; q[eje] = mn + (p[eje] - mn) * k; return q; }), dm = dimsExtr({ ...objSel, pl: pl2 });
-              cambiar(objSel.id, { pl: pl2, w: dm.w, d: dm.d, alto: dm.alto });
+              cambiar(objSel.id, { pl: pl2, plBase: undefined, radio: undefined, w: dm.w, d: dm.d, alto: dm.alto });
             };
             return (<div style={{ marginBottom: 8 }}>
               {[0, 1].map(eje => (
@@ -10713,6 +10714,14 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                 </label>
               ))}
               <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ width: 70, opacity: 0.7 }}>Grosor</span><input key={'g' + (objSel.dist || 0)} type="number" step="0.5" disabled={!modelado} defaultValue={Math.round((objSel.dist || 0) * 10) / 10} style={{ ...btn, width: 90, opacity: modelado ? 1 : 0.5 }} onBlur={e => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) { const dm = dimsExtr({ ...objSel, dist: v }); cambiar(objSel.id, { dist: v, w: dm.w, d: dm.d, alto: dm.alto }); } }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} /><span style={{ opacity: 0.5, fontSize: 11 }}>cm (0 = cara plana)</span></label>
+            </div>);
+          })()}
+          {objSel.tipo === 'extr' && Array.isArray(objSel.pl) && objSel.o3 && (() => {
+            const base = objSel.plBase || objSel.pl, ap = (r, arriba) => { const pl2 = r > 0 ? redondeaPl(base, r, arriba) : base, dm = dimsExtr({ ...objSel, pl: pl2 }); cambiar(objSel.id, { plBase: r > 0 ? base : undefined, pl: pl2, radio: r > 0 ? r : undefined, radioArriba: r > 0 ? !!arriba : undefined, w: dm.w, d: dm.d, alto: dm.alto }); };
+            return (<div style={{ marginBottom: 8, padding: '6px 8px', background: '#2a2724', borderRadius: 6 }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ flex: 1 }}>Redondear esquinas</span><input key={'rd' + (objSel.radio || 0)} type="number" min="0" step="1" disabled={!modelado} defaultValue={objSel.radio || 0} style={{ ...btn, width: 60, padding: '2px 5px' }} onBlur={e => ap(Math.max(0, parseFloat(e.target.value) || 0), objSel.radioArriba)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} /><span style={{ opacity: 0.5, fontSize: 11 }}>cm</span></label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, fontSize: 12, cursor: 'pointer' }} title="Redondea solo las esquinas de arriba: sirve para hacer arcos y arcos de puerta"><input type="checkbox" disabled={!modelado} checked={!!objSel.radioArriba} onChange={e => ap(objSel.radio || 0, e.target.checked)} /> Solo las de arriba (arco)</label>
+              <div style={{ display: 'flex', gap: 4, marginTop: 4, flexWrap: 'wrap' }}>{[5, 15, 30, 60].map(r => <button key={r} disabled={!modelado} style={{ ...btn, padding: '2px 8px', fontSize: 11 }} onClick={() => ap(r, objSel.radioArriba)}>{r}</button>)}<button disabled={!modelado} style={{ ...btn, padding: '2px 8px', fontSize: 11 }} onClick={() => { const ws = Math.max(...base.map(p => p[0])) - Math.min(...base.map(p => p[0])); ap(ws / 2, true); }} title="Arco completo arriba (medio punto)">Medio punto</button></div>
             </div>);
           })()}
           {[['cx', 'Posición X'], ['cy', 'Posición Y'], ['w', 'Largo'], ['d', 'Fondo'], ['alto', 'Alto'], ['z0', 'Altura desde suelo'], ['rot', 'Giro °']].filter(([k]) => {

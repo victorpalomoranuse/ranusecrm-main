@@ -397,3 +397,38 @@ export function crearModelador(c) {
     },
   };
 }
+
+// Redondea las esquinas de un contorno (cm, en el plano de la cara): cada esquina pasa a ser un arco de radio r (limitado por lo que cabe).
+// soloArriba: solo las esquinas de arriba (mayor v), para hacer arcos y arcos de puerta.
+export function redondeaPl(pl, r, soloArriba = false, seg = 10) {
+  const n = pl.length; if (n < 3 || !(r > 0)) return pl;
+  const vMax = Math.max(...pl.map(p => p[1])), out = [];
+  for (let i = 0; i < n; i++) {
+    const P = pl[i], A = pl[(i + n - 1) % n], B = pl[(i + 1) % n];
+    if (soloArriba && P[1] < vMax - 0.01) { out.push([P[0], P[1]]); continue; }
+    const a = [A[0] - P[0], A[1] - P[1]], b = [B[0] - P[0], B[1] - P[1]], la = Math.hypot(...a), lb = Math.hypot(...b);
+    if (la < 1e-6 || lb < 1e-6) { out.push([P[0], P[1]]); continue; }
+    const d1 = [a[0] / la, a[1] / la], d2 = [b[0] / lb, b[1] / lb], cos = Math.max(-1, Math.min(1, d1[0] * d2[0] + d1[1] * d2[1])), th = Math.acos(cos);
+    if (th > Math.PI - 0.02 || th < 0.02) { out.push([P[0], P[1]]); continue; }
+    const tan = Math.tan(th / 2); let t = r / tan; const tmax = Math.min(la, lb) * (soloArriba ? 0.999 : 0.5); if (t > tmax) t = tmax;
+    const rr = t * tan, T1 = [P[0] + d1[0] * t, P[1] + d1[1] * t], T2 = [P[0] + d2[0] * t, P[1] + d2[1] * t];
+    let bx = d1[0] + d2[0], by = d1[1] + d2[1]; const bl = Math.hypot(bx, by) || 1; bx /= bl; by /= bl;
+    const dc = rr / Math.sin(th / 2), C = [P[0] + bx * dc, P[1] + by * dc];
+    let a1 = Math.atan2(T1[1] - C[1], T1[0] - C[0]), a2 = Math.atan2(T2[1] - C[1], T2[0] - C[0]), da = a2 - a1;
+    while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    for (let k = 0; k <= seg; k++) { const ang = a1 + da * k / seg; out.push([C[0] + rr * Math.cos(ang), C[1] + rr * Math.sin(ang)]); }
+  }
+  return out;
+}
+
+// Caras (formas «extr» modeladas) unidas por un borde o un vértice a la tocada: lo que SketchUp selecciona con doble clic
+export function conectadasExtr(objs, id) {
+  const lista = objs.filter(o => o.tipo === 'extr' && o.modelado && Array.isArray(o.pl) && o.o3);
+  const mundo = o => { const u = o.o3.u, v = o.o3.v, n = o.o3.n, d = o.dist || 0, base = [o.cx, (o.o3.y || 0) + (o.z0 || 0), o.cy]; return o.pl.map(p => [0, 1, 2].map(k => base[k] + u[k] * p[0] + v[k] * p[1] + n[k] * (d > 0 ? 0 : 0))); };
+  const W = new Map(lista.map(o => [o.id, mundo(o)]));
+  const dPS = (p, a, b) => { const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]], l2 = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2]; let t = l2 ? (ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / l2 : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - a[0] - ab[0] * t, p[1] - a[1] - ab[1] * t, p[2] - a[2] - ab[2] * t); };
+  const toca = (A, B) => { const tocaUno = (X, Y) => X.some(p => Y.some((q, j) => dPS(p, q, Y[(j + 1) % Y.length]) < 0.6)); return tocaUno(A, B) || tocaUno(B, A); };
+  const visto = new Set([id]), cola = [id];
+  while (cola.length) { const a = cola.shift(); for (const o of lista) { if (visto.has(o.id)) continue; if (toca(W.get(a), W.get(o.id))) { visto.add(o.id); cola.push(o.id); } } }
+  return [...visto];
+}
