@@ -92,6 +92,8 @@ export function crearModelador(c) {
     rayoDe(e); if (n.dot(c.rayo.ray.direction) > 0) n.negate();
     return { P: im && !lock ? P : ajusta(P, n), n };
   };
+  const circulo = (r, n = 48) => Array.from({ length: n }, (_, i) => [r * Math.cos((i / n) * 2 * Math.PI), r * Math.sin((i / n) * 2 * Math.PI)]);
+  const formaDe = (forma, q) => (forma === 'oval' ? circulo(Math.hypot(q[0], q[1])) : c.puntosForma(forma, 0, 0, q[0], q[1]));
   const aMundo = (p) => plano.o.clone().addScaledVector(plano.u, p[0] * CM).addScaledVector(plano.v, p[1] * CM);
   const puntoPlano = (e) => {
     rayoDe(e);
@@ -107,7 +109,7 @@ export function crearModelador(c) {
     linea = quita(linea); relleno = quita(relleno);
     let L = pts.slice();
     const forma = c.getForma();
-    if (plano && cursor && forma !== 'poli' && pts.length === 1) { L = c.puntosForma(forma, 0, 0, cursor[0], cursor[1]); L = [...L, L[0]]; }
+    if (plano && cursor && forma !== 'poli' && pts.length === 1) { L = formaDe(forma, cursor); L = [...L, L[0]]; }
     else if (plano && cursor) L = [...L, cursor];
     if (!plano || L.length < 2) return;
     linea = new THREE.Line(new THREE.BufferGeometry().setFromPoints(L.map(aMundo)), new THREE.LineBasicMaterial({ color: colorDe(plano.n), depthTest: false }));
@@ -306,7 +308,7 @@ export function crearModelador(c) {
         else if (e.shiftKey) p = Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]) ? [p[0], a[1]] : [a[0], p[1]];
       }
       cur = p; dibuja(p);
-      if (!escrito) c.setMedida(forma !== 'poli' && pts.length === 1 ? Math.abs(Math.round(p[0])) + ' × ' + Math.abs(Math.round(p[1])) + ' cm' : Math.round(Math.hypot(p[0] - a[0], p[1] - a[1])) + ' cm' + (lockDir ? (lockDir === 'u' ? '  · eje rojo' : '  · eje verde') : ''));
+      if (!escrito) c.setMedida(forma === 'oval' && pts.length === 1 ? 'Radio ' + Math.round(Math.hypot(p[0], p[1])) + ' cm' : forma !== 'poli' && pts.length === 1 ? Math.abs(Math.round(p[0])) + ' × ' + Math.abs(Math.round(p[1])) + ' cm' : Math.round(Math.hypot(p[0] - a[0], p[1] - a[1])) + ' cm' + (lockDir ? (lockDir === 'u' ? '  · eje rojo' : '  · eje verde') : ''));
       return true;
     },
     up(e) {
@@ -319,13 +321,13 @@ export function crearModelador(c) {
       // este clic acaba de poner el primer punto: la marca se borra SIEMPRE (antes, si el ratón se movía 4 px en ese clic, la marca quedaba puesta y el segundo clic se gastaba y no dibujaba nada)
       const eraPrimero = iniDown; iniDown = false;
       if (d0 >= 4) { // arrastrar dibuja el rectángulo o el óvalo de una vez
-        if (forma !== 'poli' && pts.length === 1 && plano) { const p = puntoPlano(e); if (p && Math.hypot(p[0], p[1]) > 3) { pts = c.puntosForma(forma, 0, 0, p[0], p[1]); cerrar(); } }
+        if (forma !== 'poli' && pts.length === 1 && plano) { const p = puntoPlano(e); if (p && Math.hypot(p[0], p[1]) > 3) { pts = formaDe(forma, p); cerrar(); } }
         return true;
       }
       if (eraPrimero) return true;
       if (!plano) { iniciar(e); return true; }
       let p = puntoPlano(e) || cur; if (!p) return true;
-      if (forma !== 'poli') { if (pts.length === 1 && Math.hypot(p[0], p[1]) > 3) { pts = c.puntosForma(forma, 0, 0, p[0], p[1]); cerrar(); } return true; }
+      if (forma !== 'poli') { if (pts.length === 1 && Math.hypot(p[0], p[1]) > 3) { pts = formaDe(forma, p); cerrar(); } return true; }
       const a = pts[pts.length - 1];
       if (lockDir === 'u') p = [p[0], a[1]]; else if (lockDir === 'v') p = [a[0], p[1]]; else if (e.shiftKey) p = Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]) ? [p[0], a[1]] : [a[0], p[1]];
       if (pts.length >= 3 && Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]) < 15) cerrar();
@@ -373,7 +375,7 @@ export function crearModelador(c) {
         e.preventDefault(); const nuevo = k === 'ArrowRight' ? 'u' : k === 'ArrowLeft' ? 'v' : null; lockDir = nuevo && nuevo === lockDir ? null : nuevo;
         c.setMedida(lockDir ? (lockDir === 'u' ? 'Bloqueado al eje rojo' : 'Bloqueado al eje verde') : 'Dirección libre'); return true;
       }
-      if (/^[0-9.,;x]$/i.test(k)) { e.preventDefault(); escrito += k === ',' ? '.' : k.toLowerCase(); c.setMedida(escrito + (forma !== 'poli' && pts.length === 1 ? ' cm (ancho;alto)  ↵' : ' cm  ↵')); return true; }
+      if (/^[0-9.,;x]$/i.test(k)) { e.preventDefault(); escrito += k === ',' ? '.' : k.toLowerCase(); c.setMedida(escrito + (forma === 'oval' && pts.length === 1 ? ' cm (radio)  ↵' : forma !== 'poli' && pts.length === 1 ? ' cm (ancho;alto)  ↵' : ' cm  ↵')); return true; }
       if (k === 'Backspace') {
         e.preventDefault();
         if (escrito) { escrito = escrito.slice(0, -1); c.setMedida(escrito ? escrito + ' cm  ↵' : ''); }
@@ -383,7 +385,7 @@ export function crearModelador(c) {
       if (k === 'Enter') {
         e.preventDefault();
         const nums = escrito.split(/[;x]/).map(parseFloat).filter(v => v > 0), cu = cur || [1, 1];
-        if (nums.length && pts.length === 1 && forma !== 'poli') { const w = nums[0], h = nums[1] ?? nums[0]; pts = c.puntosForma(forma, 0, 0, (cu[0] < 0 ? -1 : 1) * w, (cu[1] < 0 ? -1 : 1) * h); escrito = ''; cerrar(); return true; }
+        if (nums.length && pts.length === 1 && forma !== 'poli') { const w = nums[0], h = nums[1] ?? nums[0]; pts = forma === 'oval' ? circulo(w) : c.puntosForma(forma, 0, 0, (cu[0] < 0 ? -1 : 1) * w, (cu[1] < 0 ? -1 : 1) * h); escrito = ''; cerrar(); return true; }
         if (nums.length && forma === 'poli') { const a = pts[pts.length - 1], dx = cu[0] - a[0], dy = cu[1] - a[1], n = Math.hypot(dx, dy) || 1; pts.push([a[0] + dx / n * nums[0], a[1] + dy / n * nums[0]]); escrito = ''; c.setMedida(''); lockDir = null; dibuja(null); return true; }
         escrito = ''; if (forma === 'poli') cerrar(); return true;
       }

@@ -4124,7 +4124,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       return h;
     };
     const techoEn = (x0, y0, ipT = 0) => {
-      const fh = alturaFalsoTecho(x0, y0); if (fh != null) return fh;
+      const fh = alturaFalsoTecho(x0, y0); if (fh != null) return fh - (plsT[ipT]?.z || 0);
       const pl0 = plsT[ipT] || plsT[0] || {}, [oxT, oyT] = a.offsPl?.[ipT] || [0, 0], x = x0 - oxT, y = y0 - oyT; // las luces vienen en coordenadas del 3D; los techos, en las de su planta
       let mejor = null, area = 1e12;
       (pl0.cielos || []).forEach(c => { if (!(c.h > 0) || !Array.isArray(c.pts) || c.pts.length < 3 || !puntoEnPoligono([x, y], c.pts)) return; const xs = c.pts.map(p => p[0]), ys = c.pts.map(p => p[1]), ar = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)); if (ar < area) { area = ar; mejor = c.h; } });
@@ -4140,7 +4140,9 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const gl0 = a.renderer && a.renderer.getContext ? a.renderer.getContext() : null, maxVec = gl0 ? (gl0.getParameter(gl0.MAX_FRAGMENT_UNIFORM_VECTORS) || 224) : 224;
     const porUnif = Math.max(8, Math.floor((maxVec - 200) / 8) - 24), porCal = { baja: 12, media: 40, alta: 64 }[calidad] || 24, POOL = Math.min(nSp, porCal, porUnif); a.luzPool = null;
     let flujoInterior = 0; const colorRebote = new THREE.Color(0, 0, 0);
+    const gRaiz = g, subsPl = {}, gDePl = ip => subsPl[ip] || (subsPl[ip] = (() => { const sg = new THREE.Group(); sg.position.y = (plsT[ip]?.z || 0) * CM; gRaiz.add(sg); return sg; })());
     lucesVis.slice(0, 120).forEach(l0 => {
+      const g = gDePl(l0.ip || 0), zPlV = new THREE.Vector3(0, (plsT[l0.ip || 0]?.z || 0) * CM, 0); // g (local de la planta) tapa al grupo general solo dentro de este bucle
       const l = { ...l0, ...(luzOver[l0.id] || {}) };
       const cat = lumCat.find(c => c.id === l.lid), lm = (lucesAj[l.id]?.lm ?? (l.lm ?? cat?.lm ?? 800)) * (ambiente.pLuces ?? 1) * 10 /* base: la exposición está calibrada para el sol; sin este factor las luces del proyecto se veían sin fuerza si no había sol */, K = lucesAj[l.id]?.k ?? (cat?.k || 3000);
       const col = colorK(K), aj = lucesAj[l.id] || {};
@@ -4197,7 +4199,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           luzPos = cab.position.clone().add(dir.clone().multiplyScalar(0.09));
         }
         grp.position.set(l.x * CM, yTop, l.y * CM); grp.traverse(x => { x.userData.luzId = l.id; }); g.add(grp);
-        cand.push({ penumbra, seleccionada: !!sel2(l.id, luzSel), lp: grp.position.clone().add(luzPos), col, i: intSp, ang: anguloExteriorFoco(ap, penumbra), dirE: dir.clone().multiplyScalar(2.5) });
+        cand.push({ penumbra, seleccionada: !!sel2(l.id, luzSel), lp: grp.position.clone().add(luzPos).add(zPlV), col, i: intSp, ang: anguloExteriorFoco(ap, penumbra), dirE: dir.clone().multiplyScalar(2.5) });
         return;
       }
       const hcm = l.h != null ? l.h : (altDe(l.kid, techoEn(l.x, l.y, l.ip)) ?? 250);
@@ -4256,7 +4258,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         return;
       }
       if (l.kid === 'foco' || l.kid === 'plaf') {
-        cand.push({ penumbra, seleccionada: !!sel2(l.id, luzSel), lp: luzMundo.clone(), col, i: intSp, ang: anguloExteriorFoco(ap, penumbra), dirE: dirL ? dirL.clone().multiplyScalar(2.5) : new THREE.Vector3(l.x * CM, 0, l.y * CM).sub(luzMundo) });
+        cand.push({ penumbra, seleccionada: !!sel2(l.id, luzSel), lp: luzMundo.clone().add(zPlV), col, i: intSp, ang: anguloExteriorFoco(ap, penumbra), dirE: dirL ? dirL.clone().multiplyScalar(2.5) : new THREE.Vector3(l.x * CM, 0, l.y * CM).sub(luzMundo) });
         return;
       }
       if (!puede()) return;
