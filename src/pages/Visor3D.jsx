@@ -7126,8 +7126,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (!d0 || Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) > 6) return; d0 = null;
       const r = dom.getBoundingClientRect(), v = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), rc = new THREE.Raycaster(); rc.setFromCamera(v, a.cam);
       const h = rc.intersectObject(a.scene, true).find(x => x.object.isMesh && x.object.visible && !x.object.userData.overlay); if (!h) { setFichaMaq(null); return; }
-      let o = h.object; while (o && !(o.userData && o.userData.equipo && o.userData.capa === 'equipos')) o = o.parent;
-      const m = o && (a.zonMaqLista || []).find(q => q.o === o); setFichaMaq(m ? m.ficha : null);
+      let o = h.object; while (o && !(o.userData && o.userData.equipo && o.userData.capa === 'equipos') && !(o.parent === a.esc && o.userData.oid)) o = o.parent;
+      const m = o && [...(a.zonMaqLista || []), ...(a.zonEscLista || [])].find(q => q.o === o); setFichaMaq(m ? m.ficha : null);
     };
     dom.addEventListener('pointerdown', dn); dom.addEventListener('pointerup', up);
     return () => { dom.removeEventListener('pointerdown', dn); dom.removeEventListener('pointerup', up); };
@@ -7259,14 +7259,20 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const nombresZona = { ...ZON_NOMBRE, ...Object.fromEntries((datos.tipos || []).map(t => [t.id, t.nombre])) };
       const mapa = {}; datos.maquinas.forEach(m => { mapa[m.clave] = m; });
       const maq = [];
+      const sinInfo = [];
       a.raiz.traverse(o => {
         const e = o.userData && o.userData.equipo; if (!e || o.userData.capa !== 'equipos' || !o.visible) return;
-        const info = mapa[zonClave(e.nombre)]; if (!info || !coloresZona[info.tipo]) return;
+        const info = mapa[zonClave(e.nombre)]; if (!info || !coloresZona[info.tipo]) { sinInfo.push({ o, ficha: { e, cat: e.cid ? bibRef.current.find(x => x.id === e.cid) : null, info: info || { clave: '', nombre: e.nombre, tipo: 'otro', grupo: 'Otros' }, tipoNombre: '', color: '#8d8780' } }); return; }
         const p = new THREE.Vector3(); o.getWorldPosition(p); if (!dentroPl(p.x, p.z)) { L.vis.push([o, o.visible]); o.visible = false; return; } const th = o.rotation.y, c = Math.cos(th), sn = Math.sin(th), hw = (e.w || 60) * CM / 2, hd = (e.d || 60) * CM / 2;
         const pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([x, z]) => [p.x + x * c + z * sn, p.z - x * sn + z * c]), xs = pts.map(q => q[0]), zs = pts.map(q => q[1]);
         maq.push({ o, info, p, pts, bb: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], top: new THREE.Box3().setFromObject(o).max.y });
       });
       a.zonMaqLista = maq.map(m => ({ o: m.o, ficha: { e: m.o.userData.equipo, cat: m.o.userData.equipo.cid ? bibRef.current.find(x => x.id === m.o.userData.equipo.cid) : null, info: m.info, tipoNombre: nombresZona[m.info.tipo], color: coloresZona[m.info.tipo] } }));
+      a.zonEscLista = (a.esc ? a.esc.children : []).filter(g => g.visible && g.userData.oid).map(g => { // máquinas colocadas como objetos sueltos de la biblioteca: también abren su ficha
+        const ob = objsRef.current.find(x => x.id === g.userData.oid); if (!ob || !['bloque', 'mueble', 'sauna', 'rack', 'escalada'].includes(ob.tipo)) return null;
+        const nom = String(ob.nombre || ob.etiqueta || ob.nm || 'Máquina'), info = mapa[zonClave(nom)] || { clave: '', nombre: nom, tipo: 'otro', grupo: 'Otros' };
+        return { o: g, ficha: { e: { ...ob, nombre: nom }, cat: (ob.cid || ob.modeloId) ? bibRef.current.find(x => x.id === (ob.cid || ob.modeloId)) : null, info, tipoNombre: nombresZona[info.tipo] || '', color: coloresZona[info.tipo] || '#8d8780' } };
+      }).filter(Boolean).concat(sinInfo);
       if (zonMaq) maq.forEach(m => { const e = m.o.userData.equipo, cat = e.cid ? bibRef.current.find(x => x.id === e.cid) : null, nom = String(m.info.alias || cat?.nombre || e.nombre || e.nm || m.info.nombre || 'Máquina'); L.etq.push({ txt: m.info.grupo || 'Otros', color: GRUPO_COLOR[m.info.grupo] || '#8d8780', pos: new THREE.Vector3(m.p.x, m.top + 0.08, m.p.z), maq: { e, cat, info: m.info, tipoNombre: nombresZona[m.info.tipo], color: coloresZona[m.info.tipo] } }); });
       const tonos = {}; maq.forEach(m => { const t = (tonos[m.info.tipo] = tonos[m.info.tipo] || []); if (!t.includes(m.info.grupo)) t.push(m.info.grupo); });
       const cache = {}, matDe = (hex) => cache[hex] || (cache[hex] = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.05 }));
