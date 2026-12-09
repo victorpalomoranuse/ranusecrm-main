@@ -4188,7 +4188,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const cat = lumCat.find(c => c.id === l.lid), lm = (lucesAj[l.id]?.lm ?? (l.lm ?? cat?.lm ?? 800)) * (ambiente.pLuces ?? 1) * 10 /* base: la exposición está calibrada para el sol; sin este factor las luces del proyecto se veían sin fuerza si no había sol */, K = lucesAj[l.id]?.k ?? (cat?.k || 3000);
       const col = colorK(K), aj = lucesAj[l.id] || {};
       const ap = aj.ap ?? l.ap ?? (l.kid === 'spotl' ? 80 : 60);
-      const penumbra = Math.max(0, Math.min(1, aj.penumbra ?? 0.8));
+      const penumbra = Math.max(0, Math.min(1, aj.penumbra ?? 1));
       const vertical = l.kid === 'led' && l.mo === 'vert' && l.vs;
       const longitud = vertical ? (l.hv || techoEn(l.vs[0][0], l.vs[0][1], l.ip)) * CM : l.vs ? l.vs.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0]-l.vs[i][0], p[1]-l.vs[i][1]) * CM, 0) : 1;
       const flujo = Math.max(0, lm) * longitud;
@@ -4310,7 +4310,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const pool = []; for (let i = 0; i < Math.min(POOL, cand.length); i++) { const sl = new THREE.SpotLight(0xffffff, 0, 0, 0.5, 0.45, 2); g.add(sl); g.add(sl.target); pool.push(sl); }
       const aplica = (sl, c) => {
         sl.color.copy(c.col);
-        sl.intensity = c.i; sl.penumbra = c.penumbra ?? 0.8;
+        sl.intensity = c.i; sl.penumbra = c.penumbra ?? 1;
         sl.angle = c.ang;
         sl.position.copy(c.lp);
         sl.target.position.copy(c.lp).add(c.dirE);
@@ -5075,7 +5075,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             const p = inner[i], q = inner[(i + 1) % inner.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 2) continue;
             { const dx = (p[0] + q[0]) / 2 - cen[0], dy = (p[1] + q[1]) / 2 - cen[1], lado = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'o') : (dy > 0 ? 's' : 'n'); if (ft.lados && ft.lados[lado] === false) continue; }
             if (i % pasoLed === 0) luzArea(gf, new THREE.Vector3(((p[0] + q[0]) / 2) * CM, (D >= 0 ? H - 0.012 : H + prof - 0.012), ((p[1] + q[1]) / 2) * CM), new THREE.Vector3(0, D >= 0 ? 1 : -1, 0), L * pasoLed * CM, 0.06, colL, 6 * 1, presup, new THREE.Vector3((q[0] - p[0]) / L, 0, (q[1] - p[1]) / L));
-            const b = new THREE.Mesh(new THREE.BoxGeometry(L * CM, 0.01, 0.02), led);
+            const b = new THREE.Mesh(new THREE.BoxGeometry(L * CM + 0.03, 0.012, 0.024), led);
             b.position.set(((p[0] + q[0]) / 2) * CM, (D >= 0 ? H - 0.005 : H + prof - 0.005), ((p[1] + q[1]) / 2) * CM); b.rotation.y = -Math.atan2(q[1] - p[1], q[0] - p[0]); gf.add(b);
           }
         }
@@ -8709,7 +8709,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
               <select value={String(lucesAj[l.id]?.k ?? (cat?.k || 3000))} onChange={e => setLucesAj(a => ({ ...a, [l.id]: { ...(a[l.id] || {}), ap: a[l.id]?.ap ?? 60, k: parseInt(e.target.value, 10) } }))} style={btn}>{[2200, 2700, 3000, 3500, 4000, 5000, 6500].map(k => <option key={k} value={k}>{k} K{k <= 2700 ? ' cálida' : k >= 5000 ? ' fría' : ''}</option>)}{![2200, 2700, 3000, 3500, 4000, 5000, 6500].includes(lucesAj[l.id]?.k ?? (cat?.k || 3000)) && <option value={lucesAj[l.id]?.k ?? (cat?.k || 3000)}>{lucesAj[l.id]?.k ?? (cat?.k || 3000)} K</option>}</select>
               <span style={{ width: 14, height: 14, borderRadius: 7, background: kelvinHex(lucesAj[l.id]?.k ?? (cat?.k || 3000)), border: '1px solid #666' }} />
             </label>
-            {spot && <label style={{ display: 'flex', gap: 6, marginBottom: 8 }}>Borde del haz <input aria-label="Suavidad del borde del foco" type="range" min="0" max="1" step="0.05" value={lucesAj[l.id]?.penumbra ?? 0.8} onChange={e => setLucesAj(a => ({ ...a, [l.id]: { ...(a[l.id] || {}), penumbra: Number(e.target.value) } }))} /><span>{Math.round((lucesAj[l.id]?.penumbra ?? 0.8)*100)}%</span></label>}
+            {spot && <label style={{ display: 'flex', gap: 6, marginBottom: 8 }}>Borde del haz <input aria-label="Suavidad del borde del foco" type="range" min="0" max="1" step="0.05" value={lucesAj[l.id]?.penumbra ?? 1} onChange={e => setLucesAj(a => ({ ...a, [l.id]: { ...(a[l.id] || {}), penumbra: Number(e.target.value) } }))} /><span>{Math.round((lucesAj[l.id]?.penumbra ?? 0.8)*100)}%</span></label>}
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}><span style={{ width: 90, opacity: 0.7 }}>{esLin ? 'Lúmenes por metro' : 'Lúmenes'}</span><input type="number" step="50" value={lucesAj[l.id]?.lm ?? (l.lm ?? cat?.lm ?? 800)} onChange={e => setLucesAj(a => ({ ...a, [l.id]: { ...(a[l.id] || {}), ap: a[l.id]?.ap ?? 60, lm: Math.max(0, parseFloat(e.target.value) || 0) } }))} style={{ ...btn, width: 80 }} /></label>
             <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}><span style={{ width: 90, opacity: 0.7 }}>Altura (cm)</span><input key={'h' + Math.round(l.h ?? -1)} type="number" defaultValue={Math.round(l.h != null ? l.h : (ALT_LUZ[l.kid] ?? 250))} onBlur={e => moverLuz(0, 0, 0, parseFloat(e.target.value) || 0)} style={{ ...btn, width: 80 }} /></label>
             {['foco', 'plaf', 'colg'].includes(l.kid) && <button style={{ ...btn, width: '100%', marginBottom: 6, background: '#6b6159' }} onClick={() => moverLuz(0, 0, 0, alturaTecho(l.x, l.y))} title="Sube la luminaria hasta el techo de esa sala">⬆ Pegar al techo ({Math.round(alturaTecho(l.x, l.y))} cm)</button>}
