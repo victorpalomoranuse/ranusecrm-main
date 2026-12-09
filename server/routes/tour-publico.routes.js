@@ -223,8 +223,10 @@ export async function datosLigera(id, todo) {
     const lista = [...urls], ligero = {}; let k = 0;
     await Promise.all(Array.from({ length: 3 }, async () => { while (k < lista.length) { const u = lista[k++]; try { ligero[u] = await modeloLigero(u); } catch (e) { console.error('ligera modelo:', e.message); ligero[u] = null; } } }));
     out.forEach(p => p.equipos.forEach(e => { if (e.g) e.g = ligero[e.g.u] ? { u: ligero[e.g.u], rot: e.g.rot } : null; }));
+    // renders finales publicados: un punto en el sitio desde donde se hizo cada uno (en metros, ya en la alineación de la maqueta)
+    const renders = (d.escena3d?.renders || []).filter(r => r.tipo !== '360' && r.tipo !== 'maqueta' && r.publicado && r.url && Number.isFinite(r.meta?.camara?.px)).sort((a, b) => String(a.creado).localeCompare(String(b.creado))).map(r => { const c = r.meta.camara, py = Number.isFinite(c.py) ? c.py : 1.6; let ip = 0; out.forEach((p, i) => { if (p.z <= py * 100 + 20) ip = i; }); return { id: r.id, nombre: r.nombre || '', nota: r.nota || '', url: r.url, thumb: r.thumb || r.url, px: c.px + (offs[ip][0] - offsEd[ip][0]) / 100, pz: c.pz + (offs[ip][1] - offsEd[ip][1]) / 100, py, ip }; });
     out.forEach(p => { p.equipos.forEach(e => { if (e.i && oculto.has(e.i)) e.oc = true; }); if (!todo) p.equipos = p.equipos.filter(e => !e.oc); });
-    return ({ titulo: data.nombre || 'Proyecto', plano: zonas.plano, plantas: out, tipos: Object.fromEntries((zonas.tipos || []).map(t => [t.id, { n: t.nombre, c: t.color }])), pendientes: lista.filter(u => !ligero[u]).length });
+    return ({ titulo: data.nombre || 'Proyecto', plano: zonas.plano, plantas: out, tipos: Object.fromEntries((zonas.tipos || []).map(t => [t.id, { n: t.nombre, c: t.color }])), pendientes: lista.filter(u => !ligero[u]).length, renders });
 }
 router.get('/:id/:firma/ligera', async (req, res) => {
   try {
