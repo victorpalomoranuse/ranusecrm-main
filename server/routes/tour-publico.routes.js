@@ -194,34 +194,43 @@ async function modeloLigero(url) {
   const { error } = await supabase.storage.from(BUCKET_LIGERO).upload(ruta, Buffer.from(glb), { contentType: 'model/gltf-binary', upsert: true });
   return error ? null : pub;
 }
-router.get('/:id/:firma/ligera', async (req, res) => {
-  try {
-    const { id, firma } = req.params, esperada = firmaTour(id);
-    if (firma.length !== esperada.length || !crypto.timingSafeEqual(Buffer.from(firma), Buffer.from(esperada))) return res.status(403).json({ error: 'Enlace no válido' });
+// todo = true: también lo oculto (marcado con oc) para poder gestionarlo desde el editor
+export async function datosLigera(id, todo) {
     const { data, error } = await supabase.from('mediciones').select('nombre, data').eq('id', id).maybeSingle();
-    if (error) throw error; if (!data) return res.status(404).json({ error: 'Plano no encontrado' });
-    const d = data.data || {}, m = d.modelo3d || {}, plantas = m.plantas || (m.muros ? [m] : []), offs = alinear(plantas), offsEd = alinearEditor(plantas);
+    if (error) throw error; if (!data) return null;
+    const d = data.data || {}, ac = d.escena3d?.acabados || {}, texs = {}, oculto = new Set(d.escena3d?.ligera?.ocultos || []);
+    for (const t of d.escena3d?.texturas || []) texs[t.id] = t;
+    // acabado de una superficie: color liso, o textura (foto + tamaño en cm de cada baldosa)
+    const acab = (v) => { if (typeof v !== 'string' || !v) return null; if (v.startsWith('#')) return { c: v }; if (v.startsWith('tex:')) { const t = texs[v.slice(4)]; if (t?.url) return { t: t.url, tam: Number(t.tam) > 0 ? Number(t.tam) : 100, c: t.color || null }; /* textura de la biblioteca general: se aproxima por su nombre */ const n = v.toLowerCase(); return /negr|black|carbon/.test(n) ? { c: '#222224' } : /madera|parquet|wood|roble|tarima/.test(n) ? { c: '#a67c52' } : /cesped|grass/.test(n) ? { c: '#5f8f4e' } : /blanc|white/.test(n) ? { c: '#ece9e3' } : /gris|cemento|hormig|concrete|micro/.test(n) ? { c: '#8f8b85' } : /caucho|rubber/.test(n) ? { c: '#2a2a2c' } : null; } return null; };
+    const  m = d.modelo3d || {}, plantas = m.plantas || (m.muros ? [m] : []), offs = alinear(plantas), offsEd = alinearEditor(plantas);
     const cat = await catalogoDePlano(d), porId = {}; for (const q of cat.maquinas) porId[q.id] = q;
     const zonas = zonasDe(data.nombre, d), zmap = {}; for (const q of zonas.maquinas) zmap[q.clave] = q;
     const zdeNombre = n => zmap[String(n || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120)];
     const urls = new Set(), pend = [];
     const fuente = (cid, mod) => { const u = mod?.url || (cid && porId[cid]?.modelo3d?.url) || (cid && cat.modelosGen?.[cid]?.url) || null; if (u) urls.add(u); return u ? { u, rot: Number(mod?.rot ?? porId[cid]?.modelo3d?.rot ?? cat.modelosGen?.[cid]?.rot) || 0 } : null; };
     const out = plantas.map((p, i) => ({ nombre: p.nombre || 'Planta ' + (i + 1), z: p.z || 0, altura: p.altura || 260, ox: offs[i][0], oy: offs[i][1],
-      salas: (p.salas || []).map(s => ({ pts: (s.pts || []).map(q => [q[0] + offs[i][0], q[1] + offs[i][1]]), c: s.suelo?.c || null })),
-      muros: (p.muros || []).map(w => ({ a: [w.a[0] + offs[i][0], w.a[1] + offs[i][1]], b: [w.b[0] + offs[i][0], w.b[1] + offs[i][1]], h: w.h || p.altura || 260, t: w.t || 12, ab: (w.ab || []).map(o => ({ k: o.tipo === 'win' ? 'win' : 'door', p: o.p, w: o.w, h: o.h, s: o.tipo === 'win' ? (o.sill ?? 90) : 0 })) })),
+      salas: (p.salas || []).map((s, j) => ({ pts: (s.pts || []).map(q => [q[0] + offs[i][0], q[1] + offs[i][1]]), f: acab(ac.salas?.[s.idS || 's' + j] || ac.todosSuelos) })),
+      muros: (p.muros || []).map(w => ({ f: acab(ac.muros?.[w.id] || ac.todosMuros), a: [w.a[0] + offs[i][0], w.a[1] + offs[i][1]], b: [w.b[0] + offs[i][0], w.b[1] + offs[i][1]], h: w.h || p.altura || 260, t: w.t || 12, ab: (w.ab || []).map(o => ({ k: o.tipo === 'win' ? 'win' : 'door', p: o.p, w: o.w, h: o.h, s: o.tipo === 'win' ? (o.sill ?? 90) : 0 })) })),
       pilares: (p.pilares || []).map(q => ({ cx: q.cx + offs[i][0], cy: q.cy + offs[i][1], w: q.w, d: q.d, rot: q.rot || 0 })),
-      equipos: (p.equipos || []).filter(e => e.estado !== 'dem').map(e => { const z = zdeNombre(e.nombre); return { cx: e.cx + offs[i][0], cy: e.cy + offs[i][1], w: e.w || e.largo || 100, d: e.d || e.fondo || 100, alto: e.alto || 110, rot: e.rot || 0, fx: !!e.fx, fy: !!e.fy, z0: e.z0 || 0, n: e.nombre || '', cesped: !!e.cesped, rack: !!e.rack, g: fuente(e.cid, null), grupo: z?.grupo || null, tipo: z?.tipo || null }; }) }));
+      equipos: (p.equipos || []).filter(e => e.estado !== 'dem').map(e => { const z = zdeNombre(e.nombre); return { i: e.id, f: acab(ac.equipos?.[e.id]), cx: e.cx + offs[i][0], cy: e.cy + offs[i][1], w: e.w || e.largo || 100, d: e.d || e.fondo || 100, alto: e.alto || 110, rot: e.rot || 0, fx: !!e.fx, fy: !!e.fy, z0: e.z0 || 0, n: e.nombre || '', cesped: !!e.cesped, rack: !!e.rack, g: fuente(e.cid, null), grupo: z?.grupo || null, tipo: z?.tipo || null }; }) }));
     // objetos sueltos colocados en la escena (máquinas de la biblioteca): ya van en coordenadas absolutas; se asignan a la planta por su altura
     for (const o of (d.escena3d?.objetos || []).filter(o => o.tipo === 'bloque' && (o.mod?.url || o.cid))) {
       let ip = Number.isInteger(o.ip) ? o.ip : 0; if (!Number.isInteger(o.ip)) out.forEach((p, i) => { if (p.z <= (o.z0 || 0) + 20) ip = i; });
       if (!out[ip]) continue; const z = zdeNombre(o.nombre), g = fuente(o.cid, o.mod);
-      out[ip].equipos.push({ cx: o.cx + offs[ip][0] - offsEd[ip][0], cy: o.cy + offs[ip][1] - offsEd[ip][1], w: o.w || 100, d: o.d || 100, alto: o.alto || 110, rot: o.rot || 0, fx: false, fy: false, z0: Math.max(0, (o.z0 || 0) - out[ip].z), n: o.nombre || '', cesped: false, rack: false, g, grupo: z?.grupo || null, tipo: z?.tipo || null });
+      out[ip].equipos.push({ i: o.id, f: acab(ac.equipos?.[o.id] || (typeof o.color === 'string' && /^(tex:|#)/.test(o.color) ? o.color : null)), cx: o.cx + offs[ip][0] - offsEd[ip][0], cy: o.cy + offs[ip][1] - offsEd[ip][1], w: o.w || 100, d: o.d || 100, alto: o.alto || 110, rot: o.rot || 0, fx: false, fy: false, z0: Math.max(0, (o.z0 || 0) - out[ip].z), n: o.nombre || '', cesped: false, rack: false, g, grupo: z?.grupo || null, tipo: z?.tipo || null });
     }
     // reducir cada modelo (3 a la vez); si alguno falla, esa máquina se dibuja como bloque suave
     const lista = [...urls], ligero = {}; let k = 0;
     await Promise.all(Array.from({ length: 3 }, async () => { while (k < lista.length) { const u = lista[k++]; try { ligero[u] = await modeloLigero(u); } catch (e) { console.error('ligera modelo:', e.message); ligero[u] = null; } } }));
     out.forEach(p => p.equipos.forEach(e => { if (e.g) e.g = ligero[e.g.u] ? { u: ligero[e.g.u], rot: e.g.rot } : null; }));
-    res.set('Cache-Control', 'no-store');
-    res.json({ titulo: data.nombre || 'Proyecto', plano: zonas.plano, plantas: out, tipos: Object.fromEntries((zonas.tipos || []).map(t => [t.id, { n: t.nombre, c: t.color }])), pendientes: lista.filter(u => !ligero[u]).length });
+    out.forEach(p => { p.equipos.forEach(e => { if (e.i && oculto.has(e.i)) e.oc = true; }); if (!todo) p.equipos = p.equipos.filter(e => !e.oc); });
+    return ({ titulo: data.nombre || 'Proyecto', plano: zonas.plano, plantas: out, tipos: Object.fromEntries((zonas.tipos || []).map(t => [t.id, { n: t.nombre, c: t.color }])), pendientes: lista.filter(u => !ligero[u]).length });
+}
+router.get('/:id/:firma/ligera', async (req, res) => {
+  try {
+    const { id, firma } = req.params, esperada = firmaTour(id);
+    if (firma.length !== esperada.length || !crypto.timingSafeEqual(Buffer.from(firma), Buffer.from(esperada))) return res.status(403).json({ error: 'Enlace no válido' });
+    const r = await datosLigera(id, false); if (!r) return res.status(404).json({ error: 'Plano no encontrado' });
+    res.set('Cache-Control', 'no-store'); res.json(r);
   } catch (err) { console.error('tour-publico ligera:', err); res.status(500).json({ error: 'No se pudo preparar la maqueta' }); }
 });

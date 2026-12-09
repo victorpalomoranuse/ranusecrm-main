@@ -11,7 +11,7 @@ import { generarBloquesAuto } from '../utils/bloques-auto.js';
 import { catalogoEnCache, guardaCatalogo, vaciaCacheAlEscribir } from '../utils/cache-catalogos.js';
 import { callClaude } from '../utils/anthropic.js';
 import { urlSketchup } from './medicion-sketchup.routes.js';
-import { firmaTour, paradasDeTour, catalogoDePlano, zonasDe } from './tour-publico.routes.js';
+import { firmaTour, paradasDeTour, catalogoDePlano, zonasDe, datosLigera } from './tour-publico.routes.js';
 import { asegura as aseguraZonas } from './lamina-zonas.routes.js';
 import { crearVersion, listarVersiones, borrarVersion, leerVersion, cambiaFotoParada, anadeParada, guardaEnlaces, renombraParada, quitaParada } from '../utils/tour-version.js';
 import { limpiaPines } from '../utils/maqueta.js';
@@ -1126,6 +1126,20 @@ router.post('/:id/render', async (req, res) => {
     console.error('medicion render:', err);
     res.status(500).json({ error: 'No se pudo guardar en la galería' });
   }
+});
+// Maqueta ligera: el editor ve todo (lo oculto marcado) y decide qué máquinas no se enseñan al cliente
+router.get('/:id/ligera', async (req, res) => {
+  try { const r = await datosLigera(req.params.id, true); if (!r) return res.status(404).json({ error: 'Plano no encontrado' }); res.json({ ...r, firma: firmaTour(req.params.id) }); }
+  catch (err) { console.error('medicion ligera:', err); res.status(500).json({ error: 'No se pudo preparar la maqueta' }); }
+});
+router.put('/:id/ligera-ocultos', async (req, res) => {
+  try {
+    const lista = Array.isArray(req.body?.ocultos) ? req.body.ocultos.map(x => String(x).slice(0, 60)).slice(0, 500) : null; if (!lista) return res.status(400).json({ error: 'Lista no válida' });
+    const { data: f } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle(); if (!f) return res.status(404).json({ error: 'Plano no encontrado' });
+    const esc = f.data?.escena3d || { objetos: [] };
+    const { error } = await supabase.from('mediciones').update({ data: { ...f.data, escena3d: { ...esc, ligera: { ...(esc.ligera || {}), ocultos: lista } } } }).eq('id', req.params.id); if (error) throw error;
+    res.json({ ok: true });
+  } catch (err) { console.error('medicion ligera ocultos:', err); res.status(500).json({ error: 'No se pudo guardar' }); }
 });
 // Giro de la maqueta (presentador): fotogramas renderizados con Blender alrededor de la casa. Se suben de uno en uno (k = posición en la órbita)
 // y el presentador los muestra según van llegando. Cada fotograma guarda la cámara con la que se hizo (para colocar los puntos encima).
