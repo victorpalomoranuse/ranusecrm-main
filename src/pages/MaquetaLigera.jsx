@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import api from '../services/api';
+import { construirCesped, cespedPorDefecto, aplicaPresetMarcaje } from '../components/cesped3d';
 import { VisorFoto, limpiaNombreRender } from '../components/VisorFoto';
 
 // Maqueta ligera para el cliente: una página sencilla (sin el visor del editor) con el edificio por plantas, muros bajos y las máquinas
@@ -30,7 +31,7 @@ const GRUPO_COLOR = { Pecho: '#d9534f', Espalda: '#2f7fc4', Hombro: '#e08a1e', B
 const ORO = '#8a6a45', NEGRO = '#111111', PAPEL = '#ece8e1';
 
 export default function MaquetaLigera() {
-  const { id, firma } = useParams(), editar = typeof window !== 'undefined' && /[?&]editar=1/.test(window.location.search), oscuro = typeof window !== 'undefined' && /[?&]fondo=negro/.test(window.location.search);
+  const { id, firma } = useParams(), editar = typeof window !== 'undefined' && /[?&]editar=1/.test(window.location.search), oscuro = !(typeof window !== 'undefined' && /[?&]fondo=claro/.test(window.location.search));
   const caja = useRef(null), pinBox = useRef(null), rBox = useRef(null), api3 = useRef({}), [datos, setDatos] = useState(null), [error, setError] = useState(''), [planta, setPlanta] = useState(0), [listo, setListo] = useState(false), [sel, setSel] = useState(null), [ocultosN, setOcultosN] = useState(0), [foto, setFoto] = useState(null), [filtro, setFiltro] = useState(null);
 
   useEffect(() => {
@@ -98,7 +99,7 @@ export default function MaquetaLigera() {
         const eg = new THREE.Group(); eg.position.set(e.cx * CM, e.z0 * CM, e.cy * CM); eg.rotation.y = -e.rot * Math.PI / 180; if (e.fx) eg.scale.x = -1; if (e.fy) eg.scale.z = -1; g.add(eg); (A.porId = A.porId || {})[e.i || Math.random()] = { eg, e };
         const col = GRUPO_COLOR[e.grupo] || null, top = Math.min(e.alto, 260) * CM;
         if (col && !e.cesped) { const pad = new THREE.Mesh(new RoundedBoxGeometry(e.w * CM + 0.5, 0.02, e.d * CM + 0.5, 2, 0.08), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: e.oc ? 0.08 : 0.5, depthWrite: false })); pad.position.y = 0.008; pad.renderOrder = 1; eg.add(pad); }
-        const bloque = () => { if (e.cesped) { const m = new THREE.Mesh(new THREE.BoxGeometry(e.w * CM, 0.03, e.d * CM), mat('#5f8f4e')); m.position.y = 0.016; m.receiveShadow = true; eg.add(m); return; } if (!col) { const m = new THREE.Mesh(new THREE.BoxGeometry(e.w * CM, 0.05, e.d * CM), mat('#c9c2b6')); m.position.y = 0.03; m.receiveShadow = true; eg.add(m); return; } const al = Math.min(e.alto, 120); const m = new THREE.Mesh(new RoundedBoxGeometry(e.w * CM, al * CM, e.d * CM, 3, Math.min(e.w, e.d, al) * CM * 0.1), matAcab(e.f, mat('#8d8780'), null)); m.position.y = al * CM / 2; m.castShadow = m.receiveShadow = true; eg.add(m); };
+        const bloque = () => { if (e.cesped) { try { let C = e.cc; if (!C) { C = cespedPorDefecto(e.cp || 'gris').cesped; if (e.cd) aplicaPresetMarcaje(C, e.cd); C.carriles = Math.max(1, Math.min(8, Math.ceil(e.d / 400))); C.anchoCarril = Math.max(60, Math.min(400, e.d / C.carriles)); } const cont = construirCesped({ id: 'c', tipo: 'cesped', w: e.w, d: e.d, cesped: C, alto: C.grosor }); cont.position.y = e.z0 * CM; cont.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); eg.add(cont); } catch { const m = new THREE.Mesh(new THREE.BoxGeometry(e.w * CM, 0.03, e.d * CM), mat('#5f8f4e')); m.position.y = 0.016; eg.add(m); } return; } if (!col) { const m = new THREE.Mesh(new THREE.BoxGeometry(e.w * CM, 0.05, e.d * CM), mat('#c9c2b6')); m.position.y = 0.03; m.receiveShadow = true; eg.add(m); return; } const al = Math.min(e.alto, 120); const m = new THREE.Mesh(new RoundedBoxGeometry(e.w * CM, al * CM, e.d * CM, 3, Math.min(e.w, e.d, al) * CM * 0.1), matAcab(e.f, mat('#8d8780'), null)); m.position.y = al * CM / 2; m.castShadow = m.receiveShadow = true; eg.add(m); };
         if (e.g) cargaGlb(e.g.u).then(gl => { const gi = new THREE.Group(); gi.add(gl.scene.clone(true)); gi.rotation.y = -(e.g.rot || 0) * Math.PI / 180; const env = new THREE.Group(); env.add(gi); env.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); if (e.oc) o.material = fantasma; else if (e.f) o.material = matAcab(e.f, o.material, null); o.castShadow = o.receiveShadow = !e.oc; } }); eg.add(ajusta(env, e)); A.pide?.(); }).catch(bloque); else bloque();
         if (!e.cesped && e.grupo && (editar || !e.oc)) pines.push({ ip, e, pos: new THREE.Vector3(e.cx * CM, e.z0 * CM + top + 0.25, e.cy * CM), col: col || '#8d8780' });
       });
@@ -153,7 +154,7 @@ export default function MaquetaLigera() {
       {foto != null && <div style={{ position: 'absolute', inset: 0, zIndex: 20 }}><VisorFoto fotos={datos.renders} inicio={foto} onCerrar={() => setFoto(null)} cerrarTexto="Volver a la distribución" cinematico marca={'Ranuse Design · ' + (datos.plano || datos.titulo || '')} /></div>}
       {/* barra superior: la misma píldora negra de la web */}
       <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top, 0px) + 16px)', display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 3 }}>
-        <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 6, background: NEGRO, borderRadius: 9999, padding: '6px 8px 6px 14px', boxShadow: '0 2px 20px rgba(0,0,0,.35)', maxWidth: 'calc(100vw - 24px)', overflowX: 'auto' }}>
+        <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 6, background: NEGRO, border: '1px solid #2e2e2e', borderRadius: 9999, padding: '6px 8px 6px 14px', boxShadow: '0 2px 20px rgba(0,0,0,.35)', maxWidth: 'calc(100vw - 24px)', overflowX: 'auto' }}>
           <img src="/iconoNegro.svg" alt="" style={{ height: 24, filter: 'brightness(0) invert(1)', marginRight: 6, flexShrink: 0 }} />
           {pls.map((p, i) => <button key={i} type="button" onClick={() => { setSel(null); setPlanta(i); setFiltro(null); }} style={{ ...cap, border: 0, cursor: 'pointer', borderRadius: 9999, padding: '9px 14px', background: planta === i ? '#fff' : 'transparent', color: planta === i ? NEGRO : '#d9d4cb', whiteSpace: 'nowrap', flexShrink: 0 }}>{(p.nombre || '').replace(/^planta\s+/i, '') || i + 1}</button>)}
         </div>
