@@ -3399,6 +3399,17 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (ob && ob.tipo === 'extr' && ob.modelado) { const ids = conectadasExtr(objsRef.current, ob.id); setSelObj(ids[0]); setMulti({ base: ids[0], ids: ids.slice(1) }); setAviso(ids.length > 1 ? ids.length + ' caras unidas seleccionadas: pulsa «Agrupar» para convertirlas en un grupo.' : 'Esta cara no está unida a otras.'); }
     };
     dom.addEventListener('dblclick', onDbl);
+    // triple clic (como SketchUp): toda la geometría modelada de esa planta
+    const onTriple = e => {
+      if (e.detail !== 3 || espacioRef.current !== 'modelado') return;
+      const r0 = dom.getBoundingClientRect(); p2.set(((e.clientX - r0.left) / r0.width) * 2 - 1, -((e.clientY - r0.top) / r0.height) * 2 + 1); rayo.setFromCamera(p2, cam);
+      const h0 = rayo.intersectObjects(esc.children, true).find(x => x.object.isMesh && !x.object.userData.hit); if (!h0) return;
+      let g0 = h0.object; while (g0 && !g0.userData.oid) g0 = g0.parent;
+      const ob = g0 && objsRef.current.find(o => o.id === g0.userData.oid); if (!ob || ob.tipo !== 'extr' || !ob.modelado) return;
+      const ids = objsRef.current.filter(o => o.tipo === 'extr' && o.modelado && (o.ip || 0) === (ob.ip || 0)).map(o => o.id);
+      setSelObj(ids[0]); setMulti({ base: ids[0], ids: ids.slice(1) }); setAviso(ids.length + ' formas modeladas de esta planta seleccionadas');
+    };
+    dom.addEventListener('click', onTriple);
 
     // Diseño: mover objetos y dibujar cajas sobre el suelo
     const suelo = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), pt = new THREE.Vector3();
@@ -4038,7 +4049,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     if (!cliente) window.addEventListener('pointermove', onMoveD);
     if (!cliente) window.addEventListener('pointerup', onUpD);
 
-    return () => { evsD.forEach(n => window.removeEventListener(n, despertar)); window.removeEventListener('visor3d-tex', despertar); window.removeEventListener('resize', despertar); window.removeEventListener('keydown', onTecla); el.removeEventListener('pointerdown', onDownD, true); window.removeEventListener('pointermove', onMoveD); window.removeEventListener('pointerup', onUpD); vivo = false; clearTimeout(pausa); window.removeEventListener('blur', alPerderFoco); ctrl.removeEventListener('change', despertar); ctrl.dispose(); api3d.current.reflejoRT?.dispose(); clearInterval(reloj); dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointerup', onUp); dom.removeEventListener('dblclick', onDbl); cancelAnimationFrame(raf); window.removeEventListener('resize', ajustar); window.removeEventListener('keydown', tDown); window.removeEventListener('keyup', tUp); renderer.dispose(); el.removeChild(renderer.domElement); };
+    return () => { evsD.forEach(n => window.removeEventListener(n, despertar)); window.removeEventListener('visor3d-tex', despertar); window.removeEventListener('resize', despertar); window.removeEventListener('keydown', onTecla); el.removeEventListener('pointerdown', onDownD, true); window.removeEventListener('pointermove', onMoveD); window.removeEventListener('pointerup', onUpD); vivo = false; clearTimeout(pausa); window.removeEventListener('blur', alPerderFoco); ctrl.removeEventListener('change', despertar); ctrl.dispose(); api3d.current.reflejoRT?.dispose(); clearInterval(reloj); dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointerup', onUp); dom.removeEventListener('dblclick', onDbl); dom.removeEventListener('click', onTriple); cancelAnimationFrame(raf); window.removeEventListener('resize', ajustar); window.removeEventListener('keydown', tDown); window.removeEventListener('keyup', tUp); renderer.dispose(); el.removeChild(renderer.domElement); };
   }, [id]);
 
   // Colores de muros y suelos (cambian sin rehacer el plano)
