@@ -5204,6 +5204,11 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         a.esc.add(gm);
         return;
       }
+      if (o.tipo === 'linea3d' && Array.isArray(o.p3) && o.p3.length >= 2) { // línea suelta dibujada en Modelar (sin cara): un tubo fino para poder verla y tocarla
+        const gl = new THREE.Group(), sel = selIdsRef.current.has(o.id), mtl = new THREE.MeshBasicMaterial({ color: sel ? 0x1b6dd6 : 0x111111 });
+        for (let i = 0; i < o.p3.length - 1; i++) { const A = new THREE.Vector3(...o.p3[i]).multiplyScalar(CM), B = new THREE.Vector3(...o.p3[i + 1]).multiplyScalar(CM), L = A.distanceTo(B); if (L < 1e-5) continue; const cil = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, L, 6), mtl); cil.position.copy(A).lerp(B, 0.5); cil.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize()); gl.add(cil); }
+        gl.userData.oid = o.id; a.esc.add(gl); return;
+      }
       if (o.tipo === 'extr' && Array.isArray(o.pl) && o.pl.length >= 3 && o.o3) {
         const ge = new THREE.Group(), val = o.color, mt = new THREE.MeshStandardMaterial({ color: color(/^#/.test(val || '') ? val : null, '#9aa3ad'), roughness: 0.55, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissive: selIdsRef.current.has(o.id) ? 0x335577 : 0x000000 });
         const planaE = Math.abs(o.dist || 0) < 0.05;
@@ -5973,7 +5978,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (['poli', 'zonaS', 'zonaT', 'zonaP', 'sigue', 'carril', 'led', 'muro'].includes(herr) && (k === 'enter' || k === 'escape' || k === 'backspace' || /^[0-9.,]$/.test(k))) return;
       if (['poli', 'zonaS', 'zonaT', 'sigue', 'carril', 'led'].includes(herr) && ['arrowleft', 'arrowright', 'arrowdown'].includes(k)) { e.preventDefault(); return; } // las flechas bloquean el eje al dibujar, no mueven el objeto // lo gestiona la propia herramienta
       if (modelado && !e.ctrlKey && !e.metaKey && !e.altKey) { // teclas de SketchUp en el espacio Modelar
-        const sk = { e: () => setHerr('borra'), f: () => setHerr('offset'), m: () => setHerr('mover'), q: () => setHerr('rota'), s: () => setHerr('escala'), o: () => setHerr('orbita'), h: () => setHerr('mano'), a: () => { setFormaDib('arco'); setHerr('dibCara'); }, l: () => { setFormaDib('poli'); setHerr('dibCara'); } }[k];
+        const sk = { e: () => setHerr('borra'), f: () => setHerr('offset'), m: () => setHerr('mover'), q: () => setHerr('rota'), s: () => setHerr('escala'), o: () => setHerr('orbita'), h: () => setHerr('mano'), a: () => { setFormaDib('arco'); setHerr('dibCara'); }, l: () => { setFormaDib('linea'); setHerr('dibCara'); } }[k];
         if (sk) { e.preventDefault(); sk(); return; }
       }
       if (k === 'h' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); ocultarRef.current?.(); return; }
@@ -8474,6 +8479,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           railBtn(herr === 'dibCara' && formaDib === 'rect', 'rect', 'Rectángulo', 'Dibuja en CUALQUIER cara (suelo, techo, pared, objeto) como en SketchUp. Antes del primer clic: ↑ plano horizontal · → vertical rojo · ← vertical verde · ↓ libre. Escribe ancho;alto y Enter', () => { setFormaDib('rect'); setHerr('dibCara'); }),
           railBtn(herr === 'dibCara' && formaDib === 'oval', 'circ', 'Círculo', 'Círculo o elipse sobre cualquier cara', () => { setFormaDib('oval'); setHerr('dibCara'); }),
           railBtn(herr === 'dibCara' && formaDib === 'arco', '◠', 'Arco', 'Dibuja un arco sobre cualquier cara: clic en el inicio, clic en el final y clic por dónde curva. Queda una cara en forma de medialuna lista para empujar', () => { setFormaDib('arco'); setHerr('dibCara'); }),
+          railBtn(herr === 'dibCara' && formaDib === 'linea', '╱', 'Línea', 'Líneas sueltas sin cara: clic a clic y Enter para terminar (L)', () => { setFormaDib('linea'); setHerr('dibCara'); }),
           railBtn(herr === 'dibCara' && formaDib === 'poli', 'poli', 'Polígono', 'Clic punto a punto sobre cualquier cara; Enter cierra. Flechas: bloquean el plano y la dirección', () => { setFormaDib('poli'); setHerr('dibCara'); }),
         ], false, 'Dibujar')}
         {grupoRail([

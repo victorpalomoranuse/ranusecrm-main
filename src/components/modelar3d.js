@@ -114,7 +114,7 @@ export function crearModelador(c) {
   const dibuja = (cursor) => {
     linea = quita(linea); relleno = quita(relleno);
     let L = pts.slice();
-    const forma = c.getForma();
+    const forma = fm();
     if (plano && cursor && forma === 'arco') { if (pts.length === 1) L = [pts[0], cursor]; else if (pts.length === 2) { const sg = arcoFlecha(cursor); const ar = Math.abs(sg) >= 1 ? cutPuntos(pts[0], pts[1], sg) : [pts[0], pts[1]]; L = [...ar, ar[0]]; } }
     else if (plano && cursor && forma !== 'poli' && pts.length === 1) { L = formaDe(forma, cursor); L = [...L, L[0]]; }
     else if (plano && cursor) L = [...L, cursor];
@@ -166,8 +166,14 @@ export function crearModelador(c) {
     const l = Math.hypot(B.q[0] - A.q[0], B.q[1] - A.q[1]) || 1, sg = ((M0[0] - A.q[0]) * (-(B.q[1] - A.q[1])) + (M0[1] - A.q[1]) * (B.q[0] - A.q[0])) / l;
     cutAplica(ob, A, B, Math.abs(sg) < 1 ? 0 : sg); return true;
   };
+  const fm = () => (c.getForma() === 'linea' ? 'poli' : c.getForma()); // la Línea se maneja como el polígono: clic a clic
   const cerrar = () => {
-    if (c.getForma() === 'arco' && plano && plano.obId && partirArco()) { reinicia(); return; }
+    if (c.getForma() === 'linea' && plano && pts.length >= 2) { // línea abierta, sin cara
+      const p3 = pts.map(q => aMundo(q).toArray().map(v => Math.round(v / CM * 10) / 10));
+      const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'linea3d', modelado: true, nombre: 'Línea', p3, ip: Number.isInteger(plano.ip) ? plano.ip : 0, cx: p3[0][0], cy: p3[0][2], z0: 0, rot: 0, o3: { y: 0, u: [1, 0, 0], v: [0, 0, -1], n: [0, 1, 0] }, color: '#111111' };
+      c.setObjs(prev => [...prev, nuevo]); c.setSelObj(nuevo.id); reinicia(); c.setAviso('Línea creada. Se borra con el Borrador o con Supr.'); return;
+    }
+    if (fm() === 'arco' && plano && plano.obId && partirArco()) { reinicia(); return; }
     if (!plano || pts.length < 3) { reinicia(); return; }
     const us = pts.map(p => p[0]), vs = pts.map(p => p[1]);
     const o = plano.o.clone().addScaledVector(plano.n, 0.0005); // medio milímetro por delante de la cara para que no parpadee
@@ -333,7 +339,8 @@ export function crearModelador(c) {
   const borraDown = e => {
     const h = golpe(e); if (!h) return false;
     let g = h.object; while (g && !g.userData.oid) g = g.parent; if (!g) return false;
-    const ob = c.getObjs().find(x => x.id === g.userData.oid); if (!ob || ob.tipo !== 'extr' || !ob.modelado) { c.setAviso('El borrador quita las formas que has modelado. Para lo demás, selecciónalo y pulsa Supr.'); return true; }
+    const ob = c.getObjs().find(x => x.id === g.userData.oid); if (ob && ob.tipo === 'linea3d') { c.setObjs(prev => prev.filter(x => x.id !== ob.id)); c.setSelObj(null); return true; }
+    if (!ob || ob.tipo !== 'extr' || !ob.modelado) { c.setAviso('El borrador quita las formas que has modelado. Para lo demás, selecciónalo y pulsa Supr.'); return true; }
     c.setObjs(prev => prev.filter(x => x.id !== ob.id)); c.setSelObj(null); return true;
   };
   // ── Equidistancia (Offset): clic en una forma, mueve hacia dentro y clic: nace una cara paralela a esa distancia ──
@@ -504,7 +511,7 @@ export function crearModelador(c) {
       if ((h === 'dibCara' || h === 'empujar' || h === 'mover' || h === 'corta' || h === 'borra' || h === 'offset' || h === 'rota' || h === 'escala') && !c.puedeModelar()) { if (h === 'dibCara') { c.setAviso('Para dibujar y modelar entra en el espacio «Modelar» (arriba).'); c.setHerr('sel'); return true; } if (h === 'empujar') { const hh = golpe(e); let gg = hh && hh.object; while (gg && !gg.userData.oid) gg = gg.parent; const oo = gg && c.getObjs().find(x => x.id === gg.userData.oid); if (oo && oo.tipo === 'extr') { c.setAviso('Lo modelado está bloqueado aquí. Para cambiarlo entra en el espacio «Modelar».'); return true; } return false; } }
       if (h === 'dibCara') {
         abajo = [e.clientX, e.clientY]; iniDown = false; c.ctrl.enabled = false;
-        if (!pts.length && c.getForma() !== 'poli' && iniciar(e)) iniDown = true;
+        if (!pts.length && fm() !== 'poli' && iniciar(e)) iniDown = true;
         return true;
       }
       if (h === 'empujar') return pullDown(e);
@@ -523,7 +530,7 @@ export function crearModelador(c) {
       if (c.getHerr() !== 'dibCara') return false;
       if (!plano) { dibujaMarca(candidato(e)); return true; }
       let p = puntoPlano(e); if (!p) return true;
-      const a = pts[pts.length - 1], forma = c.getForma();
+      const a = pts[pts.length - 1], forma = fm();
       if (forma === 'poli') {
         if (lockDir === 'u') p = [p[0], a[1]]; else if (lockDir === 'v') p = [a[0], p[1]];
         else if (e.shiftKey) p = Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]) ? [p[0], a[1]] : [a[0], p[1]];
@@ -539,7 +546,7 @@ export function crearModelador(c) {
       if (c.getHerr() !== 'dibCara') return false;
       if (!abajo) return true;
       const d0 = Math.hypot(e.clientX - abajo[0], e.clientY - abajo[1]); abajo = null; c.ctrl.enabled = true;
-      const forma = c.getForma();
+      const forma = fm();
       // este clic acaba de poner el primer punto: la marca se borra SIEMPRE (antes, si el ratón se movía 4 px en ese clic, la marca quedaba puesta y el segundo clic se gastaba y no dibujaba nada)
       const eraPrimero = iniDown; iniDown = false;
       if (d0 >= 4) { // arrastrar dibuja el rectángulo o el óvalo de una vez
@@ -592,7 +599,7 @@ export function crearModelador(c) {
         return false;
       }
       if (c.getHerr() !== 'dibCara') return false;
-      const forma = c.getForma();
+      const forma = fm();
       if (!pts.length) {
         if (k === 'ArrowUp' || k === 'ArrowRight' || k === 'ArrowLeft' || k === 'ArrowDown') {
           e.preventDefault(); const nuevo = k === 'ArrowUp' ? 'h' : k === 'ArrowRight' ? 'x' : k === 'ArrowLeft' ? 'z' : null;
