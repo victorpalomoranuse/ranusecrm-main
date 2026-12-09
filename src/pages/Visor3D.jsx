@@ -7216,13 +7216,18 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const verEnZonas = o => { const ob = objsRef.current.find(x => x.id === o.userData.oid); return !!ob && dentroPl(o.position.x, o.position.z) && ['bloque', 'mueble', 'sauna', 'rack', 'escalada', 'cortina', 'escalera', 'deco', 'caja'].includes(ob.tipo); }; // lo que se ve en la vista de zonas: mobiliario y muebles reales
     if (!cortar && !zonas) { setZonInfo(null); return; }
     let vivo = true;
+    const pisosCorte = []; if (cortar) a.raiz.traverse(o => { if (o.isMesh && o.userData.capa === 'muros' && o.userData.muroId && !o.userData.overlay && !(o.parent && o.parent.userData && o.parent.userData.muroId)) { const y = new THREE.Box3().setFromObject(o).min.y; if (!pisosCorte.some(q => Math.abs(q - y) < 0.05)) pisosCorte.push(y); } });
     if (cortar) a.raiz.traverse(o => {
       if (!o.isMesh || o.userData.capa !== 'muros' || !o.userData.muroId || o.userData.overlay || (o.parent && o.parent.userData && o.parent.userData.muroId)) return;
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const hm = o.geometry.boundingBox.max.y - o.geometry.boundingBox.min.y;
       if (hm > 1.3) { L.muros.push([o, o.scale.y]); o.scale.y = o.scale.y * 1.1 / hm; }
     });
     if (cortar) { // hojas de las puertas, tapetas y pilares también se cortan a la altura del resto
-      const baja = (o) => { const b0 = new THREE.Box3().setFromObject(o), hm = b0.max.y - b0.min.y; if (b0.isEmpty() || hm <= 1.3) return; const py = o.position.y; L.muros.push([o, o.scale.y, py]); o.scale.y *= 1.1 / hm; o.updateWorldMatrix(true, false); const b1 = new THREE.Box3().setFromObject(o); o.position.y += b0.min.y - b1.min.y; };
+      // suelo de cada planta (la base de sus muros, tomada antes de cortarlos): las ventanas se cortan a la MISMA altura que los muros (1,1 m sobre su suelo), no se encogen
+      const baja = (o) => { const b0 = new THREE.Box3().setFromObject(o), hm = b0.max.y - b0.min.y; if (b0.isEmpty()) return;
+        const suelo = pisosCorte.filter(y => y <= b0.min.y + 0.05).reduce((m, y) => Math.max(m, y), -1e9), techo = (suelo > -1e8 ? suelo : b0.min.y) + 1.1;
+        if (b0.max.y <= techo + 0.01) return; if (b0.min.y >= techo - 0.02) { L.vis.push([o, o.visible]); o.visible = false; return; }
+        const py = o.position.y; L.muros.push([o, o.scale.y, py]); o.scale.y *= (techo - b0.min.y) / hm; o.updateWorldMatrix(true, false); const b1 = new THREE.Box3().setFromObject(o); o.position.y += b0.min.y - b1.min.y; };
       [a.hojaG, a.tapG].forEach(G => G && G.children.forEach(h => { if (h.visible) baja(h); }));
       a.raiz.traverse(o => { if (o.isMesh && o.userData.pilarId && !o.userData.overlay && o.visible) baja(o); });
     }
