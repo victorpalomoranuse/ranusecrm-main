@@ -133,6 +133,15 @@ export async function sincronizarInstagram(max = 300) {
   return media;
 }
 const SYNC = { en_curso: false, inicio: 0, error: null, fin: 0, n: 0 };
+// Lectura automática de las publicaciones y sus métricas (cada pocas horas, desde index.js); no pisa una lectura manual en curso
+export async function sincronizarAuto() {
+  if (SYNC.en_curso && Date.now() - SYNC.inicio < 6 * 60 * 1000) return;
+  if (!(await conexion())) return;
+  Object.assign(SYNC, { en_curso: true, inicio: Date.now(), error: null, n: 0 });
+  try { const m = await sincronizarInstagram(400); SYNC.n = m.length; SYNC.fin = Date.now(); }
+  catch (e) { SYNC.error = e.codigo === 190 ? 'La conexión con Instagram caducó: vuelve a conectarla.' : 'No se pudieron leer tus publicaciones: ' + String(e.message).slice(0, 200); console.error('sync IG auto:', SYNC.error); }
+  finally { SYNC.en_curso = false; }
+}
 router.post('/instagram/sincronizar', async (req, res) => {
   if (SYNC.en_curso && Date.now() - SYNC.inicio < 6 * 60 * 1000) return res.json({ ok: true, en_curso: true });
   Object.assign(SYNC, { en_curso: true, inicio: Date.now(), error: null, n: 0 });
