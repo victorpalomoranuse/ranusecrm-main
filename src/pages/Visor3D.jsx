@@ -7392,7 +7392,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const [estiloSk, setEstiloSk] = useState(() => { try { return localStorage.getItem('visor3dEstiloSk') !== '0'; } catch { return true; } });
   useEffect(() => { try { localStorage.setItem('visor3dEstiloSk', estiloSk ? '1' : '0'); } catch { /* sin almacenamiento */ } }, [estiloSk]);
   useEffect(() => {
-    const a = api3d.current; if (!a.scene || estado !== 'listo' || !estiloSk || !modelado || !a.raiz) return;
+    const a = api3d.current; if (!a.scene || estado !== 'listo' || !estiloSk || !modelado || !a.raiz || herr === 'pincel' || matAbierto) return; /* al pintar con materiales se ven los materiales reales, no el blanco de Modelar */
     const L = { mats: [], lineas: [], bg: a.scene.background, base: a.base ? a.base.visible : null, luces: [] };
     const blanco = new THREE.MeshLambertMaterial({ color: 0xf5f5f3, side: THREE.DoubleSide }), lineaM = new THREE.LineBasicMaterial({ color: 0x151515 });
     const enEquipo = o => { for (let q = o; q; q = q.parent) if (q.userData && (q.userData.equipo || q.userData.cuerpoDe)) return true; return false; };
@@ -7417,7 +7417,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       a.scene.background = L.bg; if (a.base && L.base !== null) a.base.visible = L.base; L.luces.forEach(x => a.scene.remove(x)); (L.prev || []).forEach(o => { o.visible = true; }); if (a.renderer && L.tm !== null) { a.renderer.toneMapping = L.tm; a.scene.traverse(o => { if (o.material) { [].concat(o.material).forEach(m => { m.needsUpdate = true; }); } }); } blanco.dispose(); lineaM.dispose();
       a.despierta = performance.now() + 600;
     };
-  }, [estiloSk, modelado, estado, rev, objs, ocultas, selObj]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [estiloSk, modelado, estado, rev, objs, ocultas, selObj, herr === 'pincel', matAbierto]); // eslint-disable-line react-hooks/exhaustive-deps
   // Zona por medidas: se escriben posición y tamaño exactos (cm) y se crea sobre el muro, el suelo o el techo que se está viendo
   const crearZonaMedidas = () => {
     const a = api3d.current, m = a.modelo, ipZ = m && alz ? plantaAlz(m, alz.tipo, alz.id) : 0, pl0 = m && (m.plantas || [m])[ipZ], [oxZ, oyZ] = (a.offsPl || [])[ipZ] || [0, 0]; if (!alz || !pl0) return;
