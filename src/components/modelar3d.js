@@ -255,7 +255,9 @@ export function crearModelador(c) {
     return mejor;
   };
   const locDePunto = (ob, P) => { const u = new V3(...ob.o3.u), v = new V3(...ob.o3.v), org = new V3(ob.cx * CM, ((ob.o3.y || 0) + (ob.z0 || 0)) * CM, ob.cy * CM), d = P.clone().sub(org); return [d.dot(u) / CM, d.dot(v) / CM]; };
-  const puntoEnObj = (ob, e) => { rayoDe(e); const n = new V3(...ob.o3.n), org = new V3(ob.cx * CM, ((ob.o3.y || 0) + (ob.z0 || 0)) * CM, ob.cy * CM), pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, org); return c.rayo.ray.intersectPlane(pl, pt) ? locDePunto(ob, pt.clone()) : null; };
+  const puntoEnObj = (ob, e) => { // sobre la propia forma si el puntero la toca; si no, sobre el plano de su cara de arriba (o de apoyo si es plana)
+    const h = golpe(e); if (h) { let g = h.object; while (g && !g.userData.oid) g = g.parent; if (g && g.userData.oid === ob.id) return locDePunto(ob, h.point.clone()); }
+    rayoDe(e); const n = new V3(...ob.o3.n), org = new V3(ob.cx * CM, ((ob.o3.y || 0) + (ob.z0 || 0)) * CM, ob.cy * CM).addScaledVector(n, Math.max(0, ob.dist || 0) * CM), pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, org); return c.rayo.ray.intersectPlane(pl, pt) ? locDePunto(ob, pt.clone()) : null; };
   const aMundoObj = (ob, q) => new V3(ob.cx * CM, ((ob.o3.y || 0) + (ob.z0 || 0)) * CM, ob.cy * CM).addScaledVector(new V3(...ob.o3.u), q[0] * CM).addScaledVector(new V3(...ob.o3.v), q[1] * CM);
   const cutPuntos = (A, B, s) => { // puntos de la línea (o arco con flecha s cm) de A a B, ambos incluidos
     const l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (Math.abs(s) < 0.5 || l < 1e-6) return [A, B];
