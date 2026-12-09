@@ -7273,6 +7273,34 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     })();
     return () => { vivo = false; limpia(); };
   }, [!!axo, zon.on, zon.corte, rev, estado, zonRev, zonGrupos, zonMaq, ocultas]);
+  // Estilo SketchUp en el espacio Modelar: fondo blanco, superficies blancas con sombreado suave y aristas negras (lo pintado se ve en 3D y en Render)
+  const [estiloSk, setEstiloSk] = useState(() => { try { return localStorage.getItem('visor3dEstiloSk') !== '0'; } catch { return true; } });
+  useEffect(() => { try { localStorage.setItem('visor3dEstiloSk', estiloSk ? '1' : '0'); } catch { /* sin almacenamiento */ } }, [estiloSk]);
+  useEffect(() => {
+    const a = api3d.current; if (!a.scene || estado !== 'listo' || !estiloSk || !modelado || !a.raiz) return;
+    const L = { mats: [], lineas: [], bg: a.scene.background, base: a.base ? a.base.visible : null, luces: [] };
+    const blanco = new THREE.MeshLambertMaterial({ color: 0xf5f5f3, side: THREE.DoubleSide }), lineaM = new THREE.LineBasicMaterial({ color: 0x151515 });
+    const enEquipo = o => { for (let q = o; q; q = q.parent) if (q.userData && (q.userData.equipo || q.userData.cuerpoDe)) return true; return false; };
+    const pon = raiz => raiz && raiz.traverse(o => {
+      if (!o.isMesh || !o.visible || o.userData.hit || o.userData.overlay || o.userData.esReflejo || o.userData.luzId || o.userData.estiloSk || !o.geometry || !o.material) return;
+      const m0 = Array.isArray(o.material) ? o.material[0] : o.material; if (!m0 || m0.visible === false || m0.userData?.ledColor) return;
+      L.mats.push([o, o.material]); o.material = blanco;
+      const n = o.geometry.attributes.position ? o.geometry.attributes.position.count : 0;
+      if (n > 0 && n < 40000 && !enEquipo(o)) { try { const l = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 25), lineaM); l.raycast = () => {}; l.userData.estiloSk = true; l.renderOrder = 1; o.add(l); L.lineas.push([o, l]); } catch { /* sin aristas */ } }
+    });
+    pon(a.raiz); pon(a.esc);
+    a.scene.background = new THREE.Color(0xffffff); if (a.base) a.base.visible = false;
+    const rd = a.renderer; L.tm = rd ? rd.toneMapping : null; if (rd) rd.toneMapping = THREE.NoToneMapping; // sin tonemapping: el blanco sale blanco
+    const prev = []; a.scene.traverse(o => { if (o.isLight && o.visible) { prev.push(o); o.visible = false; } });
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8a88, 2.6), sol = new THREE.DirectionalLight(0xffffff, 1.6); sol.position.set(-4, 9, 6); a.scene.add(hemi, sol); L.luces.push(hemi, sol); L.prev = prev;
+    blanco.needsUpdate = true;
+    a.despierta = performance.now() + 600;
+    return () => {
+      L.mats.forEach(([o, m]) => { o.material = m; }); L.lineas.forEach(([o, l]) => { o.remove(l); l.geometry.dispose(); });
+      a.scene.background = L.bg; if (a.base && L.base !== null) a.base.visible = L.base; L.luces.forEach(x => a.scene.remove(x)); (L.prev || []).forEach(o => { o.visible = true; }); if (a.renderer && L.tm !== null) { a.renderer.toneMapping = L.tm; a.scene.traverse(o => { if (o.material) { [].concat(o.material).forEach(m => { m.needsUpdate = true; }); } }); } blanco.dispose(); lineaM.dispose();
+      a.despierta = performance.now() + 600;
+    };
+  }, [estiloSk, modelado, estado, rev, objs, ocultas, selObj]); // eslint-disable-line react-hooks/exhaustive-deps
   // Zona por medidas: se escriben posición y tamaño exactos (cm) y se crea sobre el muro, el suelo o el techo que se está viendo
   const crearZonaMedidas = () => {
     const a = api3d.current, m = a.modelo, ipZ = m && alz ? plantaAlz(m, alz.tipo, alz.id) : 0, pl0 = m && (m.plantas || [m])[ipZ], [oxZ, oyZ] = (a.offsPl || [])[ipZ] || [0, 0]; if (!alz || !pl0) return;
@@ -8408,6 +8436,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           railBtn(herr === 'empujar', 'empujar', 'Empujar', 'Tira de una cara en su propia dirección y escribe la medida + Enter', () => setHerr('empujar')),
           railBtn(herr === 'mover', 'mover', 'Mover', 'Clic en un punto, mueve y clic. Flechas: ↑ azul · → rojo · ← verde · ↓ libre. Se pega a muros y objetos', () => setHerr('mover')),
           railBtn(herr === 'pincel', 'pintar', 'Pintar', 'Pinta la cara que toques (también la de lo que acabas de dibujar)', () => { setMatAbierto(true); setHerr('pincel'); }),
+          railBtn(estiloSk, '◐', 'Estilo SketchUp', 'Fondo blanco, superficies blancas y aristas negras, como SketchUp. Apágalo para ver los materiales reales', () => setEstiloSk(v => !v)),
         ], false, 'Modificar')}
         {grupoRail([
           railBtn(herr === 'guia', 'cinta', 'Cinta', 'Cinta métrica: clic en dos puntos para crear una línea guía', () => setHerr('guia')),
