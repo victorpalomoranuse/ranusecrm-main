@@ -168,18 +168,40 @@ export function crearModelador(c) {
     const ob = c.getObjs().find(x => x.id === g.userData.oid); if (!ob || ob.tipo !== 'extr') return false;
     const nW = new V3(...ob.o3.n).transformDirection(g.matrixWorld), hn = h.face.normal.clone().transformDirection(h.object.matrixWorld);
     const plana = Math.abs(ob.dist || 0) < 0.05;
+    let modo = 'top', nPull = nW, d0 = ob.dist || 0, idx = -1;
     if (!plana) {
       const a = hn.dot(nW);
-      if (Math.abs(a) < 0.9) { c.setAviso('Tira de la cara de arriba (la paralela a la que dibujaste).'); return true; }
-      if (Math.sign(a) !== Math.sign(ob.dist)) { c.setAviso('Esa es la cara de apoyo: tira de la cara contraria.'); return true; }
+      if (Math.abs(a) > 0.9) { if (Math.sign(a) !== Math.sign(ob.dist)) { modo = 'base'; nPull = new V3(...ob.o3.n).multiplyScalar(-Math.sign(ob.dist)).transformDirection(g.matrixWorld); d0 = 0; } }
+      else if (Math.abs(a) < 0.25) { // un lateral: se mueve esa arista del contorno
+        const u = new V3(...ob.o3.u), v = new V3(...ob.o3.v), hnL = hn.clone().transformDirection(g.matrixWorld.clone().invert()), pl = ob.pl, n = pl.length;
+        const org = new V3(g.position.x / CM, 0, g.position.z / CM), pw = h.point.clone().divideScalar(CM), py = ((ob.o3.y || 0) + (ob.z0 || 0));
+        const loc = [(pw.x - org.x) * u.x + (pw.y - py) * u.y + (pw.z - org.z) * u.z, (pw.x - org.x) * v.x + (pw.y - py) * v.y + (pw.z - org.z) * v.z];
+        const nl = [hnL.dot(u), hnL.dot(v)], nlL = Math.hypot(...nl) || 1; nl[0] /= nlL; nl[1] /= nlL;
+        let area = 0; for (let k = 0; k < n; k++) { const q = pl[k], r = pl[(k + 1) % n]; area += q[0] * r[1] - r[0] * q[1]; } const sg = area >= 0 ? 1 : -1;
+        let mejor = 1e9;
+        for (let k = 0; k < n; k++) {
+          const A = pl[k], B = pl[(k + 1) % n], tg = [B[0] - A[0], B[1] - A[1]], l = Math.hypot(...tg) || 1, no = [tg[1] / l * sg, -tg[0] / l * sg];
+          if (no[0] * nl[0] + no[1] * nl[1] < 0.6) continue;
+          let t = ((loc[0] - A[0]) * tg[0] + (loc[1] - A[1]) * tg[1]) / (l * l); t = Math.max(0, Math.min(1, t));
+          const dd = Math.hypot(loc[0] - A[0] - tg[0] * t, loc[1] - A[1] - tg[1] * t); if (dd < mejor) { mejor = dd; idx = k; }
+        }
+        if (idx < 0) { c.setAviso('No he podido saber qué lado es: prueba a tocar más cerca de la cara.'); return true; }
+        const A = pl[idx], B = pl[(idx + 1) % n], tg = [B[0] - A[0], B[1] - A[1]], l = Math.hypot(...tg) || 1, no = [tg[1] / l * sg, -tg[0] / l * sg];
+        modo = 'lado'; d0 = 0; nPull = new V3().addScaledVector(u, no[0]).addScaledVector(v, no[1]).transformDirection(g.matrixWorld);
+      } else { c.setAviso('Toca una cara paralela o perpendicular a la que dibujaste.'); return true; }
     }
     c.setSelObj(ob.id); c.ctrl.enabled = false;
-    pull = { id: ob.id, ob, dist0: ob.dist || 0, nW, p0: h.point.clone(), x0: e.clientX, y0: e.clientY, malla: h.object, nuevo: null, escrito: '' };
+    pull = { id: ob.id, ob, modo, idx, dist0: d0, nW: nPull, p0: h.point.clone(), x0: e.clientX, y0: e.clientY, malla: h.object, nuevo: null, escrito: '' };
     return true;
+  };
+  const geoPull = (ob, modo, idx, d) => {
+    if (modo === 'lado') return geometriaExtr({ ...ob, pl: moverArista(ob.pl, idx, d) });
+    if (modo === 'base') { const sg = Math.sign(ob.dist), geo = geometriaExtr({ ...ob, dist: ob.dist + sg * d }); geo.translate(-sg * d * CM * ob.o3.n[0], -sg * d * CM * ob.o3.n[1], -sg * d * CM * ob.o3.n[2]); return geo; }
+    return geometriaExtr({ ...ob, dist: d });
   };
   const pullPon = (d) => {
     pull.nuevo = d;
-    pull.malla.geometry.dispose(); pull.malla.geometry = geometriaExtr({ ...pull.ob, dist: d });
+    pull.malla.geometry.dispose(); pull.malla.geometry = geoPull(pull.ob, pull.modo, pull.idx, d);
     c.setMedida((Math.round(d * 10) / 10) + ' cm' + (pull.escrito ? '' : ''));
   };
   const pullMueve = e => {
@@ -196,8 +218,15 @@ export function crearModelador(c) {
   };
   const pullFin = () => {
     const p = pull; pull = null; c.ctrl.enabled = true; c.setMedida('');
-    if (p.nuevo != null && Math.abs(p.nuevo - p.dist0) > 0.01) c.setObjs(prev => prev.map(x => { if (x.id !== p.id) return x; const n2 = { ...x, dist: p.nuevo }, dm = dimsExtr(n2); return { ...n2, w: dm.w, d: dm.d, alto: dm.alto }; }));
+    if (p.nuevo != null && Math.abs(p.nuevo - p.dist0) > 0.01) c.setObjs(prev => prev.map(x => (x.id !== p.id ? x : aplicaPull(x, p))));
     else { p.malla.geometry.dispose(); p.malla.geometry = geometriaExtr(p.ob); }
+  };
+  const aplicaPull = (x, p) => {
+    const t = p.nuevo; let n2;
+    if (p.modo === 'lado') n2 = { ...x, pl: moverArista(x.pl, p.idx, t), plBase: undefined, radio: undefined };
+    else if (p.modo === 'base') { const sg = Math.sign(x.dist), n = x.o3.n; n2 = { ...x, dist: x.dist + sg * t, cx: x.cx - sg * t * n[0], cy: x.cy - sg * t * n[2], o3: { ...x.o3, y: (x.o3.y || 0) - sg * t * n[1] } }; }
+    else n2 = { ...x, dist: t };
+    const dm = dimsExtr(n2); return { ...n2, w: dm.w, d: dm.d, alto: dm.alto };
   };
 
   // ── Mover (como en SketchUp): clic en un punto del objeto, mover y clic; flechas bloquean el eje; se pega a muros y objetos ──
@@ -419,6 +448,18 @@ export function redondeaPl(pl, r, soloArriba = false, seg = 10) {
     for (let k = 0; k <= seg; k++) { const ang = a1 + da * k / seg; out.push([C[0] + rr * Math.cos(ang), C[1] + rr * Math.sin(ang)]); }
   }
   return out;
+}
+
+// Mueve la arista i del contorno t cm hacia fuera (o hacia dentro si t < 0): las aristas vecinas se alargan o acortan siguiendo su propia dirección
+export function moverArista(pl, i, t) {
+  const n = pl.length, A = pl[i], B = pl[(i + 1) % n], P = pl[(i + n - 1) % n], Q = pl[(i + 2) % n];
+  const tg = [B[0] - A[0], B[1] - A[1]], l = Math.hypot(...tg) || 1; tg[0] /= l; tg[1] /= l;
+  let area = 0; for (let k = 0; k < n; k++) { const a = pl[k], b = pl[(k + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; }
+  const sg = area >= 0 ? 1 : -1, nr = [tg[1] * sg, -tg[0] * sg], Ap = [A[0] + nr[0] * t, A[1] + nr[1] * t];
+  const cr = (a, b) => a[0] * b[1] - a[1] * b[0];
+  const corta = (R0, R1) => { const d = [R1[0] - R0[0], R1[1] - R0[1]], den = cr(d, tg); if (Math.abs(den) < 1e-6) return null; const k = cr([Ap[0] - R0[0], Ap[1] - R0[1]], tg) / den; return [R0[0] + d[0] * k, R0[1] + d[1] * k]; };
+  const A2 = corta(P, A) || [A[0] + nr[0] * t, A[1] + nr[1] * t], B2 = corta(Q, B) || [B[0] + nr[0] * t, B[1] + nr[1] * t];
+  const out = pl.map(q => [q[0], q[1]]); out[i] = A2; out[(i + 1) % n] = B2; return out;
 }
 
 // Caras (formas «extr» modeladas) unidas por un borde o un vértice a la tocada: lo que SketchUp selecciona con doble clic
