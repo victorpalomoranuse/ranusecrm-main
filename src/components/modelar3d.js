@@ -84,13 +84,17 @@ export function crearModelador(c) {
     }
     return null;
   };
+  const plantaDeHit = h => {
+    let g = h.object, oid = null; while (g) { if (g.userData && g.userData.oid && !oid) oid = g.userData.oid; if (g.parent === c.raiz) { const i = c.raiz.children.indexOf(g); if (i >= 0) return i; } g = g.parent; }
+    const ob = oid && c.getObjs().find(x => x.id === oid); return ob && Number.isInteger(ob.ip) ? ob.ip : null;
+  };
   const candidato = e => {
-    const h = golpe(e); let P, n, im = null;
-    if (h) { P = h.point.clone(); n = h.face.normal.clone().transformDirection(h.object.matrixWorld); im = imanCara(h, P); if (im) P = im; }
+    const h = golpe(e); let P, n, im = null, ipH = null;
+    if (h) { ipH = plantaDeHit(h); P = h.point.clone(); n = h.face.normal.clone().transformDirection(h.object.matrixWorld); im = imanCara(h, P); if (im) P = im; }
     else { rayoDe(e); if (!c.rayo.ray.intersectPlane(sueloP, pt)) return null; P = pt.clone(); n = new V3(0, 1, 0); }
     if (lock) n = lock === 'h' ? new V3(0, 1, 0) : lock === 'x' ? new V3(1, 0, 0) : new V3(0, 0, 1);
     rayoDe(e); if (n.dot(c.rayo.ray.direction) > 0) n.negate();
-    return { P: im && !lock ? P : ajusta(P, n), n };
+    return { P: im && !lock ? P : ajusta(P, n), n, ip: ipH };
   };
   const circulo = (r, n = 48) => Array.from({ length: n }, (_, i) => [r * Math.cos((i / n) * 2 * Math.PI), r * Math.sin((i / n) * 2 * Math.PI)]);
   const formaDe = (forma, q) => (forma === 'oval' ? circulo(Math.hypot(q[0], q[1])) : c.puntosForma(forma, 0, 0, q[0], q[1]));
@@ -141,7 +145,7 @@ export function crearModelador(c) {
     const us = pts.map(p => p[0]), vs = pts.map(p => p[1]);
     const o = plano.o.clone().addScaledVector(plano.n, 0.0005); // medio milímetro por delante de la cara para que no parpadee
     const nuevo = {
-      id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'extr', modelado: true, nombre: 'Forma', ip: c.plantaEn ? c.plantaEn(o.x, o.z, o.y) : 0, cx: o.x / CM, cy: o.z / CM, rot: 0, z0: 0,
+      id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'extr', modelado: true, nombre: 'Forma', ip: Number.isInteger(plano.ip) ? plano.ip : (c.plantaEn ? c.plantaEn(o.x, o.z, o.y) : 0), cx: o.x / CM, cy: o.z / CM, rot: 0, z0: 0,
       w: Math.max(...us) - Math.min(...us), d: Math.max(...vs) - Math.min(...vs), alto: 0, color: '#9aa3ad',
       o3: { y: o.y / CM, u: plano.u.toArray(), v: plano.v.toArray(), n: plano.n.toArray() }, pl: pts.map(p => [p[0], p[1]]), dist: 0,
     };
@@ -153,7 +157,7 @@ export function crearModelador(c) {
   const iniciar = (e) => {
     const cand = candidato(e); if (!cand) return false;
     const b = baseDePlano(cand.n);
-    plano = { o: cand.P, u: b.u, v: b.v, n: b.n }; pts = [[0, 0]]; marca = quita(marca); lockDir = null; escrito = ''; dibuja(null);
+    plano = { o: cand.P, u: b.u, v: b.v, n: b.n, ip: cand.ip }; pts = [[0, 0]]; marca = quita(marca); lockDir = null; escrito = ''; dibuja(null);
     return true;
   };
 
