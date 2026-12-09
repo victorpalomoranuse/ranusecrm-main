@@ -5529,7 +5529,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       } catch { /* se usan las que tiene */ }
     }
     const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'bloque', cid: null, nombre: m.nombre, etiqueta: m.categoria, cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: m.w, d: m.d, alto: m.alto, z0: 0, color: null, mod: { url: m.url, tipo: m.tipo || 'gltf', rot: 0 } };
-    setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel');
+    setObjs(prev => [...prev, ubica(nuevo)]); setSelObj(nuevo.id); setHerr('sel');
   };
   // Biblioteca de materiales de Ranuse (PBR): se cargan al abrir el panel de materiales
   const [matsRanuse, setMatsRanuse] = useState(null);
@@ -5639,7 +5639,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const crearMobiliario = (kind) => {
     const { ctrl } = api3d.current, M = MEDIDAS_DECO[kind] || [100, 60, 75], colores = { fosa_yeso:'#eeeae2', taquillas: '#2b2f36', mostrador_recepcion: '#1f1f21', banco_vestuario: '#b88a5a', panel_lamas: '#a9774a', alfombra: '#cfc7bb', espejo_pie: '#dcdcdc', espejo_pared: '#dcdcdc', lampara_pie: '#f1e6d0', lampara_colgante: '#ffe2b0', jardinera_hiedra: '#3a2b22', planta: '#8a5a3c', planta_alta: '#8a5a3c', arbusto: '#8a5a3c' };
     const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'deco', deco: { kind, color2: kind === 'mostrador_recepcion' ? '#c9a46c' : (kind === 'jardinera_hiedra' || kind === 'planta' || kind === 'planta_alta' || kind === 'arbusto') ? '#3f7d3a' : '#222226' }, color: colores[kind] || '#8a8f98', nombre: KINDS_DECO[kind], etiqueta: 'Mobiliario', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: M[0], d: M[1], alto: M[2], z0: kind === 'fosa_yeso' ? Math.max(0,(api3d.current.modelo?.altura || 260)-M[2]) : kind === 'lampara_colgante' ? Math.max(0, (api3d.current.modelo?.altura || 260) - M[2] - 10) : kind === 'jardinera_hiedra' ? 120 : 0 };
-    setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel'); setMobiliarioMenu(false);
+    setObjs(prev => [...prev, ubica(nuevo)]); setSelObj(nuevo.id); setHerr('sel'); setMobiliarioMenu(false);
     setAviso('«' + KINDS_DECO[kind] + '» colocado en el centro de la vista. Cambia su color, sus medidas y el color de las patas en el panel.');
   };
   const [chatAbierto, setChatAbierto] = useState(false);
@@ -5677,12 +5677,12 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const nuevos = [nuevo];
     // mostrador en L: segunda pieza (ala) girada 90° que arranca del extremo izquierdo y avanza hacia delante
     if (p.ala) { const Lw = nuevo.w, ala = { ...nuevo, id: nuevo.id + 'b', nombre: nuevo.nombre + ' (ala)', w: p.ala.w, rot: 90, cx: nuevo.cx - Lw / 2 + p.d / 2, cy: nuevo.cy + p.d / 2 + p.ala.w / 2, mueble: { ...nuevo.mueble, modulos: [{ t: 'puertas', w: p.ala.w / 2, n: 1, nb: 1 }, { t: 'puertas', w: p.ala.w / 2, n: 1, nb: 1 }] } }; nuevos.push(ala); }
-    setObjs(prev => [...prev, ...nuevos]); setSelObj(nuevo.id); setHerr('sel'); setMuebleMenu(false);
+    setObjs(prev => [...prev, ...nuevos.map(ubica)]); setSelObj(nuevo.id); setHerr('sel'); setMuebleMenu(false);
   };
   const crearSauna = (tipo) => {
     const { ctrl } = api3d.current, p = saunaPorDefecto(tipo);
     const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'sauna', nombre: 'Sauna ' + (tipo === 'infrarrojos' ? 'de infrarrojos' : tipo === 'hibrida' ? 'híbrida' : 'tradicional'), etiqueta: 'Saunas', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: p.w, d: p.d, alto: p.alto, z0: 0, sauna: p.sauna };
-    setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel'); setSaunaMenu(false);
+    setObjs(prev => [...prev, ubica(nuevo)]); setSelObj(nuevo.id); setHerr('sel'); setSaunaMenu(false);
   };
   // Cubiertas: se colocan en el centro de la vista (rectángulo que luego se ajusta en el panel) o se ajustan al contorno de una sala ya dibujada
   const crearCubierta = (tipo, huella) => {
@@ -5697,31 +5697,31 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const crearPersona = (kind) => {
     const { ctrl } = api3d.current, M = MEDIDAS_DECO[kind] || [55, 40, 175], tops = ['#2f6fa8', '#a8322f', '#2f7d57', '#c9a45c', '#5a5a60', '#7b4fa3', '#d9d4c8'], legs = ['#222226', '#2e3340', '#3a3a3e'];
     const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'deco', deco: { kind, color2: legs[Math.floor(Math.random() * legs.length)] }, color: tops[Math.floor(Math.random() * tops.length)], nombre: KINDS_DECO[kind], etiqueta: 'Personas', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: M[0], d: M[1], alto: M[2], z0: 0 };
-    setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel'); setPersonasMenu(false);
+    setObjs(prev => [...prev, ubica(nuevo)]); setSelObj(nuevo.id); setHerr('sel'); setPersonasMenu(false);
     setAviso('«' + KINDS_DECO[kind] + '» colocada en el centro de la vista. Se mueve y gira como cualquier objeto; cambia su altura para otra estatura.');
   };
   const crearCesped = (preset) => {
     const { ctrl } = api3d.current, p = cespedPorDefecto(preset);
     const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'cesped', nombre: 'Césped de arrastres', etiqueta: 'Céspedes', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: p.w, d: p.d, alto: p.alto, z0: 0, cesped: p.cesped };
-    setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel'); setCespedMenu(false);
+    setObjs(prev => [...prev, ubica(nuevo)]); setSelObj(nuevo.id); setHerr('sel'); setCespedMenu(false);
   };
   // Racks modulares: se colocan en el centro de la vista; tipo, bahías y accesorios se ajustan en el panel
   const crearRack = (tipo) => {
     const { ctrl } = api3d.current, p = rackPorDefecto(tipo);
     const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'rack', nombre: TIPOS_RACK[tipo].n, etiqueta: 'Racks', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: p.w, d: p.d, alto: p.alto, z0: 0, rack: p.rack };
-    setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel'); setRackMenu(false);
+    setObjs(prev => [...prev, ubica(nuevo)]); setSelObj(nuevo.id); setHerr('sel'); setRackMenu(false);
   };
   // Rocódromo: pared de escalada vertical y monkey bars; se colocan en el centro de la vista y se ajustan en el panel
   const crearEscalada = (tipo) => {
     const { ctrl } = api3d.current, p = escaladaPorDefecto(tipo);
     const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'escalada', nombre: TIPOS_ESCALADA[tipo].n, etiqueta: 'Rocódromo', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: p.w, d: p.d, alto: p.alto, z0: 0, escalada: p.escalada };
-    setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel'); setEscaladaMenu(false);
+    setObjs(prev => [...prev, ubica(nuevo)]); setSelObj(nuevo.id); setHerr('sel'); setEscaladaMenu(false);
   };
   const [cortinaMenu, setCortinaMenu] = useState(false);
   const crearCortina = (tipo) => {
     const { ctrl } = api3d.current, p = cortinaPorDefecto(tipo), z0 = p.cortina.montaje === 'pared' ? 70 : 0;
     const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'cortina', nombre: TIPOS_CORTINA[tipo].n, etiqueta: 'Cortinas', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: p.w, d: p.d, alto: p.alto, z0, cortina: p.cortina };
-    setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel'); setCortinaMenu(false);
+    setObjs(prev => [...prev, ubica(nuevo)]); setSelObj(nuevo.id); setHerr('sel'); setCortinaMenu(false);
   };
   const cambiarCortina = (idObj, fn) => setObjs(prev => prev.map(o => { if (o.id !== idObj) return o; const C1 = fn(JSON.parse(JSON.stringify(normalizaCortina(o)))); return { ...o, cortina: C1, nombre: TIPOS_CORTINA[C1.tipo].n, ...dimCortina(C1) }; }));
   const cambiarEscalada = (idObj, fn) => setObjs(prev => prev.map(o => { if (o.id !== idObj) return o; const E1 = fn(JSON.parse(JSON.stringify(normalizaEscalada(o)))); return { ...o, escalada: E1, ...dimEscalada(E1) }; }));
@@ -5766,6 +5766,14 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'falsotecho', nombre: 'Falso techo con foseado', etiqueta: 'Techos', cx: cx + oxF, cy: cy + oyF, rot: 0, w: Math.max(...xs) - Math.min(...xs), d: Math.max(...ys) - Math.min(...ys), alto: 1, z0: pl0.z || 0, h: pl0.altura || 260, color: '#f6f4f1', pts: sala.pts.map(p => [p[0] - cx, p[1] - cy]), ft: { descenso: 15, gap: 12, luz: true, k: 3000 } };
     setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setSelAcab(null);
   };
+  // Todo lo que se importa o se añade en el centro de la vista (logos, imágenes, textos, máquinas, muebles, racks…) se queda en la planta que estás viendo: antes se colocaba a una altura fija desde el suelo del edificio y aparecía en la planta de abajo (Hyrox)
+  const ubica = (o) => {
+    if (Number.isInteger(o.ip)) return o;
+    const a = api3d.current, pls = (a.modelo && a.modelo.plantas) || []; if (pls.length < 2 || !a.ctrl) return o;
+    const vis = pls.map((_, i) => i).filter(i => !ocultas.includes('planta:' + i));
+    const ip = vis.length === 1 ? vis[0] : plantaDeCamara(a.modelo, a.offsPl, ocultas, a.ctrl.target.x, a.ctrl.target.z, a.ctrl.target.y);
+    return { ...o, ip, z0: (o.z0 || 0) + (pls[ip]?.z || 0) };
+  };
   const imagenInput = useRef(null);
   const importarImagen = async (fichero) => {
     if (!fichero) return;
@@ -5776,7 +5784,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const fd = new FormData(); fd.append('file', blob, 'imagen.png');
       const r = (await api.post('/medicion/' + id + '/imagen3d', fd)).data, { ctrl } = api3d.current, ancho = 100;
       const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'imagen', nombre: 'Imagen ' + fichero.name.replace(/\.[^.]+$/, '').slice(0, 30), etiqueta: 'Imágenes', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: ancho, d: 1, alto: Math.round(ancho * r.h / r.w), z0: 0, plano: 'vertical', url: r.url };
-      setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel'); setGuardado('');
+      setObjs(prev => [...prev, ubica(nuevo)]); setSelObj(nuevo.id); setHerr('sel'); setGuardado('');
       setAviso('Imagen colocada. Escálala con el ancho en su ficha (la proporción se mantiene), y muévela o gírala como cualquier objeto.');
     } catch (e) { setGuardado(''); setAviso(e.response?.data?.error || e.message || 'No se pudo subir la imagen'); }
   };
@@ -5788,7 +5796,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const vert = dlg.disp === 'vertical' || dlg.disp === 'vertical_giro';
       const { ctrl } = api3d.current, ancho = vert ? Math.max(8, Math.min(120, 120 / (norm.alto / 100))) : Math.max(30, Math.min(400, dlg.texto.length * 12));
       const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'logo', tv: 2, nombre: 'Texto «' + dlg.texto.split('\n')[0].slice(0, 24) + '»', etiqueta: 'Textos', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: ancho, d: 2, alto: Math.round(norm.alto * ancho / 100), ratio: norm.alto / 100, z0: 100, plano: 'vertical', color: '#222222', formas: norm.formas, texto: dlg.texto, fuente: dlg.fuente, ...(dlg.disp && dlg.disp !== 'horizontal' ? { disp: dlg.disp } : {}) };
-      setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel'); setTextoDlg(null);
+      setObjs(prev => [...prev, ubica(nuevo)]); setSelObj(nuevo.id); setHerr('sel'); setTextoDlg(null);
       setAviso('Texto creado. Ajusta tamaño, grosor, color y altura en su ficha; ahí también puedes cambiar el texto y la fuente.');
     } catch (e) { setAviso('No se ha podido crear el texto: ' + (e.message || 'error')); }
   };
@@ -5805,7 +5813,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (!norm) { setAviso(esDXF ? 'No he encontrado contornos cerrados en ese DXF. Para que funcione, el logo debe estar hecho con líneas, arcos, círculos o polilíneas que formen contornos cerrados (si es un SVG o un PDF vectorial, mejor súbelo como SVG).' : 'No he encontrado formas rellenas en ese SVG. Si el logo está hecho solo con líneas, conviértelo antes a contornos (en Illustrator o Inkscape: «Contorno de trazo» o «Stroke to Path»).'); return; }
       const { ctrl } = api3d.current;
       const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'logo', nombre: 'Logo ' + archivo.name.replace(/\.[^.]+$/, ''), etiqueta: 'Logos', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: 100, d: 2, alto: Math.round(norm.alto), ratio: norm.alto / 100, z0: 100, plano: 'vertical', color: formas.color || '#222222', formas: norm.formas };
-      setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel');
+      setObjs(prev => [...prev, ubica(nuevo)]); setSelObj(nuevo.id); setHerr('sel');
       setAviso('Logo creado (' + norm.formas.length + ' forma' + (norm.formas.length === 1 ? '' : 's') + '). Ajusta ancho, grosor y elevación en su ficha.');
     } catch (e) { setAviso('No se ha podido leer ese archivo: ' + (e.message || 'formato no válido')); }
   };
@@ -5822,7 +5830,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const anadirBloque = m => {
     const { ctrl } = api3d.current;
     const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'bloque', cid: m.id, nombre: m.nombre, cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: m.w, d: m.d, alto: m.alto || 110, z0: 0, color: null, skp: m.skp || null };
-    setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel');
+    setObjs(prev => [...prev, ubica(nuevo)]); setSelObj(nuevo.id); setHerr('sel');
   };
   const cambiar = (idObj, campos) => setObjs(prev => prev.map(o => o.id === idObj ? { ...o, ...campos } : o));
   const regenTextos = useRef(new Set());
