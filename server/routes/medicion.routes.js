@@ -25,6 +25,15 @@ import { glbDesdeFotos } from '../utils/modelo3d-fotos.js';
 // Herramienta de medición en obra: guarda los planos por proyecto y le sirve el
 // catálogo del CRM (máquinas y luminarias) para colocarlas en el plano.
 
+// Materiales del plano: hasta 200. Si se pasa, se quitan primero los más antiguos que no estén usados en ningún acabado ni objeto (antes se perdían los 80 más viejos, usados o no)
+const MAX_TEX = 200;
+function recortaTex(lista, esc) {
+  if (lista.length <= MAX_TEX) return lista;
+  const uso = JSON.stringify({ ...esc, texturas: undefined }), usada = t => uso.includes(t.id);
+  let sobran = lista.length - MAX_TEX; const fuera = new Set();
+  for (const t of lista) { if (sobran <= 0) break; if (!usada(t)) { fuera.add(t.id); sobran--; } }
+  const res = lista.filter(t => !fuera.has(t.id)); return res.slice(-MAX_TEX);
+}
 const router = express.Router();
 router.use(authenticateToken, requirePermission('proyectos'));
 router.use((req, res, next) => { if (/^\/biblioteca/.test(req.path)) return vaciaCacheAlEscribir(req, res, next); next(); });
@@ -905,7 +914,7 @@ router.post('/:id/textura-ranuse', async (req, res) => {
     const esc = fila.data?.escena3d || { objetos: [] }, ya = (esc.texturas || []).find(x => x.ranuse === m.id);
     if (ya) return res.json({ textura: ya });
     const tex = { id: 'r' + Date.now().toString(36), nombre: m.nombre, url: m.url, tam: m.tam || 100, maps: m.maps || undefined, ktx: m.ktx || undefined, pbr: m.pbr || undefined, ranuse: m.id };
-    const data = { ...fila.data, escena3d: { ...esc, texturas: [...(esc.texturas || []), tex].slice(-80), updated: Date.now() } };
+    const data = { ...fila.data, escena3d: { ...esc, texturas: recortaTex([...(esc.texturas || []), tex], esc), updated: Date.now() } };
     const { error } = await supabase.from('mediciones').update({ data }).eq('id', req.params.id);
     if (error) throw error;
     res.status(201).json({ textura: tex });
@@ -976,7 +985,7 @@ router.post('/:id/textura-color', async (req, res) => {
     }
     const nom = String(req.body?.nombre || '').replace(/[^\p{L}\p{N} \-.,()/%·#+]/gu, '').trim().slice(0, 80);
     const tex = { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4), nombre: nom || 'Color ' + hex.toUpperCase(), url, tam: tamTex, color: hex, pbr, ...(micro ? { micro: true } : {}) };
-    const data = { ...fila.data, escena3d: { ...esc, texturas: [...(esc.texturas || []), tex].slice(-80), updated: Date.now() } };
+    const data = { ...fila.data, escena3d: { ...esc, texturas: recortaTex([...(esc.texturas || []), tex], esc), updated: Date.now() } };
     const { error } = await supabase.from('mediciones').update({ data }).eq('id', req.params.id);
     if (error) throw error;
     res.status(201).json({ textura: tex });
@@ -996,7 +1005,7 @@ router.post('/:id/textura-biblioteca', async (req, res) => {
     const idTex = 'b_' + t.id;
     if ((esc.texturas || []).some(x => x.id === idTex)) return res.json({ textura: esc.texturas.find(x => x.id === idTex) });
     const tex = { id: idTex, nombre: t.nombre, url: t.url, tam: Math.max(5, Math.min(1000, parseFloat(req.body?.tam) || t.tam || 100)) };
-    const data = { ...fila.data, escena3d: { ...esc, texturas: [...(esc.texturas || []), tex].slice(-80), updated: Date.now() } };
+    const data = { ...fila.data, escena3d: { ...esc, texturas: recortaTex([...(esc.texturas || []), tex], esc), updated: Date.now() } };
     const { error } = await supabase.from('mediciones').update({ data }).eq('id', req.params.id);
     if (error) throw error;
     res.status(201).json({ textura: tex });
@@ -1018,7 +1027,7 @@ router.post('/:id/textura-catalogo', async (req, res) => {
     if ((esc.texturas || []).some(x => x.id === idTex)) return res.json({ textura: esc.texturas.find(x => x.id === idTex) });
     const tam = Number(p.ancho) > 5 && Number(p.ancho) < 500 ? Number(p.ancho) : Math.max(5, Math.min(1000, parseFloat(req.body?.tam) || 60));
     const tex = { id: idTex, nombre: p.name, url: urlTex, tam, prod: p.id };
-    const data = { ...fila.data, escena3d: { ...esc, texturas: [...(esc.texturas || []), tex].slice(-80), updated: Date.now() } };
+    const data = { ...fila.data, escena3d: { ...esc, texturas: recortaTex([...(esc.texturas || []), tex], esc), updated: Date.now() } };
     const { error } = await supabase.from('mediciones').update({ data }).eq('id', req.params.id);
     if (error) throw error;
     res.status(201).json({ textura: tex });
@@ -1438,7 +1447,7 @@ router.post('/:id/textura/:tid/duplicar', async (req, res) => {
     copia.id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4);
     copia.nombre = String(t.nombre || 'Material').replace(/ \(copia( \d+)?\)$/, '').slice(0, 60) + ' (copia)';
     delete copia.prod;
-    const data = { ...fila.data, escena3d: { ...esc, texturas: [...(esc.texturas || []), copia].slice(-80), updated: Date.now() } };
+    const data = { ...fila.data, escena3d: { ...esc, texturas: recortaTex([...(esc.texturas || []), copia], esc), updated: Date.now() } };
     const { error } = await supabase.from('mediciones').update({ data }).eq('id', req.params.id);
     if (error) throw error;
     res.status(201).json({ textura: copia });

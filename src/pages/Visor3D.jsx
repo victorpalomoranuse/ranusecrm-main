@@ -5553,7 +5553,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     let t = texturas.find(x => x.nombre === nombre && (acabadoCombi !== 'microcemento' || x.micro)); // el microcemento antiguo era un color liso: se rehace con textura
     try {
       if (!t) {
-        if (texturas.length >= 70) { setGuardado('Tienes ' + texturas.length + ' materiales en este plano (el máximo es 80): quita alguno que no uses'); return; }
+        /* el servidor deja hasta 200 materiales y, si se pasa, quita los antiguos sin uso */
         const r = await api.post('/medicion/' + id + '/textura-color', { hex: String(c.hex).toLowerCase(), pbr, nombre, acabado: acabadoCombi }); t = r.data.textura;
         setTexturas(x => (x.some(y => y.id === t.id) ? x : [...x, t]));
       }
