@@ -17,6 +17,7 @@ export function baseDePlano(n0) {
 export function geometriaExtr(o) {
   const pl = o.pl || [];
   const sh = new THREE.Shape(pl.map(p => new THREE.Vector2(p[0] * CM, p[1] * CM)));
+  if (Array.isArray(o.hueco) && o.hueco.length >= 3) sh.holes.push(new THREE.Path(o.hueco.map(p => new THREE.Vector2(p[0] * CM, p[1] * CM)))); // marco: la cara tiene un hueco dentro
   const d = (o.dist || 0) * CM;
   let geo;
   if (Math.abs(d) < 0.0005) geo = new THREE.ShapeGeometry(sh);
@@ -185,7 +186,7 @@ export function crearModelador(c) {
           let t = ((loc[0] - A[0]) * tg[0] + (loc[1] - A[1]) * tg[1]) / (l * l); t = Math.max(0, Math.min(1, t));
           const dd = Math.hypot(loc[0] - A[0] - tg[0] * t, loc[1] - A[1] - tg[1] * t); if (dd < mejor) { mejor = dd; idx = k; }
         }
-        if (idx < 0) { c.setAviso('No he podido saber qué lado es: prueba a tocar más cerca de la cara.'); return true; }
+        if (idx < 0 || (ob.hueco && mejor > 3)) { c.setAviso(ob.hueco && idx >= 0 ? 'Esa es una cara del hueco: su medida se cambia con el grosor del marco en el Inspector.' : 'No he podido saber qué lado es: prueba a tocar más cerca de la cara.'); return true; }
         const A = pl[idx], B = pl[(idx + 1) % n], tg = [B[0] - A[0], B[1] - A[1]], l = Math.hypot(...tg) || 1, no = [tg[1] / l * sg, -tg[0] / l * sg];
         modo = 'lado'; d0 = 0; nPull = new V3().addScaledVector(u, no[0]).addScaledVector(v, no[1]).transformDirection(g.matrixWorld);
       } else { c.setAviso('Toca una cara paralela o perpendicular a la que dibujaste.'); return true; }
@@ -223,7 +224,7 @@ export function crearModelador(c) {
   };
   const aplicaPull = (x, p) => {
     const t = p.nuevo; let n2;
-    if (p.modo === 'lado') n2 = { ...x, pl: moverArista(x.pl, p.idx, t), plBase: undefined, radio: undefined };
+    if (p.modo === 'lado') { const pl2 = moverArista(x.pl, p.idx, t); n2 = { ...x, pl: pl2, hueco: x.marco > 0 ? contornoInterior(pl2, x.marco) || undefined : x.hueco, plBase: undefined, radio: undefined }; }
     else if (p.modo === 'base') { const sg = Math.sign(x.dist), n = x.o3.n; n2 = { ...x, dist: x.dist + sg * t, cx: x.cx - sg * t * n[0], cy: x.cy - sg * t * n[2], o3: { ...x.o3, y: (x.o3.y || 0) - sg * t * n[1] } }; }
     else n2 = { ...x, dist: t };
     const dm = dimsExtr(n2); return { ...n2, w: dm.w, d: dm.d, alto: dm.alto };
@@ -472,4 +473,19 @@ export function conectadasExtr(objs, id) {
   const visto = new Set([id]), cola = [id];
   while (cola.length) { const a = cola.shift(); for (const o of lista) { if (visto.has(o.id)) continue; if (toca(W.get(a), W.get(o.id))) { visto.add(o.id); cola.push(o.id); } } }
   return [...visto];
+}
+
+// Contorno desplazado hacia dentro t cm (cada lado paralelo al original): sirve para hacer marcos y arcos con hueco
+export function contornoInterior(pl, t) {
+  const n = pl.length; if (n < 3 || !(t > 0)) return null;
+  let area = 0; for (let k = 0; k < n; k++) { const a = pl[k], b = pl[(k + 1) % n]; area += a[0] * b[1] - b[0] * a[1]; }
+  const sg = area >= 0 ? 1 : -1, cr = (a, b) => a[0] * b[1] - a[1] * b[0];
+  const lin = k => { const A = pl[k], B = pl[(k + 1) % n], tg = [B[0] - A[0], B[1] - A[1]], l = Math.hypot(...tg) || 1, u = [tg[0] / l, tg[1] / l], nr = [u[1] * sg, -u[0] * sg]; return { p: [A[0] - nr[0] * t, A[1] - nr[1] * t], d: u }; };
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const L1 = lin((i + n - 1) % n), L2 = lin(i), den = cr(L1.d, L2.d);
+    if (Math.abs(den) < 1e-6) { out.push([L2.p[0], L2.p[1]]); continue; }
+    const k = cr([L2.p[0] - L1.p[0], L2.p[1] - L1.p[1]], L2.d) / den; out.push([L1.p[0] + L1.d[0] * k, L1.p[1] + L1.d[1] * k]);
+  }
+  return out;
 }
