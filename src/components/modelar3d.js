@@ -192,7 +192,7 @@ export function crearModelador(c) {
       } else { c.setAviso('Toca una cara paralela o perpendicular a la que dibujaste.'); return true; }
     }
     c.setSelObj(ob.id); c.ctrl.enabled = false;
-    pull = { id: ob.id, ob, modo, idx, dist0: d0, nW: nPull, p0: h.point.clone(), x0: e.clientX, y0: e.clientY, malla: h.object, nuevo: null, escrito: '' };
+    pull = { id: ob.id, ob, modo, idx, dist0: d0, nW: nPull, p0: h.point.clone(), x0: e.clientX, y0: e.clientY, malla: h.object, nuevo: null, escrito: '', otras: cajasDe(new Set([g])), alinea: false };
     return true;
   };
   const geoPull = (ob, modo, idx, d) => {
@@ -203,7 +203,7 @@ export function crearModelador(c) {
   const pullPon = (d) => {
     pull.nuevo = d;
     pull.malla.geometry.dispose(); pull.malla.geometry = geoPull(pull.ob, pull.modo, pull.idx, d);
-    c.setMedida((Math.round(d * 10) / 10) + ' cm' + (pull.escrito ? '' : ''));
+    c.setMedida((Math.round(d * 10) / 10) + ' cm' + (pull.alinea ? '  · igualada con otra cara' : ''));
   };
   const pullMueve = e => {
     const r = c.dom.getBoundingClientRect();
@@ -214,7 +214,16 @@ export function crearModelador(c) {
     else dn = ((m[0] * s[0] + m[1] * s[1]) / ss) * 100;
     let d = e.shiftKey ? Math.round(pull.dist0 + dn) : c.snap(pull.dist0 + dn);
     const inf = inferirVertice(e, pull.id);
+    pull.alinea = false;
     if (inf && inf.v) d = Math.round((pull.dist0 + inf.v.clone().sub(pull.p0).dot(pull.nW) / CM) * 10) / 10; // llega justo al punto tocado
+    else { // si no hay vértice cerca: la cara se iguala al plano de otra cara cercana (pilar, muro, otra forma) en el mismo eje
+      const ax = ['x', 'y', 'z'].find(k => Math.abs(pull.nW[k]) > 0.985);
+      if (ax) {
+        const F = pull.p0[ax] + (d - pull.dist0) * CM * pull.nW[ax]; let mejor = null;
+        for (const b of pull.otras) for (const pl of [b.min[ax], b.max[ax]]) { const dd = pl - F; if (Math.abs(dd) < 0.12 && (mejor === null || Math.abs(dd) < Math.abs(mejor))) mejor = dd; }
+        if (mejor !== null) { d = Math.round((d + mejor / (CM * pull.nW[ax])) * 10) / 10; pull.alinea = true; }
+      }
+    }
     pull.escrito = ''; pullPon(d);
   };
   const pullFin = () => {
