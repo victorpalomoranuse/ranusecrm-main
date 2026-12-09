@@ -239,6 +239,71 @@ export function crearModelador(c) {
     const dm = dimsExtr(n2); return { ...n2, w: dm.w, d: dm.d, alto: dm.alto };
   };
 
+  // ── Cortar una cara (línea o arco, como dibujar dentro de una cara en SketchUp): 3 clics → la cara queda en dos y se borra lo que sobre ──
+  let cut = null, cutLinea = null;
+  const cutReset = () => { cutLinea = quita(cutLinea); if (cut && cut.stage > 0) c.ctrl.enabled = true; cut = null; c.setMedida(''); };
+  const puntoBorde = (pl, q) => { // punto del contorno más cercano a q ([x,y] en cm)
+    let mejor = null;
+    for (let k = 0; k < pl.length; k++) {
+      const A = pl[k], B = pl[(k + 1) % pl.length], tg = [B[0] - A[0], B[1] - A[1]], l2 = tg[0] * tg[0] + tg[1] * tg[1] || 1;
+      let t = ((q[0] - A[0]) * tg[0] + (q[1] - A[1]) * tg[1]) / l2; t = Math.max(0, Math.min(1, t));
+      const p = [A[0] + tg[0] * t, A[1] + tg[1] * t], d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (!mejor || d < mejor.d) mejor = { i: k, t, q: p, d };
+    }
+    return mejor;
+  };
+  const locDePunto = (ob, P) => { const u = new V3(...ob.o3.u), v = new V3(...ob.o3.v), org = new V3(ob.cx * CM, ((ob.o3.y || 0) + (ob.z0 || 0)) * CM, ob.cy * CM), d = P.clone().sub(org); return [d.dot(u) / CM, d.dot(v) / CM]; };
+  const puntoEnObj = (ob, e) => { rayoDe(e); const n = new V3(...ob.o3.n), org = new V3(ob.cx * CM, ((ob.o3.y || 0) + (ob.z0 || 0)) * CM, ob.cy * CM), pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, org); return c.rayo.ray.intersectPlane(pl, pt) ? locDePunto(ob, pt.clone()) : null; };
+  const aMundoObj = (ob, q) => new V3(ob.cx * CM, ((ob.o3.y || 0) + (ob.z0 || 0)) * CM, ob.cy * CM).addScaledVector(new V3(...ob.o3.u), q[0] * CM).addScaledVector(new V3(...ob.o3.v), q[1] * CM);
+  const cutPuntos = (A, B, s) => { // puntos de la línea (o arco con flecha s cm) de A a B, ambos incluidos
+    const l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (Math.abs(s) < 0.5 || l < 1e-6) return [A, B];
+    const tg = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], nr = [-tg[1], tg[0]], M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], R = (l * l / 4 + s * s) / (2 * Math.abs(s)), sg = Math.sign(s);
+    const C = [M[0] + nr[0] * (s - sg * R), M[1] + nr[1] * (s - sg * R)], th = 4 * Math.atan(2 * Math.abs(s) / l), a0 = Math.atan2(sg * nr[1], sg * nr[0]), out = [];
+    for (let k = 0; k <= 16; k++) { const a = a0 - th / 2 + th * k / 16; out.push([C[0] + R * Math.cos(a), C[1] + R * Math.sin(a)]); }
+    if (Math.hypot(out[0][0] - A[0], out[0][1] - A[1]) > Math.hypot(out[0][0] - B[0], out[0][1] - B[1])) out.reverse();
+    out[0] = A; out[out.length - 1] = B; return out;
+  };
+  const cutDibuja = (pts) => {
+    cutLinea = quita(cutLinea); if (!cut || pts.length < 2) return;
+    cutLinea = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map(q => aMundoObj(cut.ob, q).addScaledVector(new V3(...cut.ob.o3.n), 0.003))), new THREE.LineBasicMaterial({ color: 0xff8a00, depthTest: false }));
+    cutLinea.renderOrder = 999; c.scene.add(cutLinea);
+  };
+  const cutDown = e => {
+    if (!cut) {
+      const h = golpe(e); if (!h) return false;
+      let g = h.object; while (g && !g.userData.oid) g = g.parent; if (!g) return false;
+      const ob = c.getObjs().find(x => x.id === g.userData.oid); if (!ob || ob.tipo !== 'extr' || !ob.modelado) { c.setAviso('Cortar funciona sobre las formas que has dibujado.'); return true; }
+      const loc = locDePunto(ob, h.point.clone()), A = puntoBorde(ob.pl, loc);
+      if (A.d > 25) { c.setAviso('Empieza el corte en el borde de la cara (acércate a un lado).'); return true; }
+      cut = { ob, A, B: null, stage: 1, s: 0 }; c.ctrl.enabled = false; c.setSelObj(ob.id); c.setMedida('Clic en otro borde para terminar el corte · Esc cancela'); return true;
+    }
+    const q = puntoEnObj(cut.ob, e); if (!q) return true;
+    if (cut.stage === 1) {
+      const B = puntoBorde(cut.ob.pl, q);
+      if (B.d > 25 || B.i === cut.A.i) { c.setAviso(B.i === cut.A.i ? 'El corte tiene que acabar en otro lado distinto del que empezó.' : 'Acaba el corte en el borde de la cara.'); return true; }
+      cut.B = B; cut.stage = 2; c.setMedida('Mueve para curvarlo (o no muevas para línea recta) y haz clic · Esc cancela'); return true;
+    }
+    // stage 2: confirmar
+    const { ob } = cut; let A = cut.A, B = cut.B, pts = cutPuntos(A.q, B.q, cut.s);
+    if (A.i > B.i || (A.i === B.i && A.t > B.t)) { const x = A; A = B; B = x; pts = pts.slice().reverse(); }
+    const pl = ob.pl, n = pl.length, inte = pts.slice(1, -1), lim = (x) => { const o = []; for (const q2 of x) { const u = o[o.length - 1]; if (!u || Math.hypot(u[0] - q2[0], u[1] - q2[1]) > 0.05) o.push([q2[0], q2[1]]); } if (o.length > 1 && Math.hypot(o[0][0] - o[o.length - 1][0], o[0][1] - o[o.length - 1][1]) <= 0.05) o.pop(); return o; };
+    const p1 = [A.q]; for (let k = A.i + 1; k <= B.i; k++) p1.push(pl[k]); p1.push(B.q); for (let k = inte.length - 1; k >= 0; k--) p1.push(inte[k]);
+    const p2 = [B.q]; for (let k = B.i + 1; k < n; k++) p2.push(pl[k]); for (let k = 0; k <= A.i; k++) p2.push(pl[k]); p2.push(A.q); inte.forEach(q2 => p2.push(q2));
+    const mk = (poli, k) => { const o2 = { ...ob, id: k === 0 ? ob.id : 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), pl: lim(poli), hueco: undefined, marco: undefined, plBase: undefined, radio: undefined }, dm = dimsExtr(o2); return { ...o2, w: dm.w, d: dm.d, alto: dm.alto }; };
+    const nuevos = [mk(p1, 0), mk(p2, 1)];
+    c.setObjs(prev => { const i = prev.findIndex(x => x.id === ob.id); if (i < 0) return prev; return [...prev.slice(0, i), ...nuevos, ...prev.slice(i + 1)]; });
+    c.setSelObj(nuevos[1].id); cutReset();
+    c.setAviso('Cortada en dos. Selecciona la parte que sobre y pulsa Supr (Borrar).');
+    return true;
+  };
+  const cutMove = e => {
+    if (!cut) return;
+    const q = puntoEnObj(cut.ob, e); if (!q) return;
+    if (cut.stage === 1) { const B = puntoBorde(cut.ob.pl, q), fin = B.d < 25 ? B.q : q; cutDibuja([cut.A.q, fin]); return; }
+    const A = cut.A.q, B = cut.B.q, l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, s = ((q[0] - A[0]) * (-(B[1] - A[1])) + (q[1] - A[1]) * (B[0] - A[0])) / l;
+    cut.s = Math.abs(s) < 3 ? 0 : Math.round(s * 10) / 10; cutDibuja(cutPuntos(A, B, cut.s)); c.setMedida(cut.s ? 'Flecha ' + Math.abs(cut.s) + ' cm · clic para cortar' : 'Línea recta · clic para cortar');
+  };
+
   // ── Mover (como en SketchUp): clic en un punto del objeto, mover y clic; flechas bloquean el eje; se pega a muros y objetos ──
   let mov = null, lockM = null;
   const TOL = 0.07; // 7 cm de imán
@@ -325,22 +390,24 @@ export function crearModelador(c) {
     movActivo: () => !!mov,
     cancelarMover: () => movCancela(),
     herramientaElegida() { lock = null; reinicia(); ayuda(); },
-    salir() { reinicia(); movCancela(); },
+    salir() { reinicia(); movCancela(); cutReset(); },
     down(e) {
       const h = c.getHerr();
       if (h === 'mover') { const ya = !!mov; const res = movDown(e); if (!ya && mov) mov.x0 = e.clientX, mov.y0 = e.clientY; return res; }
       if (h === 'mover' && !c.puedeModelar()) { c.setAviso('Para mover lo modelado entra en el espacio «Modelar».'); return true; }
-      if ((h === 'dibCara' || h === 'empujar' || h === 'mover') && !c.puedeModelar()) { if (h === 'dibCara') { c.setAviso('Para dibujar y modelar entra en el espacio «Modelar» (arriba).'); c.setHerr('sel'); return true; } if (h === 'empujar') { const hh = golpe(e); let gg = hh && hh.object; while (gg && !gg.userData.oid) gg = gg.parent; const oo = gg && c.getObjs().find(x => x.id === gg.userData.oid); if (oo && oo.tipo === 'extr') { c.setAviso('Lo modelado está bloqueado aquí. Para cambiarlo entra en el espacio «Modelar».'); return true; } return false; } }
+      if ((h === 'dibCara' || h === 'empujar' || h === 'mover' || h === 'corta') && !c.puedeModelar()) { if (h === 'dibCara') { c.setAviso('Para dibujar y modelar entra en el espacio «Modelar» (arriba).'); c.setHerr('sel'); return true; } if (h === 'empujar') { const hh = golpe(e); let gg = hh && hh.object; while (gg && !gg.userData.oid) gg = gg.parent; const oo = gg && c.getObjs().find(x => x.id === gg.userData.oid); if (oo && oo.tipo === 'extr') { c.setAviso('Lo modelado está bloqueado aquí. Para cambiarlo entra en el espacio «Modelar».'); return true; } return false; } }
       if (h === 'dibCara') {
         abajo = [e.clientX, e.clientY]; iniDown = false; c.ctrl.enabled = false;
         if (!pts.length && c.getForma() !== 'poli' && iniciar(e)) iniDown = true;
         return true;
       }
       if (h === 'empujar') return pullDown(e);
+      if (h === 'corta') return cutDown(e);
       return false;
     },
     move(e) {
       if (pull) { pullMueve(e); return true; }
+      if (cut) { cutMove(e); return true; }
       if (c.getHerr() === 'mover') { if (mov) movCalcula(e); return true; }
       if (c.getHerr() !== 'dibCara') return false;
       if (!plano) { dibujaMarca(candidato(e)); return true; }
@@ -379,6 +446,7 @@ export function crearModelador(c) {
     },
     key(e) {
       const k = e.key;
+      if (cut) { if (k === 'Escape') { e.preventDefault(); cutReset(); return true; } return false; }
       if (pull) {
         if (/^[0-9.,]$/.test(k)) { e.preventDefault(); pull.escrito += k === ',' ? '.' : k; c.setMedida(pull.escrito + ' cm  ↵'); return true; }
         if (k === 'Backspace') { e.preventDefault(); pull.escrito = pull.escrito.slice(0, -1); c.setMedida(pull.escrito ? pull.escrito + ' cm  ↵' : ''); return true; }
