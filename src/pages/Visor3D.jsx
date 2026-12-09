@@ -1775,6 +1775,8 @@ export function MenuRail({ abierto, boton, ancho, children }) {
 // ── Puertas, ventanas y portones por tipo (los que usa Planos): hoja o cristal en su sitio y con la apertura que se quiera ver
 // Un color propio por grupo muscular: en el plano de zonas cada máquina lleva una etiqueta pequeña con su grupo
 const GRUPO_COLOR = { Pecho: '#d9534f', Espalda: '#2f7fc4', Hombro: '#e08a1e', Brazos: '#8e5bc7', Pierna: '#3a9d5d', 'Glúteo': '#d6458f', Abdomen: '#c9a21a', Cardio: '#1fa6a0', Funcional: '#6b7a8c', 'Peso libre': '#7a5c3e', Otros: '#8d8780' };
+// Detalle propio de cada tipo de zona (el color es del grupo muscular; el tipo se distingue por el icono de su etiqueta)
+const ICONO_ZONA = nm => { const t = String(nm || '').toLowerCase(); return /pin|selector|guiada/.test(t) ? '⚙️' : /disco|palanca/.test(t) ? '🏋️' : /libre|mancuern/.test(t) ? '🔩' : /cardio/.test(t) ? '🏃' : /funcional|cross/.test(t) ? '🤸' : /rack|jaula/.test(t) ? '🧱' : ''; };
 const DOOR_TIPS = ['Abatible', 'Doble hoja', 'Corredera', 'Corredera 2 hojas', 'Corredera empotrada', 'Plegable', 'Hueco', 'Seccional', 'Basculante', 'Enrollable'];
 const WIN_TIPS = ['Practicable', 'Doble hoja', 'Oscilobatiente', 'Corredera', 'Fija'];
 const VIDRIOS = ['Vidrio templado', 'Vidrio satinado', 'Vidrio ahumado', 'Vidrio azulado', 'Vidrio espejo'];
@@ -7276,7 +7278,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (zonMaq) maq.forEach(m => { const e = m.o.userData.equipo, cat = e.cid ? bibRef.current.find(x => x.id === e.cid) : null, nom = String(m.info.alias || cat?.nombre || e.nombre || e.nm || m.info.nombre || 'Máquina'); L.etq.push({ txt: m.info.grupo || 'Otros', color: GRUPO_COLOR[m.info.grupo] || '#8d8780', pos: new THREE.Vector3(m.p.x, m.top + 0.08, m.p.z), maq: { e, cat, info: m.info, tipoNombre: nombresZona[m.info.tipo], color: coloresZona[m.info.tipo] } }); });
       const tonos = {}; maq.forEach(m => { const t = (tonos[m.info.tipo] = tonos[m.info.tipo] || []); if (!t.includes(m.info.grupo)) t.push(m.info.grupo); });
       const cache = {}, matDe = (hex) => cache[hex] || (cache[hex] = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.05 }));
-      maq.forEach(m => { const gs = tonos[m.info.tipo], k = gs.length > 1 ? gs.indexOf(m.info.grupo) / (gs.length - 1) * 0.42 : 0, mt = matDe(zonMezcla(coloresZona[m.info.tipo], k)); m.o.traverse(x => { if (!x.isMesh || !x.visible || x.userData.hit) return; const m0 = Array.isArray(x.material) ? x.material[0] : x.material; if (!m0 || m0.visible === false) return; /* la caja azul de la máquina, oculta mientras llega su modelo, se deja como está */ L.mats.push([x, x.material]); x.material = mt; }); });
+      maq.forEach(m => { const gs = tonos[m.info.tipo], k = gs.length > 1 ? gs.indexOf(m.info.grupo) / (gs.length - 1) * 0.42 : 0, mt = matDe(GRUPO_COLOR[m.info.grupo] || coloresZona[m.info.tipo]); /* el color de cada máquina es el de su grupo muscular */ m.o.traverse(x => { if (!x.isMesh || !x.visible || x.userData.hit) return; const m0 = Array.isArray(x.material) ? x.material[0] : x.material; if (!m0 || m0.visible === false) return; /* la caja azul de la máquina, oculta mientras llega su modelo, se deja como está */ L.mats.push([x, x.material]); x.material = mt; }); });
       const dBox = (A, B) => Math.hypot(Math.max(0, Math.max(A[0], B[0]) - Math.min(A[2], B[2])), Math.max(0, Math.max(A[1], B[1]) - Math.min(A[3], B[3]))), resumen = [];
       Object.keys(coloresZona).forEach(tipo => {
         const l = maq.filter(m => m.info.tipo === tipo); if (!l.length) return; const padre = l.map((_, i) => i), raiz = (i) => (padre[i] === i ? i : (padre[i] = raiz(padre[i])));
@@ -7286,10 +7288,10 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         Object.values(gr).forEach(ms => {
           const base = zonHull(ms.flatMap(m => m.pts)), pts2 = []; base.forEach(([x, z]) => { for (let i = 0; i < 12; i++) { const t = i / 12 * Math.PI * 2; pts2.push([x + Math.cos(t) * 0.4, z + Math.sin(t) * 0.4]); } });
           const poly = zonHull(pts2), geo = new THREE.ShapeGeometry(new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)))); geo.rotateX(-Math.PI / 2);
-          const parche = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: coloresZona[tipo], transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide }));
+          const cuentaG = {}; ms.forEach(m => { cuentaG[m.info.grupo] = (cuentaG[m.info.grupo] || 0) + 1; }); const gDom = Object.keys(cuentaG).sort((x, y) => cuentaG[y] - cuentaG[x])[0], parche = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: GRUPO_COLOR[gDom] || coloresZona[tipo], transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide }));
           parche.position.y = Math.min(...ms.map(m => m.p.y)) + 0.02; parche.renderOrder = 2; parche.raycast = () => {}; a.scene.add(parche); L.extras.push(parche);
           const cx0 = ms.reduce((q, m) => q + m.p.x, 0) / ms.length, cz0 = ms.reduce((q, m) => q + m.p.z, 0) / ms.length, top = Math.max(...ms.map(m => m.top));
-          L.etq.push({ txt: nombresZona[tipo] + ' · ' + ms.length, color: coloresZona[tipo], pos: new THREE.Vector3(cx0, top + 0.45, cz0), grande: true });
+          L.etq.push({ txt: (ICONO_ZONA(nombresZona[tipo]) ? ICONO_ZONA(nombresZona[tipo]) + ' ' : '') + nombresZona[tipo] + ' · ' + ms.length, color: '#2b2723', pos: new THREE.Vector3(cx0, top + 0.45, cz0), grande: true });
           const g2 = {}; ms.forEach(m => { (g2[m.info.grupo] = g2[m.info.grupo] || []).push(m); });
           if (zonGrupos && Object.keys(g2).length > 1) Object.entries(g2).forEach(([nom, mm]) => { L.etq.push({ txt: nom + ' · ' + mm.length, color: coloresZona[tipo], pos: new THREE.Vector3(mm.reduce((q, m) => q + m.p.x, 0) / mm.length, Math.max(...mm.map(m => m.top)) + 0.15, mm.reduce((q, m) => q + m.p.z, 0) / mm.length), grande: false }); });
         });
