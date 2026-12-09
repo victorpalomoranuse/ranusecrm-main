@@ -47,7 +47,7 @@ export default function MaquetaLigera() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75)); renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     cont.appendChild(renderer.domElement); renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none';
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(oscuro ? '#0c0c0c' : PAPEL);
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(oscuro ? '#2b2b2e' : PAPEL);
     const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     const cam = new THREE.PerspectiveCamera(36, 1, 0.1, 400), ctrl = new OrbitControls(cam, renderer.domElement);
     ctrl.enableDamping = true; ctrl.enablePan = false; ctrl.autoRotate = true; ctrl.autoRotateSpeed = 0.5;
@@ -58,7 +58,7 @@ export default function MaquetaLigera() {
     const M = {
       muro: new THREE.MeshStandardMaterial({ color: 0xe9e4dc, roughness: 0.85 }), corte: new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.7 }),
       vidrio: new THREE.MeshStandardMaterial({ color: 0xbfd6e0, roughness: 0.1, transparent: true, opacity: 0.35 }), suelo: new THREE.MeshStandardMaterial({ color: 0x8a847b, roughness: 0.95 }),
-      base: new THREE.MeshStandardMaterial({ color: oscuro ? 0x1c1c1c : 0x1a1a1a, roughness: 1 }), pilar: new THREE.MeshStandardMaterial({ color: 0xe8e3db, roughness: 0.9 }),
+      base: new THREE.MeshStandardMaterial({ color: oscuro ? 0x1f1f22 : 0x1a1a1a, roughness: 1 }), pilar: new THREE.MeshStandardMaterial({ color: 0xe8e3db, roughness: 0.9 }),
     };
     const zocalo = new THREE.Mesh(new RoundedBoxGeometry((x1 - x0) * CM + 3, 0.3, (z1 - z0) * CM + 3, 4, 0.08), M.base); zocalo.position.set(c.x, -0.17, c.z); zocalo.receiveShadow = true; scene.add(zocalo);
     scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc6b8, 1.1));
@@ -143,7 +143,7 @@ export default function MaquetaLigera() {
   };
   const cap = { fontFamily: fuente, fontSize: 10, letterSpacing: '.24em', textTransform: 'uppercase', fontWeight: 600 }, txt = oscuro ? '#f2eee7' : NEGRO;
   return (
-    <div style={{ position: 'fixed', inset: 0, background: oscuro ? '#0c0c0c' : PAPEL, fontFamily: fuente, color: oscuro ? '#f2eee7' : NEGRO, overflow: 'hidden' }}>
+    <div style={{ position: 'fixed', inset: 0, background: oscuro ? '#2b2b2e' : PAPEL, fontFamily: fuente, color: oscuro ? '#f2eee7' : NEGRO, overflow: 'hidden' }}>
       <div ref={caja} style={{ position: 'absolute', inset: 0 }} />
       <div ref={pinBox} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 2 }}>
         {listo && pinesPl.map((p, i) => <button key={i} type="button" onClick={() => setSel(p.e)} style={{ position: 'absolute', left: 0, top: 0, display: 'none', width: 16, height: 16, borderRadius: '50%', background: p.col, border: '2px solid #fff', boxShadow: '0 0 0 1px rgba(17,17,17,.35)', padding: 0, cursor: 'pointer', pointerEvents: 'auto' }} aria-label={p.e.n} />)}
@@ -154,7 +154,7 @@ export default function MaquetaLigera() {
       {foto != null && <div style={{ position: 'absolute', inset: 0, zIndex: 20 }}><VisorFoto fotos={datos.renders} inicio={foto} onCerrar={() => setFoto(null)} cerrarTexto="Volver a la distribución" cinematico marca={'Ranuse Design · ' + (datos.plano || datos.titulo || '')} /></div>}
       {/* barra superior: la misma píldora negra de la web */}
       <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top, 0px) + 16px)', display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 3 }}>
-        <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 6, background: NEGRO, border: '1px solid #2e2e2e', borderRadius: 9999, padding: '6px 8px 6px 14px', boxShadow: '0 2px 20px rgba(0,0,0,.35)', maxWidth: 'calc(100vw - 24px)', overflowX: 'auto' }}>
+        <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 6, background: NEGRO, border: '1px solid #3a3a3e', borderRadius: 9999, padding: '6px 8px 6px 14px', boxShadow: '0 2px 20px rgba(0,0,0,.35)', maxWidth: 'calc(100vw - 24px)', overflowX: 'auto' }}>
           <img src="/iconoNegro.svg" alt="" style={{ height: 24, filter: 'brightness(0) invert(1)', marginRight: 6, flexShrink: 0 }} />
           {pls.map((p, i) => <button key={i} type="button" onClick={() => { setSel(null); setPlanta(i); setFiltro(null); }} style={{ ...cap, border: 0, cursor: 'pointer', borderRadius: 9999, padding: '9px 14px', background: planta === i ? '#fff' : 'transparent', color: planta === i ? NEGRO : '#d9d4cb', whiteSpace: 'nowrap', flexShrink: 0 }}>{(p.nombre || '').replace(/^planta\s+/i, '') || i + 1}</button>)}
         </div>
