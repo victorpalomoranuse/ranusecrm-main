@@ -119,7 +119,10 @@ export function crearModelador(c) {
     else if (plano && cursor && forma !== 'poli' && pts.length === 1) { L = formaDe(forma, cursor); L = [...L, L[0]]; }
     else if (plano && cursor) L = [...L, cursor];
     if (!plano || L.length < 2) return;
-    linea = new THREE.Line(new THREE.BufferGeometry().setFromPoints(L.map(aMundo)), new THREE.LineBasicMaterial({ color: colorDe(plano.n), depthTest: false }));
+    // inferencia de eje (como SketchUp): el último tramo se pinta rojo / verde / azul si va paralelo a un eje del mundo
+    let colLinea = colorDe(plano.n);
+    if (cursor && L.length >= 2 && forma === 'poli') { const d = aMundo(L[L.length - 1]).sub(aMundo(L[L.length - 2])), l = d.length(); if (l > 1e-4) { d.divideScalar(l); if (Math.abs(d.x) > 0.9995) colLinea = 0xe53935; else if (Math.abs(d.z) > 0.9995) colLinea = 0x43a047; else if (Math.abs(d.y) > 0.9995) colLinea = 0x1e63e9; } }
+    linea = new THREE.Line(new THREE.BufferGeometry().setFromPoints(L.map(aMundo)), new THREE.LineBasicMaterial({ color: colLinea, depthTest: false }));
     linea.renderOrder = 999; c.scene.add(linea);
     // cara translúcida: en rectángulos y círculos desde el primer movimiento; en polígonos cuando ya hay 3 puntos
     try {

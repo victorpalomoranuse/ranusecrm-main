@@ -7281,6 +7281,30 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     })();
     return () => { vivo = false; limpia(); };
   }, [!!axo, zon.on, zon.corte, rev, estado, zonRev, zonGrupos, zonMaq, ocultas]);
+  // Selección con caja (como SketchUp): en Modelar con Seleccionar, arrastrar con el izquierdo dibuja un recuadro y selecciona lo que queda dentro (Mayús suma)
+  useEffect(() => {
+    const a = api3d.current; if (!a.renderer || !modelado || herr !== 'sel' || estado !== 'listo') return;
+    const dom = a.renderer.domElement; let ini = null, caja = null, arrastrado = false;
+    const rect = () => dom.getBoundingClientRect();
+    const down = e => { if (e.button !== 0 || e.target !== dom) return; ini = [e.clientX, e.clientY]; arrastrado = false; };
+    const move = e => {
+      if (!ini) return; if (!arrastrado && Math.hypot(e.clientX - ini[0], e.clientY - ini[1]) < 8) return; arrastrado = true;
+      if (!caja) { caja = document.createElement('div'); caja.style.cssText = 'position:fixed;pointer-events:none;z-index:50;border:1px solid #2f6fa8;background:rgba(47,111,168,0.15)'; document.body.appendChild(caja); }
+      const x0 = Math.min(ini[0], e.clientX), y0 = Math.min(ini[1], e.clientY); caja.style.left = x0 + 'px'; caja.style.top = y0 + 'px'; caja.style.width = Math.abs(e.clientX - ini[0]) + 'px'; caja.style.height = Math.abs(e.clientY - ini[1]) + 'px';
+    };
+    const up = e => {
+      const eraCaja = arrastrado; if (caja) { caja.remove(); caja = null; }
+      if (!ini || !eraCaja) { ini = null; return; }
+      const x0 = Math.min(ini[0], e.clientX), x1 = Math.max(ini[0], e.clientX), y0 = Math.min(ini[1], e.clientY), y1 = Math.max(ini[1], e.clientY); ini = null;
+      const r = rect(), dentro = [], v = new THREE.Vector3(), bb = new THREE.Box3();
+      a.esc.children.forEach(g => { const id = g.userData && g.userData.oid; if (!id || !g.visible) return; bb.setFromObject(g); if (bb.isEmpty()) return; bb.getCenter(v).project(a.cam); if (v.z > 1) return; const sx = r.left + (v.x * 0.5 + 0.5) * r.width, sy = r.top + (-v.y * 0.5 + 0.5) * r.height; if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) dentro.push(id); });
+      const previa = (e.shiftKey ? [selObjRef.current, ...selExtraRef.current].filter(Boolean) : []), ids = [...new Set([...previa, ...dentro])];
+      setSelObj(ids[0] || null); setMulti({ base: ids[0] || null, ids: ids.slice(1) }); if (ids.length) setAviso(ids.length + ' objetos seleccionados'); // la selección se hace aquí: se traga el clic que sigue
+      const tragar = ev => { ev.stopPropagation(); ev.preventDefault(); window.removeEventListener('click', tragar, true); }; window.addEventListener('click', tragar, true); setTimeout(() => window.removeEventListener('click', tragar, true), 300);
+    };
+    dom.addEventListener('pointerdown', down); window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+    return () => { dom.removeEventListener('pointerdown', down); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); if (caja) caja.remove(); };
+  }, [modelado, herr, estado]); // eslint-disable-line react-hooks/exhaustive-deps
   // Estilo SketchUp en el espacio Modelar: fondo blanco, superficies blancas con sombreado suave y aristas negras (lo pintado se ve en 3D y en Render)
   const [estiloSk, setEstiloSk] = useState(() => { try { return localStorage.getItem('visor3dEstiloSk') !== '0'; } catch { return true; } });
   useEffect(() => { try { localStorage.setItem('visor3dEstiloSk', estiloSk ? '1' : '0'); } catch { /* sin almacenamiento */ } }, [estiloSk]);

@@ -2,7 +2,7 @@
 // (zocalos, cornisas, guardasillas, media cana). Todo en cm; el grupo 3D va en metros (CM = 0.01).
 // Marco local del objeto: x a lo largo del muro (de -w/2 a w/2), y hacia arriba (0 a alto) y z hacia fuera del muro (0 a espesor).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { fusionaSegura } from '../utils/fusionSegura.js';
 
 const CM = 0.01;
 
@@ -178,7 +178,7 @@ export function construirRevest(o) {
   const unir = (lista, material, sombra = true) => {
     if (!lista.length) return;
     const lim = lista.map(gx => { const n = gx.toNonIndexed ? (gx.index ? gx.toNonIndexed() : gx) : gx; if (n.attributes.uv === undefined) n.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n.attributes.position.count * 2), 2)); return n; });
-    let mg = null; try { mg = mergeGeometries(lim, false); } catch { mg = null; }
+    const mg = fusionaSegura(lim);
     const sub = mg ? [mg] : lim;
     sub.forEach(gx => { const me = new THREE.Mesh(gx, material); me.castShadow = sombra; me.receiveShadow = true; g.add(me); });
   };
