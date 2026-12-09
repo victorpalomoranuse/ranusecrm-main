@@ -3221,20 +3221,20 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       plantas.forEach((p, ipI) => { if (ipI > 0) (p.salas || []).forEach((sa, i) => { if (!sa.idS) sa.idS = 'p' + ipI + 's' + i; if (!sa.idT) sa.idT = 'p' + ipI + 's' + i; }); });
       const offsPl = alinearPlantas(plantas); api3d.current.offsPl = offsPl;
       // césped dibujado en el plano 2D: el plano manda en la posición y las medidas; el 3D, en el aspecto (líneas, colores, carriles)
-      const ces2d = []; plantas.forEach((p, i) => (p.equipos || []).filter(e => e.cesped && e.estado !== 'dem').forEach(e => ces2d.push({ ...e, ox: offsPl[i][0], oy: offsPl[i][1] })));
+      const ces2d = []; plantas.forEach((p, i) => (p.equipos || []).filter(e => e.cesped && e.estado !== 'dem').forEach(e => ces2d.push({ ...e, ox: offsPl[i][0], oy: offsPl[i][1], ip: i, zp: p.z || 0 })));
       // racks dibujados en el plano 2D: el plano manda en la posición y las medidas; el 3D guarda los cambios que se hagan allí hasta que el rack se edite en el plano
-      const rk2d = []; plantas.forEach((p, i) => (p.equipos || []).filter(e => e.rack && e.estado !== 'dem').forEach(e => rk2d.push({ ...e, ox: offsPl[i][0], oy: offsPl[i][1] })));
+      const rk2d = []; plantas.forEach((p, i) => (p.equipos || []).filter(e => e.rack && e.estado !== 'dem').forEach(e => rk2d.push({ ...e, ox: offsPl[i][0], oy: offsPl[i][1], ip: i, zp: p.z || 0 })));
       setObjs(prev => {
         const rids = new Set(rk2d.map(e => 'r2d-' + e.id)), prev2 = prev.filter(o => !(String(o.id).startsWith('r2d-') && !rids.has(o.id)));
-        const prev3 = prev2.map(o => { const e = rk2d.find(x => 'r2d-' + x.id === o.id); if (!e) return o; const sig = JSON.stringify(e.rack), R1 = sig === o.src2d ? normalizaRack(o) : normalizaRack({ rack: e.rack }), dm = dimRack(R1); return { ...o, cx: Math.round((e.cx + e.ox) * 10) / 10, cy: Math.round((e.cy + e.oy) * 10) / 10, rot: e.rot || 0, nombre: e.nombre || o.nombre, rack: R1, src2d: sig, ...dm }; });
-        for (const e of rk2d) if (!prev3.some(o => o.id === 'r2d-' + e.id)) { const R1 = normalizaRack({ rack: e.rack }), dm = dimRack(R1); prev3.push({ id: 'r2d-' + e.id, tipo: 'rack', nombre: e.nombre || 'Rack modular', etiqueta: 'Racks', cx: Math.round((e.cx + e.ox) * 10) / 10, cy: Math.round((e.cy + e.oy) * 10) / 10, rot: e.rot || 0, z0: 0, rack: R1, src2d: JSON.stringify(e.rack), ...dm }); }
+        const prev3 = prev2.map(o => { const e = rk2d.find(x => 'r2d-' + x.id === o.id); if (!e) return o; const sig = JSON.stringify(e.rack), R1 = sig === o.src2d ? normalizaRack(o) : normalizaRack({ rack: e.rack }), dm = dimRack(R1); return { ...o, cx: Math.round((e.cx + e.ox) * 10) / 10, cy: Math.round((e.cy + e.oy) * 10) / 10, rot: e.rot || 0, ip: e.ip, z0: e.zp, nombre: e.nombre || o.nombre, rack: R1, src2d: sig, ...dm }; });
+        for (const e of rk2d) if (!prev3.some(o => o.id === 'r2d-' + e.id)) { const R1 = normalizaRack({ rack: e.rack }), dm = dimRack(R1); prev3.push({ id: 'r2d-' + e.id, tipo: 'rack', nombre: e.nombre || 'Rack modular', etiqueta: 'Racks', cx: Math.round((e.cx + e.ox) * 10) / 10, cy: Math.round((e.cy + e.oy) * 10) / 10, rot: e.rot || 0, ip: e.ip, z0: e.zp, rack: R1, src2d: JSON.stringify(e.rack), ...dm }); }
         prev = JSON.stringify(prev3) === JSON.stringify(prev) ? prev : prev3;
         return prev;
       });
       setObjs(prev => {
         const ids = new Set(ces2d.map(e => 'c2d-' + e.id)), base = prev.filter(o => !(String(o.id).startsWith('c2d-') && !ids.has(o.id)));
-        const out = base.map(o => { const e = ces2d.find(x => 'c2d-' + x.id === o.id); if (!e) return o; const C = normalizaCesped(o); C.carriles = Math.max(1, Math.min(8, Math.ceil(e.d / 400))); C.anchoCarril = Math.max(60, Math.min(400, e.d / C.carriles)); return { ...o, cx: Math.round((e.cx + e.ox) * 10) / 10, cy: Math.round((e.cy + e.oy) * 10) / 10, rot: e.rot || 0, w: e.w, d: e.d, nombre: e.nombre || o.nombre, cesped: C, alto: C.grosor }; });
-        for (const e of ces2d) if (!out.some(o => o.id === 'c2d-' + e.id)) { const p = cespedPorDefecto(e.cesped.preset || 'gris'), C = p.cesped; if (e.cesped.diseno) aplicaPresetMarcaje(C, e.cesped.diseno); C.carriles = Math.max(1, Math.min(8, Math.ceil(e.d / 400))); C.anchoCarril = Math.max(60, Math.min(400, e.d / C.carriles)); out.push({ id: 'c2d-' + e.id, tipo: 'cesped', nombre: e.nombre || 'Césped', etiqueta: 'Céspedes', cx: Math.round((e.cx + e.ox) * 10) / 10, cy: Math.round((e.cy + e.oy) * 10) / 10, rot: e.rot || 0, w: e.w, d: e.d, alto: C.grosor, z0: 0, cesped: C }); }
+        const out = base.map(o => { const e = ces2d.find(x => 'c2d-' + x.id === o.id); if (!e) return o; const C = normalizaCesped(o); C.carriles = Math.max(1, Math.min(8, Math.ceil(e.d / 400))); C.anchoCarril = Math.max(60, Math.min(400, e.d / C.carriles)); return { ...o, cx: Math.round((e.cx + e.ox) * 10) / 10, cy: Math.round((e.cy + e.oy) * 10) / 10, rot: e.rot || 0, w: e.w, d: e.d, ip: e.ip, z0: e.zp, nombre: e.nombre || o.nombre, cesped: C, alto: C.grosor }; });
+        for (const e of ces2d) if (!out.some(o => o.id === 'c2d-' + e.id)) { const p = cespedPorDefecto(e.cesped.preset || 'gris'), C = p.cesped; if (e.cesped.diseno) aplicaPresetMarcaje(C, e.cesped.diseno); C.carriles = Math.max(1, Math.min(8, Math.ceil(e.d / 400))); C.anchoCarril = Math.max(60, Math.min(400, e.d / C.carriles)); out.push({ id: 'c2d-' + e.id, tipo: 'cesped', nombre: e.nombre || 'Césped', etiqueta: 'Céspedes', cx: Math.round((e.cx + e.ox) * 10) / 10, cy: Math.round((e.cy + e.oy) * 10) / 10, rot: e.rot || 0, w: e.w, d: e.d, alto: C.grosor, ip: e.ip, z0: e.zp, cesped: C }); }
         return JSON.stringify(out) === JSON.stringify(prev) ? prev : out;
       });
       plantas.forEach((p, i) => { const gp = planta(p, p.z); gp.position.x += offsPl[i][0] * CM; gp.position.z += offsPl[i][1] * CM; raiz.add(gp); });
@@ -7290,8 +7290,18 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         const pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([x, z]) => [p.x + x * c + z * sn, p.z - x * sn + z * c]), xs = pts.map(q => q[0]), zs = pts.map(q => q[1]);
         maq.push({ o, info, p, pts, bb: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], top: new THREE.Box3().setFromObject(o).max.y });
       });
+      // máquinas puestas como objetos sueltos de la biblioteca (p. ej. una cinta añadida a mano): si se reconocen, se colorean y se marcan igual que las del plano
+      const enMaq = new Set();
+      (a.esc ? a.esc.children : []).forEach(g => {
+        if (!g.visible || !g.userData.oid) return; const ob = objsRef.current.find(x => x.id === g.userData.oid); if (!ob || ob.tipo !== 'bloque') return;
+        const nom = String(ob.nombre || ob.nm || ''), info = mapa[zonClave(nom)]; if (!nom || !info || !coloresZona[info.tipo]) return;
+        const pw = new THREE.Vector3(); g.getWorldPosition(pw); if (!dentroPl(pw.x, pw.z)) return;
+        g.userData.equipo = { ...ob, nombre: nom }; const th = g.rotation.y, c = Math.cos(th), sn = Math.sin(th), hw = (ob.w || 60) * CM / 2, hd = (ob.d || 60) * CM / 2;
+        const pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].map(([x, z]) => [pw.x + x * c + z * sn, pw.z - x * sn + z * c]), xs = pts.map(q => q[0]), zs = pts.map(q => q[1]);
+        maq.push({ o: g, info, p: pw, pts, bb: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], top: new THREE.Box3().setFromObject(g).max.y }); enMaq.add(g);
+      });
       a.zonMaqLista = maq.map(m => ({ o: m.o, ficha: { e: m.o.userData.equipo, cat: m.o.userData.equipo.cid ? bibRef.current.find(x => x.id === m.o.userData.equipo.cid) : null, info: m.info, tipoNombre: nombresZona[m.info.tipo], color: coloresZona[m.info.tipo] } }));
-      a.zonEscLista = (a.esc ? a.esc.children : []).filter(g => g.visible && g.userData.oid).map(g => { // máquinas colocadas como objetos sueltos de la biblioteca: también abren su ficha
+      a.zonEscLista = (a.esc ? a.esc.children : []).filter(g => g.visible && g.userData.oid && !enMaq.has(g)).map(g => { // máquinas colocadas como objetos sueltos de la biblioteca: también abren su ficha
         const ob = objsRef.current.find(x => x.id === g.userData.oid); if (!ob || !['bloque', 'mueble', 'sauna', 'rack', 'escalada'].includes(ob.tipo)) return null;
         const nom = String(ob.nombre || ob.etiqueta || ob.nm || 'Máquina'), info = mapa[zonClave(nom)] || { clave: zonClave(nom), nombre: nom, tipo: 'otro', grupo: 'Otros', nueva: true };
         return { o: g, ficha: { e: { ...ob, nombre: nom }, cat: (ob.cid || ob.modeloId) ? bibRef.current.find(x => x.id === (ob.cid || ob.modeloId)) : null, info, tipoNombre: nombresZona[info.tipo] || '', color: coloresZona[info.tipo] || '#8d8780' } };
