@@ -31,7 +31,7 @@ import { construirSauna, saunaPorDefecto, normalizaSauna, calculosSauna, textoMa
 import EditorRender from '../components/EditorRender';
 import { VisorFoto, limpiaNombreRender } from '../components/VisorFoto';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { fusionaSegura } from '../utils/fusionSegura.js';
 import EditorPlanta2D from '../components/EditorPlanta2D';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -642,7 +642,7 @@ function aplicaSerie(mm, marca, serie) {
     const nuevos = [];
     for (const { slot, nom, geos } of Object.values(grupos)) {
       if (!geos.length) continue;
-      const geo = geos.length === 1 ? geos[0] : mergeGeometries(geos, false); if (!geo) return false;
+      const geo = fusionaSegura(geos); if (!geo) return false;
       const me = new THREE.Mesh(geo, serieMats[slot]); me.name = nom; me.userData.parte = nom; me.userData.serieSlot = slot; me.castShadow = true; me.receiveShadow = true; nuevos.push(me);
     }
     if (!nuevos.length) return false;
@@ -677,7 +677,7 @@ function fusionarModelo(raw) {
     });
     const out = new THREE.Group(); let i = 0;
     grupos.forEach(({ mat, geos, comp }) => {
-      const geo = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+      const geo = fusionaSegura(geos, { color: !!mat.vertexColors });
       if (!geo) throw new Error('fusion');
       const me = new THREE.Mesh(geo, mat); me.name = mat.name || ('parte' + (i++)); if (comp) me.userData.comp = comp; out.add(me);
     });
@@ -5016,7 +5016,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           try { geos.push(new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.2, o.d || 2) * CM, bevelEnabled: false })); } catch (e) { /* forma no válida: se salta */ }
         });
         if (!geos.length) return;
-        const geo = geos.length > 1 ? mergeGeometries(geos) : geos[0];
+        const geo = fusionaSegura(geos); if (!geo) return;
         if (o.plano === 'horizontal') geo.rotateX(-Math.PI / 2);
         const val = o.color, tx = val && String(val).startsWith('tex:') ? texturas.find(x => 'tex:' + x.id === val) : null;
         const mt = new THREE.MeshStandardMaterial({ color: color(/^#/.test(val || '') ? val.slice(0, 7) : null, '#222222'), roughness: 0.5, metalness: 0.1, emissive: selIdsRef.current.has(o.id) ? 0x335577 : 0x000000 });
@@ -6555,7 +6555,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   };
   // Maqueta pública (/maqueta/…): la casa vista desde fuera y desde arriba con los acabados del render (sin techos), girable con el dedo,
   // y un punto en cada render publicado; al tocarlo se abre ese render a pantalla completa
-  const [fotoMaq, setFotoMaq] = useState(null), pinesMaq = useRef([]), [volandoMaq, setVolandoMaq] = useState(false), [introMaq, setIntroMaq] = useState(true);
+  const [plantaMaq, setPlantaMaq] = useState(0), [fotoMaq, setFotoMaq] = useState(null), pinesMaq = useRef([]), [volandoMaq, setVolandoMaq] = useState(false), [introMaq, setIntroMaq] = useState(true);
   useEffect(() => { if (!maquetaPub || estado !== 'listo') return; const t = setTimeout(() => setIntroMaq(false), 4200); return () => clearTimeout(t); }, [maquetaPub, estado]);
   // tocar un punto: la cámara vuela desde la maqueta hasta ese rincón y el render entra con un fundido; al cerrar, vuelve al plano
   const abreMaq = (i) => { const a = api3d.current; if (volandoMaq || !a.maqVuela) { setFotoMaq(i); return; } setVolandoMaq(true); setIntroMaq(false); a.maqVuela(i, () => setFotoMaq(i)); };
@@ -6620,7 +6620,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       // presentación: la maqueta gira despacio por sí sola hasta que se toca
       if (a.ctrl.autoRotate && a.ctrl.enabled) { a.ctrl.update(); a.despierta = performance.now() + 250; }
       // otros ajustes del visor (cielo, suelo exterior) pueden volver a ponerse: la maqueta se queda sobre su fondo oscuro
-      if (a.scene.background !== fondoMaq) { a.scene.background = fondoMaq; a.despierta = performance.now() + 300; }
+      if (!zonasOnRef.current && a.scene.background !== fondoMaq) { a.scene.background = fondoMaq; a.despierta = performance.now() + 300; } // en la vista de zonas el fondo es el claro de estudio
+      luzMaq.intensity = (zonasOnRef.current ? 2.2 : 1.3) * Math.min(40, 1 / Math.max(0.025, a.renderer.toneMappingExposure || 1));
       if (a.base?.visible) a.base.visible = false;
       const r = a.renderer.domElement.getBoundingClientRect();
       rendersMaq.forEach((f, i) => {
@@ -6635,17 +6636,28 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (!listo()) return false;
       setOcultas(o => (o.includes('techos') ? o : [...o, 'techos']));
       coloca();
+      // la presentación se abre ya en axonométrica, con zonas y etiquetas de máquinas: el cliente no tiene que activar nada
+      entrada = setTimeout(() => { if (!zonasOnRef.current) entrarMaqZonas(); }, 700);
       // sin techo, el interior solo lo alumbran sus luces: una luz suave desde arriba, como en una maqueta, deja ver los acabados sin apagar los LED
       a.scene.add(luzMaq); a.despierta = performance.now() + 1500;
       // si el visor recoloca la cámara al terminar de cargar, se vuelve a la vista de maqueta (mientras el cliente no la haya movido)
       a.ctrl.autoRotate = true; a.ctrl.autoRotateSpeed = 0.7;
-      a.ctrl.addEventListener('start', tocada); recoloca = setTimeout(() => { if (!movida) coloca(); }, 1500);
+      a.ctrl.addEventListener('start', tocada); recoloca = setTimeout(() => { if (!movida && !zonasOnRef.current) coloca(); }, 1500);
       paso(); return true;
     };
-    let movida = false, recoloca; const tocada = () => { movida = true; if (a.ctrl.autoRotate) a.ctrl.autoRotate = false; };
+    let movida = false, recoloca, entrada; const tocada = () => { movida = true; if (a.ctrl.autoRotate) a.ctrl.autoRotate = false; };
     if (!arranca()) espera = setInterval(() => { if (arranca()) clearInterval(espera); }, 200);
-    return () => { clearInterval(espera); clearTimeout(recoloca); cancelAnimationFrame(raf); a.scene.remove(luzMaq); a.ctrl?.removeEventListener('start', tocada); a.maqVuela = null; a.maqVuelve = null; a.maqColoca = null; if (a.ctrl) a.ctrl.autoRotate = false; };
+    return () => { clearInterval(espera); clearTimeout(recoloca); clearTimeout(entrada); cancelAnimationFrame(raf); a.scene.remove(luzMaq); a.ctrl?.removeEventListener('start', tocada); a.maqVuela = null; a.maqVuelve = null; a.maqColoca = null; if (a.ctrl) a.ctrl.autoRotate = false; };
   }, [maquetaPub, estado, rendersMaq]); // eslint-disable-line react-hooks/exhaustive-deps
+  const entrarMaqZonas = () => { const a = api3d.current; setCargarModelos(true); setCargarPesados(true); setLimiteTri(1e12); entrarAxo(); if (a.ctrl) { const k = a.ctrl, d = a.cam.position.distanceTo(k.target), el = Math.atan(1 / Math.SQRT2); k.autoRotate = false; k.enablePan = false; k.minDistance = d * 0.75; k.maxDistance = d * 1.25; k.minPolarAngle = k.maxPolarAngle = Math.PI / 2 - el; k.update(); } setZon({ on: true, corte: true }); };
+  // la presentación enseña UNA planta cada vez (las demás se ocultan) y se cambia con los botones de arriba a la derecha
+  useEffect(() => {
+    if (!maquetaPub || estado !== 'listo') return;
+    const a = api3d.current, n = (a.modelo?.plantas || []).length; if (n < 2) return;
+    a.ipAxo = plantaMaq;
+    setOcultas(o => [...o.filter(k => !k.startsWith('planta:')), ...Array.from({ length: n }, (_, i) => i).filter(i => i !== plantaMaq).map(i => 'planta:' + i)]);
+    if (axo) colocarAxo(axo.az, false);
+  }, [maquetaPub, estado, plantaMaq]); // eslint-disable-line react-hooks/exhaustive-deps
   const copiarEnlaceMaqueta = async () => {
     if (!renders.some(r => r.tipo !== '360' && r.publicado && r.meta?.camara)) setAviso('Aviso: la maqueta pone un punto en cada render publicado y aún no hay ninguno. El enlace funciona igual.');
     try {
@@ -6998,13 +7010,13 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const [axo, setAxo] = useState(null); // { az, ocultasAntes, sinTecho }
   const colocarAxo = (az, base) => {
     const a = api3d.current, m = a.modelo; if (!m) return false;
-    const pl0 = (m.plantas || [m])[0], pts = [...(pl0.salas || []).flatMap(s => s.pts), ...(pl0.muros || []).flatMap(mu => [mu.a, mu.b])];
+    const ipA = a.ipAxo || 0, pl0 = (m.plantas || [m])[ipA] || (m.plantas || [m])[0], [oxA, oyA] = (a.offsPl || [])[ipA] || [0, 0], zA = pl0.z || 0, pts = [...(pl0.salas || []).flatMap(s => s.pts), ...(pl0.muros || []).flatMap(mu => [mu.a, mu.b])].filter(Boolean);
     if (!pts.length) return false;
-    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), W = Math.max(...xs) - Math.min(...xs), D = Math.max(...ys) - Math.min(...ys), H = pl0.altura || 260;
+    const xs = pts.map(p => p[0] + oxA), ys = pts.map(p => p[1] + oyA), W = Math.max(...xs) - Math.min(...xs), D = Math.max(...ys) - Math.min(...ys), H = pl0.altura || 260;
     const R = Math.hypot(W, D, H) / 2 * CM * 1.02, asp = a.cam.aspect || 1.6;
     let fov = 5, dist = R / (Math.tan(fov * Math.PI / 360) * Math.min(1, asp));
     if (dist > 440) { fov = Math.min(30, Math.atan(R / (440 * Math.min(1, asp))) * 360 / Math.PI); dist = R / (Math.tan(fov * Math.PI / 360) * Math.min(1, asp)); }
-    const target = new THREE.Vector3(((Math.min(...xs) + Math.max(...xs)) / 2) * CM, H * CM * 0.3, ((Math.min(...ys) + Math.max(...ys)) / 2) * CM);
+    const target = new THREE.Vector3(((Math.min(...xs) + Math.max(...xs)) / 2) * CM, (zA + H * 0.3) * CM, ((Math.min(...ys) + Math.max(...ys)) / 2) * CM);
     const el = Math.atan(1 / Math.SQRT2), A = az * Math.PI / 180;
     if (base) a.alzPrev = { pos: a.cam.position.clone(), target: a.ctrl.target.clone(), fov: a.cam.fov, bg: a.scene.background, shift: a.shiftY || 0 };
     a.shiftY = 0; a.cam.fov = fov; a.cam.far = 1200; a.cam.updateProjectionMatrix();
@@ -7231,7 +7243,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const padreEl = a.renderer.domElement.parentElement;
       if (padreEl && L.etq.length) {
         const cont = document.createElement('div'); cont.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5'; padreEl.appendChild(cont); L.cont = cont;
-        const els = L.etq.map(q => { const d = document.createElement('div'); d.textContent = q.txt; if (q.maq) { d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer'; d.title = 'Pulsa para ver la ficha de la máquina'; d.onclick = ev => { ev.stopPropagation(); setFichaMaq(q.maq); }; } d.style.cssText += ';position:absolute;left:0;top:0;white-space:nowrap;border-radius:999px;font:600 ' + (q.grande ? 13 : 11) + 'px Montserrat,Arial,sans-serif;padding:' + (q.grande ? '4px 12px' : '2px 9px') + ';box-shadow:0 1px 6px rgba(0,0,0,.25);color:' + (q.grande ? '#fff' : '#2b2723') + ';background:' + (q.grande ? q.color : zonMezcla(q.color, 0.55)) + (q.maq ? ';font-size:10px;padding:1px 8px;border:1.5px solid ' + q.color + ';background:#fff;color:#2b2723' : '') + (maquetaPub && q.grande ? ';background:none;box-shadow:none;color:#fff;font-size:15px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;text-shadow:0 1px 8px rgba(0,0,0,.85),0 0 2px rgba(0,0,0,.9);padding:0' : ''); cont.appendChild(d); return d; });
+        const els = L.etq.map(q => { const d = document.createElement('div'); d.textContent = q.txt; if (q.maq) { d.style.pointerEvents = 'auto'; d.style.cursor = 'pointer'; d.title = 'Pulsa para ver la ficha de la máquina'; d.onclick = ev => { ev.stopPropagation(); setFichaMaq(q.maq); }; } d.style.cssText += ';position:absolute;left:0;top:0;white-space:nowrap;border-radius:999px;font:600 ' + (q.grande ? 13 : 11) + 'px Montserrat,Arial,sans-serif;padding:' + (q.grande ? '4px 12px' : '2px 9px') + ';box-shadow:0 1px 6px rgba(0,0,0,.25);color:' + (q.grande ? '#fff' : '#2b2723') + ';background:' + (q.grande ? q.color : zonMezcla(q.color, 0.55)) + (q.maq ? ';font-size:10px;padding:1px 8px;border:1.5px solid ' + q.color + ';background:#fff;color:#2b2723' : '') + (maquetaPub && q.grande ? ';background:none;box-shadow:none;color:#2b2723;font-size:15px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;text-shadow:0 0 6px rgba(255,255,255,.95),0 0 2px rgba(255,255,255,.9);padding:0' : ''); cont.appendChild(d); return d; });
         const v = new THREE.Vector3(); L.vivoEtq = true;
         const bucle = () => {
           if (!L.vivoEtq) return;
@@ -8184,10 +8196,10 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         </div>
       )}
       {maquetaPub && (
-        <div data-vista="1" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', color: '#f4ede3', fontFamily: 'Montserrat, system-ui, sans-serif' }}>
+        <div data-vista="1" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', color: zon.on ? '#2b2723' : '#f4ede3', fontFamily: 'Montserrat, system-ui, sans-serif' }}>
           <style>{'@keyframes mq-latido{from{transform:scale(1);opacity:.9}to{transform:scale(2.4);opacity:0}}@keyframes mq-entra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}.mq-pin .mq-et{opacity:0;transform:translateY(4px);transition:opacity .25s,transform .25s}.mq-pin:hover .mq-et,.mq-pin:focus-visible .mq-et,.mq-pin.mq-ver .mq-et{opacity:1;transform:none}'}</style>
-          <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(8,6,5,.55) 100%)', opacity: volandoMaq ? 0 : 1, transition: 'opacity .8s' }} />
-          <div style={{ position: 'absolute', left: 16, top: 'calc(env(safe-area-inset-top, 0px) + 12px)', display: 'flex', alignItems: 'center', gap: 10, fontSize: 10, letterSpacing: '.28em', textTransform: 'uppercase', color: '#d2ad70', fontWeight: 600, textShadow: '0 1px 6px rgba(0,0,0,.6)', opacity: volandoMaq ? 0 : 1, transition: 'opacity .6s' }}><img src="/iconoNegro.svg" alt="" style={{ height: 26, filter: 'brightness(0) invert(1)' }} />Ranuse Design</div>
+          <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(8,6,5,.55) 100%)', opacity: volandoMaq || zon.on ? 0 : 1, transition: 'opacity .8s' }} />
+          <div style={{ position: 'absolute', left: 16, top: 'calc(env(safe-area-inset-top, 0px) + 12px)', display: 'flex', alignItems: 'center', gap: 10, fontSize: 10, letterSpacing: '.28em', textTransform: 'uppercase', color: zon.on ? '#8a6a35' : '#d2ad70', fontWeight: 600, textShadow: zon.on ? 'none' : '0 1px 6px rgba(0,0,0,.6)', opacity: volandoMaq ? 0 : 1, transition: 'opacity .6s' }}><img src="/iconoNegro.svg" alt="" style={{ height: 26, filter: zon.on ? 'none' : 'brightness(0) invert(1)' }} />Ranuse Design</div>
           {!zon.on && <div style={{ position: 'absolute', left: 16, top: 'calc(env(safe-area-inset-top, 0px) + 48px)', maxWidth: '60%', font: '600 clamp(13px, 3vw, 18px) Montserrat, system-ui, sans-serif', letterSpacing: '.08em', color: '#f4ede3', textShadow: '0 1px 8px rgba(0,0,0,.7)', opacity: volandoMaq ? 0 : 1, transition: 'opacity .6s' }}>{(zonDatos.current && zonDatos.current.plano) || titulo}</div>}
           {rendersMaq.map((f, i) => (
             <button key={f.id} ref={el => { pinesMaq.current[i] = el; }} type="button" className={'mq-pin' + (rendersMaq.length <= 6 ? ' mq-ver' : '')} onClick={() => abreMaq(i)} aria-label={'Ver ' + limpiaNombreRender(f.nombre)}
@@ -8200,29 +8212,30 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             </button>
           ))}
           {estado === 'listo' && fotoMaq == null && !volandoMaq && <div style={{ position: 'absolute', right: 14, top: 'calc(env(safe-area-inset-top, 0px) + 12px)', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, pointerEvents: 'auto' }}>
-            {(() => { const bt = on => ({ font: '600 11px Montserrat, system-ui, sans-serif', letterSpacing: '.08em', borderRadius: 999, padding: '7px 14px', cursor: 'pointer', border: '1px solid ' + (on ? '#d2ad70' : 'rgba(255,240,220,.25)'), background: on ? '#d2ad70' : 'rgba(14,11,9,.7)', color: on ? '#1a1612' : '#f4ede3' }); return <>
+            {(() => { const plsMaq = (api3d.current.modelo?.plantas || []).map((pl, i) => pl.nombre || 'Planta ' + (i + 1)); const bt = on => ({ font: '600 11px Montserrat, system-ui, sans-serif', letterSpacing: '.08em', borderRadius: 999, padding: '7px 14px', cursor: 'pointer', border: '1px solid ' + (on ? (zon.on ? '#2b2723' : '#d2ad70') : (zon.on ? '#bdb3a5' : 'rgba(255,240,220,.25)')), background: on ? (zon.on ? '#2b2723' : '#d2ad70') : (zon.on ? 'rgba(255,255,255,.92)' : 'rgba(14,11,9,.7)'), color: on ? (zon.on ? '#fff' : '#1a1612') : (zon.on ? '#2b2723' : '#f4ede3') }); return <>
+              {plsMaq.length > 1 && plsMaq.map((nm, i) => <button key={'plm' + i} type="button" style={bt(plantaMaq === i)} onClick={() => { setFichaMaq(null); setPlantaMaq(i); }}>{nm}</button>)}
               <button type="button" style={bt(zon.on)} onClick={() => { const a = api3d.current; if (zon.on) { setFichaMaq(null); salirAxo(); a.maqColoca?.(); } else { setCargarModelos(true); setCargarPesados(true); setLimiteTri(1e12); entrarAxo(); if (a.ctrl) { const k = a.ctrl, d = a.cam.position.distanceTo(k.target), el = Math.atan(1 / Math.SQRT2); k.autoRotate = false; k.enablePan = false; k.minDistance = d * 0.75; k.maxDistance = d * 1.25; k.minPolarAngle = k.maxPolarAngle = Math.PI / 2 - el; k.update(); } setZon({ on: true, corte: true }); } }}>Vista axonométrica · zonas</button>
               {zon.on && <button type="button" style={bt(zon.corte)} onClick={() => setZon(z => ({ ...z, corte: !z.corte }))}>Paredes bajas</button>}
               {zon.on && <button type="button" style={bt(zonMaq)} onClick={() => { setZonMaq(v => !v); setFichaMaq(null); }}>Etiquetas</button>}
             </>; })()}
           </div>}
           {zon.on && zonInfo && fotoMaq == null && !volandoMaq && <>
-            <div style={{ position: 'absolute', left: 16, top: 'calc(env(safe-area-inset-top, 0px) + 50px)', maxWidth: '55%', textShadow: '0 1px 8px rgba(0,0,0,.7)' }}>
+            <div style={{ position: 'absolute', left: 16, top: 'calc(env(safe-area-inset-top, 0px) + 50px)', maxWidth: '55%' }}>
               <div style={{ font: '700 clamp(15px, 3.6vw, 24px) Montserrat, system-ui, sans-serif', letterSpacing: '.16em', textTransform: 'uppercase', lineHeight: 1.15 }}>Plano axonométrico</div>
-              <div style={{ font: '500 clamp(10px, 2vw, 13px) Montserrat, system-ui, sans-serif', letterSpacing: '.3em', textTransform: 'uppercase', color: '#d2ad70', marginTop: 4 }}>{(zonDatos.current && zonDatos.current.plano) || titulo}</div>
+              <div style={{ font: '500 clamp(10px, 2vw, 13px) Montserrat, system-ui, sans-serif', letterSpacing: '.3em', textTransform: 'uppercase', color: '#8a6a35', marginTop: 4 }}>{(zonDatos.current && zonDatos.current.plano) || titulo}</div>
             </div>
-            <div style={{ position: 'absolute', right: 14, top: 'calc(env(safe-area-inset-top, 0px) + 112px)', background: 'rgba(14,11,9,.78)', border: '1px solid rgba(255,240,220,.14)', borderRadius: 14, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '55vh', overflowY: 'auto' }}>
+            <div style={{ position: 'absolute', right: 14, top: 'calc(env(safe-area-inset-top, 0px) + 112px)', background: 'rgba(255,255,255,.9)', border: '1px solid #d8d0c4', borderRadius: 14, padding: '12px 16px', boxShadow: '0 4px 18px rgba(0,0,0,.08)', display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '55vh', overflowY: 'auto' }}>
               <div style={{ font: '600 10px Montserrat, system-ui, sans-serif', letterSpacing: '.24em', textTransform: 'uppercase', color: '#d2ad70' }}>Zonas</div>
               {zonInfo.map(z => <div key={z.tipo} style={{ display: 'flex', alignItems: 'center', gap: 10, font: '600 12px Montserrat, system-ui, sans-serif' }}><i style={{ width: 16, height: 16, borderRadius: 4, background: z.color, display: 'inline-block', flexShrink: 0 }} /><span style={{ flex: 1 }}>{z.nombre}</span><b style={{ opacity: 0.55, fontWeight: 600 }}>{z.n}</b></div>)}
             </div>
           </>}
           {estado === 'cargando' && <div style={{ position: 'absolute', left: 0, right: 0, top: '45%', textAlign: 'center', fontSize: 14, opacity: 0.8 }}>Cargando la maqueta…</div>}
           {estado === 'error' && <div style={{ position: 'absolute', left: 0, right: 0, top: '45%', textAlign: 'center', fontSize: 14 }}>No se ha podido abrir la maqueta.</div>}
-          {estado === 'listo' && introMaq && fotoMaq == null && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 56px)', textAlign: 'center', padding: '0 24px', animation: 'mq-entra 1.4s ease-out both', pointerEvents: 'none' }}>
+          {estado === 'listo' && introMaq && !zon.on && fotoMaq == null && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 56px)', textAlign: 'center', padding: '0 24px', animation: 'mq-entra 1.4s ease-out both', pointerEvents: 'none' }}>
             <div style={{ fontFamily: 'Georgia, "Times New Roman", serif', fontSize: 'clamp(26px, 6vw, 46px)', lineHeight: 1.1, textShadow: '0 2px 22px rgba(0,0,0,.8)' }}>{titulo}</div>
             <div style={{ marginTop: 10, fontSize: 11, letterSpacing: '.26em', textTransform: 'uppercase', color: '#d2ad70' }}>Toca un punto para entrar</div>
           </div>}
-          {estado === 'listo' && !introMaq && fotoMaq == null && !volandoMaq && <div style={{ position: 'absolute', left: '50%', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)', transform: 'translateX(-50%)', fontSize: 11, letterSpacing: '.2em', textTransform: 'uppercase', color: 'rgba(244,237,227,.7)', whiteSpace: 'nowrap', animation: 'mq-entra 1s ease-out both' }}>Arrastra para girar · toca un punto</div>}
+          {estado === 'listo' && !introMaq && fotoMaq == null && !volandoMaq && <div style={{ position: 'absolute', left: '50%', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)', transform: 'translateX(-50%)', fontSize: 11, letterSpacing: '.2em', textTransform: 'uppercase', color: zon.on ? 'rgba(43,39,35,.7)' : 'rgba(244,237,227,.7)', whiteSpace: 'nowrap', animation: 'mq-entra 1s ease-out both' }}>{zon.on ? 'Pulsa una máquina para ver su ficha · pulsa un punto para ver el render' : 'Arrastra para girar · toca un punto'}</div>}
           {fotoMaq != null && <div style={{ pointerEvents: 'auto' }}><VisorFoto fotos={rendersMaq} inicio={fotoMaq} onCerrar={cierraMaq} cerrarTexto="Volver al plano" cinematico marca={'Ranuse Design · ' + titulo} /></div>}
         </div>
       )}
