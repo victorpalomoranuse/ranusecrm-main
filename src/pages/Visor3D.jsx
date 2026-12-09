@@ -5999,6 +5999,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     { g: 'Espacios', n: 'Espacio Modelar (dibujar y extruir en cualquier cara)', k: 'E', t: 'e', f: () => irEspacio('modelado') },
     { g: 'Espacios', n: 'Espacio 3D', k: '', f: () => irEspacio('modelar') },
     { g: 'Herramientas', n: 'Empujar / Tirar', k: 'P', t: 'p', f: () => setHerr('empujar') },
+    { g: 'Herramientas', n: 'Borrador', f: () => setHerr('borra') },
+    { g: 'Herramientas', n: 'Equidistancia (Offset)', f: () => setHerr('offset') },
     { g: 'Herramientas', n: 'Cortar cara (línea o arco)', k: 'X', t: 'x', f: () => setHerr('corta') },
     { g: 'Herramientas', n: 'Muro', k: 'M', t: 'm', f: () => setHerr('muro') },
     { g: 'Herramientas', n: 'Zona en el suelo', k: 'Z', t: 'z', f: () => setHerr('zonaS') },
@@ -8181,7 +8183,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         </div>
       )}
       {zon.on && fichaMaq && (() => { const F = fichaMaq, c = F.cat || {}, e = F.e || {}, nom = F.info?.alias || c.nombre || e.nombre || e.nm || F.info?.nombre || 'Máquina', foto = F.info?.foto || c.foto || (c.fotos || [])[0], w = c.w || e.w, d = c.d || e.d, fila = (k, v) => v ? <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12, padding: '3px 0', borderBottom: '1px solid rgba(0,0,0,.07)' }}><span style={{ opacity: 0.6 }}>{k}</span><span style={{ textAlign: 'right', fontWeight: 600 }}>{v}</span></div> : null; return <div style={{ position: 'fixed', right: 16, bottom: 16, width: 280, background: '#fff', color: '#2b2723', borderRadius: 14, boxShadow: '0 8px 30px rgba(0,0,0,.3)', zIndex: 60, overflow: 'hidden', fontFamily: 'Montserrat,Arial,sans-serif' }}><div style={{ height: 6, background: F.color }} />{foto && <img src={foto} alt={nom} style={{ width: '100%', height: 170, objectFit: 'contain', background: '#f6f3ee' }} />}<div style={{ padding: '10px 14px 14px' }}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}><div style={{ fontWeight: 700, fontSize: 15 }}>{nom}</div><button onClick={() => setFichaMaq(null)} style={{ border: 0, background: 'transparent', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>×</button></div>{fila('Zona', F.tipoNombre)}{fila('Grupo', F.info?.grupo)}{fila('Marca', c.marca)}{fila('Serie', c.serie)}{fila('Carga', c.carga)}{fila('Medidas', w && d ? Math.round(w) + ' × ' + Math.round(d) + (c.alto ? ' × ' + Math.round(c.alto) : '') + ' cm' : '')}{c.enlace && <a href={c.enlace} target="_blank" rel="noreferrer" style={{ display: 'block', marginTop: 10, textAlign: 'center', background: '#2b2723', color: '#fff', borderRadius: 8, padding: '7px 0', fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>Ver ficha completa</a>}</div></div>; })()}
-      <div ref={caja} data-vista="1" style={{ position: 'absolute', inset: 0, cursor: ['pincel', 'poli', 'dibCara', 'mover', 'caja', 'empujar', 'corta', 'guia', 'luz', 'zonaS', 'zonaT', 'zonaP', 'sigue', 'muro', 'carril', 'focoC', 'gotero', 'led'].includes(herr) ? 'crosshair' : 'default' }} />
+      <div ref={caja} data-vista="1" style={{ position: 'absolute', inset: 0, cursor: ['pincel', 'poli', 'dibCara', 'mover', 'caja', 'empujar', 'corta', 'borra', 'offset', 'guia', 'luz', 'zonaS', 'zonaT', 'zonaP', 'sigue', 'muro', 'carril', 'focoC', 'gotero', 'led'].includes(herr) ? 'crosshair' : 'default' }} />
       {!cliente && limitadasN > 0 && limiteTri < 1e9 && (
         <div style={{ position: 'absolute', left: '50%', bottom: 14, transform: 'translateX(-50%)', zIndex: 6, display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(22,20,18,0.92)', color: '#fff', borderRadius: 12, padding: '8px 14px', fontSize: 12.5, boxShadow: '0 4px 16px rgba(0,0,0,0.4)', maxWidth: '92%' }}>
           <span>⚡ {limitadasN} máquina{limitadasN > 1 ? 's' : ''} se han dejado como caja para que la página vaya fluida (demasiados detalles a la vez). Seleccionar una máquina carga su modelo.</span>
@@ -8432,6 +8434,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           railBtn(herr === 'dibCara' && formaDib === 'poli', 'poli', 'Polígono', 'Clic punto a punto sobre cualquier cara; Enter cierra. Flechas: bloquean el plano y la dirección', () => { setFormaDib('poli'); setHerr('dibCara'); }),
         ], false, 'Dibujar')}
         {grupoRail([
+          railBtn(herr === 'borra', '⌫', 'Borrador', 'Clic en una forma modelada y se borra', () => setHerr('borra')),
+          railBtn(herr === 'offset', '▣', 'Equidistancia', 'Clic en una forma, mueve hacia dentro y clic: crea una cara paralela a esa distancia, ideal para marcos', () => setHerr('offset')),
           railBtn(herr === 'corta', '✂', 'Cortar', 'Línea o arco dentro de una cara: clic en un borde, clic en otro borde y clic para curvarlo. La cara queda en dos y borras la que sobre', () => setHerr('corta')),
           railBtn(herr === 'empujar', 'empujar', 'Empujar', 'Tira de una cara en su propia dirección y escribe la medida + Enter', () => setHerr('empujar')),
           railBtn(herr === 'mover', 'mover', 'Mover', 'Clic en un punto, mueve y clic. Flechas: ↑ azul · → rojo · ← verde · ↓ libre. Se pega a muros y objetos', () => setHerr('mover')),

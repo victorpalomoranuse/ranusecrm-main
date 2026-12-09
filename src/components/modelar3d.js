@@ -300,6 +300,36 @@ export function crearModelador(c) {
     c.setAviso('Cortada en dos. Selecciona la parte que sobre y pulsa Supr (Borrar).');
     return true;
   };
+  // ── Borrador (como en SketchUp): clic en una forma modelada y desaparece ──
+  const borraDown = e => {
+    const h = golpe(e); if (!h) return false;
+    let g = h.object; while (g && !g.userData.oid) g = g.parent; if (!g) return false;
+    const ob = c.getObjs().find(x => x.id === g.userData.oid); if (!ob || ob.tipo !== 'extr' || !ob.modelado) { c.setAviso('El borrador quita las formas que has modelado. Para lo demás, selecciónalo y pulsa Supr.'); return true; }
+    c.setObjs(prev => prev.filter(x => x.id !== ob.id)); c.setSelObj(null); return true;
+  };
+  // ── Equidistancia (Offset): clic en una forma, mueve hacia dentro y clic: nace una cara paralela a esa distancia ──
+  let off = null, offLinea = null;
+  const offReset = () => { offLinea = quita(offLinea); off = null; c.setMedida(''); };
+  const offDibuja = (ob, t) => { offLinea = quita(offLinea); const q = t > 0 ? contornoInterior(ob.pl, t) : null; if (!q) return; const alt = (ob.z0 || 0) + (ob.dist || 0); const pts = [...q, q[0]].map(p => locAMundo(ob, p, alt)); offLinea = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x00b4d8, depthTest: false })); offLinea.renderOrder = 999; c.scene.add(offLinea); };
+  const locAMundo = (ob, p, alt) => { const u = new V3(...ob.o3.u), v = new V3(...ob.o3.v), n = new V3(...ob.o3.n); return new V3(ob.cx * CM, ((ob.o3.y || 0)) * CM, ob.cy * CM).addScaledVector(u, p[0] * CM).addScaledVector(v, p[1] * CM).addScaledVector(n, alt * CM); };
+  const offDown = e => {
+    if (!off) {
+      const h = golpe(e); if (!h) return false;
+      let g = h.object; while (g && !g.userData.oid) g = g.parent; if (!g) return false;
+      const ob = c.getObjs().find(x => x.id === g.userData.oid); if (!ob || ob.tipo !== 'extr' || !ob.modelado) { c.setAviso('Equidistancia funciona sobre las formas que has dibujado.'); return true; }
+      off = { ob, t: 0 }; c.setSelObj(ob.id); c.setMedida('Mueve hacia dentro para elegir la distancia y haz clic · Esc cancela'); return true;
+    }
+    if (off.t < 1) { c.setAviso('Mueve el ratón hacia dentro de la forma para dar distancia.'); return true; }
+    const { ob, t } = off, pl = contornoInterior(ob.pl, t); if (!pl) { offReset(); return true; }
+    const o2 = { ...ob, id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nombre: 'Forma', pl, z0: (ob.z0 || 0) + (ob.dist || 0), dist: 0, hueco: undefined, marco: undefined, plBase: undefined, radio: undefined, radioArriba: undefined }, dm = dimsExtr(o2);
+    const nuevo = { ...o2, w: dm.w, d: dm.d, alto: dm.alto };
+    c.setObjs(prev => [...prev, nuevo]); c.setSelObj(nuevo.id); offReset(); c.setAviso('Cara creada. Empújala hacia dentro o hacia fuera para hacer un marco o un relieve.'); return true;
+  };
+  const offMove = e => {
+    if (!off) return;
+    const q = puntoEnObj(off.ob, e); if (!q) return;
+    const B = puntoBorde(off.ob.pl, q); off.t = Math.round(B.d); offDibuja(off.ob, off.t); c.setMedida('Distancia ' + off.t + ' cm · clic para crear la cara');
+  };
   const cutMove = e => {
     if (!cut) return;
     const q = puntoEnObj(cut.ob, e); if (!q) return;
@@ -394,12 +424,12 @@ export function crearModelador(c) {
     movActivo: () => !!mov,
     cancelarMover: () => movCancela(),
     herramientaElegida() { lock = null; reinicia(); ayuda(); },
-    salir() { reinicia(); movCancela(); cutReset(); },
+    salir() { reinicia(); movCancela(); cutReset(); offReset(); },
     down(e) {
       const h = c.getHerr();
       if (h === 'mover') { const ya = !!mov; const res = movDown(e); if (!ya && mov) mov.x0 = e.clientX, mov.y0 = e.clientY; return res; }
       if (h === 'mover' && !c.puedeModelar()) { c.setAviso('Para mover lo modelado entra en el espacio «Modelar».'); return true; }
-      if ((h === 'dibCara' || h === 'empujar' || h === 'mover' || h === 'corta') && !c.puedeModelar()) { if (h === 'dibCara') { c.setAviso('Para dibujar y modelar entra en el espacio «Modelar» (arriba).'); c.setHerr('sel'); return true; } if (h === 'empujar') { const hh = golpe(e); let gg = hh && hh.object; while (gg && !gg.userData.oid) gg = gg.parent; const oo = gg && c.getObjs().find(x => x.id === gg.userData.oid); if (oo && oo.tipo === 'extr') { c.setAviso('Lo modelado está bloqueado aquí. Para cambiarlo entra en el espacio «Modelar».'); return true; } return false; } }
+      if ((h === 'dibCara' || h === 'empujar' || h === 'mover' || h === 'corta' || h === 'borra' || h === 'offset') && !c.puedeModelar()) { if (h === 'dibCara') { c.setAviso('Para dibujar y modelar entra en el espacio «Modelar» (arriba).'); c.setHerr('sel'); return true; } if (h === 'empujar') { const hh = golpe(e); let gg = hh && hh.object; while (gg && !gg.userData.oid) gg = gg.parent; const oo = gg && c.getObjs().find(x => x.id === gg.userData.oid); if (oo && oo.tipo === 'extr') { c.setAviso('Lo modelado está bloqueado aquí. Para cambiarlo entra en el espacio «Modelar».'); return true; } return false; } }
       if (h === 'dibCara') {
         abajo = [e.clientX, e.clientY]; iniDown = false; c.ctrl.enabled = false;
         if (!pts.length && c.getForma() !== 'poli' && iniciar(e)) iniDown = true;
@@ -407,11 +437,14 @@ export function crearModelador(c) {
       }
       if (h === 'empujar') return pullDown(e);
       if (h === 'corta') return cutDown(e);
+      if (h === 'borra') return borraDown(e);
+      if (h === 'offset') return offDown(e);
       return false;
     },
     move(e) {
       if (pull) { pullMueve(e); return true; }
       if (cut) { cutMove(e); return true; }
+      if (off) { offMove(e); return true; }
       if (c.getHerr() === 'mover') { if (mov) movCalcula(e); return true; }
       if (c.getHerr() !== 'dibCara') return false;
       if (!plano) { dibujaMarca(candidato(e)); return true; }
@@ -458,6 +491,7 @@ export function crearModelador(c) {
     key(e) {
       const k = e.key;
       if (cut) { if (k === 'Escape') { e.preventDefault(); cutReset(); return true; } return false; }
+      if (off) { if (k === 'Escape') { e.preventDefault(); offReset(); return true; } return false; }
       if (pull) {
         if (/^[0-9.,]$/.test(k)) { e.preventDefault(); pull.escrito += k === ',' ? '.' : k; c.setMedida(pull.escrito + ' cm  ↵'); return true; }
         if (k === 'Backspace') { e.preventDefault(); pull.escrito = pull.escrito.slice(0, -1); c.setMedida(pull.escrito ? pull.escrito + ' cm  ↵' : ''); return true; }
