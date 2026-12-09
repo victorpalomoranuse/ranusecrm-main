@@ -2925,12 +2925,12 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const acabRef = useRef(null);
   const rodapieRef = useRef({});
   const estirarAlAplicar = true; // las medidas escritas siempre mandan: el modelo se ajusta a ellas
-  const [cargarPesados, setCargarPesados] = useState(false); // los modelos muy pesados (más de 12 MB) no se cargan solos: bloquean la página
+  const [cargarPesados, setCargarPesados] = useState(maquetaPub); // los modelos muy pesados (más de 12 MB) no se cargan solos: bloquean la página
   const [pesadosN, setPesadosN] = useState(0);
-  const [limiteTri, setLimiteTri] = useState(3.5e6); // con modelos de ~12.000 triángulos caben unas 250 máquinas: en la práctica ya no se dejan cajas // máximo de triángulos de modelos de máquinas en pantalla; el resto se queda como caja
+  const [limiteTri, setLimiteTri] = useState(maquetaPub ? 1e12 : 3.5e6); // con modelos de ~12.000 triángulos caben unas 250 máquinas: en la práctica ya no se dejan cajas // máximo de triángulos de modelos de máquinas en pantalla; el resto se queda como caja
   const [limitadasN, setLimitadasN] = useState(0);
   const [cargaN, setCargaN] = useState(0); // cuántos modelos distintos (los más cercanos a la cámara) se han pedido cargar: de 3 en 3
-  const [cargarModelos, setCargarModelos] = useState(false); // con muchas máquinas distintas, los modelos no se cargan solos al abrir (la página se quedaba colgada): botón «Cargar modelos»
+  const [cargarModelos, setCargarModelos] = useState(maquetaPub); // con muchas máquinas distintas, los modelos no se cargan solos al abrir (la página se quedaba colgada): botón «Cargar modelos»
   const [pendientesN, setPendientesN] = useState(0);
   cargasRef.current = { pend: pendientesN, pes: pesadosN, lim: limitadasN };
   const [modosEq, setModosEq] = useState({});               // cómo se ajusta el modelo 3D de cada máquina del plano
@@ -6697,7 +6697,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     if (!arranca()) espera = setInterval(() => { if (arranca()) clearInterval(espera); }, 200);
     return () => { clearInterval(espera); clearTimeout(recoloca); clearTimeout(entrada); cancelAnimationFrame(raf); a.scene.remove(luzMaq); a.ctrl?.removeEventListener('start', tocada); a.maqVuela = null; a.maqVuelve = null; a.maqColoca = null; if (a.ctrl) a.ctrl.autoRotate = false; };
   }, [maquetaPub, estado, rendersMaq]); // eslint-disable-line react-hooks/exhaustive-deps
-  const entrarMaqZonas = () => { const a = api3d.current; setCargarModelos(true); setCargarPesados(true); setLimiteTri(1e12); entrarAxo(); if (a.ctrl) { const k = a.ctrl, d = a.cam.position.distanceTo(k.target), el = Math.atan(1 / Math.SQRT2); k.autoRotate = false; k.enablePan = false; k.minDistance = d * 0.75; k.maxDistance = d * 1.25; k.minPolarAngle = k.maxPolarAngle = Math.PI / 2 - el; k.update(); } setZon({ on: true, corte: true }); };
+  const entrarMaqZonas = () => { const a = api3d.current; setCargarModelos(true); setCargarPesados(true); setLimiteTri(1e12); entrarAxo(); if (a.ctrl) { const k = a.ctrl, d = a.cam.position.distanceTo(k.target), el = Math.atan(1 / Math.SQRT2); k.autoRotate = false; k.enablePan = false; k.minDistance = d * 0.8; k.maxDistance = d * 1.08; k.minPolarAngle = k.maxPolarAngle = Math.PI / 2 - el; k.update(); } setZon({ on: true, corte: true }); };
   // la presentación enseña UNA planta cada vez (las demás se ocultan) y se cambia con los botones de arriba a la derecha
   useEffect(() => {
     if (!maquetaPub || estado !== 'listo') return;
@@ -8363,10 +8363,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             </button>
           ))}
           {estado === 'listo' && fotoMaq == null && !volandoMaq && <div style={{ position: 'absolute', right: 14, top: 'calc(env(safe-area-inset-top, 0px) + 12px)', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, pointerEvents: 'auto' }}>
-            {(() => { const plsMaq = (api3d.current.modelo?.plantas || []).map((pl, i) => pl.nombre || 'Planta ' + (i + 1)); const bt = on => ({ font: '600 11px Montserrat, system-ui, sans-serif', letterSpacing: '.08em', borderRadius: 999, padding: '7px 14px', cursor: 'pointer', border: '1px solid ' + (on ? (zon.on ? '#2b2723' : '#d2ad70') : (zon.on ? '#bdb3a5' : 'rgba(255,240,220,.25)')), background: on ? (zon.on ? '#2b2723' : '#d2ad70') : (zon.on ? 'rgba(255,255,255,.92)' : 'rgba(14,11,9,.7)'), color: on ? (zon.on ? '#fff' : '#1a1612') : (zon.on ? '#2b2723' : '#f4ede3') }); return <>
+            {(() => { const plsMaq = (api3d.current.modelo?.plantas || []).map((pl, i) => pl.nombre || 'Planta ' + (i + 1)); const bt = on => ({ font: '600 11px Montserrat, system-ui, sans-serif', letterSpacing: '.14em', textTransform: 'uppercase', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', boxShadow: '0 6px 22px rgba(0,0,0,.12)', borderRadius: 999, padding: '9px 18px', cursor: 'pointer', border: '1px solid ' + (on ? (zon.on ? '#2b2723' : '#d2ad70') : (zon.on ? '#bdb3a5' : 'rgba(255,240,220,.25)')), background: on ? (zon.on ? '#2b2723' : '#d2ad70') : (zon.on ? 'rgba(255,255,255,.92)' : 'rgba(14,11,9,.7)'), color: on ? (zon.on ? '#fff' : '#1a1612') : (zon.on ? '#2b2723' : '#f4ede3') }); return <>
               {plsMaq.length > 1 && plsMaq.map((nm, i) => <button key={'plm' + i} type="button" style={bt(plantaMaq === i)} onClick={() => { setFichaMaq(null); setPlantaMaq(i); }}>{nm}</button>)}
-              <button type="button" style={bt(zon.on)} onClick={() => { const a = api3d.current; if (zon.on) { setFichaMaq(null); salirAxo(); a.maqColoca?.(); } else { setCargarModelos(true); setCargarPesados(true); setLimiteTri(1e12); entrarAxo(); if (a.ctrl) { const k = a.ctrl, d = a.cam.position.distanceTo(k.target), el = Math.atan(1 / Math.SQRT2); k.autoRotate = false; k.enablePan = false; k.minDistance = d * 0.75; k.maxDistance = d * 1.25; k.minPolarAngle = k.maxPolarAngle = Math.PI / 2 - el; k.update(); } setZon({ on: true, corte: true }); } }}>Vista axonométrica · zonas</button>
-              {zon.on && <button type="button" style={bt(zon.corte)} onClick={() => setZon(z => ({ ...z, corte: !z.corte }))}>Paredes bajas</button>}
               {zon.on && <button type="button" style={bt(zonMaq)} onClick={() => { setZonMaq(v => !v); setFichaMaq(null); }}>Grupo muscular</button>}
             </>; })()}
           </div>}
@@ -8375,7 +8373,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
               <div style={{ font: '700 clamp(15px, 3.6vw, 24px) Montserrat, system-ui, sans-serif', letterSpacing: '.16em', textTransform: 'uppercase', lineHeight: 1.15 }}>Plano axonométrico</div>
               <div style={{ font: '500 clamp(10px, 2vw, 13px) Montserrat, system-ui, sans-serif', letterSpacing: '.3em', textTransform: 'uppercase', color: '#8a6a35', marginTop: 4 }}>{(zonDatos.current && zonDatos.current.plano) || titulo}</div>
             </div>
-            <div style={{ position: 'absolute', right: 14, top: 'calc(env(safe-area-inset-top, 0px) + 112px)', background: 'rgba(255,255,255,.9)', border: '1px solid #d8d0c4', borderRadius: 14, padding: '12px 16px', boxShadow: '0 4px 18px rgba(0,0,0,.08)', display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '55vh', overflowY: 'auto' }}>
+            <div style={{ position: 'absolute', right: 14, top: 'calc(env(safe-area-inset-top, 0px) + 112px)', background: 'rgba(255,255,255,.72)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', border: '1px solid rgba(255,255,255,.7)', borderRadius: 18, padding: '14px 18px', boxShadow: '0 10px 34px rgba(60,45,30,.16)', display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '55vh', overflowY: 'auto' }}>
               <div style={{ font: '600 10px Montserrat, system-ui, sans-serif', letterSpacing: '.24em', textTransform: 'uppercase', color: '#d2ad70' }}>Zonas</div>
               {zonInfo.map(z => <div key={z.tipo} style={{ display: 'flex', alignItems: 'center', gap: 10, font: '600 12px Montserrat, system-ui, sans-serif' }}><i style={{ width: 16, height: 16, borderRadius: 4, background: z.color, display: 'inline-block', flexShrink: 0 }} /><span style={{ flex: 1 }}>{z.nombre}</span><b style={{ opacity: 0.55, fontWeight: 600 }}>{z.n}</b></div>)}
             </div>
