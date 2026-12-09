@@ -2062,7 +2062,16 @@ function normalizarFormas(formas, anchoCm = 100, maxPts = 350) {
 }
 function formasDeSVG(texto) {
   const data = new SVGLoader().parse(texto), formas = [];
-  data.paths.forEach(p => SVGLoader.createShapes(p).forEach(sh => formas.push({ pts: sh.getPoints(10).map(v => [v.x, -v.y]), holes: sh.holes.map(h => h.getPoints(10).map(v => [v.x, -v.y])) })));
+  data.paths.forEach(p => {
+    const nodo = p.userData?.node, estilo = p.userData?.style || {};
+    // el rectángulo de fondo del archivo (ancho y alto 100%) no es parte del logo: salía como un cuadrado suelto
+    if (nodo && String(nodo.nodeName).toLowerCase() === 'rect' && (/%/.test(nodo.getAttribute?.('width') || '') || /%/.test(nodo.getAttribute?.('height') || ''))) return;
+    if (estilo.fill === 'none') return;
+    SVGLoader.createShapes(p).forEach(sh => formas.push({ pts: sh.getPoints(10).map(v => [v.x, -v.y]), holes: sh.holes.map(h => h.getPoints(10).map(v => [v.x, -v.y])) }));
+  });
+  // el color del logo es el relleno que trae el archivo (el primero que no sea blanco)
+  const rel = data.paths.map(q => q.userData?.style?.fill).find(f => f && f !== 'none' && !/^#?(fff|ffffff)$/i.test(f) && !/^white$/i.test(f));
+  if (rel && /^#[0-9a-f]{6}$/i.test(rel)) formas.color = rel; else if (rel && /^#[0-9a-f]{3}$/i.test(rel)) formas.color = '#' + rel.slice(1).split('').map(c => c + c).join('');
   return formas;
 }
 // ── Imágenes sueltas (como «importar imagen» de SketchUp): se suben con su transparencia y se escalan; si traen fondo liso se puede quitar
@@ -5760,7 +5769,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const norm = formas.length ? normalizarFormas(formas) : null;
       if (!norm) { setAviso(esDXF ? 'No he encontrado contornos cerrados en ese DXF. Para que funcione, el logo debe estar hecho con líneas, arcos, círculos o polilíneas que formen contornos cerrados (si es un SVG o un PDF vectorial, mejor súbelo como SVG).' : 'No he encontrado formas rellenas en ese SVG. Si el logo está hecho solo con líneas, conviértelo antes a contornos (en Illustrator o Inkscape: «Contorno de trazo» o «Stroke to Path»).'); return; }
       const { ctrl } = api3d.current;
-      const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'logo', nombre: 'Logo ' + archivo.name.replace(/\.[^.]+$/, ''), etiqueta: 'Logos', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: 100, d: 2, alto: Math.round(norm.alto), ratio: norm.alto / 100, z0: 100, plano: 'vertical', color: '#222222', formas: norm.formas };
+      const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'logo', nombre: 'Logo ' + archivo.name.replace(/\.[^.]+$/, ''), etiqueta: 'Logos', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: 100, d: 2, alto: Math.round(norm.alto), ratio: norm.alto / 100, z0: 100, plano: 'vertical', color: formas.color || '#222222', formas: norm.formas };
       setObjs(prev => [...prev, nuevo]); setSelObj(nuevo.id); setHerr('sel');
       setAviso('Logo creado (' + norm.formas.length + ' forma' + (norm.formas.length === 1 ? '' : 's') + '). Ajusta ancho, grosor y elevación en su ficha.');
     } catch (e) { setAviso('No se ha podido leer ese archivo: ' + (e.message || 'formato no válido')); }
