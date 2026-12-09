@@ -7134,6 +7134,15 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     dom.addEventListener('pointerdown', dn); dom.addEventListener('pointerup', up);
     return () => { dom.removeEventListener('pointerdown', dn); dom.removeEventListener('pointerup', up); };
   }, [zon.on, estado]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { // los modelos de las máquinas llegan poco a poco: cuando acaban de cargar, se repinta la vista de zonas para que ya no queden cubos sin colorear
+    if (!zon.on) return; const a = api3d.current; let ultimo = -1, bump = -1, n = 0;
+    const t = setInterval(() => {
+      n++; let cargados = 0, esperando = 0; a.raiz && a.raiz.traverse(g => { if (g.userData && g.userData.equipo && g.userData.equipo.cid) { if (g.children.some(c => c.userData && c.userData.modeloEq)) cargados++; else if (g.userData.modeloCargado) esperando++; } });
+      if (cargados === ultimo && esperando === 0 && cargados !== bump) { bump = cargados; setZonRev(x => x + 1); }
+      ultimo = cargados; if (n > 60) clearInterval(t);
+    }, 2500);
+    return () => clearInterval(t);
+  }, [zon.on]); // eslint-disable-line react-hooks/exhaustive-deps
   const cambiaZon = (clave, k, v) => { const d = zonDatos.current; if (!d) return; if (!d.maquinas.some(m => m.clave === clave)) d.maquinas = [...d.maquinas, { clave, nombre: clave, cantidad: 1, tipo: 'otro', grupo: 'Otros' }]; /* máquina que aún no estaba clasificada: se da de alta al editarla */ d.maquinas = d.maquinas.map(m => (m.clave === clave ? { ...m, [k]: v } : m)); setZonRev(x => x + 1); clearTimeout(window.__zonT); window.__zonT = setTimeout(() => api.put('/lamina-zonas/' + id, { maquinas: zonDatos.current.maquinas }).catch(() => setAviso('No se pudo guardar la corrección')), 700); };
   const entrarZonas = () => { if (!axo) entrarAxo(); setCargarModelos(true); setCargarPesados(true); setLimiteTri(1e12); setZon({ on: true, corte: true }); if (realista) { zonRealPrev.current = true; setRealista(false); } };
   // Enlace público «solo Zonas» (para grabar contenido): al abrir se entra directamente en la vista de zonas y hay un muñeco que se mueve por la maqueta
