@@ -6706,6 +6706,13 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     setOcultas(o => [...o.filter(k => !k.startsWith('planta:')), ...Array.from({ length: n }, (_, i) => i).filter(i => i !== plantaMaq).map(i => 'planta:' + i)]);
     if (axo) colocarAxo(axo.az, false);
   }, [maquetaPub, estado, plantaMaq]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Maqueta ligera (distribución por plantas, ligera para cualquier móvil): enlace en vivo para el cliente y modo edición para ocultar máquinas
+  const enlaceLigera = async (editar) => {
+    try { const f = (await api.get('/medicion/' + id + '/tour-firma')).data.firma, u = window.location.origin + '/maqueta-ligera/' + encodeURIComponent(id) + '/' + f;
+      if (editar) { window.open(u + '?editar=1', '_blank'); return; }
+      try { await navigator.clipboard.writeText(u); setAviso('Enlace de la distribución copiado: ' + u); } catch { window.prompt('Copia el enlace:', u); }
+    } catch { setAviso('No se pudo crear el enlace'); }
+  };
   const copiarEnlaceMaqueta = async () => {
     if (!renders.some(r => r.tipo !== '360' && r.publicado && r.meta?.camara)) setAviso('Aviso: la maqueta pone un punto en cada render publicado y aún no hay ninguno. El enlace funciona igual.');
     try {
@@ -9100,6 +9107,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#3f7d3a' }} onClick={() => { setToursAbierto(true); cargaToursV(); }} title="Genera el tour con las paradas marcadas «En el tour» y copia o abre su enlace">🎫 Tour del cliente: generar, ver y copiar enlace</button>
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 6, background: '#3f5f4a' }} disabled={estado !== 'listo'} onClick={async () => { try { const r = await api.get('/medicion/' + id + '/tour-firma'); window.open(window.location.origin + '/maqueta/' + encodeURIComponent(id) + '/' + r.data.firma, '_blank'); setAviso('Vista previa abierta en otra pestaña: es la presentación con lo último que has guardado, tal y como la verá el cliente. Si te gusta, pulsa Publicar.'); } catch (e) { setAviso('No se pudo abrir la vista previa: ' + (e?.response?.data?.error || e.message)); } }} title="Abre en otra pestaña la presentación tal y como la verá el cliente, sin publicar nada">👁 Ver cómo la verá el cliente (vista previa)</button>
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#8a6f55' }} disabled={estado !== 'listo'} onClick={copiarEnlaceMaqueta} title="Congela una copia de la presentación (maqueta axonométrica con zonas, fichas de máquina y renders publicados) y copia su enlace. El cliente no ve cambios hasta que publiques otra vez">🏠 Publicar presentación del cliente (copia fija) y copiar enlace</button>
+          <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#111' }} disabled={estado !== 'listo'} onClick={() => enlaceLigera(false)} title="Distribución por plantas con máquinas por grupo muscular y m² por zona. Ligera: va igual en cualquier móvil. Se actualiza sola con el proyecto">📐 Copiar enlace de la distribución (ligera)</button>
+          <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8 }} disabled={estado !== 'listo'} onClick={() => enlaceLigera(true)} title="Abre la distribución en modo edición: toca una máquina y pulsa Ocultar para que el cliente no la vea">🙈 Elegir qué máquinas se ocultan</button>
           <div style={{ border: '1px solid #3a3a3a', borderRadius: 8, padding: 8, marginBottom: 8 }}>
             <div style={{ fontWeight: 600, marginBottom: 4 }}>🏠 Maqueta para el presentador</div>
             <div style={{ opacity: 0.65, fontSize: 11, lineHeight: 1.4, marginBottom: 6 }}>Saca la casa en isométrico (sin techos) y la IA la convierte en una imagen fotorrealista de maqueta.</div>
