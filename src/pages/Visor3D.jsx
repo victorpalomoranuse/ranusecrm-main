@@ -5078,7 +5078,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           }
         }
         if (selIdsRef.current.has(o.id)) { const l = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0x1b6dd6 })); l.position.copy(losa.position); gf.add(l); }
-        gf.userData.oid = o.id; gf.userData.sinArrastre = true; gf.visible = !ocultas.includes('obj:' + (o.etiqueta || ''));
+        gf.userData.oid = o.id; gf.userData.sinArrastre = true; gf.visible = !ocultas.includes('obj:' + (o.etiqueta || '')) && !ocultas.includes('techos'); // con «Techos» oculto, el falso techo también
         a.esc.add(gf);
         return;
       }
