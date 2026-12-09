@@ -31,8 +31,8 @@ export async function catalogoDePlano(datos) {
   const uuids = [...cids].filter(c => /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(c)).slice(0, 400);
   const maquinas = [];
   if (uuids.length) {
-    const { data: ps } = await supabase.from('catalog_products').select('id, name, longitud, ancho, altura, bloques').in('id', uuids);
-    for (const p of ps || []) { const m = p.bloques?.modelo3d; if (!m?.url) continue; maquinas.push({ id: p.id, nombre: p.name, w: Number(p.longitud) > 0 ? Number(p.longitud) : 100, d: Number(p.ancho) > 0 ? Number(p.ancho) : 80, alto: Number(p.altura) > 0 ? Number(p.altura) : null, modelo3d: { url: m.url, tipo: m.tipo || 'glb', rot: Number(m.rot) || 0, alineado: !!m.alineado, bytes: Number(m.bytes) || 0 } }); }
+    const { data: ps } = await supabase.from('catalog_products').select('id, name, brand, longitud, ancho, altura, bloques').in('id', uuids);
+    for (const p of ps || []) { const m = p.bloques?.modelo3d; if (!m?.url) continue; maquinas.push({ id: p.id, nombre: p.name, marca: p.brand ? String(p.brand).trim() : '', w: Number(p.longitud) > 0 ? Number(p.longitud) : 100, d: Number(p.ancho) > 0 ? Number(p.ancho) : 80, alto: Number(p.altura) > 0 ? Number(p.altura) : null, modelo3d: { url: m.url, tipo: m.tipo || 'glb', rot: Number(m.rot) || 0, alineado: !!m.alineado, bytes: Number(m.bytes) || 0 } }); }
   }
   const mb = await leerModelosBib().catch(() => ({})), modelosGen = {};
   for (const [k, v] of Object.entries(mb)) {
@@ -207,7 +207,7 @@ export async function datosLigera(id, todo) {
     const zonas = zonasDe(data.nombre, d), zmap = {}; for (const q of zonas.maquinas) zmap[q.clave] = q;
     const zdeNombre = n => zmap[String(n || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120)];
     const urls = new Set(), pend = [];
-    const fuente = (cid, mod) => { const u = mod?.url || (cid && porId[cid]?.modelo3d?.url) || (cid && cat.modelosGen?.[cid]?.url) || null; if (u) urls.add(u); const r0 = Number(mod?.rot ?? porId[cid]?.modelo3d?.rot ?? cat.modelosGen?.[cid]?.rot) || 0, yaAl = !!(mod?.alineado || porId[cid]?.modelo3d?.alineado); return u ? { u, rot: r0, au: !r0 && !yaAl } : null; };
+    const fuente = (cid, mod) => { const u = mod?.url || (cid && porId[cid]?.modelo3d?.url) || (cid && cat.modelosGen?.[cid]?.url) || null; if (u) urls.add(u); const r0 = Number(mod?.rot ?? porId[cid]?.modelo3d?.rot ?? cat.modelosGen?.[cid]?.rot) || 0, yaAl = !!(mod?.alineado || porId[cid]?.modelo3d?.alineado); return u ? { u, rot: r0, au: !r0 && !yaAl, mk: String(porId[cid]?.marca || '').trim() || 'Sin marca' } : null; };
     const out = plantas.map((p, i) => ({ nombre: p.nombre || 'Planta ' + (i + 1), z: p.z || 0, altura: p.altura || 260, ox: offs[i][0], oy: offs[i][1],
       salas: (p.salas || []).map((s, j) => ({ pts: (s.pts || []).map(q => [q[0] + offs[i][0], q[1] + offs[i][1]]), f: acab(ac.salas?.[s.idS || 's' + j] || ac.todosSuelos) })),
       muros: (p.muros || []).map(w => ({ f: acab(ac.muros?.[w.id] || ac.todosMuros), a: [w.a[0] + offs[i][0], w.a[1] + offs[i][1]], b: [w.b[0] + offs[i][0], w.b[1] + offs[i][1]], h: w.h || p.altura || 260, t: w.t || 12, ab: (w.ab || []).map(o => ({ k: o.tipo === 'win' ? 'win' : 'door', p: o.p, w: o.w, h: o.h, s: o.tipo === 'win' ? (o.sill ?? 90) : 0 })) })),
@@ -216,7 +216,7 @@ export async function datosLigera(id, todo) {
     // objetos sueltos colocados en la escena (máquinas de la biblioteca): ya van en coordenadas absolutas; se asignan a la planta por su altura
     for (const o of (d.escena3d?.objetos || []).filter(o => o.tipo === 'bloque' && (o.mod?.url || o.cid))) {
       let ip = Number.isInteger(o.ip) ? o.ip : 0; if (!Number.isInteger(o.ip)) out.forEach((p, i) => { if (p.z <= (o.z0 || 0) + 20) ip = i; });
-      if (!out[ip]) continue; const z = zdeNombre(o.nombre), g = fuente(o.cid, o.mod), me = d.escena3d?.modelosEq?.[o.id] || {};
+      if (!out[ip]) continue; const z = zdeNombre(o.nombre), g0 = fuente(o.cid, o.mod), me = d.escena3d?.modelosEq?.[o.id] || {}, g = g0 && (o.rotM || o.espejo) ? { ...g0, rot: ((g0.rot || 0) + (o.rotM || 0)) % 360, au: g0.au && !o.rotM, es: o.espejo ? 'x' : undefined } : g0;
       out[ip].equipos.push({ oc: me.v3 === 'oculto' || undefined, et: o.etiqueta || '', i: o.id, f: acab(ac.equipos?.[o.id] || (typeof o.color === 'string' && /^(tex:|#)/.test(o.color) ? o.color : null)), cx: o.cx + offs[ip][0] - offsEd[ip][0], cy: o.cy + offs[ip][1] - offsEd[ip][1], w: o.w || 100, d: o.d || 100, alto: o.alto || 110, rot: o.rot || 0, fx: false, fy: false, z0: Math.max(0, (o.z0 || 0) - out[ip].z), n: o.nombre || '', cesped: false, rack: false, g, grupo: z?.grupo || null, tipo: z?.tipo || null, al: z?.alias || '', fo: z?.foto || '' });
     }
     // reducir cada modelo (3 a la vez); si alguno falla, esa máquina se dibuja como bloque suave
@@ -226,7 +226,7 @@ export async function datosLigera(id, todo) {
     // renders finales publicados: un punto en el sitio desde donde se hizo cada uno (en metros, ya en la alineación de la maqueta)
     const renders = (d.escena3d?.renders || []).filter(r => r.tipo !== '360' && r.tipo !== 'maqueta' && r.publicado && r.url && Number.isFinite(r.meta?.camara?.px)).sort((a, b) => String(a.creado).localeCompare(String(b.creado))).map(r => { const c = r.meta.camara, py = Number.isFinite(c.py) ? c.py : 1.6; let ip = 0; out.forEach((p, i) => { if (p.z <= py * 100 + 20) ip = i; }); return { id: r.id, nombre: r.nombre || '', nota: r.nota || '', url: r.url, thumb: r.thumb || r.url, px: c.px + (offs[ip][0] - offsEd[ip][0]) / 100, pz: c.pz + (offs[ip][1] - offsEd[ip][1]) / 100, py, ip }; });
     out.forEach(p => { p.equipos.forEach(e => { if (e.i && (oculto.has(e.i) || ocEd.has('id:' + e.i) || (e.et && ocEd.has('obj:' + e.et)))) e.oc = true; }); if (!todo) p.equipos = p.equipos.filter(e => !e.oc); });
-    return ({ titulo: data.nombre || 'Proyecto', plano: zonas.plano, plantas: out, tipos: Object.fromEntries((zonas.tipos || []).map(t => [t.id, { n: t.nombre, c: t.color }])), pendientes: lista.filter(u => !ligero[u]).length, renders });
+    return ({ titulo: data.nombre || 'Proyecto', plano: zonas.plano, plantas: out, tipos: Object.fromEntries((zonas.tipos || []).map(t => [t.id, { n: t.nombre, c: t.color }])), pendientes: lista.filter(u => !ligero[u]).length, renders, serie: ac.serie?.on ? ac.serie : null });
 }
 router.get('/:id/:firma/ligera', async (req, res) => {
   try {
