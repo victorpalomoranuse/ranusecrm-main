@@ -4111,7 +4111,20 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const ALT = { foco: HT, plaf: HT - 1, colg: HT - 60, aplq: 180, pie: 120, suel: 5, esp: 160, mue: 90, spot: HT - 6, spotl: HT - 6 };
     // el techo que hay sobre cada luminaria: si el techo se ha bajado (de toda la sala o solo de una parte dibujada), carriles, focos y colgantes bajan con él
     const plsT = (a.modelo && (a.modelo.plantas || [a.modelo])) || [], pl0 = plsT[0] || {};
+    // si el punto cae sobre un falso techo del 3D, la luz va en SU cara inferior (o en el techo más alto si es un hueco que sube), no en el techo base: antes los focos quedaban colgando por debajo
+    const alturaFalsoTecho = (x0, y0) => {
+      let h = null;
+      for (const o of objsRef.current || []) {
+        if (o.tipo !== 'falsotecho' || !Array.isArray(o.pts) || o.pts.length < 3) continue;
+        const D = o.ft?.descenso ?? 15, dentro = puntoEnPoligono([x0 - o.cx, y0 - o.cy], insetPoligono(o.pts, o.ft?.gap ?? 12));
+        if (!dentro) continue;
+        const hh = (o.z0 || 0) + (o.h || 260) + (D < 0 ? -D : -D); // descenso positivo baja la cara inferior; negativo la sube
+        if (h == null || hh < h) h = hh;
+      }
+      return h;
+    };
     const techoEn = (x0, y0, ipT = 0) => {
+      const fh = alturaFalsoTecho(x0, y0); if (fh != null) return fh;
       const pl0 = plsT[ipT] || plsT[0] || {}, [oxT, oyT] = a.offsPl?.[ipT] || [0, 0], x = x0 - oxT, y = y0 - oyT; // las luces vienen en coordenadas del 3D; los techos, en las de su planta
       let mejor = null, area = 1e12;
       (pl0.cielos || []).forEach(c => { if (!(c.h > 0) || !Array.isArray(c.pts) || c.pts.length < 3 || !puntoEnPoligono([x, y], c.pts)) return; const xs = c.pts.map(p => p[0]), ys = c.pts.map(p => p[1]), ar = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)); if (ar < area) { area = ar; mejor = c.h; } });
@@ -4286,7 +4299,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     }
     a.scene.add(g); a.luzG = g;
     a.despertar?.();
-  }, [lucesPl, lumCat, lucesAj, luzSel, estado, ocultas, 1, ambiente.kLuces, ambiente.pLuces, ambiente.rebote, luzOver, rev, calidad, modelando]);
+  }, [lucesPl, lumCat, lucesAj, luzSel, estado, ocultas, 1, ambiente.kLuces, ambiente.pLuces, ambiente.rebote, luzOver, rev, calidad, modelando, objs.filter(o => o.tipo === 'falsotecho').map(o => [o.id, o.cx, o.cy, o.z0, o.h, o.ft?.descenso, o.ft?.gap, (o.pts || []).length].join()).join('|')]);
 
   // Luz difusa de la parte del cielo visible desde cada ventana de fachada.
   useEffect(() => {
