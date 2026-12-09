@@ -1141,6 +1141,16 @@ router.get('/:id/ligera', async (req, res) => {
   try { const r = await datosLigera(req.params.id, true); if (!r) return res.status(404).json({ error: 'Plano no encontrado' }); res.json({ ...r, firma: firmaTour(req.params.id) }); }
   catch (err) { console.error('medicion ligera:', err); res.status(500).json({ error: 'No se pudo preparar la maqueta' }); }
 });
+// Lo que se oculta con el ojo en el modelo también se oculta en la distribución: el visor manda solo los cambios (añade / quita) para no pisar lo ocultado en otras sesiones
+router.put('/:id/ligera-ocultas-editor', async (req, res) => {
+  try {
+    const ok = k => /^(id|obj):/.test(k) && k.length < 100, add = (Array.isArray(req.body?.anade) ? req.body.anade : []).map(String).filter(ok), quita = new Set((Array.isArray(req.body?.quita) ? req.body.quita : []).map(String));
+    const { data: f } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle(); if (!f) return res.status(404).json({ error: 'Plano no encontrado' });
+    const esc = f.data?.escena3d || { objetos: [] }, lig = esc.ligera || {}, lista = [...new Set([...(lig.ocultasEditor || []).filter(k => !quita.has(k)), ...add])].slice(0, 600);
+    const { error } = await supabase.from('mediciones').update({ data: { ...f.data, escena3d: { ...esc, ligera: { ...lig, ocultasEditor: lista } } } }).eq('id', req.params.id); if (error) throw error;
+    res.json({ ok: true });
+  } catch (err) { console.error('medicion ligera ocultas editor:', err); res.status(500).json({ error: 'No se pudo guardar' }); }
+});
 router.put('/:id/ligera-ocultos', async (req, res) => {
   try {
     const lista = Array.isArray(req.body?.ocultos) ? req.body.ocultos.map(x => String(x).slice(0, 60)).slice(0, 500) : null; if (!lista) return res.status(400).json({ error: 'Lista no válida' });

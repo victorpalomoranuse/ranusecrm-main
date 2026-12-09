@@ -35,7 +35,7 @@ export default function MaquetaLigera() {
   const caja = useRef(null), pinBox = useRef(null), rBox = useRef(null), api3 = useRef({}), [datos, setDatos] = useState(null), [error, setError] = useState(''), [planta, setPlanta] = useState(0), [listo, setListo] = useState(false), [sel, setSel] = useState(null), [ocultosN, setOcultosN] = useState(0), [foto, setFoto] = useState(null), [filtro, setFiltro] = useState(null);
 
   useEffect(() => {
-    const f = document.createElement('link'); f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Montserrat:wght@400;500;600;700&display=swap'; document.head.appendChild(f);
+    const f = document.createElement('link'); f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Montserrat:wght@300;400;500;600;700&display=swap'; document.head.appendChild(f);
     api.get(editar ? '/medicion/' + id + '/ligera' : '/tour-publico/' + id + '/' + firma + '/ligera', { timeout: 240000 }).then(r => { setDatos(r.data); setOcultosN(r.data.plantas.reduce((n, p) => n + p.equipos.filter(e => e.oc).length, 0)); }).catch(() => setError('No se ha podido abrir la maqueta.'));
     return () => f.remove();
   }, [id, firma, editar]);
@@ -47,7 +47,7 @@ export default function MaquetaLigera() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75)); renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     cont.appendChild(renderer.domElement); renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none';
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(oscuro ? '#2b2b2e' : PAPEL);
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(oscuro ? '#2b2824' : PAPEL);
     const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     const cam = new THREE.PerspectiveCamera(36, 1, 0.1, 400), ctrl = new OrbitControls(cam, renderer.domElement);
     ctrl.enableDamping = true; ctrl.enablePan = false; ctrl.autoRotate = false;
@@ -151,9 +151,18 @@ export default function MaquetaLigera() {
     try { await api.put('/medicion/' + id + '/ligera-ocultos', { ocultos: lista }); } catch { e.oc = !e.oc; return; }
     setOcultosN(lista.length); setSel(null); setDatos(d => ({ ...d }));
   };
+  // ficha editable (solo en modo edición): nombre y grupo de cada máquina o bloque; se guarda en el proyecto y vale para todas las del mismo nombre
+  const clave = n => String(n || '').toLowerCase().replace(/s+/g, ' ').trim().slice(0, 120);
+  const guardaFicha = async (e, cambio) => {
+    const k = clave(e.n); if (!k) return; Object.assign(e, cambio);
+    datos.plantas.forEach(p => p.equipos.forEach(x => { if (clave(x.n) === k) Object.assign(x, cambio); }));
+    const maquinas = [{ clave: k, nombre: e.n, tipo: e.tipo || 'otro', grupo: e.grupo || 'Otros', alias: e.al || '' }];
+    try { await api.put('/lamina-zonas/' + id, { maquinas }); } catch { /* sin guardar */ }
+    setDatos(d => ({ ...d })); setSel({ ...e });
+  };
   const cap = { fontFamily: fuente, fontSize: 10, letterSpacing: '.24em', textTransform: 'uppercase', fontWeight: 600 }, txt = oscuro ? '#f2eee7' : NEGRO;
   return (
-    <div style={{ position: 'fixed', inset: 0, background: oscuro ? '#2b2b2e' : PAPEL, fontFamily: fuente, color: oscuro ? '#f2eee7' : NEGRO, overflow: 'hidden' }}>
+    <div style={{ position: 'fixed', inset: 0, background: oscuro ? '#2b2824' : PAPEL, fontFamily: fuente, color: oscuro ? '#f2eee7' : NEGRO, overflow: 'hidden' }}>
       <div ref={caja} style={{ position: 'absolute', inset: 0 }} />
       <div ref={pinBox} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 2 }}>
         {listo && pinesPl.map((p, i) => <button key={i} type="button" onClick={() => setSel(p.e)} style={{ position: 'absolute', left: 0, top: 0, display: 'none', width: 16, height: 16, borderRadius: '50%', background: p.col, border: '2px solid #fff', boxShadow: '0 0 0 1px rgba(17,17,17,.35)', padding: 0, cursor: 'pointer', pointerEvents: 'auto' }} aria-label={p.e.n} />)}
@@ -162,32 +171,34 @@ export default function MaquetaLigera() {
         {listo && (datos.renders || []).map((r, i) => <button key={r.id} type="button" onClick={() => setFoto(i)} aria-label={'Ver ' + limpiaNombreRender(r.nombre)} style={{ position: 'absolute', left: 0, top: 0, display: 'none', pointerEvents: 'auto', background: 'none', border: 0, padding: 0, cursor: 'pointer', flexDirection: 'column', alignItems: 'center', gap: 5 }}><span style={{ ...cap, background: NEGRO, color: '#fff', padding: '5px 9px', whiteSpace: 'nowrap', fontSize: 9 }}>{limpiaNombreRender(r.nombre)}</span><span style={{ width: 26, height: 26, borderRadius: '50%', background: NEGRO, color: '#fff', border: '2px solid #fff', boxShadow: '0 0 0 1px rgba(17,17,17,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '600 11px ' + fuente }}>{i + 1}</span></button>)}
       </div>
       {foto != null && <div style={{ position: 'absolute', inset: 0, zIndex: 20 }}><VisorFoto fotos={datos.renders} inicio={foto} onCerrar={() => setFoto(null)} cerrarTexto="Volver a la distribución" cinematico marca={'Ranuse Design · ' + (datos.plano || datos.titulo || '')} /></div>}
-      {/* barra superior: la misma píldora negra de la web */}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top, 0px) + 16px)', display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 3 }}>
-        <div style={{ pointerEvents: 'auto', display: 'flex', alignItems: 'center', gap: 6, background: NEGRO, border: '1px solid #3a3a3e', borderRadius: 9999, padding: '6px 8px 6px 14px', boxShadow: '0 2px 20px rgba(0,0,0,.35)', maxWidth: 'calc(100vw - 24px)', overflowX: 'auto' }}>
-          <img src="/iconoNegro.svg" alt="" style={{ height: 24, filter: 'brightness(0) invert(1)', marginRight: 6, flexShrink: 0 }} />
-          {pls.map((p, i) => <button key={i} type="button" onClick={() => { setSel(null); setPlanta(i); setFiltro(null); }} style={{ ...cap, border: 0, cursor: 'pointer', borderRadius: 9999, padding: '9px 14px', background: planta === i ? '#fff' : 'transparent', color: planta === i ? NEGRO : '#d9d4cb', whiteSpace: 'nowrap', flexShrink: 0 }}>{(p.nombre || '').replace(/^planta\s+/i, '') || i + 1}</button>)}
-        </div>
+      {/* cabecera como la de la historia del proyecto: logo, marca y botón de contorno */}
+      <div style={{ position: 'absolute', left: 'max(24px, env(safe-area-inset-left, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 20px)', display: 'flex', alignItems: 'center', gap: 12, pointerEvents: 'none', zIndex: 3 }}>
+        <img src="/iconoNegro.svg" alt="" style={{ height: 30, filter: 'brightness(0) invert(1)' }} /><span style={{ ...cap, fontSize: 12, letterSpacing: '.28em', color: '#f2eee7', fontWeight: 700 }}>Ranuse Design</span>
+      </div>
+      {editar && <div style={{ position: 'absolute', right: 'max(24px, env(safe-area-inset-right, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 22px)', ...cap, border: '1px solid #f2eee7', borderRadius: 9999, padding: '12px 20px', color: '#f2eee7', zIndex: 3, pointerEvents: 'none' }}>Edición · {ocultosN} oculta{ocultosN === 1 ? '' : 's'}</div>}
+      {/* plantas: puntos a la izquierda, con la etiqueta de la planta activa */}
+      <div style={{ position: 'absolute', left: 'max(24px, env(safe-area-inset-left, 0px))', top: '38%', display: 'flex', flexDirection: 'column', gap: 18, zIndex: 3 }}>
+        {pls.map((p, i) => <button key={i} type="button" onClick={() => { setSel(null); setPlanta(i); setFiltro(null); }} aria-label={p.nombre} style={{ display: 'flex', alignItems: 'center', gap: 12, border: 0, background: 'none', cursor: 'pointer', padding: 0 }}><i style={{ width: planta === i ? 14 : 9, height: planta === i ? 14 : 9, borderRadius: '50%', background: planta === i ? GREIGE : 'rgba(186,175,165,.45)', display: 'block', margin: planta === i ? 0 : '0 2.5px' }} />{planta === i && <span style={{ ...cap, background: '#e6e2dc', color: '#2b2824', padding: '6px 10px', borderRadius: 3 }}>{p.nombre}</span>}</button>)}
       </div>
       {/* título */}
-      <div style={{ position: 'absolute', left: 'max(20px, env(safe-area-inset-left, 0px))', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 22px)', pointerEvents: 'none' }}>
-        <div style={{ ...cap, color: GREIGE }}>{pls.length > 1 ? 'Planta ' + (planta + 1) + ' de ' + pls.length : 'Proyecto'}</div>
-        <div style={{ display: 'flex', gap: 4, margin: '8px 0 12px' }}>{pls.map((_, i) => <i key={i} style={{ width: 26, height: 3, background: i === planta ? txt : 'rgba(128,128,128,.3)', display: 'block' }} />)}</div>
-        <div style={{ font: '700 clamp(26px, 6vw, 44px) ' + titulo, letterSpacing: '-.01em', lineHeight: 1, color: txt }}>Distribución</div>
-        <div style={{ ...cap, color: ORO, marginTop: 8 }}>{datos?.plano || datos?.titulo || ''}{pls[planta] ? ' · ' + pls[planta].nombre : ''}</div>
+      <div style={{ position: 'absolute', left: 'max(24px, env(safe-area-inset-left, 0px))', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 56px)', pointerEvents: 'none', zIndex: 3 }}>
+        <div style={{ ...cap, letterSpacing: '.3em', color: GREIGE }}>Proyecto creativo · {datos?.plano || datos?.titulo || ''}</div>
+        <div style={{ font: '300 clamp(40px, 7vw, 76px) ' + fuente, letterSpacing: '-.01em', lineHeight: 1.05, color: '#fff', marginTop: 10 }}>Distribución</div>
+        <div style={{ font: '400 clamp(13px, 1.6vw, 17px) ' + fuente, color: '#e6e2dc', marginTop: 14, maxWidth: 380, lineHeight: 1.5 }}>{pls[planta]?.nombre}: así se reparten las máquinas y las zonas de entrenamiento.</div>
       </div>
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 18px)', textAlign: 'center', ...cap, fontSize: 9, letterSpacing: '.34em', color: GREIGE, pointerEvents: 'none', zIndex: 3 }}>Arrastra para girar · toca una máquina</div>
       {!datos && <div style={{ position: 'absolute', left: 0, right: 0, top: '46%', textAlign: 'center', ...cap, color: GREIGE }}>Preparando la distribución…</div>}
       {/* leyenda por grupo muscular: líneas finas, sin píldoras */}
       {usados.length > 0 && <div style={{ position: 'absolute', right: 'max(20px, env(safe-area-inset-right, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 84px)', width: 210, zIndex: 3 }}>
         <div style={{ ...cap, color: GREIGE, marginBottom: 8 }}>Grupo muscular · {Math.round(m2Tot)} m²</div>
         {usados.map(g => <button key={g} type="button" onClick={() => setFiltro(filtro === g ? null : g)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 0, borderTop: '1px solid rgba(128,128,128,.28)', background: 'none', padding: '9px 0', cursor: 'pointer', opacity: filtro && filtro !== g ? 0.35 : 1, textAlign: 'left' }}><i style={{ width: 10, height: 10, background: GRUPO_COLOR[g] || '#8d8780', display: 'inline-block', flexShrink: 0 }} /><span style={{ ...cap, flex: 1, color: txt }}>{g}</span><span style={{ fontFamily: fuente, fontSize: 11, color: GREIGE, textAlign: 'right' }}>{Math.round(m2[g] || 0)} m²<br /><span style={{ fontSize: 9, opacity: .8 }}>{cuenta(g)} uds</span></span></button>)}
       </div>}
-      {editar && <div style={{ position: 'absolute', left: 'max(20px, env(safe-area-inset-left, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 20px)', ...cap, color: ORO, zIndex: 3 }}>Modo edición · {ocultosN} oculta{ocultosN === 1 ? '' : 's'} · toca un punto</div>}
-      {sel && <div style={{ position: 'absolute', right: 'max(20px, env(safe-area-inset-right, 0px))', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 22px)', width: 'min(300px, calc(100% - 40px))', background: NEGRO, color: '#fff', padding: '18px 20px 18px 22px', borderLeft: '4px solid ' + (GRUPO_COLOR[sel.grupo] || '#8d8780'), zIndex: 4 }}>
+            {sel && <div style={{ position: 'absolute', right: 'max(20px, env(safe-area-inset-right, 0px))', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 22px)', width: 'min(300px, calc(100% - 40px))', background: NEGRO, color: '#fff', padding: '18px 20px 18px 22px', borderLeft: '4px solid ' + (GRUPO_COLOR[sel.grupo] || '#8d8780'), zIndex: 4 }}>
         <button type="button" onClick={() => setSel(null)} style={{ position: 'absolute', right: 10, top: 6, border: 0, background: 'none', fontSize: 20, cursor: 'pointer', color: '#baafa5' }} aria-label="Cerrar">×</button>
         {sel.fo && <img src={sel.fo} alt="" style={{ width: '100%', height: 130, objectFit: 'cover', display: 'block', margin: '0 0 12px', background: '#222' }} />}
         <div style={{ ...cap, color: GREIGE }}>{sel.grupo || 'Máquina'}</div>
-        <div style={{ font: '600 17px ' + titulo, marginTop: 8, lineHeight: 1.25 }}>{sel.al || sel.n || 'Máquina'}{sel.oc ? ' · oculta' : ''}</div>
+        {editar ? <input defaultValue={sel.al || sel.n || ''} key={sel.i || sel.n} onBlur={ev => guardaFicha(sel, { al: ev.target.value.trim() })} placeholder="Nombre" style={{ width: '100%', boxSizing: 'border-box', marginTop: 8, background: 'transparent', color: '#fff', border: '1px solid #5a554e', padding: '8px 10px', font: '600 15px ' + fuente }} /> : <div style={{ font: '600 17px ' + titulo, marginTop: 8, lineHeight: 1.25 }}>{sel.al || sel.n || 'Máquina'}{sel.oc ? ' · oculta' : ''}</div>}
+        {editar && <select value={sel.grupo || 'Otros'} onChange={ev => guardaFicha(sel, { grupo: ev.target.value })} style={{ width: '100%', marginTop: 8, background: '#1f1d1a', color: '#fff', border: '1px solid #5a554e', padding: '8px 10px', font: '500 13px ' + fuente }}>{Object.keys(GRUPO_COLOR).map(g => <option key={g} value={g}>{g}</option>)}</select>}
         <div style={{ fontSize: 11, color: GREIGE, marginTop: 8, letterSpacing: '.08em' }}>{Math.round(sel.w)} × {Math.round(sel.d)} cm</div>
         {editar && <button type="button" onClick={() => alternaOculto(sel)} style={{ ...cap, marginTop: 14, width: '100%', border: '1px solid #fff', background: sel.oc ? '#fff' : 'transparent', color: sel.oc ? NEGRO : '#fff', padding: '10px 0', cursor: 'pointer' }}>{sel.oc ? 'Mostrar en la presentación' : 'Ocultar en la presentación'}</button>}
       </div>}

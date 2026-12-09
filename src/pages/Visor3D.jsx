@@ -6706,6 +6706,14 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     setOcultas(o => [...o.filter(k => !k.startsWith('planta:')), ...Array.from({ length: n }, (_, i) => i).filter(i => i !== plantaMaq).map(i => 'planta:' + i)]);
     if (axo) colocarAxo(axo.az, false);
   }, [maquetaPub, estado, plantaMaq]); // eslint-disable-line react-hooks/exhaustive-deps
+  // lo que se oculta con el ojo (máquinas y grupos de objetos) también se oculta en la distribución del cliente: se mandan solo los cambios
+  const ocPrev = useRef(null);
+  useEffect(() => {
+    if (cliente || estado !== 'listo') return;
+    const act = ocultas.filter(k => /^(id|obj):/.test(k)), prev = ocPrev.current; ocPrev.current = act; if (prev === null) return;
+    const anade = act.filter(k => !prev.includes(k)), quita = prev.filter(k => !act.includes(k)); if (!anade.length && !quita.length) return;
+    const t = setTimeout(() => { api.put('/medicion/' + id + '/ligera-ocultas-editor', { anade, quita }).catch(() => {}); }, 800); return () => clearTimeout(t);
+  }, [ocultas, estado]); // eslint-disable-line react-hooks/exhaustive-deps
   // Maqueta ligera (distribución por plantas, ligera para cualquier móvil): enlace en vivo para el cliente y modo edición para ocultar máquinas
   const enlaceLigera = async (editar) => {
     try { const f = (await api.get('/medicion/' + id + '/tour-firma')).data.firma, u = window.location.origin + '/maqueta-ligera/' + encodeURIComponent(id) + '/' + f;

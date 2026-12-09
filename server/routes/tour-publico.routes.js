@@ -198,7 +198,7 @@ async function modeloLigero(url) {
 export async function datosLigera(id, todo) {
     const { data, error } = await supabase.from('mediciones').select('nombre, data').eq('id', id).maybeSingle();
     if (error) throw error; if (!data) return null;
-    const d = data.data || {}, ac = d.escena3d?.acabados || {}, texs = {}, oculto = new Set(d.escena3d?.ligera?.ocultos || []);
+    const d = data.data || {}, ac = d.escena3d?.acabados || {}, texs = {}, oculto = new Set(d.escena3d?.ligera?.ocultos || []), ocEd = new Set(d.escena3d?.ligera?.ocultasEditor || []);
     for (const t of d.escena3d?.texturas || []) texs[t.id] = t;
     // acabado de una superficie: color liso, o textura (foto + tamaño en cm de cada baldosa)
     const acab = (v) => { if (typeof v !== 'string' || !v) return null; if (v.startsWith('#')) return { c: v }; if (v.startsWith('tex:')) { const t = texs[v.slice(4)]; if (t?.url) return { t: t.url, tam: Number(t.tam) > 0 ? Number(t.tam) : 100, c: t.color || null }; /* textura de la biblioteca general: se aproxima por su nombre */ const n = v.toLowerCase(); return /negr|black|carbon/.test(n) ? { c: '#222224' } : /madera|parquet|wood|roble|tarima/.test(n) ? { c: '#a67c52' } : /cesped|grass/.test(n) ? { c: '#5f8f4e' } : /blanc|white/.test(n) ? { c: '#ece9e3' } : /gris|cemento|hormig|concrete|micro/.test(n) ? { c: '#8f8b85' } : /caucho|rubber/.test(n) ? { c: '#2a2a2c' } : null; } return null; };
@@ -217,7 +217,7 @@ export async function datosLigera(id, todo) {
     for (const o of (d.escena3d?.objetos || []).filter(o => o.tipo === 'bloque' && (o.mod?.url || o.cid))) {
       let ip = Number.isInteger(o.ip) ? o.ip : 0; if (!Number.isInteger(o.ip)) out.forEach((p, i) => { if (p.z <= (o.z0 || 0) + 20) ip = i; });
       if (!out[ip]) continue; const z = zdeNombre(o.nombre), g = fuente(o.cid, o.mod);
-      out[ip].equipos.push({ i: o.id, f: acab(ac.equipos?.[o.id] || (typeof o.color === 'string' && /^(tex:|#)/.test(o.color) ? o.color : null)), cx: o.cx + offs[ip][0] - offsEd[ip][0], cy: o.cy + offs[ip][1] - offsEd[ip][1], w: o.w || 100, d: o.d || 100, alto: o.alto || 110, rot: o.rot || 0, fx: false, fy: false, z0: Math.max(0, (o.z0 || 0) - out[ip].z), n: o.nombre || '', cesped: false, rack: false, g, grupo: z?.grupo || null, tipo: z?.tipo || null, al: z?.alias || '', fo: z?.foto || '' });
+      out[ip].equipos.push({ et: o.etiqueta || '', i: o.id, f: acab(ac.equipos?.[o.id] || (typeof o.color === 'string' && /^(tex:|#)/.test(o.color) ? o.color : null)), cx: o.cx + offs[ip][0] - offsEd[ip][0], cy: o.cy + offs[ip][1] - offsEd[ip][1], w: o.w || 100, d: o.d || 100, alto: o.alto || 110, rot: o.rot || 0, fx: false, fy: false, z0: Math.max(0, (o.z0 || 0) - out[ip].z), n: o.nombre || '', cesped: false, rack: false, g, grupo: z?.grupo || null, tipo: z?.tipo || null, al: z?.alias || '', fo: z?.foto || '' });
     }
     // reducir cada modelo (3 a la vez); si alguno falla, esa máquina se dibuja como bloque suave
     const lista = [...urls], ligero = {}; let k = 0;
@@ -225,7 +225,7 @@ export async function datosLigera(id, todo) {
     out.forEach(p => p.equipos.forEach(e => { if (e.g) e.g = ligero[e.g.u] ? { u: ligero[e.g.u], rot: e.g.rot } : null; }));
     // renders finales publicados: un punto en el sitio desde donde se hizo cada uno (en metros, ya en la alineación de la maqueta)
     const renders = (d.escena3d?.renders || []).filter(r => r.tipo !== '360' && r.tipo !== 'maqueta' && r.publicado && r.url && Number.isFinite(r.meta?.camara?.px)).sort((a, b) => String(a.creado).localeCompare(String(b.creado))).map(r => { const c = r.meta.camara, py = Number.isFinite(c.py) ? c.py : 1.6; let ip = 0; out.forEach((p, i) => { if (p.z <= py * 100 + 20) ip = i; }); return { id: r.id, nombre: r.nombre || '', nota: r.nota || '', url: r.url, thumb: r.thumb || r.url, px: c.px + (offs[ip][0] - offsEd[ip][0]) / 100, pz: c.pz + (offs[ip][1] - offsEd[ip][1]) / 100, py, ip }; });
-    out.forEach(p => { p.equipos.forEach(e => { if (e.i && oculto.has(e.i)) e.oc = true; }); if (!todo) p.equipos = p.equipos.filter(e => !e.oc); });
+    out.forEach(p => { p.equipos.forEach(e => { if (e.i && (oculto.has(e.i) || ocEd.has('id:' + e.i) || (e.et && ocEd.has('obj:' + e.et)))) e.oc = true; }); if (!todo) p.equipos = p.equipos.filter(e => !e.oc); });
     return ({ titulo: data.nombre || 'Proyecto', plano: zonas.plano, plantas: out, tipos: Object.fromEntries((zonas.tipos || []).map(t => [t.id, { n: t.nombre, c: t.color }])), pendientes: lista.filter(u => !ligero[u]).length, renders });
 }
 router.get('/:id/:firma/ligera', async (req, res) => {
