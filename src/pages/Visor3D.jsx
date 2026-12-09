@@ -5978,7 +5978,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (['poli', 'zonaS', 'zonaT', 'zonaP', 'sigue', 'carril', 'led', 'muro'].includes(herr) && (k === 'enter' || k === 'escape' || k === 'backspace' || /^[0-9.,]$/.test(k))) return;
       if (['poli', 'zonaS', 'zonaT', 'sigue', 'carril', 'led'].includes(herr) && ['arrowleft', 'arrowright', 'arrowdown'].includes(k)) { e.preventDefault(); return; } // las flechas bloquean el eje al dibujar, no mueven el objeto // lo gestiona la propia herramienta
       if (modelado && !e.ctrlKey && !e.metaKey && !e.altKey) { // teclas de SketchUp en el espacio Modelar
-        const sk = { e: () => setHerr('borra'), f: () => setHerr('offset'), m: () => setHerr('mover'), q: () => setHerr('rota'), s: () => setHerr('escala'), o: () => setHerr('orbita'), h: () => setHerr('mano'), a: () => { setFormaDib('arco'); setHerr('dibCara'); }, l: () => { setFormaDib('linea'); setHerr('dibCara'); } }[k];
+        const sk = { e: () => setHerr('borra'), f: () => setHerr('offset'), m: () => setHerr('mover'), q: () => setHerr('rota'), s: () => setHerr('escala'), o: () => setHerr('orbita'), a: () => { setFormaDib('arco'); setHerr('dibCara'); }, l: () => { setFormaDib('linea'); setHerr('dibCara'); } }[k];
         if (sk) { e.preventDefault(); sk(); return; }
       }
       if (k === 'h' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); ocultarRef.current?.(); return; }
@@ -8484,7 +8484,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         ], false, 'Dibujar')}
         {grupoRail([
           railBtn(herr === 'orbita', '⟳', 'Órbita', 'Gira la vista con el botón izquierdo (O). También: rueda pulsada', () => setHerr('orbita')),
-          railBtn(herr === 'mano', '✋', 'Mano', 'Desplaza la vista con el botón izquierdo (H). También: Mayús + rueda pulsada', () => setHerr('mano')),
+          railBtn(herr === 'mano', '✋', 'Mano', 'Desplaza la vista con el botón izquierdo. También: Mayús + rueda pulsada', () => setHerr('mano')),
           railBtn(herr === 'rota', '↻', 'Rotar', 'Clic en una forma, mueve alrededor para girarla (saltos de 7,5°) y clic (Q)', () => setHerr('rota')),
           railBtn(herr === 'escala', '⤢', 'Escala', 'Clic en una forma, aleja o acerca el ratón del centro y clic (S)', () => setHerr('escala')),
           railBtn(herr === 'borra', '⌫', 'Borrador', 'Clic en una forma modelada y se borra', () => setHerr('borra')),
