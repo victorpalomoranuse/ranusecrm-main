@@ -1151,6 +1151,28 @@ router.put('/:id/ligera-ocultas-editor', async (req, res) => {
     res.json({ ok: true });
   } catch (err) { console.error('medicion ligera ocultas editor:', err); res.status(500).json({ error: 'No se pudo guardar' }); }
 });
+// puntos de render de la distribución: imagen + sitio de la maqueta donde se pincha
+router.post('/:id/ligera-render', uploadReferenceImageFile, handleMulterError, async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'Falta la imagen' });
+    const { data: f } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle(); if (!f) return res.status(404).json({ error: 'Plano no encontrado' });
+    const px = Number(req.body?.px), pz = Number(req.body?.pz), ip = parseInt(req.body?.ip, 10); if (![px, pz, ip].every(Number.isFinite)) return res.status(400).json({ error: 'Falta la posición' });
+    const buf = await sharp(req.file.buffer).rotate().resize({ width: 2400, height: 2400, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 86 }).toBuffer(), idR = 'lr' + Date.now().toString(36), ruta = `ligera-renders/${req.params.id}-${idR}.jpg`;
+    const { error: eUp } = await supabase.storage.from('project-documents').upload(ruta, buf, { contentType: 'image/jpeg', upsert: true }); if (eUp) throw eUp;
+    const { data: { publicUrl } } = supabase.storage.from('project-documents').getPublicUrl(ruta);
+    const esc = f.data?.escena3d || { objetos: [] }, lig = esc.ligera || {}, renders = [...(lig.renders || []), { id: idR, url: publicUrl, nombre: String(req.body?.nombre || 'Render').slice(0, 60), ip, px, pz }].slice(0, 40);
+    const { error } = await supabase.from('mediciones').update({ data: { ...f.data, escena3d: { ...esc, ligera: { ...lig, renders } } } }).eq('id', req.params.id); if (error) throw error;
+    res.status(201).json({ ok: true });
+  } catch (err) { console.error('ligera render:', err); res.status(500).json({ error: 'No se pudo guardar el render' }); }
+});
+router.delete('/:id/ligera-render/:rid', async (req, res) => {
+  try {
+    const { data: f } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle(); if (!f) return res.status(404).json({ error: 'Plano no encontrado' });
+    const esc = f.data?.escena3d || { objetos: [] }, lig = esc.ligera || {};
+    const { error } = await supabase.from('mediciones').update({ data: { ...f.data, escena3d: { ...esc, ligera: { ...lig, renders: (lig.renders || []).filter(r => r.id !== req.params.rid) } } } }).eq('id', req.params.id); if (error) throw error;
+    res.json({ ok: true });
+  } catch (err) { console.error('ligera render quitar:', err); res.status(500).json({ error: 'No se pudo quitar' }); }
+});
 router.put('/:id/ligera-ocultos', async (req, res) => {
   try {
     const lista = Array.isArray(req.body?.ocultos) ? req.body.ocultos.map(x => String(x).slice(0, 60)).slice(0, 500) : null; if (!lista) return res.status(400).json({ error: 'Lista no válida' });
