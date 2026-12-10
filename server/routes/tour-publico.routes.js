@@ -1,3 +1,4 @@
+import { leerTexturasMias } from './biblioteca3d.routes.js';
 import { alinearPlantas, dibujadaDelReves } from '../utils/alinear-plantas.js';
 import express from 'express';
 import crypto from 'crypto';
@@ -189,6 +190,8 @@ export async function datosLigera(id, todo) {
     for (const t of d.escena3d?.texturas || []) texs[t.id] = t;
     // acabado de una superficie: color liso, o textura (foto + tamaño en cm de cada baldosa)
     const pintado = (wid) => { const n = {}; for (const [k, l] of Object.entries(ac.regiones || {})) if (k.startsWith('m:' + wid + ':')) for (const x of l || []) if (acab(x.valor)) n[x.valor] = (n[x.valor] || 0) + 1; return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || null; };
+    // si el plano ha perdido una textura propia que aún está pintada, se recupera de «mis texturas»
+    if (/tex:b_mt-/.test(JSON.stringify([d.escena3d?.objetos, d.escena3d?.acabados]))) for (const m of await leerTexturasMias()) if (!texs['b_' + m.id]) texs['b_' + m.id] = { url: m.url, tam: m.tam };
     const acab = (v) => { if (typeof v !== 'string' || !v) return null; if (v.startsWith('#')) return { c: v }; if (v.startsWith('tex:')) { const t = texs[v.slice(4)]; if (t?.url && /^data:/.test(t.url) && t.color) return { c: t.color }; /* color liso guardado como imagen: se manda solo el color */ if (t?.url) return { t: t.url, tam: Number(t.tam) > 0 ? Number(t.tam) : 100, c: t.color || null }; /* textura de la biblioteca general: se aproxima por su nombre */ const n = v.toLowerCase(); const lo = /^tex:loseta-(negra|gris|camel)-rj$/.exec(n); if (lo) return { c: { negra: '#1d1d1f', gris: '#7c7f83', camel: '#b3845a' }[lo[1]], loseta: true, tam: 100 }; return /rojo|red/.test(n) ? { c: '#8b3a32' } :  /negr|black|carbon/.test(n) ? { c: '#222224' } : /madera|parquet|wood|roble|tarima/.test(n) ? { c: '#a67c52' } : /cesped|grass/.test(n) ? { c: '#5f8f4e' } : /blanc|white/.test(n) ? { c: '#ece9e3' } : /gris|cemento|hormig|concrete|micro/.test(n) ? { c: '#8f8b85' } : /caucho|rubber/.test(n) ? { c: '#2a2a2c' } : null; } return null; };
     const  m = d.modelo3d || {}, plantas = m.plantas || (m.muros ? [m] : []), offs = alinear(plantas), offsEd = alinearPlantas(plantas);
     const cat = await catalogoDePlano(d), porId = {}; for (const q of cat.maquinas) porId[q.id] = q;
