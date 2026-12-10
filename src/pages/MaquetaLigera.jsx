@@ -14,20 +14,28 @@ import { VisorFoto, limpiaNombreRender } from '../components/VisorFoto';
 // con modelos aligerados y coloreadas por grupo muscular. Se dibuja con muy pocos recursos, igual en un móvil que en un ordenador.
 const CM = 0.01;
 // superficie destinada a cada zona: las máquinas de un mismo grupo que están a menos de 2 m se agrupan y se mide el casco que las rodea (con 60 cm de margen)
-function m2PorGrupo(equipos) {
-  const res = {};
+// máquinas juntas de una misma clase = una zona, con el contorno que la rodea
+function zonasDeClase(equipos, clave) {
+  const res = [];
   const casco = (pts) => { const P = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (P.length < 3) return P; const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), lo = [], up = []; for (const q of P) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); } for (const q of [...P].reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); } return lo.slice(0, -1).concat(up.slice(0, -1)); };
   const area = (h) => { let a = 0; for (let i = 0; i < h.length; i++) { const p = h[i], q = h[(i + 1) % h.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a) / 2; };
-  const grupos = {}; equipos.filter(e => e.grupo && !e.cesped && !e.oc).forEach(e => (grupos[e.grupo] = grupos[e.grupo] || []).push(e));
+  const grupos = {}; equipos.filter(e => !e.cesped && !e.oc && !e.esc && clave(e)).forEach(e => (grupos[clave(e)] = grupos[clave(e)] || []).push(e));
   for (const [g, l] of Object.entries(grupos)) {
     const padre = l.map((_, i) => i), raiz = i => (padre[i] === i ? i : (padre[i] = raiz(padre[i])));
     for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (Math.hypot(l[i].cx - l[j].cx, l[i].cy - l[j].cy) < Math.max(200, (Math.max(l[i].w, l[i].d) + Math.max(l[j].w, l[j].d)) / 2 + 120)) padre[raiz(i)] = raiz(j);
     const cl = {}; l.forEach((e, i) => (cl[raiz(i)] = cl[raiz(i)] || []).push(e));
-    let tot = 0; for (const ms of Object.values(cl)) { const pts = []; ms.forEach(e => { const c = Math.cos(-e.rot * Math.PI / 180), s = Math.sin(-e.rot * Math.PI / 180), hw = e.w / 2 + 30, hd = e.d / 2 + 30; [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].forEach(([x, z]) => pts.push([e.cx + x * c - z * s, e.cy + x * s + z * c])); }); tot += area(casco(pts)); }
-    res[g] = tot / 10000;
+    for (const ms of Object.values(cl)) { const pts = []; ms.forEach(e => { const c = Math.cos(-e.rot * Math.PI / 180), s = Math.sin(-e.rot * Math.PI / 180), hw = e.w / 2 + 30, hd = e.d / 2 + 30; [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].forEach(([x, z]) => pts.push([e.cx + x * c - z * s, e.cy + x * s + z * c])); }); const h = casco(pts); res.push({ g, pts: h, area: area(h) / 10000, n: ms.length, x: ms.reduce((a, e) => a + e.cx, 0) / ms.length, y: ms.reduce((a, e) => a + e.cy, 0) / ms.length }); }
   }
   return res;
 }
+function m2PorGrupo(equipos) { const res = {}; zonasDeClase(equipos, e => e.grupo).forEach(z => { res[z.g] = (res[z.g] || 0) + z.area; }); return res; }
+// recorrido «cómo está pensado»: si una máquina no tiene músculo puesto, se reconoce por el nombre
+const musculoDe = e => (e.grupo && e.grupo !== 'Otros') ? e.grupo : /hip thrust|prensa|hack|femoral|abductor|aductor|extensi[oó]n de p|squat|sentadilla|gl[uú]teo|pierna|leg /i.test(e.n || '') ? 'Pierna' : /pecho|press banca|chest|incline press/i.test(e.n || '') ? 'Pecho' : /remo|row|dorsal|espalda|back|jal[oó]n/i.test(e.n || '') ? 'Espalda' : /b[ií]ceps|tr[ií]ceps|bicep|tricep/i.test(e.n || '') ? 'Brazos' : null;
+const PASOS = [
+  { modo: 'tipo', titulo: 'Zonas por tipo', texto: 'Primero se junta lo que se usa igual: máquinas de pin con máquinas de pin, discos con discos, cardio y peso libre. Se encuentra todo y se mueve menos material.' },
+  { modo: 'musculo', titulo: 'Dentro, por músculo', texto: 'Dentro de cada zona, las máquinas del mismo grupo muscular van juntas: se encadena el entrenamiento sin cruzar la sala.' },
+  { modo: 'musculo', titulo: 'Lo fuerte, separado', texto: 'Los esfuerzos más grandes se alejan entre sí para que no coincidan en el mismo punto: hay sitio para cargar, descansar y pasar.' },
+];
 const GRUPO_COLOR = { Pecho: '#d9534f', Espalda: '#2f7fc4', Hombro: '#e08a1e', Brazos: '#8e5bc7', Pierna: '#3a9d5d', 'Glúteo': '#d6458f', Abdomen: '#c9a21a', Cardio: '#1fa6a0', Funcional: '#6b7a8c', 'Peso libre': '#c48a2c', Otros: '#8d8780' };
 // vista por tipo de máquina (de pin, de discos, almacenaje…): si nadie lo ha clasificado, los soportes y accesorios se reconocen por el nombre
 const TIPO = { cardio: ['Cardio', '#1fa6a0'], pin: ['Máquinas de pin', '#7a64c4'], discos: ['Máquinas de discos', '#d9774f'], poleas: ['Poleas', '#3f84c9'], libre: ['Peso libre', '#c48a2c'], funcional: ['Funcional', '#6b7a8c'], accesorios: ['Accesorios', '#8aa05a'], almacenaje: ['Almacenaje', '#d8c24a'], otro: ['Otros', '#8d8780'] };
@@ -42,6 +50,7 @@ export default function MaquetaLigera() {
   const { id, firma } = useParams(), editar = typeof window !== 'undefined' && /[?&]editar=1/.test(window.location.search), oscuro = !(typeof window !== 'undefined' && /[?&]fondo=claro/.test(window.location.search));
   const [, setVer] = useState(0);
   const [modo, setModo] = useState('musculo'), [nuevoR, setNuevoR] = useState(null), colocar = useRef(null);
+  const [paso, setPaso] = useState(null), etBox = useRef(null);
   const gr = e => (modo === 'tipo' ? TIPO[tipoDe(e)][0] : e.grupo), colores = modo === 'tipo' ? COLOR_TIPO : GRUPO_COLOR;
   const caja = useRef(null), pinBox = useRef(null), rBox = useRef(null), api3 = useRef({}), [datos, setDatos] = useState(null), [error, setError] = useState(''), [planta, setPlanta] = useState(0), [listo, setListo] = useState(false), [sel, setSel] = useState(null), [ocultosN, setOcultosN] = useState(0), [foto, setFoto] = useState(null), [filtro, setFiltro] = useState(null);
 
@@ -169,7 +178,7 @@ export default function MaquetaLigera() {
       if (!hit) { setSel(null); return; } let o = hit.object; while (o && !o.userData.eq) o = o.parent; if (o && !o.userData.eq.cesped) setSel(o.userData.eq);
     };
     renderer.domElement.addEventListener('pointerdown', dn); renderer.domElement.addEventListener('pointerup', up);
-    setTimeout(() => setVer(v => v + 1), 0); A.gr = gr; A.grupos = grupos; A.pines = pines; A.rpos = (datos.renders || []).map(r => ({ ip: r.ip, pos: new THREE.Vector3(r.px, r.py + 0.25, r.pz) }));
+    setTimeout(() => setVer(v => v + 1), 0); A.gr = gr; A.scene = scene; A.grupos = grupos; A.pines = pines; A.rpos = (datos.renders || []).map(r => ({ ip: r.ip, pos: new THREE.Vector3(r.px, r.py + 0.25, r.pz) }));
     // cámara: tres cuartos desde arriba, inclinación fija y poco recorrido de zoom
     const coloca = () => { ctrl.enabled = true; setTimeout(() => { if (A.vista) { cam.position.copy(A.vista.p); ctrl.target.copy(A.vista.t); ctrl.update(); } }, 0);
       const asp = cam.aspect || 1, fov = asp < 1 ? 50 : 34, el = 58 * Math.PI / 180, d = R / Math.sin(fov * Math.PI / 360 * Math.min(1, asp)) * 0.82;
@@ -197,6 +206,7 @@ export default function MaquetaLigera() {
       const w = cont.clientWidth, h = cont.clientHeight;
       const rk = rBox.current ? rBox.current.children : []; for (let i = 0; i < rk.length; i++) { const el = rk[i], p = A.rpos[i]; if (!el || !p) continue; const on = p.ip === A.ipAct; v.copy(p.pos).project(cam); const ok = on && v.z < 1; el.style.display = ok ? '' : 'none'; if (ok) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-100%)`; }
       const kids = pinBox.current ? pinBox.current.children : []; for (let i = 0; i < kids.length; i++) { const el = kids[i], p = pines[i]; if (!el || !p) continue; const on = p.ip === A.ipAct && (!A.filtro || A.filtro === A.gr(p.e)); v.copy(p.pos).project(cam); const ok = on && v.z < 1; el.style.display = ok ? '' : 'none'; if (ok) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-50%)`; }
+      const et = etBox.current ? etBox.current.children : []; for (let i = 0; i < et.length; i++) { const el = et[i], p = A.etq?.[i]; if (!p) continue; v.copy(p.pos).project(cam); el.style.display = v.z < 1 ? '' : 'none'; el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-50%)`; }
     };
     bucle(); setListo(true);
     const parar = () => { ctrl.autoRotate = false; }; renderer.domElement.addEventListener('pointerdown', parar, { once: true });
@@ -204,6 +214,31 @@ export default function MaquetaLigera() {
   }, [datos, oscuro, modo]);
 
   useEffect(() => { const A = api3.current; if (!A.grupos) return; A.ipAct = planta; A.grupos.forEach((g, i) => { g.visible = i === planta; }); A.filtro = filtro; }, [planta, filtro, listo]);
+
+  // dibujo del paso: zonas rellenas en el suelo y su rótulo; en el último, la distancia entre lo más fuerte
+  const [etq, setEtq] = useState([]);
+  useEffect(() => {
+    const A = api3.current; if (paso == null || !A.scene || !datos?.plantas?.[planta]) { A.etq = []; setEtq([]); return; }
+    const g = new THREE.Group(), et = [], eq = datos.plantas[planta].equipos;
+    const clave = paso === 0 ? e => TIPO[tipoDe(e)][0] : musculoDe, color = paso === 0 ? COLOR_TIPO : GRUPO_COLOR;
+    let zonas = zonasDeClase(eq, clave).filter(z => z.g !== 'Otros');
+    const fuertes = ['Pierna', 'Pecho', 'Espalda', 'Cardio'];
+    if (paso === 2) zonas = fuertes.map(f => zonas.filter(z => z.g === f).sort((a, b) => b.n - a.n)[0]).filter(Boolean);
+    zonas.forEach(z => {
+      const geo = new THREE.ShapeGeometry(new THREE.Shape(z.pts.map(q => new THREE.Vector2(q[0] * CM, -q[1] * CM)))); geo.rotateX(-Math.PI / 2);
+      const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: color[z.g] || '#8d8780', transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide })); m.position.y = 0.05; m.renderOrder = 3; g.add(m);
+      const borde = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(z.pts.map(q => new THREE.Vector3(q[0] * CM, 0.07, q[1] * CM))), new THREE.LineBasicMaterial({ color: color[z.g] || '#8d8780' })); g.add(borde);
+      if (z.n > 1 || !zonas.some(o => o !== z && o.g === z.g)) et.push({ t: z.g, col: color[z.g] || '#8d8780', pos: new THREE.Vector3(z.x * CM, 1.7, z.y * CM) });
+    });
+    if (paso === 2) for (const b of zonas.slice(1)) {
+      const a = zonas[0], largo = Math.hypot(b.x - a.x, b.y - a.y) * CM; if (largo < 1) continue;
+      const barra = new THREE.Mesh(new THREE.BoxGeometry(largo, 0.03, 0.09), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.9 })); barra.position.set((a.x + b.x) / 2 * CM, 0.12, (a.y + b.y) / 2 * CM); barra.rotation.y = -Math.atan2(b.y - a.y, b.x - a.x); barra.renderOrder = 4; g.add(barra);
+      et.push({ t: Math.round(largo) + ' m', col: '#ffffff', pos: new THREE.Vector3((a.x + b.x) / 2 * CM, 0.3, (a.y + b.y) / 2 * CM) });
+    }
+    A.scene.add(g); A.etq = et; setEtq(et); A.pide?.();
+    return () => { A.scene?.remove(g); g.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); };
+  }, [datos, oscuro, modo, paso, planta, listo]);
+  const irPaso = i => { setSel(null); setFiltro(null); setPaso(i); if (i != null) setModo(PASOS[i].modo); };
 
   const pegar = useRef(null);
   useEffect(() => { const h = ev => pegar.current?.(ev); window.addEventListener('paste', h); return () => window.removeEventListener('paste', h); }, []);
@@ -241,7 +276,10 @@ export default function MaquetaLigera() {
     <div style={{ position: 'fixed', inset: 0, background: oscuro ? '#2b2824' : PAPEL, fontFamily: fuente, color: oscuro ? '#f2eee7' : NEGRO, overflow: 'hidden' }}>
       <div ref={caja} style={{ position: 'absolute', inset: 0 }} />
       <div ref={pinBox} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 2 }}>
-        {listo && pinesPl.map((p, i) => <button key={i} type="button" onClick={() => setSel(p.e)} style={{ position: 'absolute', left: 0, top: 0, display: 'none', width: 16, height: 16, borderRadius: '50%', background: p.col, border: '2px solid #fff', boxShadow: '0 0 0 1px rgba(17,17,17,.35)', padding: 0, cursor: 'pointer', pointerEvents: 'auto' }} aria-label={p.e.n} />)}
+        {listo && paso == null && pinesPl.map((p, i) => <button key={i} type="button" onClick={() => setSel(p.e)} style={{ position: 'absolute', left: 0, top: 0, display: 'none', width: 16, height: 16, borderRadius: '50%', background: p.col, border: '2px solid #fff', boxShadow: '0 0 0 1px rgba(17,17,17,.35)', padding: 0, cursor: 'pointer', pointerEvents: 'auto' }} aria-label={p.e.n} />)}
+      </div>
+      <div ref={etBox} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 3 }}>
+        {etq.map((e, i) => <span key={paso + '-' + i + e.t} style={{ position: 'absolute', left: 0, top: 0, background: NEGRO, color: '#fff', borderBottom: '3px solid ' + e.col, padding: '5px 9px', font: '600 10px Montserrat, system-ui, sans-serif', letterSpacing: '.18em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{e.t}</span>)}
       </div>
       <div ref={rBox} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 3 }}>
         {listo && (datos.renders || []).map((r, i) => <button key={r.id} type="button" onClick={() => api3.current.zoomA(i, () => setFoto(i))} aria-label={'Ver ' + limpiaNombreRender(r.nombre)} style={{ position: 'absolute', left: 0, top: 0, display: 'none', pointerEvents: 'auto', background: 'none', border: 0, padding: 0, cursor: 'pointer', flexDirection: 'column', alignItems: 'center', gap: 5 }}><span style={{ ...cap, background: NEGRO, color: '#fff', padding: '5px 9px', whiteSpace: 'nowrap', fontSize: 9 }}>{limpiaNombreRender(r.nombre)}</span><span style={{ width: 26, height: 26, borderRadius: '50%', background: NEGRO, color: '#fff', border: '2px solid #fff', boxShadow: '0 0 0 1px rgba(17,17,17,.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', font: '600 11px ' + fuente }}>{i + 1}</span></button>)}
@@ -258,16 +296,27 @@ export default function MaquetaLigera() {
       <div style={{ position: 'absolute', left: 'max(24px, env(safe-area-inset-left, 0px))', top: '38%', display: 'flex', flexDirection: 'column', gap: 18, zIndex: 3 }}>
         {pls.map((p, i) => <button key={i} type="button" onClick={() => { setSel(null); setPlanta(i); setFiltro(null); }} aria-label={p.nombre} style={{ display: 'flex', alignItems: 'center', gap: 12, border: 0, background: 'none', cursor: 'pointer', padding: 0 }}><i style={{ width: planta === i ? 14 : 9, height: planta === i ? 14 : 9, borderRadius: '50%', background: planta === i ? GREIGE : 'rgba(186,175,165,.45)', display: 'block', margin: planta === i ? 0 : '0 2.5px' }} />{planta === i && <span style={{ ...cap, background: '#e6e2dc', color: '#2b2824', padding: '6px 10px', borderRadius: 3 }}>{p.nombre}</span>}</button>)}
       </div>
+      {paso != null && <div style={{ position: 'absolute', right: 'max(16px, env(safe-area-inset-right, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', width: 'min(270px, calc(100% - 32px))', zIndex: 6, background: NEGRO, color: '#fff', padding: '14px 16px' }}>
+        <div style={{ ...cap, color: GREIGE }}>Paso {paso + 1} de {PASOS.length}</div>
+        <div style={{ font: '600 17px ' + titulo, marginTop: 6 }}>{PASOS[paso].titulo}</div>
+        <div style={{ font: '400 12px ' + fuente, color: '#e6e2dc', marginTop: 8, lineHeight: 1.5 }}>{PASOS[paso].texto}</div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+          {paso > 0 && <button type="button" onClick={() => irPaso(paso - 1)} style={{ ...cap, border: '1px solid #5a554e', background: 'transparent', color: '#fff', padding: '10px 14px', cursor: 'pointer' }}>←</button>}
+          <button type="button" onClick={() => irPaso(paso < PASOS.length - 1 ? paso + 1 : null)} style={{ ...cap, flex: 1, border: '1px solid #fff', background: '#fff', color: NEGRO, padding: '10px 0', cursor: 'pointer' }}>{paso < PASOS.length - 1 ? 'Siguiente' : 'Terminar'}</button>
+          <button type="button" onClick={() => irPaso(null)} aria-label="Cerrar" style={{ ...cap, border: '1px solid #5a554e', background: 'transparent', color: '#fff', padding: '10px 14px', cursor: 'pointer' }}>×</button>
+        </div>
+      </div>}
       {/* título */}
-      <div style={{ position: 'absolute', left: 'max(24px, env(safe-area-inset-left, 0px))', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 56px)', pointerEvents: 'none', zIndex: 3 }}>
+      <div style={{ position: 'absolute', left: 'max(24px, env(safe-area-inset-left, 0px))', bottom: 'calc(env(safe-area-inset-bottom, 0px) + 56px)', pointerEvents: 'none', zIndex: 3, display: paso == null ? 'block' : 'none' }}>
         <div style={{ ...cap, letterSpacing: '.3em', color: GREIGE }}>Proyecto creativo · {datos?.plano || datos?.titulo || ''}</div>
         <div style={{ font: '300 clamp(40px, 7vw, 76px) ' + fuente, letterSpacing: '-.01em', lineHeight: 1.05, color: '#fff', marginTop: 10 }}>Distribución</div>
         <div style={{ font: '400 clamp(13px, 1.6vw, 17px) ' + fuente, color: '#e6e2dc', marginTop: 14, maxWidth: 380, lineHeight: 1.5 }}>{pls[planta]?.nombre}: así se reparten las máquinas y las zonas de entrenamiento.</div>
+        {listo && <button type="button" onClick={() => irPaso(0)} style={{ ...cap, pointerEvents: 'auto', marginTop: 18, border: '1px solid #f2eee7', borderRadius: 9999, background: 'transparent', color: '#f2eee7', padding: '12px 22px', cursor: 'pointer' }}>Cómo está pensado →</button>}
       </div>
       <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 18px)', textAlign: 'center', ...cap, fontSize: 9, letterSpacing: '.34em', color: GREIGE, pointerEvents: 'none', zIndex: 3 }}>Arrastra para girar · toca una máquina</div>
       {!datos && <div style={{ position: 'absolute', left: 0, right: 0, top: '46%', textAlign: 'center', ...cap, color: GREIGE }}>Preparando la distribución…</div>}
       {/* leyenda por grupo muscular: líneas finas, sin píldoras */}
-      {usados.length > 0 && <div style={{ position: 'absolute', right: 'max(20px, env(safe-area-inset-right, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 84px)', width: 210, zIndex: 3 }}>
+      {paso == null && usados.length > 0 && <div style={{ position: 'absolute', right: 'max(20px, env(safe-area-inset-right, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 84px)', width: 210, zIndex: 3 }}>
         <div style={{ display: 'flex', gap: 14, marginBottom: 8 }}>{[['musculo', 'Músculo'], ['tipo', 'Tipo']].map(([k, n]) => <button key={k} type="button" onClick={() => { setModo(k); setFiltro(null); }} style={{ ...cap, border: 0, borderBottom: modo === k ? '2px solid ' + GREIGE : '2px solid transparent', background: 'none', color: modo === k ? '#fff' : GREIGE, padding: '0 0 4px', cursor: 'pointer' }}>{n}</button>)}<span style={{ ...cap, color: GREIGE, marginLeft: 'auto' }}>{Math.round(m2Tot)} m²</span></div>
         {usados.map(g => <button key={g} type="button" onClick={() => setFiltro(filtro === g ? null : g)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', border: 0, borderTop: '1px solid rgba(128,128,128,.28)', background: 'none', padding: '9px 0', cursor: 'pointer', opacity: filtro && filtro !== g ? 0.35 : 1, textAlign: 'left' }}><i style={{ width: 10, height: 10, background: colores[g] || '#8d8780', display: 'inline-block', flexShrink: 0 }} /><span style={{ ...cap, flex: 1, color: txt }}>{g}</span><span style={{ fontFamily: fuente, fontSize: 11, color: GREIGE, textAlign: 'right' }}>{Math.round(m2[g] || 0)} m²<br /><span style={{ fontSize: 9, opacity: .8 }}>{cuenta(g)} uds</span></span></button>)}
       </div>}
