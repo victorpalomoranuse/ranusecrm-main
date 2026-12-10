@@ -5594,6 +5594,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     } catch (e) { setGuardado(e.response?.data?.error || 'No se pudo usar el material'); }
   };
   const [subiendoTex, setSubiendoTex] = useState('');
+  const [verQuitados, setVerQuitados] = useState(false);
   const [busMat, setBusMat] = useState(''), [catMat, setCatMat] = useState('Suelos'), [subMat, setSubMat] = useState(''), [marcaMat, setMarcaMat] = useState('');
   const [upCat, setUpCat] = useState(''), [upSub, setUpSub] = useState(''), [upMarca, setUpMarca] = useState(''), [edTex, setEdTex] = useState(null), [subirAb, setSubirAb] = useState(false);
   const [texContinua, setTexContinua] = useState(false);
@@ -9913,6 +9914,12 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           matsCat.forEach(mc => { const [c, sc] = clasificaMat(mc.n, mc.cat || ''); items.push({ k: 'c-' + mc.id, nombre: mc.n, cat: c, sub: sc, url: mc.url, fn: () => usarMatCatalogo(mc) }); });
           (b3d?.texturas || []).forEach(t => { const [c, sc] = clasificaMat(t.nombre, t.categoria || ''); items.push({ k: 'p-' + t.id, nombre: t.nombre, cat: c, sub: sc, url: t.url, sel: matSel?.id === 'b_' + t.id, fn: () => usarTexturaB3d(t) }); });
           (b3d?.mistex || []).forEach(t => { const [c0, s0] = clasificaMat(t.nombre, t.categoria && t.categoria !== 'Mis texturas' ? t.categoria : ''); items.push({ k: 'm-' + t.id, nombre: t.nombre, cat: t.cat3 || c0, sub: t.cat3 ? (t.sub3 || '') : s0, marca: t.marca || '', url: t.url, mia: t, sel: matSel?.id === 'b_' + t.id, fn: () => usarTexturaB3d(t) }); });
+          const quitados = new Set(b3d?.matOcultos || []), nQuitados = items.filter(i => quitados.has(i.k)).length;
+          for (let n = items.length - 1; n >= 0; n--) if (quitados.has(items[n].k) !== verQuitados) items.splice(n, 1);
+          const ocultaMat = (k, ocultar) => {
+            setB3d(b => ({ ...(b || {}), matOcultos: ocultar ? [...new Set([...(b?.matOcultos || []), k])] : (b?.matOcultos || []).filter(x => x !== k) }));
+            api.post('/biblioteca3d/materiales-ocultos', { k, ocultar }).catch(() => setSubiendoTex('No se pudo guardar'));
+          };
           const q = normMat(busMat.trim()), marcas = [...new Set(items.map(i => i.marca).filter(Boolean))].sort();
           const vis = items.filter(i => (!q || normMat(i.nombre + ' ' + i.cat + ' ' + i.sub + ' ' + (i.marca || '')).includes(q)) && (!marcaMat || i.marca === marcaMat));
           const hayOtras = vis.some(i => i.cat === 'Sin clasificar');
@@ -9924,9 +9931,9 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
               {i.marca && <span style={{ position: 'absolute', bottom: 14, left: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 9 }}>{i.marca}</span>}
               {i.mia && <>
                 <span onClick={e => { e.stopPropagation(); setSubiendoTex('Haciendo continua «' + i.nombre + '»…'); api.post('/biblioteca3d/mis-texturas/' + i.mia.id + '/continua', {}, { timeout: 120000 }).then(r => { setB3d(b => ({ ...b, mistex: [r.data.textura, ...(b.mistex || [])] })); setSubiendoTex('Copia continua creada ✓ («' + r.data.textura.nombre + '»)'); }).catch(er => setSubiendoTex(er.response?.data?.error || 'No se pudo hacer continua')); }} title="Crear una copia continua (sin juntas)" style={{ position: 'absolute', bottom: 14, right: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>∞</span>
-                <span onClick={e => { e.stopPropagation(); if (window.confirm('¿Quitar «' + i.nombre + '» de tus texturas? Los planos que ya la usan la conservan.')) api.delete('/biblioteca3d/mis-texturas/' + i.mia.id).then(() => setB3d(b => ({ ...b, mistex: (b.mistex || []).filter(x => x.id !== i.mia.id) }))).catch(() => setSubiendoTex('No se pudo quitar')); }} title="Quitar" style={{ position: 'absolute', top: 1, right: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>✕</span>
                 <span onClick={e => { e.stopPropagation(); setEdTex({ id: i.mia.id, nombre: i.mia.nombre, tam: i.mia.tam || 60, cat: i.cat === 'Sin clasificar' ? '' : i.cat, sub: i.sub || '', marca: i.marca || '' }); }} title="Cambiar nombre, tamaño, categoría y marca" style={{ position: 'absolute', top: 1, left: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>✎</span>
               </>}
+              <span onClick={e => { e.stopPropagation(); ocultaMat(i.k, !verQuitados); }} title={verQuitados ? 'Recuperar' : 'Quitar del catálogo (se puede recuperar)'} style={{ position: 'absolute', top: 1, right: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>{verQuitados ? '↺' : '✕'}</span>
             </div>
           );
           const rejilla = lista => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, margin: '6px 0 8px' }}>{lista.map(tarjeta)}</div>;
@@ -9963,7 +9970,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                   <button style={{ ...btn, flex: 1 }} onClick={() => setEdTex(null)}>Cancelar</button>
                 </div>
               </div>}
-              {q || marcaMat
+              {(nQuitados > 0 || verQuitados) && <div onClick={() => setVerQuitados(v => !v)} style={{ cursor: 'pointer', fontSize: 11, opacity: 0.75, margin: '2px 0 6px', textDecoration: 'underline' }}>{verQuitados ? '← Volver al catálogo' : '↺ Ver quitados (' + nQuitados + ')'}</div>}
+              {q || marcaMat || verQuitados
                 ? <>{vis.length === 0 && <div style={{ opacity: 0.6, fontSize: 12 }}>No hay nada que coincida.</div>}{rejilla(vis.slice(0, 90))}</>
                 : [...CATS_MAT, ...(hayOtras ? [['Sin clasificar', '❔', []]] : [])].map(([c, ic]) => {
                   const dentro = vis.filter(i => i.cat === c), abierta = catMat === c;

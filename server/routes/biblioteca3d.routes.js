@@ -333,11 +333,30 @@ router.get('/sketchfab/descargar/:uid', async (req, res) => {
   } catch (e) { console.error('sketchfab descargar:', e); res.status(500).json({ error: 'No se pudo traer el modelo de Sketchfab' }); }
 });
 
+// Materiales quitados del catálogo con la ✕: solo se esconden (se pueden recuperar); sirve para las texturas propias y para las de las bibliotecas
+const RUTA_MAT_OCULTOS = 'modelos-3d/_materiales_ocultos.json';
+async function leerOcultos() {
+  try { const r = await fetch(supabase.storage.from(BUCKET).getPublicUrl(RUTA_MAT_OCULTOS).data.publicUrl + '?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (Array.isArray(j)) return j; } } catch { /* todavía no hay */ }
+  return [];
+}
+let colaOcultos = Promise.resolve(); // de uno en uno: con varios clics seguidos no se pisan
+router.post('/materiales-ocultos', (req, res) => {
+  const k = String(req.body?.k || '').slice(0, 120), ocultar = req.body?.ocultar !== false;
+  if (!k) return res.status(400).json({ error: 'Falta el material' });
+  colaOcultos = colaOcultos.then(async () => {
+    const set = new Set(await leerOcultos()); if (ocultar) set.add(k); else set.delete(k);
+    const { error } = await supabase.storage.from(BUCKET).upload(RUTA_MAT_OCULTOS, Buffer.from(JSON.stringify([...set])), { contentType: 'application/json', upsert: true, cacheControl: '0' });
+    if (error) throw error;
+    res.json({ ocultos: [...set] });
+  }).catch(err => { console.error('materiales ocultos:', err.message); res.status(500).json({ error: 'No se pudo guardar' }); });
+});
+
 router.get('/', async (req, res) => {
   try {
+    const matOcultos = await leerOcultos();
     const ind = await indiceBiblioteca3d(), mios = await leerLibres(), catsMios = await leerCats(), texturasMias = await leerTexturasMias();
-    if (!ind) return res.json({ modelos: [], texturas: [], mios, catsMios, texturasMias, vacia: !mios.length && !texturasMias.length });
-    res.json({ ...ind, mios, catsMios, texturasMias });
+    if (!ind) return res.json({ modelos: [], texturas: [], mios, catsMios, texturasMias, matOcultos, vacia: !mios.length && !texturasMias.length });
+    res.json({ ...ind, mios, catsMios, texturasMias, matOcultos });
   } catch (err) {
     console.error('biblioteca3d:', err);
     res.status(500).json({ error: 'No se pudo cargar la biblioteca 3D' });
