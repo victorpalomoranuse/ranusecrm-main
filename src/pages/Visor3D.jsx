@@ -1215,6 +1215,7 @@ function anguloExteriorFoco(apertura, penumbra = 0.8) {
   for(let i=0;i<24;i++){const mid=(lo+hi)/2; if((Math.cos(mid)+Math.cos(mid*(1-p)))/2 > Math.cos(nominal))lo=mid;else hi=mid;}
   return (lo+hi)/2;
 }
+const LM_TIRA = 1000; // lúmenes por metro de una tira LED sin dato propio (24 V, potencia media)
 function candelasFoco(lumenes, apertura, penumbra = 0.8) {
   const angulo = anguloExteriorFoco(apertura, penumbra);
   const exterior = Math.cos(angulo), interior = Math.cos(angulo * (1 - penumbra));
@@ -1230,6 +1231,10 @@ function luzArea(g, pos, dir, w, h, col, inten, presup, u) {
   rl.position.copy(pos);
   if (Math.abs(dir.y) > 0.5) rl.up.copy(u ? new THREE.Vector3().crossVectors(dir.clone().negate(), u) : new THREE.Vector3(0, 0, 1)); else rl.up.set(0, 1, 0);
   rl.lookAt(pos.clone().add(dir)); g.add(rl);
+}
+// m² de suelo de todas las salas del plano
+function areaSalas(a) {
+  return (a.modelo?.plantas || (a.modelo ? [a.modelo] : [])).flatMap(p => p?.salas || []).reduce((sum, sa) => sum + Math.abs((sa.pts || []).reduce((v, p, i, ps) => { const q = ps[(i + 1) % ps.length]; return v + p[0] * q[1] - q[0] * p[1]; }, 0)) * CM * CM / 2, 0);
 }
 // Si una zona de pared es (casi) un círculo/óvalo, se dibuja como uno perfecto de 120 puntos aunque sus vértices tengan pequeños bultos
 function ovalLimpio(o) {
@@ -1293,7 +1298,7 @@ function luzLedObjeto(g, o, presup, amb) {
   if (!esLed(o.color) || o.tipo !== 'caja') return;
   const w = o.w * CM, d = o.d * CM, h = o.alto * CM, y0 = (o.z0 || 0) * CM, col = new THREE.Color(o.color.slice(0, 7));
   const cfg = { abajo: [[0, y0 - 0.002, 0], [0, -1, 0], w, d], arriba: [[0, y0 + h + 0.002, 0], [0, 1, 0], w, d], frente: [[0, y0 + h / 2, d / 2 + 0.002], [0, 0, 1], w, h], atras: [[0, y0 + h / 2, -d / 2 - 0.002], [0, 0, -1], w, h], izq: [[-w / 2 - 0.002, y0 + h / 2, 0], [-1, 0, 0], d, h], der: [[w / 2 + 0.002, y0 + h / 2, 0], [1, 0, 0], d, h] }[o.ledDir || 'abajo'];
-  luzArea(g, new THREE.Vector3(...cfg[0]), new THREE.Vector3(...cfg[1]), cfg[2], cfg[3], col, 8 * amb, presup);
+  luzArea(g, new THREE.Vector3(...cfg[0]), new THREE.Vector3(...cfg[1]), cfg[2], cfg[3], col, luminanciaArea(LM_TIRA * Math.max(cfg[2], cfg[3]), cfg[2], cfg[3]) * amb, presup);
 }
 // Tira LED: cinta luminosa que sigue un recorrido y alumbra de verdad hacia donde se le indique
 // Baja una imagen (por ejemplo el render de la nube) y la devuelve como JPEG en data-URL, de hasta 2400 px de ancho, lista para guardarla en la galería
@@ -2367,7 +2372,7 @@ function canalTecho(outer, inner, p, luz) {
       const a = inner[i], b = inner[(i + 1) % inner.length], Ls = Math.hypot(b[0] - a[0], b[1] - a[1]); if (Ls < 2) continue;
       const mx = ((a[0] + b[0]) / 2) * CM, mz = ((a[1] + b[1]) / 2) * CM, ang = -Math.atan2(b[1] - a[1], b[0] - a[0]);
       const tira = new THREE.Mesh(new THREE.BoxGeometry(Ls * CM, 0.012, 0.012), led); tira.position.set(mx, P * 0.3, mz); tira.rotation.y = ang; g.add(tira);
-      if (i % pasoLed === 0) luzArea(g, new THREE.Vector3(mx, P * 0.3 + 0.01, mz), new THREE.Vector3(0, 1, 0), Ls * pasoLed * CM, 0.06, col, 5, presup, new THREE.Vector3((b[0] - a[0]) / Ls, 0, (b[1] - a[1]) / Ls));
+      if (i % pasoLed === 0) luzArea(g, new THREE.Vector3(mx, P * 0.3 + 0.01, mz), new THREE.Vector3(0, 1, 0), Ls * pasoLed * CM, 0.06, col, luminanciaArea(LM_TIRA * Ls * pasoLed * CM, Ls * pasoLed * CM, 0.06), presup, new THREE.Vector3((b[0] - a[0]) / Ls, 0, (b[1] - a[1]) / Ls));
     }
   }
   return g;
@@ -2614,7 +2619,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const FX0 = { contraste: 1, saturacion: 1, calidez: 0, vineta: 0, bloom: 0, exp: 0, realce: 0, sombra: 0, bb: 6500, tinte: 0 };
   const [fx, setFx] = useState(() => { try { return { ...FX0, ...JSON.parse(localStorage.getItem('visor3dFx') || '{}') }; } catch { return FX0; } });
   const [renderAbierto, setRenderAbierto] = useState(false);
-  const [entorno, setEntorno] = useState(() => { try { return localStorage.getItem('visor3dEntorno') || 'estudio'; } catch { return 'estudio'; } });
+  const [entorno, setEntorno] = useState('dia'); // una sola luz exterior: cielo de día según la hora
   const [entInt, setEntInt] = useState(0.55);
   const [entRot, setEntRot] = useState(0);
   const [fondoCielo, setFondoCielo] = useState(() => { try { return localStorage.getItem('visor3dFondoHdri') === 'true'; } catch { return false; } });
@@ -4241,7 +4246,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     lucesVis.slice(0, 120).forEach(l0 => {
       const g = gDePl(l0.ip || 0), zPlV = new THREE.Vector3(0, (plsT[l0.ip || 0]?.z || 0) * CM, 0); // g (local de la planta) tapa al grupo general solo dentro de este bucle
       const l = { ...l0, ...(luzOver[l0.id] || {}) };
-      const cat = lumCat.find(c => c.id === l.lid), lm = (lucesAj[l.id]?.lm ?? (l.lm ?? cat?.lm ?? 800)) * (ambiente.pLuces ?? 1) * 10 /* base: la exposición está calibrada para el sol; sin este factor las luces del proyecto se veían sin fuerza si no había sol */, K = lucesAj[l.id]?.k ?? (cat?.k || 3000);
+      const cat = lumCat.find(c => c.id === l.lid), lm = (lucesAj[l.id]?.lm ?? (l.lm ?? cat?.lm ?? 800)) /* lúmenes reales: la exposición automática se encarga de que se vea */, K = lucesAj[l.id]?.k ?? (cat?.k || 3000);
       const col = colorK(K), aj = lucesAj[l.id] || {};
       const ap = aj.ap ?? l.ap ?? (l.kid === 'spotl' ? 80 : 60);
       const penumbra = Math.max(0, Math.min(1, aj.penumbra ?? 1));
@@ -4406,7 +4411,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     if (modelando || !a.modelo || !a.scene) return;
     const grupo = new THREE.Group();
     const horaSolar = Math.max(0, Math.min(1, (hora - 6) / 15));
-    const dia = entorno === 'noche' ? 0 : Math.max(0.35, Math.sin(Math.PI * horaSolar)); // la luz difusa del cielo entra por las ventanas aunque el sol directo esté apagado
+    const dia = Math.max(0.02, Math.sin(Math.PI * horaSolar)); // la luz del cielo entra por las ventanas aunque el sol directo esté apagado
+    const NITS_CIELO = 3500; // brillo real aproximado de un cielo visto por la ventana (cd/m²)
     const ventanas = [];
     (a.modelo.plantas || [a.modelo]).forEach((pl, ip) => {
       if (ocultas.includes('planta:' + ip)) return;
@@ -4433,33 +4439,45 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     function actualizar() {
       grupo.clear();
       const presupuesto = { n: 0 };
-      const tex = entorno.startsWith('hdri:') && a.hdrEntorno === entorno ? a.hdrTex : null;
+      const colorCielo = new THREE.Color(0xffc89a).lerp(new THREE.Color(0xdbe8ff), Math.min(1, dia * 1.6));
+      let flujo = 0;
       for (const { pos, dir, w, h, transmision } of ventanas.slice(0, 12)) {
-        const cielo = new THREE.Color(0xc5dcff).multiplyScalar(dia * 900 /* luz de ventana más suave: con 3000 el techo y los muros junto a la ventana salían quemados */);
-        if (tex?.image?.data) {
-          const { width, height, data } = tex.image;
-          cielo.setRGB(0, 0, 0);
-          let total = 0;
-          for (let j = 0; j < 4; j++) for (let i = 0; i < 16; i++) {
-            const u = (i + 0.5) / 16, v = 0.5 + (j + 0.5) / 8;
-            const az = (u - 0.5) * 2 * Math.PI - entRot * Math.PI / 180;
-            const peso = Math.max(0, -dir.x * Math.cos(az) - dir.z * Math.sin(az)) * Math.cos((v - 0.5) * Math.PI) ** 2;
-            const offset = 4 * (Math.floor((tex.flipY ? 1 - v : v) * height) * width + Math.floor(u * width));
-            const canal = k => tex.type === THREE.HalfFloatType ? THREE.DataUtils.fromHalfFloat(data[offset + k]) : data[offset + k];
-            cielo.r += peso * canal(0); cielo.g += peso * canal(1); cielo.b += peso * canal(2); total += peso;
-          }
-          cielo.multiplyScalar(1 / Math.max(total, 0.001));
-        }
-        const pico = Math.max(cielo.r, cielo.g, cielo.b);
-        if (pico > 0.0001 && entInt > 0) luzArea(grupo, pos, dir, w, h, cielo.multiplyScalar(1 / pico), entInt * pico * transmision, presupuesto);
+        const nits = NITS_CIELO * dia * transmision;
+        luzArea(grupo, pos, dir, w, h, colorCielo, nits, presupuesto);
+        flujo += Math.PI * nits * w * h;
       }
+      // luz base del cielo: una sala sin ventanas ni lámparas se ve en penumbra, nunca negra
+      const base = new THREE.HemisphereLight(colorCielo, 0x8a8480, Math.max(90, 260 * dia)); base.userData.luzBase = true; grupo.add(base);
+      // lo que rebota en suelo, paredes y techo y llega al fondo de la sala
+      const area = areaSalas(a);
+      if (flujo > 0 && area > 0) grupo.add(new THREE.HemisphereLight(colorCielo, colorCielo, flujo * 0.35 / area));
       a.despertar?.();
     }
     a.scene.add(grupo);
     actualizar();
     window.addEventListener('visor3d-cielo', actualizar);
     return () => { window.removeEventListener('visor3d-cielo', actualizar); grupo.removeFromParent(); };
-  }, [modelando, estado, rev, entorno, entInt, entRot, hora, ocultas]);
+  }, [modelando, estado, rev, hora, ocultas]);
+
+  // Exposición automática: como un fotómetro. Suma los lúmenes que hay encendidos (lámparas, tiras y ventanas) por m² y pone la cámara para esa luz.
+  useEffect(() => {
+    if (modelando || estado === 'cargando') return;
+    const mide = () => {
+      const a = api3d.current; if (!a.scene || !a.modelo) return;
+      let flujo = 0, base = 0;
+      a.scene.traverseVisible(o => {
+        if (o.userData.luzBase) base = o.intensity;
+        else if (o.isRectAreaLight) flujo += Math.PI * o.intensity * o.width * o.height;
+        else if (o.isSpotLight) flujo += o.intensity * 2 * Math.PI * (1 - Math.cos(o.angle * (1 - o.penumbra / 2)));
+        else if (o.isPointLight) flujo += 4 * Math.PI * o.intensity;
+      });
+      const lux = flujo * 0.5 / Math.max(20, areaSalas(a)) + base;
+      const ev = Math.round(Math.max(4, Math.min(11, Math.log2(Math.max(lux, 1) / 2.5))) * 4) / 4;
+      setAmbiente(x => (Math.abs((x.ev ?? 7) - ev) < 0.2 ? x : { ...x, ev }));
+    };
+    mide(); const reloj = setInterval(mide, 1000);
+    return () => clearInterval(reloj);
+  }, [modelando, estado]);
 
   // Sol según la hora y exposición de la cámara
   useEffect(() => {
@@ -5021,8 +5039,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         }
         if (esLed(o.color)) {
           const xs = o.pts.map(p => p[0]), ys = o.pts.map(p => p[1]), bw = (Math.max(...xs) - Math.min(...xs)) * CM, bh = (Math.max(...ys) - Math.min(...ys)) * CM, mx = ((Math.max(...xs) + Math.min(...xs)) / 2) * CM, my = ((Math.max(...ys) + Math.min(...ys)) / 2) * CM, colL = new THREE.Color(o.color.slice(0, 7));
-          if (o.plano === 'pared') { const mu = todosMuros.find(m => m.id === o.muroId); if (mu) { const pm2 = plantaDelMuro(mu.id), hld = new THREE.Group(); hld.position.set((mu.a[0] + pm2.ox) * CM, pm2.z, (mu.a[1] + pm2.oy) * CM); hld.rotation.y = -Math.atan2(mu.b[1] - mu.a[1], mu.b[0] - mu.a[0]); luzArea(hld, new THREE.Vector3(mx, my, (o.lado || 1) * (((mu.t || 12) / 2) * CM + 0.01)), new THREE.Vector3(0, 0, o.lado || 1), bw, bh, colL, 8 * 1, presup); gz.add(hld); } }
-          else luzArea(gz, new THREE.Vector3(o.cx * CM + (0), o.plano === 'techo' ? (o.h || 260) * CM - 0.01 : (o.z0 || 0) * CM + 0.01, o.cy * CM), new THREE.Vector3(0, o.plano === 'techo' ? -1 : 1, 0), bw, bh, colL, 8 * 1, presup);
+          if (o.plano === 'pared') { const mu = todosMuros.find(m => m.id === o.muroId); if (mu) { const pm2 = plantaDelMuro(mu.id), hld = new THREE.Group(); hld.position.set((mu.a[0] + pm2.ox) * CM, pm2.z, (mu.a[1] + pm2.oy) * CM); hld.rotation.y = -Math.atan2(mu.b[1] - mu.a[1], mu.b[0] - mu.a[0]); luzArea(hld, new THREE.Vector3(mx, my, (o.lado || 1) * (((mu.t || 12) / 2) * CM + 0.01)), new THREE.Vector3(0, 0, o.lado || 1), bw, bh, colL, luminanciaArea(LM_TIRA * Math.max(bw, bh), bw, bh), presup); gz.add(hld); } }
+          else luzArea(gz, new THREE.Vector3(o.cx * CM + (0), o.plano === 'techo' ? (o.h || 260) * CM - 0.01 : (o.z0 || 0) * CM + 0.01, o.cy * CM), new THREE.Vector3(0, o.plano === 'techo' ? -1 : 1, 0), bw, bh, colL, luminanciaArea(LM_TIRA * Math.max(bw, bh), bw, bh), presup);
         }
         gz.userData.oid = o.id; gz.userData.tipoObj = 'zona'; gz.visible = !ocultas.includes('obj:' + (o.etiqueta || '')) && !(o.plano === 'techo' && ocultas.includes('techos')); // una zona de techo se oculta con los techos
         a.esc.add(gz);
@@ -5131,7 +5149,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           for (let i = 0; i < inner.length; i++) {
             const p = inner[i], q = inner[(i + 1) % inner.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 2) continue;
             { const dx = (p[0] + q[0]) / 2 - cen[0], dy = (p[1] + q[1]) / 2 - cen[1], lado = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'o') : (dy > 0 ? 's' : 'n'); if (ft.lados && ft.lados[lado] === false) continue; }
-            if (i % pasoLed === 0) luzArea(gf, new THREE.Vector3(((p[0] + q[0]) / 2) * CM, (D >= 0 ? H - 0.012 : H + prof - 0.012), ((p[1] + q[1]) / 2) * CM), new THREE.Vector3(0, D >= 0 ? 1 : -1, 0), L * pasoLed * CM, 0.06, colL, 6 * 1, presup, new THREE.Vector3((q[0] - p[0]) / L, 0, (q[1] - p[1]) / L));
+            if (i % pasoLed === 0) luzArea(gf, new THREE.Vector3(((p[0] + q[0]) / 2) * CM, (D >= 0 ? H - 0.012 : H + prof - 0.012), ((p[1] + q[1]) / 2) * CM), new THREE.Vector3(0, D >= 0 ? 1 : -1, 0), L * pasoLed * CM, 0.06, colL, luminanciaArea(LM_TIRA * L * pasoLed * CM, L * pasoLed * CM, 0.06), presup, new THREE.Vector3((q[0] - p[0]) / L, 0, (q[1] - p[1]) / L));
             const b = new THREE.Mesh(new THREE.BoxGeometry(L * CM + 0.03, 0.012, 0.024), led);
             b.position.set(((p[0] + q[0]) / 2) * CM, (D >= 0 ? H - 0.005 : H + prof - 0.005), ((p[1] + q[1]) / 2) * CM); b.rotation.y = -Math.atan2(q[1] - p[1], q[0] - p[0]); gf.add(b);
           }
@@ -5277,7 +5295,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           const cu = (Math.min(...us) + Math.max(...us)) / 2, cv = (Math.min(...vs) + Math.max(...vs)) / 2, wU = (Math.max(...us) - Math.min(...us)) * CM, hV = (Math.max(...vs) - Math.min(...vs)) * CM;
           const pos = new THREE.Vector3(0, ((o.o3.y || 0) + (o.z0 || 0)) * CM, 0).addScaledVector(uu, cu * CM).addScaledVector(vv, cv * CM).addScaledVector(nn, 0.03); // separada 3 cm de la cara para que la luz lave la pared de al lado (rasante), como una tira fresada
           const largo = Math.max(wU, hV), lw = wU < hV ? Math.max(0.03, wU * 3) : wU, lh = hV < wU ? Math.max(0.03, hV * 3) : hV;
-          luzArea(ge, pos, nn, Math.max(0.02, lw), Math.max(0.02, lh), colL, luminanciaArea(800 * largo, Math.max(0.02, lw), Math.max(0.02, lh)) * kEmis * 2.5, { n: 0 }, uu); // sin el tope de luces: las caras emisivas siempre alumbran
+          luzArea(ge, pos, nn, Math.max(0.02, lw), Math.max(0.02, lh), colL, luminanciaArea(LM_TIRA * largo, Math.max(0.02, lw), Math.max(0.02, lh)) * kEmis, { n: 0 }, uu); // sin el tope de luces: las caras emisivas siempre alumbran
         }
         ge.position.set(o.cx * CM, 0, o.cy * CM); ge.rotation.y = -(o.rot || 0) * Math.PI / 180;
         ge.userData.oid = o.id; ge.visible = !ocultas.includes('obj:' + (o.etiqueta || ''));
@@ -9417,75 +9435,14 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                   <button style={btn} onClick={()=>{setHerr('ledEmpotrado');setSelObj(null);setLuzSel(null);setRenderAbierto(false);setGuardado('LED empotrado: pulsa una pared, recrecido o techo.');}}>LED empotrado</button>
                 </div>
               </>)}
-              {sec('Rebote de las luces interiores', <>
-                {fila('Rebote aproximado', ambiente.rebote ?? 0.35, 0, 1, 0.05, v => setAmbiente(a => ({ ...a, rebote: v })), Math.round((ambiente.rebote ?? 0.35) * 100) + '%')}
-                <div style={{ fontSize: 11, opacity: 0.65 }}>Estimación para la vista previa según lúmenes y superficie. No calcula rebotes ni oclusiones por habitación; no es un cálculo de lux.</div>
-              </>)}
-              {sec('Luminosidad global', <>
-                {seg([['geo', 'Geo Sky'], ['custom', 'Personalizado'], ['hdri', 'HDRI']], modo, cambiaModo)}
-                {modo === 'geo' && <>
-                  <div style={{ textAlign: 'center', fontSize: 22, fontWeight: 600, margin: '2px 0 4px' }}>{horaTxt}</div>
-                  {fila('Hora del sol', hora, 6, 21, 0.25, v => setHora(v), horaTxt)}
-                  {fila('Orientación al norte', entRot, 0, 360, 5, v => setEntRot(v), Math.round(entRot) + '°')}
-                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', margin: '4px 0 6px' }}>
-                    {[['dia', 'Día'], ['atardecer', 'Atardecer'], ['noche', 'Noche']].map(([k, n]) => <button key={k} style={{ ...btn, padding: '3px 10px', ...(entorno === k ? { background: '#6b6159' } : {}) }} onClick={() => { setRealista(true); setEntorno(k); }}>{n}</button>)}
-                  </div>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, cursor: 'pointer' }}><input type="checkbox" checked={ambiente.solOn !== false} onChange={e => setAmbiente(a => ({ ...a, solOn: e.target.checked }))} /> Sol</label>
-                  {ambiente.solOn !== false && fila('Intensidad del sol', ambiente.solI ?? 1, 0, 3, 0.05, v => setAmbiente(a => ({ ...a, solI: v })), '×' + (ambiente.solI ?? 1).toFixed(2))}
-                  <label style={{ display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer', fontSize: 12 }}><input type="checkbox" checked={sombraSuave} onChange={e => setSombraSuave(e.target.checked)} /> Sombras suaves en el render final</label>
-                </>}
-                {modo === 'custom' && <>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}><span style={{ width: 112, opacity: 0.75, fontSize: 12 }}>Cielo</span><select value={['estudio', 'dia', 'atardecer', 'calido', 'noche'].includes(entorno) ? entorno : 'estudio'} onChange={e => { setRealista(true); setEntorno(e.target.value); }} style={{ ...btn, flex: 1 }}><option value="estudio">Estudio</option><option value="dia">Cielo de día</option><option value="atardecer">Atardecer</option><option value="calido">Interior cálido</option><option value="noche">Noche</option></select></label>
-                  {fila('Luz', entInt, 0, 2, 0.05, v => setEntInt(v), entInt.toFixed(2))}
-                  {fila('Rotar', entRot, 0, 360, 5, v => setEntRot(v), Math.round(entRot) + '°')}
-                </>}
-                {modo === 'hdri' && <>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}><span style={{ width: 112, opacity: 0.75, fontSize: 12 }}>HDRI</span><select value={hdriOn ? entorno : ''} onChange={e => { if (e.target.value) { setRealista(true); setEntorno(e.target.value); setFondoCielo(true); } }} style={{ ...btn, flex: 1 }}>{!hdriOn && <option value="">Elige uno…</option>}{hdris.map(h => <option key={h.id} value={'hdri:' + h.id}>{h.nombre}</option>)}</select></label>
-                  {!hdris.length && <div style={{ opacity: 0.55, fontSize: 11, marginBottom: 4 }}>Cargando los HDRI…</div>}
-                  <label style={{ ...btn, display: 'block', textAlign: 'center', marginBottom: 6, cursor: 'pointer', fontSize: 12 }}>⬆ Subir mi HDRI (.hdr)<input type="file" accept=".hdr" style={{ display: 'none' }} onChange={async e => { const fl = e.target.files?.[0]; e.target.value = ''; if (!fl) return; setGuardado('Subiendo el HDRI…'); try { const fd = new FormData(); fd.append('file', fl); const r = await api.post('/medicion/hdri-ranuse', fd); setHdris(h => [...h, r.data.hdri]); setRealista(true); setEntorno('hdri:' + r.data.hdri.id); setGuardado('HDRI añadido ✓'); } catch (er) { setAviso(er.response?.data?.error || 'No se pudo subir el HDRI'); } }} /></label>
-                  {fila('Luz', entInt, 0, 2, 0.05, v => setEntInt(v), entInt.toFixed(2))}
-                  {fila('Rotar', entRot, 0, 360, 5, v => setEntRot(v), Math.round(entRot) + '°')}
-                  <label style={{ display: 'flex', gap: 6, alignItems: 'center', cursor: 'pointer', fontSize: 12 }}><input type="checkbox" checked={fondoCielo} onChange={e => setFondoCielo(e.target.checked)} /> Mostrar paisaje de fondo</label>
-                  {fondoCielo && <>
-                    {fila('Brillo del fondo', fondoBrillo, 0.1, 4, 0.1, v => setFondoBrillo(v), fondoBrillo.toFixed(1))}
-                    {fila('Desenfoque del fondo', fondoNitidez, 0, 0.5, 0.01, v => setFondoNitidez(v), fondoNitidez.toFixed(2))}
-                  </>}
-                  <div style={{ fontSize: 11, opacity: 0.65, marginTop: 6 }}>Paisajes 2K de Poly Haven · CC0. El brillo del fondo no cambia la luz interior.</div>
-                </>}
-              </>)}
-              {sec('Luces del proyecto', <>
-                {fila('Potencia de las luces', ambiente.pLuces ?? 1, 0.25, 12, 0.25, v => setAmbiente(a => ({ ...a, pLuces: v })), '×' + (ambiente.pLuces ?? 1).toFixed(2))}
-                <div style={{ marginBottom: 8, fontSize: 11, opacity: 0.65 }}>×1 = la potencia real de cada luminaria. Si el render sale oscuro, sube aquí (prueba ×4) o la exposición.</div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, cursor: 'pointer', fontSize: 12 }}><input type="checkbox" checked={ambiente.kLuces != null} onChange={e => setAmbiente(a => ({ ...a, kLuces: e.target.checked ? 3000 : null }))} /> Misma temperatura para todas las luces</label>
+              {sec('Luz', <>
+                {fila('Hora del día', hora, 6, 21, 0.25, v => setHora(v), horaTxt)}
+                {fila('Brillo', ambiente.exposicion, 0.5, 2, 0.05, v => setAmbiente(a => ({ ...a, exposicion: v })), '×' + ambiente.exposicion.toFixed(2))}
+                {fila('Orientación del sol', entRot, 0, 360, 5, v => setEntRot(v), Math.round(entRot) + '°')}
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, cursor: 'pointer', fontSize: 12 }}><input type="checkbox" checked={ambiente.solOn !== false} onChange={e => setAmbiente(a => ({ ...a, solOn: e.target.checked }))} /> Sol directo</label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4, cursor: 'pointer', fontSize: 12 }}><input type="checkbox" checked={ambiente.kLuces != null} onChange={e => setAmbiente(a => ({ ...a, kLuces: e.target.checked ? 3000 : null }))} /> Misma temperatura para todas las lámparas</label>
                 {ambiente.kLuces != null && fila('Temperatura', ambiente.kLuces, 2200, 6500, 100, v => setAmbiente(a => ({ ...a, kLuces: v })), ambiente.kLuces + ' K')}
-              </>)}
-              <button style={{ ...btn, width: '100%', padding: '9px 10px', marginBottom: 4, background: '#6b6159', fontWeight: 600 }} title="Cielo real de exterior, sol que entra por las ventanas, sombras finas y tono de cámara fotográfica. Pesa poco: no usa efectos caros." onClick={() => {
-                const cielo = hdris.find(h => h.id === 'autumn_field_puresky') || hdris.find(h => /puresky|sky|field|meadow/i.test(h.id)) || hdris.find(h => h.id === 'garden_nook') || null;
-                setRealista(true); setCalidad('alta'); setSombraSuave(true);
-                if (cielo) { setModoAmb('hdri'); setEntorno('hdri:' + cielo.id); } else { setModoAmb('custom'); setEntorno('dia'); }
-                setFondoCielo(true); setHora(11);
-                setAmbiente(a => ({ ...a, exposicion: 1, luces: 1, kLuces: null, solOn: true, solI: 1 }));
-                setFx({ ...FX0, contraste: 1.06, saturacion: 1.03, vineta: 0.12, bloom: 0.12, realce: 0.1 }); setTono('agx');
-                setAviso('Ajuste realista puesto: luz de día real entrando por las ventanas. Mueve la hora para cambiar el sol; para la máxima calidad, usa el render en la nube.');
-              }}>★ Ajuste realista (luz de día real)</button>
-              <div style={{ opacity: 0.6, fontSize: 11, marginBottom: 8 }}>Un clic: cielo de exterior, sol por las ventanas, sombras finas y color de cámara. Después retoca la hora o la exposición si hace falta.</div>
-              {sec('Plantillas de luz por espacio', <>
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                  {[
-                    ['Gimnasio', { sol: false, ent: 'hdri:brown_photostudio_02', hora: 18, exp: 1.1, luces: 2.2, k: 4000, fx: { ...FX0, contraste: 1.08, saturacion: 1.05, calidez: 0.1, vineta: 0.15, bloom: 0.25 }, tono: 'agx' }],
-                    ['Recepción cálida', { sol: false, ent: 'hdri:aft_lounge', hora: 19, exp: 1.15, luces: 2.4, k: 2700, fx: { ...FX0, contraste: 1.1, saturacion: 1.05, calidez: 0.35, vineta: 0.3, bloom: 0.4 }, tono: 'agx' }],
-                    ['Vestuarios', { ent: 'estudio', hora: 12, exp: 1.05, luces: 1.8, k: 4000, fx: { ...FX0, vineta: 0.1 }, tono: 'neutral' }],
-                    ['Oficina / sala', { ent: 'hdri:blue_photo_studio', hora: 12, exp: 1, luces: 1.6, k: 4500, fx: FX0, tono: 'neutral' }],
-                    ['Exterior de día', { ent: 'hdri:autumn_field_puresky', hora: 14, exp: 1, luces: 1, k: null, fx: FX0, tono: 'aces', cielo: true }],
-                    ['Día claro', { ent: 'dia', hora: 14, exp: 1, luces: 1, k: null, fx: FX0, tono: 'aces' }],
-                    ['Interior cálido', { sol: false, ent: 'calido', hora: 21, exp: 1.2, luces: 2.4, k: 2700, fx: { ...FX0, contraste: 1.1, saturacion: 1.05, calidez: 0.35, vineta: 0.3, bloom: 0.45 }, tono: 'agx' }],
-                    ['Noche', { sol: false, ent: 'noche', hora: 21, exp: 1.1, luces: 2.2, k: null, fx: { ...FX0, bloom: 0.35, vineta: 0.2 }, tono: 'aces' }],
-                  ].map(([n, p]) => <button key={n} style={btn} onClick={() => {
-                    setRealista(true); setEntorno(p.ent.startsWith('hdri:') && !hdris.some(h => 'hdri:' + h.id === p.ent) ? 'calido' : p.ent); setHora(p.hora); setModoAmb(p.ent.startsWith('hdri:') ? 'hdri' : 'custom');
-                    setAmbiente(a => ({ ...a, exposicion: p.exp, luces: 1, kLuces: p.k, solOn: p.sol !== false })); setFx(p.fx); setTono(p.tono); setFondoCielo(!!p.cielo);
-                  }} title="Ajusta a la vez el entorno, la hora, las luces, el color y el tono de cámara">{n}</button>)}
-                </div>
-                <div style={{ opacity: 0.55, fontSize: 11, marginTop: 4 }}>Puntos de partida: después retoca cada ajuste. No colocan luminarias, solo el ambiente.</div>
+                <div style={{ fontSize: 11, opacity: 0.65, marginTop: 4 }}>La cámara ajusta sola la exposición. Las lámparas dan los lúmenes que tengan puestos.</div>
               </>)}
             </>}
 
@@ -9496,8 +9453,6 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
               </>)}
               {sec('Tratamiento posterior', <>
                 {fila('Compensación exposición', fx.exp, -3, 3, 0.1, v => setFx(x => ({ ...x, exp: v })), (fx.exp > 0 ? '+' : '') + fx.exp.toFixed(1))}
-                {fila('Exposición EV100', ambiente.ev ?? 7, -2, 16, 0.5, v => setAmbiente(a => ({ ...a, ev: v })), (ambiente.ev ?? 7).toFixed(1))}
-                {fila('Exposición base (cámara)', ambiente.exposicion, 0.3, 2.5, 0.05, v => setAmbiente(a => ({ ...a, exposicion: v })), ambiente.exposicion.toFixed(2))}
                 {fila('Contraste', fx.contraste, 0.6, 1.6, 0.02, v => setFx(x => ({ ...x, contraste: v })), fx.contraste.toFixed(2))}
                 {fila('Realce', fx.realce, -1, 1, 0.05, v => setFx(x => ({ ...x, realce: v })), (fx.realce > 0 ? '+' : '') + fx.realce.toFixed(2))}
                 {fila('Sombra', fx.sombra, -1, 1, 0.05, v => setFx(x => ({ ...x, sombra: v })), (fx.sombra > 0 ? '+' : '') + fx.sombra.toFixed(2))}
@@ -9676,7 +9631,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       {ambAbierto && (
         <div style={{ position: 'absolute', top: 56, left: '50%', transform: 'translateX(-50%)', width: 300, background: 'rgba(22,20,18,0.95)', color: '#fff', borderRadius: 8, padding: '10px 14px', fontSize: 13, zIndex: 6 }}>
           <div style={{ fontWeight: 700, marginBottom: 6 }}>☀ Ambiente</div>
-          {[['Hora del sol', hora, 6, 21, 0.5, v => setHora(v), hora + ':00'.slice(0, 0) + ' h'], ['Exposición EV100', ambiente.ev ?? 7, -2, 16, 0.5, v => setAmbiente(a => ({ ...a, ev: v })), (ambiente.ev ?? 7).toFixed(1)], ['Exposición', ambiente.exposicion, 0.3, 2.5, 0.05, v => setAmbiente(a => ({ ...a, exposicion: v })), ambiente.exposicion.toFixed(2)], ['Regulación luces', 1, 0, 4, 0.1, v => setAmbiente(a => ({ ...a, luces: v })), Math.round(1 * 100) + '%']].map(([n, v, mn, mx, st, fn, tx]) => (
+          {[['Hora del sol', hora, 6, 21, 0.5, v => setHora(v), hora + ':00'.slice(0, 0) + ' h'], ['Brillo', ambiente.exposicion, 0.3, 2.5, 0.05, v => setAmbiente(a => ({ ...a, exposicion: v })), ambiente.exposicion.toFixed(2)]].map(([n, v, mn, mx, st, fn, tx]) => (
             <label key={n} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}><span style={{ width: 100, opacity: 0.75 }}>{n}</span><input type="range" min={mn} max={mx} step={st} value={v} onChange={e => fn(parseFloat(e.target.value))} style={{ flex: 1 }} /><span style={{ width: 44, textAlign: 'right' }}>{tx}</span></label>
           ))}
           <div style={{ borderTop: '1px solid #333', margin: '6px 0', paddingTop: 6 }}>
@@ -9686,7 +9641,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             {ambiente.kSol != null && <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}><span style={{ width: 100, opacity: 0.75 }}>Sol</span><input type="range" min="3000" max="8000" step="100" value={ambiente.kSol} onChange={e => setAmbiente(a => ({ ...a, kSol: parseInt(e.target.value, 10) }))} style={{ flex: 1 }} /><span style={{ width: 52, textAlign: 'right' }}>{ambiente.kSol} K</span></label>}
             <div style={{ opacity: 0.5, fontSize: 11 }}>Sin marcar, cada luz usa su propia temperatura (la de su luminaria, carril o tira LED) y el sol cambia con la hora.</div>
           </div>
-          <div style={{ opacity: 0.5, fontSize: 11 }}>Si las luces se ven muy fuertes o muy flojas, ajusta «Intensidad luces». La exposición aclara u oscurece toda la escena.</div>
+          <div style={{ opacity: 0.5, fontSize: 11 }}>La cámara ajusta sola la exposición; «Brillo» la aclara u oscurece a tu gusto.</div>
         </div>
       )}
       {ayudaAbierta && (
