@@ -2813,6 +2813,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   useEffect(() => { imanRef.current = imanActivo; }, [imanActivo]);
   useEffect(() => { gridRef.current = gridCm; }, [gridCm]);
   useEffect(() => { formaRef.current = formaDib; }, [formaDib]);
+  useEffect(() => { if (herr === 'dibCara') api3d.current.modelador?.herramientaElegida(); }, [formaDib]); // eslint-disable-line react-hooks/exhaustive-deps -- al cambiar de forma se guardan las líneas ya dibujadas
   const [alz, setAlz] = useState(null);                  // detalle abierto: { tipo: 'muro' | 'suelo' | 'techo', id, lado }
   const [profAlz, setProfAlz] = useState(120);
   const [vistaTool, setVistaTool] = useState(null), [vistaPrev, setVistaPrev] = useState(null), [alzMas, setAlzMas] = useState(false);

@@ -2,6 +2,7 @@
 // y empujar / tirar de ellas en la dirección de su cara. Cada forma es un objeto «extr»: un contorno en un plano + una distancia.
 import * as THREE from 'three';
 import { crearInferencia } from './inferencia3d';
+import { geometriaRebajes, buscaAnfitrion, fondoEn, reubica, dirMundo, dentroDe } from './huecos';
 
 const CM = 0.01;
 const AZUL = 0x1b6dd6, ROJO = 0xe03131, VERDE = 0x2f9e44;
@@ -17,6 +18,10 @@ export function baseDePlano(n0) {
 // Geometría de un objeto «extr» (en metros, ya colocada: el grupo del objeto solo pone el centro y el giro)
 export function geometriaExtr(o) {
   const pl = o.pl || [];
+  if (o.rebajes?.length && pl.length >= 3) { // con huecos: se construye cara a cara
+    const g = geometriaRebajes(o), mb = new THREE.Matrix4().makeBasis(new THREE.Vector3(...o.o3.u), new THREE.Vector3(...o.o3.v), new THREE.Vector3(...o.o3.n));
+    mb.setPosition(0, ((o.o3.y || 0) + (o.z0 || 0)) * CM, 0); g.applyMatrix4(mb); return g;
+  }
   const sh = new THREE.Shape(pl.map(p => new THREE.Vector2(p[0] * CM, p[1] * CM)));
   if (Array.isArray(o.hueco) && o.hueco.length >= 3) sh.holes.push(new THREE.Path(o.hueco.map(p => new THREE.Vector2(p[0] * CM, p[1] * CM)))); // marco: la cara tiene un hueco dentro
   const d = (o.dist || 0) * CM;
@@ -130,6 +135,31 @@ export function crearModelador(c) {
     return [c.snap(d.dot(plano.u) / CM), c.snap(d.dot(plano.v) / CM)];
   };
   const arcoFlecha = (p) => { const A = pts[0], B = pts[1], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1; return ((p[0] - A[0]) * (-(B[1] - A[1])) + (p[1] - A[1]) * (B[0] - A[0])) / l; };
+  // Arco como en SketchUp: se pega al semicírculo y a «tangente» (magenta), p. ej. para redondear una esquina o seguir una línea
+  const tangentes = () => {
+    const A = pts[0], out = [], PA = aMundo(A);
+    const ob = plano.obId && c.getObjs().find(x => x.id === plano.obId);
+    if (ob?.tipo === 'extr') ob.pl.forEach((q, i) => { // aristas de la cara en las que empieza el arco
+      const r = ob.pl[(i + 1) % ob.pl.length], a = aMundoObj(ob, q).addScaledVector(new V3(...ob.o3.n), (ob.dist || 0) * CM), b = aMundoObj(ob, r).addScaledVector(new V3(...ob.o3.n), (ob.dist || 0) * CM);
+      if (new THREE.Line3(a, b).closestPointToPoint(PA, true, new V3()).distanceTo(PA) < 0.02) { const d = b.sub(a); out.push({ t: [d.dot(plano.u), d.dot(plano.v)], borde: true }); }
+    });
+    c.getObjs().filter(x => x.tipo === 'linea3d').forEach(x => { // líneas o curvas que terminan donde empieza este arco
+      const P = x.p3.map(p => new V3(...p).multiplyScalar(CM));
+      [[P[0], P[1]], [P[P.length - 1], P[P.length - 2]]].forEach(([fin, antes]) => { if (fin.distanceTo(PA) < 0.02) { const d = fin.clone().sub(antes); out.push({ t: [d.dot(plano.u), d.dot(plano.v)] }); } });
+    });
+    return out;
+  };
+  const ajustaArco = p => {
+    const A = pts[0], B = pts[1], ch = [B[0] - A[0], B[1] - A[1]], l = Math.hypot(...ch); if (l < 1) return { p, tipo: null, sg: 0 };
+    let sg = arcoFlecha(p), tipo = null; const tol = Math.max(3, l * 0.05);
+    for (const k of tangentes()) {
+      let [x, y] = k.t; if (Math.hypot(x, y) < 1e-6) continue; if (k.borde && x * ch[0] + y * ch[1] < 0) { x = -x; y = -y; }
+      const ang = Math.atan2(ch[0] * y - ch[1] * x, ch[0] * x + ch[1] * y), flecha = (l / 2) * Math.tan(ang / 2);
+      if (Math.abs(ang) > 0.03 && Math.abs(ang) < 2.8 && Math.abs(sg - flecha) < tol) { sg = flecha; tipo = 'tan'; break; }
+    }
+    if (!tipo && Math.abs(Math.abs(sg) - l / 2) < tol) { sg = Math.sign(sg) * l / 2; tipo = 'semi'; }
+    return { p: [(A[0] + B[0]) / 2 - ch[1] / l * sg, (A[1] + B[1]) / 2 + ch[0] / l * sg], tipo, sg };
+  };
   const dibuja = (cursor) => {
     linea = quita(linea); relleno = quita(relleno);
     let L = pts.slice();
@@ -141,6 +171,7 @@ export function crearModelador(c) {
     // inferencia de eje (como SketchUp): el último tramo se pinta rojo / verde / azul si va paralelo a un eje del mundo
     let colLinea = colorDe(plano.n);
     if (cursor && L.length >= 2 && forma === 'poli') { const d = aMundo(L[L.length - 1]).sub(aMundo(L[L.length - 2])), l = d.length(); if (l > 1e-4) { d.divideScalar(l); if (Math.abs(d.x) > 0.9995) colLinea = 0xe53935; else if (Math.abs(d.z) > 0.9995) colLinea = 0x43a047; else if (Math.abs(d.y) > 0.9995) colLinea = 0x1e63e9; } }
+    if (forma === 'arco' && pts.length === 2 && cursor && ajustaArco(cursor).tipo === 'tan') colLinea = 0xd81bb0;
     linea = new THREE.Line(new THREE.BufferGeometry().setFromPoints(L.map(aMundo)), new THREE.LineBasicMaterial({ color: colLinea, depthTest: false }));
     linea.renderOrder = 999; c.scene.add(linea);
     // cara translúcida: en rectángulos y círculos desde el primer movimiento; en polígonos cuando ya hay 3 puntos
@@ -187,13 +218,43 @@ export function crearModelador(c) {
     cutAplica(ob, A, B, Math.abs(sg) < 1 ? 0 : sg, null, ob0); return true;
   };
   const fm = () => (c.getForma() === 'linea' ? 'poli' : c.getForma()); // la Línea se maneja como el polígono: clic a clic
+  const caraDeLazo = (P, ip) => { // P = puntos del mundo (cm) de un contorno cerrado
+    const n = new V3(); P.forEach((a, i) => { const b = P[(i + 1) % P.length]; n.x += (a.y - b.y) * (a.z + b.z); n.y += (a.z - b.z) * (a.x + b.x); n.z += (a.x - b.x) * (a.y + b.y); });
+    if (n.length() < 10) return null; n.normalize();
+    if (P.some(p => Math.abs(p.clone().sub(P[0]).dot(n)) > 1)) return null; // no están en el mismo plano
+    const mira = new V3(); c.cam.getWorldDirection(mira); if (n.dot(mira) > 0) n.negate();
+    const b = baseDePlano(n), o = P[0];
+    const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'extr', modelado: true, nombre: 'Forma', ip, cx: o.x + b.n.x * 0.05, cy: o.z + b.n.z * 0.05, rot: 0, z0: 0, alto: 0, color: '#9aa3ad', dist: 0,
+      o3: { y: o.y + b.n.y * 0.05, u: b.u.toArray(), v: b.v.toArray(), n: b.n.toArray() }, pl: P.map(p => { const d = p.clone().sub(o); return [Math.round(d.dot(b.u) * 10) / 10, Math.round(d.dot(b.v) * 10) / 10]; }) };
+    const dm = dimsExtr(nuevo); return { ...nuevo, w: dm.w, d: dm.d, alto: dm.alto };
+  };
+  const creaTrazo = (p3, ip, nombre) => { // un trazo abierto; si cierra un contorno con otros, nace la cara
+    let cadena = p3.map(p => new V3(...p)); const usadas = new Set(), junta = (a, b) => a.distanceTo(b) < 1.5;
+    const cerrada = () => cadena.length > 3 && junta(cadena[0], cadena[cadena.length - 1]);
+    for (let sigue = true; sigue && !cerrada();) {
+      sigue = false;
+      for (const x of c.getObjs()) {
+        if (x.tipo !== 'linea3d' || usadas.has(x.id)) continue;
+        let q = x.p3.map(p => new V3(...p)); const fin = cadena[cadena.length - 1];
+        if (junta(q[q.length - 1], fin)) q = q.reverse();
+        if (!junta(q[0], fin)) continue;
+        cadena = [...cadena, ...q.slice(1)]; usadas.add(x.id); sigue = true; break;
+      }
+    }
+    const cara = cerrada() ? caraDeLazo(cadena.slice(0, -1), ip) : null;
+    const nuevo = cara || { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'linea3d', modelado: true, nombre, p3, ip, cx: p3[0][0], cy: p3[0][2], z0: 0, rot: 0, o3: { y: 0, u: [1, 0, 0], v: [0, 0, -1], n: [0, 1, 0] }, color: '#111111' };
+    c.setObjs(prev => [...(cara ? prev.filter(x => !usadas.has(x.id)) : prev), nuevo]); c.setSelObj(nuevo.id);
+    c.setAviso(cara ? 'Contorno cerrado: ya es una cara. Empújala con P.' : nombre + ' creada. Al cerrar el contorno con otras líneas o arcos nace la cara.');
+  };
+  const guardaTrazo = () => { if (plano && plano.forma === 'linea' && pts.length >= 2) creaTrazo(pts.map(q => aMundo(q).toArray().map(v => Math.round(v / CM * 10) / 10)), Number.isInteger(plano.ip) ? plano.ip : 0, 'Línea'); };
   const cerrar = (conCara) => {
     if (conCara !== true && c.getForma() === 'linea' && plano && pts.length >= 2) { // línea abierta, sin cara
-      const p3 = pts.map(q => aMundo(q).toArray().map(v => Math.round(v / CM * 10) / 10));
-      const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'linea3d', modelado: true, nombre: 'Línea', p3, ip: Number.isInteger(plano.ip) ? plano.ip : 0, cx: p3[0][0], cy: p3[0][2], z0: 0, rot: 0, o3: { y: 0, u: [1, 0, 0], v: [0, 0, -1], n: [0, 1, 0] }, color: '#111111' };
-      c.setObjs(prev => [...prev, nuevo]); c.setSelObj(nuevo.id); reinicia(); c.setAviso('Línea creada. Se borra con el Borrador o con Supr.'); return;
+      guardaTrazo(); reinicia(); return;
     }
     if (fm() === 'arco' && plano && plano.obId && partirArco()) { reinicia(); return; }
+    if (c.getForma() === 'arco' && plano && pts.length >= 3) { // el arco es una curva, no una cara (como en SketchUp)
+      creaTrazo(pts.map(q => aMundo(q).toArray().map(v => Math.round(v / CM * 10) / 10)), Number.isInteger(plano.ip) ? plano.ip : 0, 'Curva'); reinicia(); return;
+    }
     if (!plano || pts.length < 3) { reinicia(); return; }
     const us = pts.map(p => p[0]), vs = pts.map(p => p[1]);
     const o = plano.o.clone().addScaledVector(plano.n, 0.0005); // medio milímetro por delante de la cara para que no parpadee
@@ -211,7 +272,7 @@ export function crearModelador(c) {
     const cand = candidato(e); if (!cand) return false;
     const b = baseDePlano(cand.n);
     const h0 = golpe(e); let g0 = h0 && h0.object; while (g0 && !g0.userData.oid) g0 = g0.parent;
-    plano = { o: cand.P, u: b.u, v: b.v, n: b.n, ip: cand.ip, obId: g0 ? g0.userData.oid : null }; pts = [[0, 0]]; marca = quita(marca); lockDir = null; escrito = ''; dibuja(null);
+    plano = { o: cand.P, u: b.u, v: b.v, n: b.n, ip: cand.ip, obId: g0 ? g0.userData.oid : null, forma: c.getForma() }; pts = [[0, 0]]; marca = quita(marca); lockDir = null; escrito = ''; dibuja(null);
     return true;
   };
 
@@ -223,7 +284,9 @@ export function crearModelador(c) {
     const nW = new V3(...ob.o3.n).transformDirection(g.matrixWorld), hn = h.face.normal.clone().transformDirection(h.object.matrixWorld);
     const plana = Math.abs(ob.dist || 0) < 0.05;
     let modo = 'top', nPull = nW, d0 = ob.dist || 0, idx = -1;
-    if (!plana) {
+    const fondo = !plana && ob.rebajes?.length ? fondoEn(ob, h.point) : null;
+    if (fondo) { modo = 'rebaje'; idx = fondo.i; nPull = dirMundo(ob, fondo.n); d0 = -ob.rebajes[fondo.i].prof; } // el fondo de un hueco: más o menos profundo
+    else if (!plana) {
       const a = hn.dot(nW);
       if (Math.abs(a) > 0.9) { if (Math.sign(a) !== Math.sign(ob.dist)) { modo = 'base'; nPull = new V3(...ob.o3.n).multiplyScalar(-Math.sign(ob.dist)).transformDirection(g.matrixWorld); d0 = 0; } }
       else if (Math.abs(a) < 0.25) { // un lateral: se mueve esa arista del contorno
@@ -245,7 +308,8 @@ export function crearModelador(c) {
       } else { c.setAviso('Toca una cara paralela o perpendicular a la que dibujaste.'); return true; }
     }
     c.setSelObj(ob.id); c.ctrl.enabled = false;
-    pull = { id: ob.id, ob, modo, idx, dist0: d0, nW: nPull, p0: h.point.clone(), x0: e.clientX, y0: e.clientY, malla: h.object, nuevo: null, escrito: '', otras: cajasDe(new Set([g])), alinea: false, modoClic: false };
+    pull = { id: ob.id, ob, modo, idx, dist0: d0, nW: nPull, p0: h.point.clone(), x0: e.clientX, y0: e.clientY, malla: h.object, nuevo: null, escrito: '', otras: cajasDe(new Set([g])), alinea: false, modoClic: false, anf: plana ? buscaAnfitrion(c.getObjs(), ob) : null, mallaAnf: null };
+    if (pull.anf) pull.mallaAnf = c.esc.children.find(q => q.userData.oid === pull.anf.host.id)?.children.find(q => q.isMesh) || null;
     return true;
   };
   let cara = null;
@@ -259,7 +323,16 @@ export function crearModelador(c) {
     cara = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x1e63e9, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
     cara.renderOrder = 998; cara.raycast = () => {}; c.scene.add(cara);
   };
+  const conHueco = (anf, prof) => ({ ...anf.host, rebajes: [...(anf.host.rebajes || []), { c: anf.c, prof }] });
+  const vistaHueco = d => { // mientras empujas hacia dentro ya se ve el hueco
+    if (!pull.mallaAnf) return;
+    const entra = d < -0.05;
+    if (!entra && !pull.hundido) return;
+    pull.mallaAnf.geometry.dispose(); pull.mallaAnf.geometry = geometriaExtr(entra ? conHueco(pull.anf, -d) : pull.anf.host);
+    pull.malla.visible = !entra; pull.hundido = entra;
+  };
   const geoPull = (ob, modo, idx, d) => {
+    if (modo === 'rebaje') return geometriaExtr({ ...ob, rebajes: ob.rebajes.map((r, i) => (i === idx ? { ...r, prof: Math.max(0.1, -d) } : r)) });
     if (modo === 'lado') return geometriaExtr({ ...ob, pl: moverArista(ob.pl, idx, d) });
     if (modo === 'base') { const sg = Math.sign(ob.dist), geo = geometriaExtr({ ...ob, dist: ob.dist + sg * d }); geo.translate(-sg * d * CM * ob.o3.n[0], -sg * d * CM * ob.o3.n[1], -sg * d * CM * ob.o3.n[2]); return geo; }
     return geometriaExtr({ ...ob, dist: d });
@@ -267,7 +340,8 @@ export function crearModelador(c) {
   const pullPon = (d) => {
     pull.nuevo = d;
     pull.malla.geometry.dispose(); pull.malla.geometry = geoPull(pull.ob, pull.modo, pull.idx, d);
-    c.setMedida((Math.round(d * 10) / 10) + ' cm' + (pull.alinea ? '  · igualada con otra cara' : ''));
+    vistaHueco(d);
+    c.setMedida((pull.hundido || pull.modo === 'rebaje' ? 'Hueco ' : '') + (Math.round((pull.modo === 'rebaje' ? -d : d) * 10) / 10) + ' cm' + (pull.alinea ? '  · igualada con otra cara' : ''));
   };
   const pullMueve = e => {
     const r = c.dom.getBoundingClientRect();
@@ -292,14 +366,27 @@ export function crearModelador(c) {
   };
   const pullFin = () => {
     const p = pull; pull = null; c.ctrl.enabled = true; c.setMedida('');
+    if (p.anf && p.nuevo != null && p.nuevo < -0.05) { // la cara dibujada se hunde en el sólido: queda un hueco
+      const nuevoHost = conHueco(p.anf, Math.round(-p.nuevo * 10) / 10);
+      c.setObjs(prev => prev.filter(x => x.id !== p.id).map(x => (x.id === nuevoHost.id ? { ...x, rebajes: nuevoHost.rebajes } : x)));
+      c.setSelObj(nuevoHost.id); c.setAviso('Hueco hecho. Con Empujar/Tirar sobre el fondo cambias la profundidad.'); return;
+    }
+    if (p.modo === 'rebaje') {
+      if (p.nuevo == null) { p.malla.geometry.dispose(); p.malla.geometry = geometriaExtr(p.ob); return; }
+      const prof = Math.round(-p.nuevo * 10) / 10;
+      c.setObjs(prev => prev.map(x => (x.id !== p.id ? x : { ...x, rebajes: prof > 0.05 ? x.rebajes.map((r, i) => (i === p.idx ? { ...r, prof } : r)) : x.rebajes.filter((_, i) => i !== p.idx) })));
+      return;
+    }
     if (p.nuevo != null && Math.abs(p.nuevo - p.dist0) > 0.01) c.setObjs(prev => prev.map(x => (x.id !== p.id ? x : aplicaPull(x, p))));
     else { p.malla.geometry.dispose(); p.malla.geometry = geometriaExtr(p.ob); }
   };
   const aplicaPull = (x, p) => {
     const t = p.nuevo; let n2;
+    const rebajes = reubica(x, p);
     if (p.modo === 'lado') { const pl2 = moverArista(x.pl, p.idx, t); n2 = { ...x, pl: pl2, hueco: x.marco > 0 ? contornoInterior(pl2, x.marco) || undefined : x.hueco, plBase: undefined, radio: undefined }; }
     else if (p.modo === 'base') { const sg = Math.sign(x.dist), n = x.o3.n; n2 = { ...x, dist: x.dist + sg * t, cx: x.cx - sg * t * n[0], cy: x.cy - sg * t * n[2], o3: { ...x.o3, y: (x.o3.y || 0) - sg * t * n[1] } }; }
     else n2 = { ...x, dist: t };
+    if (rebajes) n2 = { ...n2, rebajes };
     const dm = dimsExtr(n2); return { ...n2, w: dm.w, d: dm.d, alto: dm.alto };
   };
 
@@ -325,7 +412,7 @@ export function crearModelador(c) {
     const l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (Math.abs(s) < 0.5 || l < 1e-6) return [A, B];
     const tg = [(B[0] - A[0]) / l, (B[1] - A[1]) / l], nr = [-tg[1], tg[0]], M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], R = (l * l / 4 + s * s) / (2 * Math.abs(s)), sg = Math.sign(s);
     const C = [M[0] + nr[0] * (s - sg * R), M[1] + nr[1] * (s - sg * R)], th = 4 * Math.atan(2 * Math.abs(s) / l), a0 = Math.atan2(sg * nr[1], sg * nr[0]), out = [];
-    for (let k = 0; k <= 16; k++) { const a = a0 - th / 2 + th * k / 16; out.push([C[0] + R * Math.cos(a), C[1] + R * Math.sin(a)]); }
+    for (let k = 0; k <= 24; k++) { const a = a0 - th / 2 + th * k / 24; out.push([C[0] + R * Math.cos(a), C[1] + R * Math.sin(a)]); }
     if (Math.hypot(out[0][0] - A[0], out[0][1] - A[1]) > Math.hypot(out[0][0] - B[0], out[0][1] - B[1])) out.reverse();
     out[0] = A; out[out.length - 1] = B; return out;
   };
@@ -359,7 +446,7 @@ export function crearModelador(c) {
     const pl = ob.pl, n = pl.length, inte = pts.slice(1, -1), lim = (x) => { const o = []; for (const q2 of x) { const u = o[o.length - 1]; if (!u || Math.hypot(u[0] - q2[0], u[1] - q2[1]) > 0.05) o.push([q2[0], q2[1]]); } if (o.length > 1 && Math.hypot(o[0][0] - o[o.length - 1][0], o[0][1] - o[o.length - 1][1]) <= 0.05) o.pop(); return o; };
     const p1 = [A.q]; for (let k = A.i + 1; k <= B.i; k++) p1.push(pl[k]); p1.push(B.q); for (let k = inte.length - 1; k >= 0; k--) p1.push(inte[k]);
     const p2 = [B.q]; for (let k = B.i + 1; k < n; k++) p2.push(pl[k]); for (let k = 0; k <= A.i; k++) p2.push(pl[k]); p2.push(A.q); inte.forEach(q2 => p2.push(q2));
-    const mk = (poli, k) => { const o2 = { ...ob, corte, id: k === 0 ? ob.id : 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), pl: lim(poli), hueco: undefined, marco: undefined, plBase: undefined, radio: undefined }, dm = dimsExtr(o2); return { ...o2, w: dm.w, d: dm.d, alto: dm.alto }; };
+    const mk = (poli, k) => { const o2 = { ...ob, corte, rebajes: ob.rebajes?.filter(r => dentroDe([r.c.reduce((a, q) => a + q[0], 0) / r.c.length, r.c.reduce((a, q) => a + q[1], 0) / r.c.length], poli)), id: k === 0 ? ob.id : 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), pl: lim(poli), hueco: undefined, marco: undefined, plBase: undefined, radio: undefined }, dm = dimsExtr(o2); return { ...o2, w: dm.w, d: dm.d, alto: dm.alto }; };
     const nuevos = [mk(p1, 0), mk(p2, 1)];
     c.setObjs(prev => { const i = prev.findIndex(x => x.id === ob.id); if (i < 0) return prev; return [...prev.slice(0, i), ...nuevos, ...prev.slice(i + 1)]; });
     const area = pl => Math.abs(pl.reduce((a, q, i) => { const r = pl[(i + 1) % pl.length]; return a + q[0] * r[1] - r[0] * q[1]; }, 0)) / 2;
@@ -549,7 +636,7 @@ export function crearModelador(c) {
     activo: () => c.getHerr() === 'dibCara' || c.getHerr() === 'mover',
     movActivo: () => !!mov,
     cancelarMover: () => movCancela(),
-    herramientaElegida() { caraPon(null); lock = null; reinicia(); ayuda(); },
+    herramientaElegida() { guardaTrazo(); caraPon(null); lock = null; reinicia(); ayuda(); },
     salir() { inf.ocultar(); caraPon(null); reinicia(); movCancela(); cutReset(); offReset(); rotReset(); },
     down(e) {
       const h = c.getHerr();
@@ -584,8 +671,9 @@ export function crearModelador(c) {
         if (lockDir === 'u') p = [p[0], a[1]]; else if (lockDir === 'v') p = [a[0], p[1]];
         else if (e.shiftKey) p = Math.abs(p[0] - a[0]) >= Math.abs(p[1] - a[1]) ? [p[0], a[1]] : [a[0], p[1]];
       }
+      let tipoArco = null; if (forma === 'arco' && pts.length === 2) ({ p, tipo: tipoArco } = ajustaArco(p));
       cur = p; dibuja(p);
-      if (forma === 'arco') { c.setMedida(pts.length === 1 ? 'Clic en el punto final del arco · ' + Math.round(Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1])) + ' cm' : 'Mueve para curvar (flecha ' + Math.round(Math.abs(arcoFlecha(p))) + ' cm) y haz clic'); return true; }
+      if (forma === 'arco') { c.setMedida(pts.length === 1 ? 'Clic en el punto final del arco · ' + Math.round(Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1])) + ' cm' : (tipoArco === 'tan' ? 'Tangente · ' : tipoArco === 'semi' ? 'Semicircunferencia · ' : '') + (escrito ? escrito + ' cm  ↵' : 'Curvatura ' + Math.round(Math.abs(arcoFlecha(p))) + ' cm · clic o escribe la medida')); return true; }
       if (!escrito) c.setMedida(forma === 'oval' && pts.length === 1 ? 'Radio ' + Math.round(Math.hypot(p[0], p[1])) + ' cm' : forma !== 'poli' && pts.length === 1 ? Math.abs(Math.round(p[0])) + ' × ' + Math.abs(Math.round(p[1])) + ' cm' : Math.round(Math.hypot(p[0] - a[0], p[1] - a[1])) + ' cm' + (lockDir ? (lockDir === 'u' ? '  · eje rojo' : '  · eje verde') : ''));
       return true;
     },
@@ -612,7 +700,7 @@ export function crearModelador(c) {
       let p = puntoPlano(e) || cur; if (!p) return true;
       if (forma === 'arco') {
         if (pts.length === 1) { if (Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]) > 3) { pts.push(p); dibuja(null); } return true; }
-        const sg = arcoFlecha(p); if (Math.abs(sg) < 1) { c.setAviso('Mueve el ratón hacia un lado para curvar el arco y haz clic.'); return true; }
+        const sg = ajustaArco(p).sg; if (Math.abs(sg) < 1) { c.setAviso('Mueve el ratón hacia un lado para curvar el arco y haz clic.'); return true; }
         pts = cutPuntos(pts[0], pts[1], sg); cerrar(); return true;
       }
       if (forma !== 'poli') { if (pts.length === 1 && Math.hypot(p[0], p[1]) > 3) { pts = formaDe(forma, p); cerrar(); } return true; }
@@ -665,12 +753,12 @@ export function crearModelador(c) {
         if (k === 'Escape') { e.preventDefault(); lock = null; reinicia(); c.setHerr('sel'); return true; }
         return false;
       }
-      if (k === 'Escape') { e.preventDefault(); reinicia(); return true; }
+      if (k === 'Escape') { e.preventDefault(); guardaTrazo(); reinicia(); return true; }
       if (forma === 'poli' && (k === 'ArrowRight' || k === 'ArrowLeft' || k === 'ArrowDown')) {
         e.preventDefault(); const nuevo = k === 'ArrowRight' ? 'u' : k === 'ArrowLeft' ? 'v' : null; lockDir = nuevo && nuevo === lockDir ? null : nuevo;
         c.setMedida(lockDir ? (lockDir === 'u' ? 'Bloqueado al eje rojo' : 'Bloqueado al eje verde') : 'Dirección libre'); return true;
       }
-      if (/^[0-9.,;x]$/i.test(k)) { e.preventDefault(); escrito += k === ',' ? '.' : k.toLowerCase(); c.setMedida(escrito + (forma === 'oval' && pts.length === 1 ? ' cm (radio)  ↵' : forma !== 'poli' && pts.length === 1 ? ' cm (ancho;alto)  ↵' : ' cm  ↵')); return true; }
+      if (/^[0-9.,;x]$/i.test(k)) { e.preventDefault(); escrito += k === ',' ? '.' : k.toLowerCase(); c.setMedida(escrito + (forma === 'arco' ? ' cm  ↵' : forma === 'oval' && pts.length === 1 ? ' cm (radio)  ↵' : forma !== 'poli' && pts.length === 1 ? ' cm (ancho;alto)  ↵' : ' cm  ↵')); return true; }
       if (k === 'Backspace') {
         e.preventDefault();
         if (escrito) { escrito = escrito.slice(0, -1); c.setMedida(escrito ? escrito + ' cm  ↵' : ''); }
@@ -680,6 +768,11 @@ export function crearModelador(c) {
       if (k === 'Enter') {
         e.preventDefault();
         const nums = escrito.split(/[;x]/).map(parseFloat).filter(v => v > 0), cu = cur || [1, 1];
+        if (forma === 'arco') {
+          const v = nums[0]; escrito = ''; if (!v) return true;
+          if (pts.length === 1) { const a = pts[0], dx = cu[0] - a[0], dy = cu[1] - a[1], n = Math.hypot(dx, dy) || 1; pts.push([a[0] + dx / n * v, a[1] + dy / n * v]); dibuja(null); return true; }
+          pts = cutPuntos(pts[0], pts[1], (arcoFlecha(cu) < 0 ? -1 : 1) * v); cerrar(); return true;
+        }
         if (nums.length && pts.length === 1 && forma !== 'poli') { const w = nums[0], h = nums[1] ?? nums[0]; pts = forma === 'oval' ? circulo(w) : c.puntosForma(forma, 0, 0, (cu[0] < 0 ? -1 : 1) * w, (cu[1] < 0 ? -1 : 1) * h); escrito = ''; cerrar(); return true; }
         if (nums.length && forma === 'poli') { const a = pts[pts.length - 1], dx = cu[0] - a[0], dy = cu[1] - a[1], n = Math.hypot(dx, dy) || 1; pts.push([a[0] + dx / n * nums[0], a[1] + dy / n * nums[0]]); escrito = ''; c.setMedida(''); lockDir = null; dibuja(null); return true; }
         escrito = ''; if (forma === 'poli') cerrar(); return true;
