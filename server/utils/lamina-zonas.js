@@ -8,6 +8,8 @@ export const TIPOS = ['cardio', 'pin', 'discos', 'poleas', 'libre', 'funcional',
 export const COLOR = { cardio: '#2a9d8f', pin: '#7a64c4', discos: '#d9774f', poleas: '#3f84c9', libre: '#d9a232', funcional: '#c9628f', accesorios: '#8aa05a', almacenaje: '#d8c24a', otro: '#9a948d' };
 export const NOMBRE = { cardio: 'Cardio', pin: 'Máquinas de pin', discos: 'Discos y palanca', poleas: 'Poleas', libre: 'Peso libre', funcional: 'Funcional', accesorios: 'Accesorios', almacenaje: 'Almacenaje', otro: 'Otros' };
 const GRUPOS = ['Pecho', 'Espalda', 'Hombro', 'Brazos', 'Pierna', 'Glúteo', 'Abdomen', 'Cardio', 'Funcional', 'Peso libre', 'Otros'];
+// máquinas de TODAS las plantas (d.eq es solo la planta abierta en Planos; las demás están en d.pisos[].b.eq)
+export const equiposDe = d => (Array.isArray(d?.pisos) && d.pisos.length > 1 ? d.pisos.flatMap(p => (p.id === d.piso ? d.eq : p.b?.eq) || []) : d?.eq || []);
 export const clave = (e) => String(e.nm || e.cid || 'sin nombre').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120);
 const txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 

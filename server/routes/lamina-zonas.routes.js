@@ -7,7 +7,7 @@ import { authenticateToken, requirePermission } from '../middleware/auth.middlew
 import sharp from 'sharp';
 import { uploadReferenceImageFile, handleMulterError } from '../middleware/upload.middleware.js';
 import { disenadorDe, proyectoEsDe } from '../utils/asignados.js';
-import { clasificaNombres, construye, laminaSvg, laminaPdf, clave, TIPOS, NOMBRE, COLOR } from '../utils/lamina-zonas.js';
+import { clasificaNombres, construye, laminaSvg, laminaPdf, clave, equiposDe, TIPOS, NOMBRE, COLOR } from '../utils/lamina-zonas.js';
 
 // Lámina de zonas para el cliente: se genera a partir del plano guardado (mediciones.data) y se guarda la clasificación (tipo y grupo de cada máquina)
 // dentro del propio plano (data.zonasLamina), para que la IA clasifique solo lo nuevo y lo que corrija el usuario se respete.
@@ -27,7 +27,7 @@ async function cargar(req, res) {
 // clasifica con IA los nombres que aún no tienen clasificación; lo ya clasificado (o corregido a mano) no se toca
 export async function asegura(fila) {
   const d = fila.data || {}, zl = (d.zonasLamina = d.zonasLamina || { clasif: {} }); zl.clasif = zl.clasif || {};
-  const nombres = {}; (d.eq || []).filter(e => e.s !== 'dem').forEach(e => { const k = clave(e); if (!nombres[k]) nombres[k] = txt(e.nm, 100) || k; });
+  const nombres = {}; equiposDe(d).filter(e => e.s !== 'dem').forEach(e => { const k = clave(e); if (!nombres[k]) nombres[k] = txt(e.nm, 100) || k; });
   const faltan = Object.keys(nombres).filter(k => !zl.clasif[k]);
   if (faltan.length) {
     const r = await clasificaNombres(faltan.map(k => nombres[k]));
@@ -44,7 +44,7 @@ router.get('/:id', async (req, res) => {
   try {
     const fila = await cargar(req, res); if (!fila) return;
     const { zl, nombres } = await asegura(fila), g = construye(fila.data, zl.clasif), t = titulos(fila, zl);
-    const cuenta = {}; (fila.data.eq || []).filter(e => e.s !== 'dem').forEach(e => { const k = clave(e); cuenta[k] = (cuenta[k] || 0) + 1; });
+    const cuenta = {}; equiposDe(fila.data).filter(e => e.s !== 'dem').forEach(e => { const k = clave(e); cuenta[k] = (cuenta[k] || 0) + 1; });
     res.json({ ...t, plano: fila.nombre, svg: laminaSvg(g, t.titulo, t.subtitulo), total: g.total, zonas: g.zonas, tipos: tiposDe(zl), grupos: gruposDe(zl),
       maquinas: Object.keys(nombres).map(k => ({ clave: k, nombre: nombres[k], cantidad: cuenta[k] || 0, tipo: zl.clasif[k]?.tipo || 'otro', grupo: zl.clasif[k]?.grupo || 'Otros', alias: zl.clasif[k]?.alias || '', foto: zl.clasif[k]?.foto || '' })).sort((a, b) => a.nombre.localeCompare(b.nombre)) });
   } catch (e) { console.error('lámina zonas:', e); res.status(500).json({ error: 'No se pudo preparar la lámina: ' + String(e.message || '').slice(0, 140) }); }

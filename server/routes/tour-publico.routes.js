@@ -6,7 +6,7 @@ import { leerModelosBib } from '../utils/modelos-bib.js';
 import { leerVersion } from '../utils/tour-version.js';
 import { fotosDeTour } from '../utils/tour-fotos.js';
 import { maquetaDeTour } from '../utils/maqueta.js';
-import { TIPOS, NOMBRE, COLOR, clave } from '../utils/lamina-zonas.js';
+import { TIPOS, NOMBRE, COLOR, clave, equiposDe } from '../utils/lamina-zonas.js';
 
 // Tour 360° para el cliente: enlace de solo lectura con las paradas (panorámicas guardadas en la galería del plano y marcadas como «tour»).
 // La firma es un HMAC del id del plano con el secreto del servidor: no se guarda nada y solo sirve para ese plano.
@@ -137,7 +137,7 @@ export function zonasDe(nombrePlano, d) {
   const data = { nombre: nombrePlano };
     const zl = d.zonasLamina || {}, clasif = zl.clasif || {}, txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
     const nombres = {}, cuenta = {};
-    (d.eq || []).filter(e => e.s !== 'dem').forEach(e => { const k = clave(e); if (!nombres[k]) nombres[k] = txt(e.nm, 100) || k; cuenta[k] = (cuenta[k] || 0) + 1; });
+    equiposDe(d).filter(e => e.s !== 'dem').forEach(e => { const k = clave(e); if (!nombres[k]) nombres[k] = txt(e.nm, 100) || k; cuenta[k] = (cuenta[k] || 0) + 1; });
     const tipos = [...TIPOS.map(tid => ({ id: tid, nombre: NOMBRE[tid], color: COLOR[tid] })), ...(zl.tipos || [])];
     const grupos = [...new Set(Object.values(clasif).map(c => c.grupo).filter(Boolean))];
     return ({ titulo: txt(zl.titulo, 80) || (data.nombre || 'Distribución') + ' · zonas', subtitulo: txt(zl.subtitulo, 120), plano: data.nombre, tipos, grupos,
