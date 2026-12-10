@@ -9964,7 +9964,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             </div>
           );
           const agrupa = lista => { const g = new Map(); lista.forEach(i => { const b = base(i); if (!g.has(b)) g.set(b, []); g.get(b).push(i); }); return [...g.values()]; };
-          const rejilla = lista => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, margin: '6px 0 8px' }}>{agrupa(lista).map(g => tarjeta(g.find(x => x.sel) || g.find(x => x.k === fmtMat[base(x)]) || g[0], g))}</div>;
+          const porBase = new Map(agrupa(items).map(g => [base(g[0]), g]));
+          const rejilla = lista => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, margin: '6px 0 8px' }}>{agrupa(lista).map(g => { const todos = porBase.get(base(g[0])) || g; /* todos sus formatos, aunque estén en otra categoría (suelo o pared) */ return tarjeta(g.find(x => x.sel) || g.find(x => x.k === fmtMat[base(x)]) || g[0], todos); })}</div>;
           const selCat = (opts, valor, onCh, vacio) => <select value={valor} onChange={e => onCh(e.target.value)} style={{ ...btn, width: '100%', boxSizing: 'border-box', marginTop: 4 }}><option value="">{vacio}</option>{opts.map(o => <option key={o} value={o}>{o}</option>)}</select>;
           const nuevaSub = (setter) => { const n = (window.prompt('Nombre de la subcategoría nueva:') || '').trim().slice(0, 40); if (n) setter(n); };
           return (
