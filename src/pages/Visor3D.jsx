@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { instalarSeleccionRapida } from '../utils/seleccionRapida3d';
 import { instalarAgrupacionDibujo } from '../utils/agrupacionDibujo3d';
 import TourAcabado from '../components/TourAcabado';
@@ -5596,7 +5597,11 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     } catch (e) { setGuardado(e.response?.data?.error || 'No se pudo usar el material'); }
   };
   const [subiendoTex, setSubiendoTex] = useState('');
-  const [verQuitados, setVerQuitados] = useState(false), [fmtMat, setFmtMat] = useState({}); // formato elegido en cada material
+  const [verQuitados, setVerQuitados] = useState(false), [fmtMat, setFmtMat] = useState({}), [fmtPop, setFmtPop] = useState(null); // formato elegido en cada material y ventanita de formatos abierta
+  useEffect(() => {
+    if (!fmtPop) return; const fuera = e => { if (!e.target.closest?.('[data-fmtpop]')) setFmtPop(null); };
+    document.addEventListener('pointerdown', fuera, true); return () => document.removeEventListener('pointerdown', fuera, true);
+  }, [fmtPop]);
   const [busMat, setBusMat] = useState(''), [catMat, setCatMat] = useState('Suelos'), [subMat, setSubMat] = useState(''), [marcaMat, setMarcaMat] = useState('');
   const [upCat, setUpCat] = useState(''), [upSub, setUpSub] = useState(''), [upMarca, setUpMarca] = useState(''), [edTex, setEdTex] = useState(null), [subirAb, setSubirAb] = useState(false);
   const [texContinua, setTexContinua] = useState(false);
@@ -9930,10 +9935,13 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           const subsDe = c => [...new Set([...(CATS_MAT.find(x => x[0] === c)?.[2] || []), ...items.filter(i => i.cat === c && i.sub).map(i => i.sub)])];
           const base = i => (i.mia ? i.nombre.split(' · ')[0] : i.nombre);
           const tarjeta = (i, formatos = [i]) => (
-            <div key={i.k} onClick={i.fn} title={i.nombre + ' · ' + i.cat + (i.sub ? ' › ' + i.sub : '') + (i.marca ? ' · ' + i.marca : '')} style={{ cursor: 'pointer', outline: i.sel ? '2px solid #e3d5bf' : undefined, border: '1px solid #555', borderRadius: 4, overflow: 'hidden', position: 'relative' }}>
+            <div key={i.k} data-fmtpop={formatos.length > 1 ? '' : undefined} onClick={e => { i.fn(); if (formatos.length < 2) { setFmtPop(null); return; } const g = e.currentTarget.parentElement.getBoundingClientRect(), c = e.currentTarget.getBoundingClientRect(), alto = formatos.length * 34 + 40; setFmtPop({ b: base(i), x: g.right + 190 < window.innerWidth ? g.right + 18 : Math.max(8, g.left - 180), y: Math.max(8, Math.min(c.top, window.innerHeight - alto - 8)) }); }} title={i.nombre + ' · ' + i.cat + (i.sub ? ' › ' + i.sub : '') + (i.marca ? ' · ' + i.marca : '')} style={{ cursor: 'pointer', outline: i.sel ? '2px solid #e3d5bf' : undefined, border: '1px solid #555', borderRadius: 4, overflow: 'hidden', position: 'relative' }}>
               {i.url ? <img src={i.url} alt={i.nombre} loading="lazy" style={{ width: '100%', height: 52, objectFit: 'cover', display: 'block' }} /> : <div style={{ height: 52, background: i.hex || '#777' }} />}
               <div style={{ fontSize: 10, padding: '1px 3px', background: '#111', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatos.length > 1 ? base(i) : i.nombre}</div>
-              {formatos.length > 1 && <select value={i.k} onClick={e => e.stopPropagation()} onChange={e => { const v = formatos.find(x => x.k === e.target.value); setFmtMat(f => ({ ...f, [base(i)]: v.k })); v.fn(); }} title="Formato" style={{ display: 'block', width: '100%', boxSizing: 'border-box', background: '#3a342f', color: '#fff', border: 0, fontSize: 10, padding: '2px 0', cursor: 'pointer' }}>{formatos.map(v => <option key={v.k} value={v.k}>{v.nombre.split(' · ').slice(1).join(' · ') || 'Original'}</option>)}</select>}
+              {formatos.length > 1 && fmtPop?.b === base(i) && createPortal(<div data-fmtpop="" onClick={e => e.stopPropagation()} style={{ position: 'fixed', left: fmtPop.x, top: fmtPop.y, width: 170, maxHeight: '80vh', overflowY: 'auto', zIndex: 100000, background: '#1f1c1a', border: '1px solid #6b6159', borderRadius: 8, padding: 6, boxShadow: '0 8px 30px #000a', color: '#fff', cursor: 'default' }}>
+                <div style={{ fontSize: 11, opacity: 0.65, padding: '2px 4px 6px' }}>Formato</div>
+                {formatos.map(v => <button key={v.k} type="button" onClick={() => { setFmtMat(f => ({ ...f, [base(i)]: v.k })); v.fn(); setFmtPop(null); }} style={{ display: 'block', width: '100%', textAlign: 'left', marginTop: 4, padding: '6px 8px', borderRadius: 5, cursor: 'pointer', fontSize: 12.5, color: '#fff', border: '1px solid ' + (v.k === i.k ? '#e3d5bf' : '#4f4842'), background: v.k === i.k ? '#6b6159' : '#2a2724' }}>{v.nombre.split(' · ').slice(1).join(' · ') || 'Original'}</button>)}
+              </div>, document.body)}
               {i.marca && <span style={{ position: 'absolute', top: 37, left: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 9 }}>{i.marca}</span>}
               {i.mia && <>
                 <span onClick={e => { e.stopPropagation(); setSubiendoTex('Haciendo continua «' + i.nombre + '»…'); api.post('/biblioteca3d/mis-texturas/' + i.mia.id + '/continua', {}, { timeout: 120000 }).then(r => { setB3d(b => ({ ...b, mistex: [r.data.textura, ...(b.mistex || [])] })); setSubiendoTex('Copia continua creada ✓ («' + r.data.textura.nombre + '»)'); }).catch(er => setSubiendoTex(er.response?.data?.error || 'No se pudo hacer continua')); }} title="Crear una copia continua (sin juntas)" style={{ position: 'absolute', top: 37, right: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>∞</span>
@@ -10020,7 +10028,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           <div style={{ position: 'absolute', left: railW, top: 56, bottom: 12, width: 300, background: 'rgba(22,20,18,0.94)', color: '#fff', borderRadius: 8, padding: 10, overflow: 'auto', fontSize: 13, zIndex: 3 }}>
             {tabsGrupo('mat')}
             {catalogoMat}
-            <details style={{ marginBottom: 8 }} open={herr === 'pincel'}><summary style={{ cursor: 'pointer', padding: '6px 0' }}>🖌 Pincel, colores básicos y mi paleta</summary>
+            <details style={{ marginBottom: 8 }}><summary style={{ cursor: 'pointer', padding: '6px 0' }}>🖌 Pincel, colores básicos y mi paleta</summary>
             <div style={{ opacity: 0.65, fontSize: 11, marginBottom: 6 }}>Elige un acabado y color y haz clic en lo que quieras pintar. Alt + clic copia el material de lo que toques (gotero).</div>
             <div style={{ display: 'flex', gap: 4, marginBottom: 4 }}>
               {[['cara', 'Cara'], ['pieza', 'Pieza'], ['todo', 'Entero']].map(([v, n]) => <button key={v} style={{ ...btn, flex: 1, ...(modoPincel === v ? { background: '#6b6159' } : {}) }} onClick={() => setModoPincel(v)}>{n}</button>)}
