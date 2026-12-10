@@ -10,6 +10,7 @@ import { completarSalas } from '../components/recintos3d';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import * as THREE from 'three';
+import { recortaHuecos, rectHueco, huecosDe } from '../utils/huecoEscalera';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -2351,10 +2352,10 @@ function muro(m, h0) {
 
 // Dos suelos a la misma altura parpadean en dientes de sierra: el más pequeño (una sala dentro de otra, una zona sobre otra) se levanta unos milímetros más
 const alzaSuelo = pts => { let a = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }); return 0.006 / (1 + Math.abs(a) / 200000); };
-function suelo(s, i) {
+function suelo(s, i, huecos) {
   const pts = (s.pts || []).map(p => new THREE.Vector2(p[0] * CM, p[1] * CM));
   if (pts.length < 3) return null;
-  const g = new THREE.ShapeGeometry(new THREE.Shape(pts));
+  const g = recortaHuecos(new THREE.ShapeGeometry(new THREE.Shape(pts)), (huecos || []).map(r => r.map(v => v * CM)));
   g.rotateX(Math.PI / 2); // el plano XY pasa a XZ (mirando hacia arriba)
   const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: color(s.suelo?.c, '#cfc9c2'), roughness: 0.85, side: THREE.DoubleSide })); /* sin desplazamiento de profundidad: empujar el suelo hacia atrás lo dejaba por detrás del plano de fondo y salían rayas */
   mesh.position.y = 0.002 + alzaSuelo(s.pts);
@@ -2387,19 +2388,19 @@ function canalTecho(outer, inner, p, luz) {
   }
   return g;
 }
-function techo(s, i, alto) {
+function techo(s, i, alto, huecos) {
   const pts = (s.pts || []).map(p => new THREE.Vector2(p[0] * CM, p[1] * CM));
   if (pts.length < 3) return null;
   // con canal perimetral, el techo del centro solo llega hasta el borde interior del canal
   const can = s.techo && s.techo.canal && s.techo.canal.w > 0 && s.techo.canal.p > 0 ? s.techo.canal : null, ptsCm = (s.pts || []).map(p => [p[0], p[1]]), innerCm = can ? insetPoligono(ptsCm, can.w) : null;
-  const g = new THREE.ShapeGeometry(new THREE.Shape(innerCm && innerCm.length >= 3 ? innerCm.map(p => new THREE.Vector2(p[0] * CM, p[1] * CM)) : pts));
+  const hm = (huecos || []).map(r => r.map(v => v * CM)), g = recortaHuecos(new THREE.ShapeGeometry(new THREE.Shape(innerCm && innerCm.length >= 3 ? innerCm.map(p => new THREE.Vector2(p[0] * CM, p[1] * CM)) : pts)), hm);
   g.rotateX(Math.PI / 2);
   const h = ((s.techo && s.techo.h) || alto || 260) * CM;
   const mesh = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color: color(s.techo?.c, '#f6f4f1'), roughness: 1, metalness: 0, specularIntensity: 0, side: THREE.FrontSide, shadowSide: THREE.DoubleSide }));
   mesh.position.y = h;
   mesh.receiveShadow = true;
   mesh.castShadow = true; // el techo tapa el sol: sin esto la luz entraba por el techo y el interior salía quemado
-  mesh.userData = { capa: 'techos', techoKey: s.idT || ('s' + i), ptsSala: pts.map(p => [p.x / CM, p.y / CM]), hSala: h / CM };
+  mesh.userData = { capa: 'techos', techoKey: s.idT || ('s' + i), ptsSala: pts.map(p => [p.x / CM, p.y / CM]), hSala: h / CM, huecos: hm };
   if (can && innerCm && innerCm.length >= 3) { mesh.userData.ptsTecho = innerCm; mesh.add(canalTecho(ptsCm, innerCm, can.p, can.luz !== false ? '#ffd9a0' : null)); }
   return mesh;
 }
@@ -2467,10 +2468,10 @@ function maquina(e, altTecho) {
   return g;
 }
 
-export function planta(m, z0) {
+export function planta(m, z0, hSuelo, hTecho) {
   const g = new THREE.Group();
   g.position.y = (z0 || 0) * CM;
-  (m.salas || []).forEach((s, i) => { const x = suelo(s, i); if (x) g.add(x); const t = techo(s, i, m.altura); if (t) { t.userData.plz = z0 || 0; g.add(t); } });
+  (m.salas || []).forEach((s, i) => { const x = suelo(s, i, hSuelo); if (x) g.add(x); const t = techo(s, i, m.altura, hTecho); if (t) { t.userData.plz = z0 || 0; g.add(t); } });
   const ms = m.muros || [];
   ms.forEach((w, i) => {
     const rel = [];
@@ -3255,7 +3256,19 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         for (const e of ces2d) if (!out.some(o => o.id === 'c2d-' + e.id)) { const p = cespedPorDefecto(e.cesped.preset || 'gris'), C = p.cesped; if (e.cesped.diseno) aplicaPresetMarcaje(C, e.cesped.diseno); C.carriles = Math.max(1, Math.min(8, Math.ceil(e.d / 400))); C.anchoCarril = Math.max(60, Math.min(400, e.d / C.carriles)); out.push({ id: 'c2d-' + e.id, tipo: 'cesped', nombre: e.nombre || 'Césped', etiqueta: 'Céspedes', cx: Math.round((e.cx + e.ox) * 10) / 10, cy: Math.round((e.cy + e.oy) * 10) / 10, rot: e.rot || 0, w: e.w, d: e.d, alto: C.grosor, ip: e.ip, z0: e.zp, cesped: C }); }
         return JSON.stringify(out) === JSON.stringify(prev) ? prev : out;
       });
-      plantas.forEach((p, i) => { const gp = planta(p, p.z); gp.position.x += offsPl[i][0] * CM; gp.position.z += offsPl[i][1] * CM; raiz.add(gp); });
+      // las plantas quedan comunicadas: donde llega una escalera se abre el suelo de arriba (y el techo de abajo)
+      api3d.current.huecosMundo = [];
+      plantas.forEach((p, i) => {
+        const abajo = i ? huecosDe(plantas[i - 1]) : [], dx = i ? offsPl[i - 1][0] - offsPl[i][0] : 0, dy = i ? offsPl[i - 1][1] - offsPl[i][1] : 0;
+        const gp = planta(p, p.z, abajo.map(e => rectHueco(e.hueco, dx, dy)), huecosDe(p).map(e => rectHueco(e.hueco)));
+        abajo.forEach(e => {
+          api3d.current.huecosMundo.push({ z: p.z || 0, r: rectHueco(e.hueco, offsPl[i - 1][0], offsPl[i - 1][1]) });
+          // la escalera vista desde arriba aunque la planta de abajo esté oculta: así se ve que baja
+          const baja = maquina({ ...e, cx: e.cx + dx, cy: e.cy + dy, z0: (e.z0 || 0) - ((p.z || 0) - (plantas[i - 1].z || 0)) }, plantas[i - 1].altura);
+          baja.userData = { bajaDe: i - 1 }; baja.visible = false; baja.traverse(o => { o.raycast = () => {}; }); gp.add(baja);
+        });
+        gp.position.x += offsPl[i][0] * CM; gp.position.z += offsPl[i][1] * CM; raiz.add(gp);
+      });
       if (primera) {
         const caja3 = new THREE.Box3().setFromObject(raiz);
         const vacio = caja3.isEmpty();
@@ -4176,7 +4189,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const sh = new THREE.Shape((m.userData.ptsTecho || P).map(p => new THREE.Vector2(p[0] * CM, p[1] * CM)));
       mios.forEach(o => sh.holes.push(new THREE.Path(o.pts.map(p => new THREE.Vector2((p[0] + o.cx - ox) * CM, (p[1] + o.cy - oy) * CM)))));
       perforarFocos(sh, lucesPl, lucesAj, luzOver, ox, oy, (m.userData.hSala || 260) + plz);
-      const g2 = new THREE.ShapeGeometry(sh); g2.rotateX(Math.PI / 2); m.geometry.dispose(); m.geometry = g2;
+      const g2 = recortaHuecos(new THREE.ShapeGeometry(sh), m.userData.huecos); g2.rotateX(Math.PI / 2); m.geometry.dispose(); m.geometry = g2;
     });
   }, [objs, estado, rev, lucesPl, lucesAj, luzOver]);
 
@@ -4193,6 +4206,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         o.children.forEach(c => { c.visible = !oc; });
         return;
       }
+      if (o.userData.bajaDe !== undefined) { o.visible = ocultas.includes('planta:' + o.userData.bajaDe); return; }
       if (o.userData.capa) o.visible = !ocultas.includes(o.userData.capa) && !oculto; else if (k && o.userData.equipo) o.visible = !oculto;
     };
     a.raiz.traverse(aplica);
@@ -4992,7 +5006,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         const mt = new THREE.MeshStandardMaterial({ color: color(/^#/.test(val || '') ? val : null, '#9aa3ad'), roughness: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, emissive: selIdsRef.current.has(o.id) ? 0x335577 : 0x000000 });
         if (tx) { mt.map = texturaDe(tx, false); mt.color.setHex(0xffffff); }
         ledEm(mt, val);
-        const geo = new THREE.ShapeGeometry(new THREE.Shape(o.pts.map(p => new THREE.Vector2(p[0] * CM, p[1] * CM))));
+        const abiertos = o.plano === 'suelo' ? (a.huecosMundo || []).filter(h => Math.abs(h.z - (o.z0 || 0)) < 20).map(h => [h.r[0] - o.cx, h.r[1] - o.cy, h.r[2] - o.cx, h.r[3] - o.cy].map(v => v * CM)) : [];
+        const geo = recortaHuecos(new THREE.ShapeGeometry(new THREE.Shape(o.pts.map(p => new THREE.Vector2(p[0] * CM, p[1] * CM)))), abiertos);
         const mesh = new THREE.Mesh(geo, mt); mesh.receiveShadow = true;
         if (tx && o.plano !== 'pared' && o.plano !== 'techo') {
           mt.roughness = 0.85;
