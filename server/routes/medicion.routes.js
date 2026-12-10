@@ -1174,6 +1174,19 @@ router.delete('/:id/ligera-render/:rid', async (req, res) => {
     res.json({ ok: true });
   } catch (err) { console.error('ligera render quitar:', err); res.status(500).json({ error: 'No se pudo quitar' }); }
 });
+// rótulos de zona de la distribución (recepción, vestuario…): se guarda la lista entera
+router.put('/:id/ligera-etiquetas', async (req, res) => {
+  try {
+    const cambia = {};
+    if (!Array.isArray(req.body?.etiquetas) && !Array.isArray(req.body?.flechas)) return res.status(400).json({ error: 'Lista no válida' });
+    if (Array.isArray(req.body.flechas)) cambia.flechas = req.body.flechas.slice(0, 80).map(x => ({ id: String(x.id || '').slice(0, 30), ip: parseInt(x.ip, 10), pts: (Array.isArray(x.pts) ? x.pts : []).slice(0, 20).map(q => [Number(q[0]), Number(q[1])]) })).filter(x => x.id && Number.isFinite(x.ip) && x.pts.length > 1 && x.pts.every(q => q.every(Number.isFinite)));
+    if (Array.isArray(req.body.etiquetas)) cambia.etiquetas = req.body.etiquetas.slice(0, 80).map(x => ({ id: String(x.id || '').slice(0, 30), nombre: String(x.nombre || '').slice(0, 40), ip: parseInt(x.ip, 10), px: Number(x.px), pz: Number(x.pz) })).filter(x => x.id && x.nombre && [x.ip, x.px, x.pz].every(Number.isFinite));
+    const { data: f } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle(); if (!f) return res.status(404).json({ error: 'Plano no encontrado' });
+    const esc = f.data?.escena3d || { objetos: [] };
+    const { error } = await supabase.from('mediciones').update({ data: { ...f.data, escena3d: { ...esc, ligera: { ...(esc.ligera || {}), ...cambia } } } }).eq('id', req.params.id); if (error) throw error;
+    res.json({ ok: true });
+  } catch (err) { console.error('ligera etiquetas:', err); res.status(500).json({ error: 'No se pudo guardar' }); }
+});
 router.put('/:id/ligera-ocultos', async (req, res) => {
   try {
     const lista = Array.isArray(req.body?.ocultos) ? req.body.ocultos.map(x => String(x).slice(0, 60)).slice(0, 500) : null; if (!lista) return res.status(400).json({ error: 'Lista no válida' });

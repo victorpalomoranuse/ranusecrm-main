@@ -51,6 +51,9 @@ export default function MaquetaLigera() {
   const [, setVer] = useState(0);
   const [modo, setModo] = useState('musculo'), [nuevoR, setNuevoR] = useState(null), colocar = useRef(null);
   const [paso, setPaso] = useState(null), etBox = useRef(null);
+  const [flecha, setFlecha] = useState(null); // puntos de la flecha que se está poniendo
+  const [nuevaZona, setNuevaZona] = useState(null), [menuZona, setMenuZona] = useState(false), zBox = useRef(null);
+  useEffect(() => { api3.current.pide?.(); }); // cualquier cambio en pantalla vuelve a dibujar
   const gr = e => (modo === 'tipo' ? TIPO[tipoDe(e)][0] : e.grupo), colores = modo === 'tipo' ? COLOR_TIPO : GRUPO_COLOR;
   const caja = useRef(null), pinBox = useRef(null), rBox = useRef(null), api3 = useRef({}), [datos, setDatos] = useState(null), [error, setError] = useState(''), [planta, setPlanta] = useState(0), [listo, setListo] = useState(false), [sel, setSel] = useState(null), [ocultosN, setOcultosN] = useState(0), [foto, setFoto] = useState(null), [filtro, setFiltro] = useState(null);
 
@@ -74,7 +77,7 @@ export default function MaquetaLigera() {
     const cont = caja.current, A = api3.current;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75)); renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; // las sombras solo se recalculan cuando cambia algo, no al girar
     cont.appendChild(renderer.domElement); renderer.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none';
     const scene = new THREE.Scene(); scene.background = new THREE.Color(oscuro ? '#2b2824' : PAPEL);
     const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -101,8 +104,27 @@ export default function MaquetaLigera() {
     const losetaTex = (hex) => { const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c2 = cv.getContext('2d'); c2.fillStyle = hex; c2.fillRect(0, 0, 128, 128); const g = c2.createLinearGradient(0, 0, 128, 128); g.addColorStop(0, 'rgba(255,255,255,.07)'); g.addColorStop(1, 'rgba(0,0,0,.12)'); c2.fillStyle = g; c2.fillRect(0, 0, 128, 128); c2.strokeStyle = 'rgba(0,0,0,.45)'; c2.lineWidth = 3; c2.strokeRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
     const matAcab = (f, defecto, rep2) => { if (!f) return defecto; if (f.loseta) { const t = losetaTex(f.c); if (rep2) t.repeat.set(rep2[0] / ((f.tam || 100) * CM), rep2[1] / ((f.tam || 100) * CM)); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.4, metalness: 0.1 }); } if (f.t) { const t = copiaTex(f.t); if (rep2) t.repeat.set(rep2[0] / ((f.tam || 100) * CM), rep2[1] / ((f.tam || 100) * CM)); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }); } return f.c ? new THREE.MeshStandardMaterial({ color: f.c, roughness: 0.85 }) : defecto; };
     // el sol de la maqueta quema los suelos claros a blanco: los suelos se atenúan para que se vea el material
-    const matSuelo = f => { const m = matAcab(f, M.suelo, null); if (!f) return m; const s = m.clone(); s.color.multiplyScalar(f.t ? 0.48 : 0.9); return s; };
+    const matSuelo = f => { const m = matAcab(f, M.suelo, null); if (!f) return m; const s = m.clone(); s.color.multiplyScalar(f.t ? 0.48 : f.loseta ? 0.9 : 0.55); return s; };
     const loader = new GLTFLoader(), cacheGlb = {}, grupos = [], pines = [];
+    // cada máquina en una sola pieza: de más de mil órdenes de dibujo por fotograma a unas pocas
+    const fundidas = new Map();
+    const funde = (env, clave) => {
+      let geo = fundidas.get(clave);
+      env.updateMatrixWorld(true);
+      const sueltas = []; env.traverse(o => { if (o.isMesh) sueltas.push(o); });
+      const juntas = sueltas.filter(o => o.material === negro || o.material === fantasma); if (juntas.length < 2) return env;
+      if (!geo) {
+        const pos = [], nor = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
+        for (const m of juntas) {
+          const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, ix = g.index, total = ix ? ix.count : p.count, espejo = m.matrixWorld.determinant() < 0; nm.getNormalMatrix(m.matrixWorld);
+          for (let i = 0; i + 2 < total; i += 3) for (const k of espejo ? [0, 2, 1] : [0, 1, 2]) { const j = ix ? ix.getX(i + k) : i + k; v.fromBufferAttribute(p, j).applyMatrix4(m.matrixWorld); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, j).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); }
+        }
+        geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); fundidas.set(clave, geo);
+      }
+      const nuevo = new THREE.Group(), una = new THREE.Mesh(geo, juntas[0].material); una.castShadow = juntas[0].castShadow; una.receiveShadow = juntas[0].receiveShadow; nuevo.add(una);
+      sueltas.filter(o => !juntas.includes(o)).forEach(o => nuevo.attach(o));
+      return nuevo;
+    };
     const cargaGlb = u => (cacheGlb[u] = cacheGlb[u] || loader.loadAsync(u));
     // todas las máquinas en el mismo negro: así se leen igual y mandan los colores de las zonas
     const negro = new THREE.MeshStandardMaterial({ color: 0x1f1f21, roughness: 0.55, metalness: 0.35 });
@@ -166,7 +188,7 @@ export default function MaquetaLigera() {
         const col = colores[gr(e)] || null, top = Math.min(e.alto, 260) * CM;
         if (col && !e.cesped) { const pad = new THREE.Mesh(new RoundedBoxGeometry(e.w * CM + 0.5, 0.02, e.d * CM + 0.5, 2, 0.08), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: e.oc ? 0.08 : 0.5, depthWrite: false })); pad.position.y = 0.008; pad.renderOrder = 1; eg.add(pad); }
         const bloque = () => { if (e.esc?.length) { eg.scale.set(1, 1, 1); /* los peldaños ya vienen con el espejo aplicado */ e.esc.forEach(t => { if (!(t.pts?.length >= 3) || !(t.h > 0)) return; const geo = new THREE.ExtrudeGeometry(new THREE.Shape(t.pts.map(q => new THREE.Vector2((q[0] - e.w / 2) * CM, -(q[1] - e.d / 2) * CM))), { depth: t.h * CM, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, e.oc ? fantasma : mat('#8f8b82')); m.castShadow = m.receiveShadow = true; eg.add(m); }); return; } if (e.rk && !e.oc) { try { const rk = construirRack(e.rk); rk.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); aNegro(rk); eg.add(rk); return; } catch (err) { console.warn('rack', err); } } if (e.oc && e.cesped) return; if (e.cesped) { try { let C = e.cc; if (!C) { C = cespedPorDefecto(e.cp || 'gris').cesped; if (e.cd) aplicaPresetMarcaje(C, e.cd); C.carriles = Math.max(1, Math.min(8, Math.ceil(e.d / 400))); C.anchoCarril = Math.max(60, Math.min(400, e.d / C.carriles)); } const cont = construirCesped({ id: 'c', tipo: 'cesped', w: e.w, d: e.d, cesped: C, alto: C.grosor }); cont.position.y = e.z0 * CM; cont.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); eg.add(cont); } catch { const m = new THREE.Mesh(new THREE.BoxGeometry(e.w * CM, 0.03, e.d * CM), mat('#5f8f4e')); m.position.y = 0.016; eg.add(m); } return; } if (!col) { const m = new THREE.Mesh(new THREE.BoxGeometry(e.w * CM, 0.05, e.d * CM), e.oc ? fantasma : mat('#c9c2b6')); m.position.y = 0.03; m.receiveShadow = true; eg.add(m); return; } const al = Math.min(e.alto, 120); const m = new THREE.Mesh(new RoundedBoxGeometry(e.w * CM, al * CM, e.d * CM, 3, Math.min(e.w, e.d, al) * CM * 0.1), e.oc ? fantasma : negro); m.position.y = al * CM / 2; m.castShadow = m.receiveShadow = true; eg.add(m); };
-        if (e.g) cargaGlb(e.g.u).then(gl => { const gi = new THREE.Group(); gi.add(gl.scene.clone(true)); let rt = e.g.rot || 0; if (e.g.au) { const sz = new THREE.Box3().setFromObject(gl.scene).getSize(new THREE.Vector3()), rm = sz.x / Math.max(sz.z, 1e-4), rc = e.w / Math.max(e.d, 1e-4); if ((rm > 1.15 && rc < 1 / 1.15) || (rm < 1 / 1.15 && rc > 1.15)) rt = 90; } gi.rotation.y = -rt * Math.PI / 180; if (e.g.es) gi.scale[((e.g.es === 'z') === (rt % 180 !== 0)) ? 'x' : 'z'] = -1; const env = new THREE.Group(); env.add(gi); env.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); if (e.oc) o.material = fantasma; o.castShadow = o.receiveShadow = !e.oc; } }); if (!e.oc) aNegro(env); eg.add(ajusta(env, e)); A.pide?.(); }).catch(bloque); else bloque();
+        if (e.g) cargaGlb(e.g.u).then(gl => { const gi = new THREE.Group(); gi.add(gl.scene.clone(true)); let rt = e.g.rot || 0; if (e.g.au) { const sz = new THREE.Box3().setFromObject(gl.scene).getSize(new THREE.Vector3()), rm = sz.x / Math.max(sz.z, 1e-4), rc = e.w / Math.max(e.d, 1e-4); if ((rm > 1.15 && rc < 1 / 1.15) || (rm < 1 / 1.15 && rc > 1.15)) rt = 90; } gi.rotation.y = -rt * Math.PI / 180; if (e.g.es) gi.scale[((e.g.es === 'z') === (rt % 180 !== 0)) ? 'x' : 'z'] = -1; const env = new THREE.Group(); env.add(gi); env.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); if (e.oc) o.material = fantasma; o.castShadow = o.receiveShadow = !e.oc; } }); if (!e.oc) aNegro(env); eg.add(ajusta(funde(env, e.g.u + '|' + rt + '|' + (e.g.es || '') + '|' + !!e.oc), e)); A.pide?.(); }).catch(bloque); else bloque();
         if (!e.cesped && (editar || (gr(e) && !e.oc))) pines.push({ ip, e, pos: new THREE.Vector3(e.cx * CM, e.z0 * CM + top + 0.25, e.cy * CM), col: col || '#8d8780' });
       });
     });
@@ -200,15 +222,20 @@ export default function MaquetaLigera() {
     const tam = () => { const w = cont.clientWidth, h = cont.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; coloca(); };
     new ResizeObserver(tam).observe(cont); tam();
     // pines (puntos de las máquinas): se mueven con la cámara
-    let raf = 0, dormir = 0; A.pide = () => { dormir = performance.now() + 600; };
+    let raf = 0, dormir = performance.now() + 3000, ultimo = 0, sombra = 0; A.pide = () => { dormir = performance.now() + 500; };
     const v = new THREE.Vector3(), els = A.els = [];
     const bucle = () => {
       raf = requestAnimationFrame(bucle); const ahora = performance.now();
-      if (!ctrl.autoRotate && ahora > dormir && !ctrl.dirty) { /* nada que mover */ }
-      ctrl.update(); renderer.render(scene, cam);
+      // solo se dibuja si la cámara se mueve o algo ha cambiado (y de vez en cuando, por si acaso): parado no gasta
+      const movida = ctrl.update(), cambio = ahora < dormir;
+      if (!movida && !cambio && ahora - ultimo < 500) return;
+      ultimo = ahora;
+      if (cambio || ahora - sombra > 3000) { renderer.shadowMap.needsUpdate = true; sombra = ahora; }
+      renderer.render(scene, cam);
       const w = cont.clientWidth, h = cont.clientHeight;
       const rk = rBox.current ? rBox.current.children : []; for (let i = 0; i < rk.length; i++) { const el = rk[i], p = A.rpos[i]; if (!el || !p) continue; const on = p.ip === A.ipAct; v.copy(p.pos).project(cam); const ok = on && v.z < 1; el.style.display = ok ? '' : 'none'; if (ok) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-100%)`; }
       const kids = pinBox.current ? pinBox.current.children : []; for (let i = 0; i < kids.length; i++) { const el = kids[i], p = pines[i]; if (!el || !p) continue; const on = p.ip === A.ipAct && (!A.filtro || A.filtro === A.gr(p.e)); v.copy(p.pos).project(cam); const ok = on && v.z < 1; el.style.display = ok ? '' : 'none'; if (ok) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-50%)`; }
+      const zk = zBox.current ? zBox.current.children : []; for (let i = 0; i < zk.length; i++) { const el = zk[i]; v.set(Number(el.dataset.x), 0.35, Number(el.dataset.z)); const on = Number(el.dataset.ip) === A.ipAct; v.project(cam); const ok = on && v.z < 1; el.style.display = ok ? '' : 'none'; if (ok) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-50%)`; }
       const et = etBox.current ? etBox.current.children : []; for (let i = 0; i < et.length; i++) { const el = et[i], p = A.etq?.[i]; if (!p) continue; v.copy(p.pos).project(cam); el.style.display = v.z < 1 ? '' : 'none'; el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-50%)`; }
     };
     bucle(); setListo(true);
@@ -241,6 +268,23 @@ export default function MaquetaLigera() {
     A.scene.add(g); A.etq = et; setEtq(et); A.pide?.();
     return () => { A.scene?.remove(g); g.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); };
   }, [datos, oscuro, modo, paso, planta, listo]);
+  // flechas de circulación y accesos: camino en el suelo con puntas que marcan el sentido
+  useEffect(() => {
+    const A = api3.current; if (!A.scene) return;
+    const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
+    const punta = t => { const s = new THREE.Shape([new THREE.Vector2(t, 0), new THREE.Vector2(-t * 0.6, t * 0.75), new THREE.Vector2(-t * 0.2, 0), new THREE.Vector2(-t * 0.6, -t * 0.75)]); const geo = new THREE.ShapeGeometry(s); geo.rotateX(-Math.PI / 2); return geo; };
+    const pon = (geo, x, z, ang) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, 0.045, z); m.rotation.y = ang; m.renderOrder = 4; g.add(m); };
+    const lista = [...(datos?.flechas || []).filter(f => f.ip === planta), ...(flecha && flecha.length > 1 ? [{ pts: flecha }] : [])];
+    for (const f of lista) for (let i = 1; i < f.pts.length; i++) {
+      const [ax, az] = f.pts[i - 1], [bx, bz] = f.pts[i], L = Math.hypot(bx - ax, bz - az); if (L < 0.05) continue; const ang = -Math.atan2(bz - az, bx - ax);
+      pon(new THREE.BoxGeometry(L, 0.006, 0.09), (ax + bx) / 2, (az + bz) / 2, ang);
+      for (let d = 0.8; d < L - 0.6; d += 1.2) pon(punta(0.17), ax + (bx - ax) * d / L, az + (bz - az) * d / L, ang);
+      if (i === f.pts.length - 1) pon(punta(0.36), bx, bz, ang);
+    }
+    if (flecha?.length === 1) pon(punta(0.2), flecha[0][0], flecha[0][1], 0);
+    A.scene.add(g); A.pide?.();
+    return () => { A.scene?.remove(g); g.traverse(o => o.geometry?.dispose()); mat.dispose(); };
+  }, [datos, oscuro, modo, planta, listo, flecha]);
   const irPaso = i => { setSel(null); setFiltro(null); setPaso(i); if (i != null) setModo(PASOS[i].modo); };
 
   const pegar = useRef(null);
@@ -252,7 +296,11 @@ export default function MaquetaLigera() {
   const fuente = 'Montserrat, system-ui, sans-serif', titulo = 'Poppins, Montserrat, system-ui, sans-serif', GREIGE = '#baafa5';
   const recarga = async () => { const r = await api.get('/medicion/' + id + '/ligera', { timeout: 240000 }); setDatos(r.data); };
   // render nuevo: se elige la imagen y después se toca el suelo donde va el punto
-  colocar.current = nuevoR ? async (x, z, ip) => {
+  const guardaZonas = async lista => { const antes = datos.etiquetas || []; setDatos(d => ({ ...d, etiquetas: lista })); api3.current.vista = null;
+    try { await api.put('/medicion/' + id + '/ligera-etiquetas', { etiquetas: lista }); } catch { setDatos(d => ({ ...d, etiquetas: antes })); window.alert('No se pudo guardar: entra primero en el CRM con tu sesión y vuelve a abrir este enlace.'); } };
+  const guardaFlechas = async lista => { const antes = datos.flechas || []; setDatos(d => ({ ...d, flechas: lista })); api3.current.vista = null;
+    try { await api.put('/medicion/' + id + '/ligera-etiquetas', { flechas: lista }); } catch { setDatos(d => ({ ...d, flechas: antes })); window.alert('No se pudo guardar: entra primero en el CRM con tu sesión y vuelve a abrir este enlace.'); } };
+  colocar.current = flecha ? (x, z) => setFlecha(f => [...f, [x, z]]) : nuevaZona ? (x, z, ip) => { const nombre = nuevaZona; setNuevaZona(null); guardaZonas([...(datos.etiquetas || []), { id: 'z' + Date.now().toString(36), nombre, ip, px: x, pz: z }]); } : nuevoR ? async (x, z, ip) => {
     const f = nuevoR; setNuevoR(null); const nombre = window.prompt('Nombre del punto (por ejemplo: Zona de cardio)', 'Render') || 'Render';
     try { const fd = new FormData(); fd.append('px', x); fd.append('pz', z); fd.append('ip', ip); fd.append('nombre', nombre); fd.append('file', f); await api.post('/medicion/' + id + '/ligera-render', fd); await recarga(); } catch { window.alert('No se pudo guardar el render.'); }
   } : null;
@@ -281,6 +329,10 @@ export default function MaquetaLigera() {
       <div ref={pinBox} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 2 }}>
         {listo && paso == null && pinesPl.map((p, i) => <button key={i} type="button" onClick={() => setSel(p.e)} style={{ position: 'absolute', left: 0, top: 0, display: 'none', width: 16, height: 16, borderRadius: '50%', background: p.col, border: '2px solid #fff', boxShadow: '0 0 0 1px rgba(17,17,17,.35)', padding: 0, cursor: 'pointer', pointerEvents: 'auto' }} aria-label={p.e.n} />)}
       </div>
+      <div ref={zBox} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 3 }}>
+        {listo && editar && (datos.flechas || []).map(f => { const m = f.pts[0]; return <span key={f.id} data-x={m[0]} data-z={m[1]} data-ip={f.ip} onClick={() => { if (window.confirm('¿Quitar esta flecha?')) guardaFlechas(datos.flechas.filter(q => q.id !== f.id)); }} style={{ position: 'absolute', left: 0, top: 0, display: 'none', background: NEGRO, color: '#fff', width: 22, height: 22, borderRadius: '50%', textAlign: 'center', lineHeight: '22px', font: '600 13px system-ui', pointerEvents: 'auto', cursor: 'pointer' }}>×</span>; })}
+        {listo && (datos.etiquetas || []).map(z => <span key={z.id} data-x={z.px} data-z={z.pz} data-ip={z.ip} onClick={() => { if (editar && window.confirm('¿Quitar «' + z.nombre + '»?')) guardaZonas(datos.etiquetas.filter(q => q.id !== z.id)); }} style={{ position: 'absolute', left: 0, top: 0, display: 'none', background: '#e6e2dc', color: '#2b2824', padding: '6px 10px', borderRadius: 3, font: '600 10px Montserrat, system-ui, sans-serif', letterSpacing: '.2em', textTransform: 'uppercase', whiteSpace: 'nowrap', pointerEvents: editar ? 'auto' : 'none', cursor: editar ? 'pointer' : 'default' }}>{z.nombre}{editar ? ' ×' : ''}</span>)}
+      </div>
       <div ref={etBox} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 3 }}>
         {etq.map((e, i) => <span key={paso + '-' + i + e.t} style={{ position: 'absolute', left: 0, top: 0, background: NEGRO, color: '#fff', borderBottom: '3px solid ' + e.col, padding: '5px 9px', font: '600 10px Montserrat, system-ui, sans-serif', letterSpacing: '.18em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{e.t}</span>)}
       </div>
@@ -294,10 +346,17 @@ export default function MaquetaLigera() {
       </div>
       {editar && <div style={{ position: 'absolute', right: 'max(24px, env(safe-area-inset-right, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 22px)', ...cap, border: '1px solid #f2eee7', borderRadius: 9999, padding: '12px 20px', color: '#f2eee7', zIndex: 3, pointerEvents: 'none' }}>Edición · {ocultosN} oculta{ocultosN === 1 ? '' : 's'}</div>}
       {editar && <div style={{ position: 'absolute', right: 'max(24px, env(safe-area-inset-right, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 20px)', transform: 'translateX(-210px)', zIndex: 5 }}><label style={{ ...cap, display: 'block', border: '1px solid #f2eee7', borderRadius: 9999, padding: '12px 20px', color: nuevoR ? NEGRO : '#f2eee7', background: nuevoR ? '#f2eee7' : 'transparent', cursor: 'pointer' }}>{nuevoR ? 'Toca el suelo' : '+ Render'}<input type="file" accept="image/*" style={{ display: 'none' }} onChange={ev => { setNuevoR(ev.target.files?.[0] || null); setSel(null); ev.target.value = ''; }} /></label></div>}
+      {editar && <div style={{ position: 'absolute', right: 'max(24px, env(safe-area-inset-right, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 20px)', transform: 'translateX(-340px)', zIndex: 7, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+        <button type="button" onClick={() => { if (nuevaZona) setNuevaZona(null); else setMenuZona(m => !m); setSel(null); }} style={{ ...cap, border: '1px solid #f2eee7', borderRadius: 9999, padding: '12px 20px', color: nuevaZona ? NEGRO : '#f2eee7', background: nuevaZona ? '#f2eee7' : 'transparent', cursor: 'pointer' }}>{nuevaZona ? 'Toca el suelo' : '+ Zona'}</button>
+        {menuZona && ['Recepción', 'Vestuario', 'Aseos', 'Duchas', 'Entrada', 'Oficina', 'Almacén', 'Otra…'].map(n => <button key={n} type="button" onClick={() => { setMenuZona(false); const nombre = n === 'Otra…' ? window.prompt('Nombre de la zona') : n; if (nombre) setNuevaZona(nombre.trim()); }} style={{ ...cap, background: NEGRO, color: '#fff', border: '1px solid #5a554e', padding: '9px 12px', cursor: 'pointer', textAlign: 'left' }}>{n}</button>)}
+      </div>}
+      {editar && <div style={{ position: 'absolute', right: 'max(24px, env(safe-area-inset-right, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 64px)', zIndex: 8, display: 'flex', gap: 6 }}>
+        <button type="button" onClick={() => { setSel(null); setNuevaZona(null); setMenuZona(false); if (flecha && flecha.length > 1) guardaFlechas([...(datos.flechas || []), { id: 'f' + Date.now().toString(36), ip: planta, pts: flecha }]); setFlecha(flecha ? null : []); }} style={{ ...cap, border: '1px solid #f2eee7', borderRadius: 9999, padding: '12px 20px', color: flecha ? NEGRO : '#f2eee7', background: flecha ? '#f2eee7' : 'transparent', cursor: 'pointer' }}>{!flecha ? '+ Flecha' : flecha.length > 1 ? '✓ Guardar flecha' : 'Toca el suelo · cancelar'}</button>
+      </div>}
       {editar && listo && (datos.renders || []).some(r => r.mio && r.ip === planta) && <div style={{ position: 'absolute', left: 'max(24px, env(safe-area-inset-left, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 70px)', zIndex: 5, display: 'flex', flexDirection: 'column', gap: 6 }}>{datos.renders.filter(r => r.mio && r.ip === planta).map(r => <button key={r.id} type="button" onClick={() => quitaRender(r)} style={{ ...cap, border: '1px solid #5a554e', background: NEGRO, color: '#fff', padding: '6px 10px', cursor: 'pointer', textAlign: 'left' }}>× {r.nombre}</button>)}</div>}
       {/* plantas: puntos a la izquierda, con la etiqueta de la planta activa */}
       <div style={{ position: 'absolute', left: 'max(24px, env(safe-area-inset-left, 0px))', top: '38%', display: 'flex', flexDirection: 'column', gap: 18, zIndex: 3 }}>
-        {pls.map((p, i) => <button key={i} type="button" onClick={() => { setSel(null); setPlanta(i); setFiltro(null); }} aria-label={p.nombre} style={{ display: 'flex', alignItems: 'center', gap: 12, border: 0, background: 'none', cursor: 'pointer', padding: 0 }}><i style={{ width: planta === i ? 14 : 9, height: planta === i ? 14 : 9, borderRadius: '50%', background: planta === i ? GREIGE : 'rgba(186,175,165,.45)', display: 'block', margin: planta === i ? 0 : '0 2.5px' }} />{planta === i && <span style={{ ...cap, background: '#e6e2dc', color: '#2b2824', padding: '6px 10px', borderRadius: 3 }}>{p.nombre}</span>}</button>)}
+        {pls.map((p, i) => <button key={i} type="button" onClick={() => { setSel(null); setPlanta(i); setFiltro(null); setFlecha(null); }} aria-label={p.nombre} style={{ display: 'flex', alignItems: 'center', gap: 12, border: 0, background: 'none', cursor: 'pointer', padding: 0 }}><i style={{ width: planta === i ? 14 : 9, height: planta === i ? 14 : 9, borderRadius: '50%', background: planta === i ? GREIGE : 'rgba(186,175,165,.45)', display: 'block', margin: planta === i ? 0 : '0 2.5px' }} />{planta === i && <span style={{ ...cap, background: '#e6e2dc', color: '#2b2824', padding: '6px 10px', borderRadius: 3 }}>{p.nombre}</span>}</button>)}
       </div>
       {paso != null && <div style={{ position: 'absolute', right: 'max(16px, env(safe-area-inset-right, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', width: 'min(270px, calc(100% - 32px))', zIndex: 6, background: NEGRO, color: '#fff', padding: '14px 16px' }}>
         <div style={{ ...cap, color: GREIGE }}>Paso {paso + 1} de {PASOS.length}</div>
