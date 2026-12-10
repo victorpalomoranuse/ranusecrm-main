@@ -11,6 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import * as THREE from 'three';
 import { recortaHuecos, rectHueco, huecosDe } from '../utils/huecoEscalera';
+import { alinearPlantas } from '../utils/alinearPlantas';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -1743,23 +1744,6 @@ export function quitarPicos(pts) {
   return p;
 }
 // Cada planta se dibuja en su sitio del lienzo, y no siempre coinciden: se busca el desplazamiento que hace encajar sus muros con los de la planta de abajo (si no hay encaje, esquina con esquina)
-export function alinearPlantas(plantas) {
-  const nodos = pl => (pl.muros || []).flatMap(w => [w.a, w.b]);
-  const caja = pl => { const n = nodos(pl); return n.length ? [Math.min(...n.map(q => q[0])), Math.min(...n.map(q => q[1]))] : [0, 0]; };
-  const offs = [[0, 0]];
-  for (let k = 1; k < plantas.length; k++) {
-    const ref = nodos(plantas[k - 1]).map(q => [q[0] + offs[k - 1][0], q[1] + offs[k - 1][1]]), mio = nodos(plantas[k]);
-    const votos = new Map();
-    for (const q of mio) for (const r of ref) {
-      const dx = r[0] - q[0], dy = r[1] - q[1], clave = Math.round(dx / 6) + ',' + Math.round(dy / 6), e = votos.get(clave) || { n: 0, sx: 0, sy: 0 };
-      e.n++; e.sx += dx; e.sy += dy; votos.set(clave, e);
-    }
-    let mejor = null; for (const e of votos.values()) if (!mejor || e.n > mejor.n) mejor = e;
-    if (mejor && mejor.n >= 6) offs.push([mejor.sx / mejor.n, mejor.sy / mejor.n]);
-    else { const c0 = caja(plantas[k - 1]), c1 = caja(plantas[k]); offs.push([c0[0] + offs[k - 1][0] - c1[0], c0[1] + offs[k - 1][1] - c1[1]]); }
-  }
-  return offs;
-}
 export function MenuRail({ abierto, boton, ancho, children }) {
   const ref = useRef(null), mref = useRef(null), [pos, setPos] = useState(null);
   useLayoutEffect(() => {

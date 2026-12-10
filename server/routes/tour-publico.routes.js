@@ -1,3 +1,4 @@
+import { alinearPlantas } from '../utils/alinear-plantas.js';
 import express from 'express';
 import crypto from 'crypto';
 import { supabase } from '../config/supabase.js';
@@ -164,20 +165,6 @@ export default router;
 // ── Maqueta ligera: todo lo que necesita una página sencilla (sin el visor del editor) para dibujar el edificio por plantas con las máquinas
 // ya aligeradas. Cada modelo se reduce una sola vez (unos 3.500 triángulos) y se guarda; el cliente descarga poco y no depende de su dispositivo.
 const BUCKET_LIGERO = 'project-documents';
-// misma alineación que el editor (los objetos sueltos van en sus coordenadas)
-function alinearEditor(plantas) {
-  const nodos = pl => (pl.muros || []).flatMap(w => [w.a, w.b]);
-  const caja = pl => { const n = nodos(pl); return n.length ? [Math.min(...n.map(q => q[0])), Math.min(...n.map(q => q[1]))] : [0, 0]; };
-  const offs = [[0, 0]];
-  for (let k = 1; k < plantas.length; k++) {
-    const ref = nodos(plantas[k - 1]).map(q => [q[0] + offs[k - 1][0], q[1] + offs[k - 1][1]]), mio = nodos(plantas[k]), votos = new Map();
-    for (const q of mio) for (const r of ref) { const dx = r[0] - q[0], dy = r[1] - q[1], c = Math.round(dx / 6) + ',' + Math.round(dy / 6), e = votos.get(c) || { n: 0, sx: 0, sy: 0 }; e.n++; e.sx += dx; e.sy += dy; votos.set(c, e); }
-    let mejor = null; for (const e of votos.values()) if (!mejor || e.n > mejor.n) mejor = e;
-    if (mejor && mejor.n >= 6) offs.push([mejor.sx / mejor.n, mejor.sy / mejor.n]);
-    else { const c0 = caja(plantas[k - 1]), c1 = caja(plantas[k]); offs.push([c0[0] + offs[k - 1][0] - c1[0], c0[1] + offs[k - 1][1] - c1[1]]); }
-  }
-  return offs;
-}
 // cada planta se centra sobre la de abajo (la maqueta enseña una planta cada vez, así que lo que importa es que todas queden en el mismo sitio)
 function alinear(plantas) {
   const centro = pl => { const n = (pl.muros || []).flatMap(w => [w.a, w.b]); if (!n.length) return [0, 0]; const xs = n.map(q => q[0]), ys = n.map(q => q[1]); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; };
@@ -203,7 +190,7 @@ export async function datosLigera(id, todo) {
     // acabado de una superficie: color liso, o textura (foto + tamaño en cm de cada baldosa)
     const pintado = (wid) => { const n = {}; for (const [k, l] of Object.entries(ac.regiones || {})) if (k.startsWith('m:' + wid + ':')) for (const x of l || []) if (acab(x.valor)) n[x.valor] = (n[x.valor] || 0) + 1; return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || null; };
     const acab = (v) => { if (typeof v !== 'string' || !v) return null; if (v.startsWith('#')) return { c: v }; if (v.startsWith('tex:')) { const t = texs[v.slice(4)]; if (t?.url && /^data:/.test(t.url) && t.color) return { c: t.color }; /* color liso guardado como imagen: se manda solo el color */ if (t?.url) return { t: t.url, tam: Number(t.tam) > 0 ? Number(t.tam) : 100, c: t.color || null }; /* textura de la biblioteca general: se aproxima por su nombre */ const n = v.toLowerCase(); const lo = /^tex:loseta-(negra|gris|camel)-rj$/.exec(n); if (lo) return { c: { negra: '#1d1d1f', gris: '#7c7f83', camel: '#b3845a' }[lo[1]], loseta: true, tam: 100 }; return /rojo|red/.test(n) ? { c: '#8b3a32' } :  /negr|black|carbon/.test(n) ? { c: '#222224' } : /madera|parquet|wood|roble|tarima/.test(n) ? { c: '#a67c52' } : /cesped|grass/.test(n) ? { c: '#5f8f4e' } : /blanc|white/.test(n) ? { c: '#ece9e3' } : /gris|cemento|hormig|concrete|micro/.test(n) ? { c: '#8f8b85' } : /caucho|rubber/.test(n) ? { c: '#2a2a2c' } : null; } return null; };
-    const  m = d.modelo3d || {}, plantas = m.plantas || (m.muros ? [m] : []), offs = alinear(plantas), offsEd = alinearEditor(plantas);
+    const  m = d.modelo3d || {}, plantas = m.plantas || (m.muros ? [m] : []), offs = alinear(plantas), offsEd = alinearPlantas(plantas);
     const cat = await catalogoDePlano(d), porId = {}; for (const q of cat.maquinas) porId[q.id] = q;
     const zonas = zonasDe(data.nombre, d), zmap = {}; for (const q of zonas.maquinas) zmap[q.clave] = q;
     const zdeNombre = n => zmap[String(n || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120)];
@@ -232,7 +219,7 @@ export async function datosLigera(id, todo) {
       salas: (p.salas || []).map((s, j) => { const k = s.idS || (i ? 'p' + i + 's' + j : 's' + j), c = s.suelo?.c, cambiado = c && ac.planoSuelo && ac.planoSuelo[k] !== (s.suelo.n || '') + '|' + c; return { pts: (s.pts || []).map(q => [q[0] + offs[i][0], q[1] + offs[i][1]]), f: cambiado ? { c } : (acab(ac.salas?.[k] || ac.todosSuelos) || (c ? { c } : null)) }; }),
       zonas: zonasSuelo(p, i),
       // escaleras que llegan desde la planta de abajo: en esta se ven como un hueco que baja
-      bajan: i ? (plantas[i - 1].equipos || []).filter(e => e.estado !== 'dem' && e.escalera?.length).map(e => ({ cx: e.cx + offs[i - 1][0], cy: e.cy + offs[i - 1][1], w: e.w, d: e.d, rot: e.rot || 0, t: e.escalera })) : [],
+      bajan: i ? (plantas[i - 1].equipos || []).filter(e => e.estado !== 'dem' && e.escalera?.length).map(e => ({ cx: e.cx + offsEd[i - 1][0] - offsEd[i][0] + offs[i][0], cy: e.cy + offsEd[i - 1][1] - offsEd[i][1] + offs[i][1], w: e.w, d: e.d, rot: e.rot || 0, t: e.escalera })) : [],
       muros: (p.muros || []).map(w => ({ f: acab(pintado(w.id) || ac.muros?.[w.id] || ac.todosMuros), a: [w.a[0] + offs[i][0], w.a[1] + offs[i][1]], b: [w.b[0] + offs[i][0], w.b[1] + offs[i][1]], h: w.h || p.altura || 260, t: w.t || 12, ab: (w.ab || []).map(o => ({ k: o.tipo === 'win' ? 'win' : 'door', p: o.p, w: o.w, h: o.h, s: o.tipo === 'win' ? (o.sill ?? 90) : 0 })) })),
       pilares: (p.pilares || []).map(q => ({ f: acab(ac.pilares?.[q.id] || ac.todosPilares), cx: q.cx + offs[i][0], cy: q.cy + offs[i][1], w: q.w, d: q.d, rot: q.rot || 0 })),
       equipos: (p.equipos || []).filter(e => e.estado !== 'dem').map(e => { const z = zdeNombre(e.nombre), me = d.escena3d?.modelosEq?.[e.id] || {}, md = me.medidas || {}, gg = fuente(e.cid, null); return { fuera: me.v3 === 'oculto' || undefined, i: e.id, f: acab(ac.equipos?.[e.id]), cx: e.cx + offs[i][0], cy: e.cy + offs[i][1], w: md.w || e.w || e.largo || 100, d: md.d || e.d || e.fondo || 100, alto: md.alto || e.alto || 110, rot: e.rot || 0, fx: !!e.fx, fy: !!e.fy, z0: e.z0 || 0, n: e.nombre || '', cesped: !!e.cesped, cc: e.cesped ? ((d.escena3d?.objetos || []).find(o => o.id === 'c2d-' + e.id)?.cesped || null) : undefined, cp: e.cesped?.preset, cd: e.cesped?.diseno, esc: Array.isArray(e.escalera) ? e.escalera : undefined, rack: !!e.rack, rk: e.rack ? ((d.escena3d?.objetos || []).find(o => o.id === 'r2d-' + e.id) || { tipo: 'rack', rack: e.rack }) : undefined, g: gg && (me.rotM || me.espejo) ? { ...gg, rot: ((gg.rot || 0) + (me.rotM || 0)) % 360, au: gg.au && !me.rotM, es: me.espejo || undefined } : gg, grupo: z?.grupo || null, tipo: z?.tipo || null, al: z?.alias || '', fo: z?.foto || '' }; }) }));
