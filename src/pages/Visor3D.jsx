@@ -5001,12 +5001,12 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           gz.userData.sinArrastre = true;
         } else {
           geo.rotateX(Math.PI / 2);
-          if (mesh.material) { mesh.material.polygonOffset = true; mesh.material.polygonOffsetFactor = -2; mesh.material.polygonOffsetUnits = -2; } mesh.position.set(o.cx * CM, o.plano === 'techo' ? (o.h || 260) * CM - 0.012 : 0.012, o.cy * CM); gz.add(mesh);
+          if (mesh.material) { mesh.material.polygonOffset = true; mesh.material.polygonOffsetFactor = -2; mesh.material.polygonOffsetUnits = -2; } mesh.position.set(o.cx * CM, o.plano === 'techo' ? (o.h || 260) * CM - 0.012 : (o.z0 || 0) * CM + 0.012, o.cy * CM); gz.add(mesh);
         }
         if (esLed(o.color)) {
           const xs = o.pts.map(p => p[0]), ys = o.pts.map(p => p[1]), bw = (Math.max(...xs) - Math.min(...xs)) * CM, bh = (Math.max(...ys) - Math.min(...ys)) * CM, mx = ((Math.max(...xs) + Math.min(...xs)) / 2) * CM, my = ((Math.max(...ys) + Math.min(...ys)) / 2) * CM, colL = new THREE.Color(o.color.slice(0, 7));
           if (o.plano === 'pared') { const mu = todosMuros.find(m => m.id === o.muroId); if (mu) { const pm2 = plantaDelMuro(mu.id), hld = new THREE.Group(); hld.position.set((mu.a[0] + pm2.ox) * CM, pm2.z, (mu.a[1] + pm2.oy) * CM); hld.rotation.y = -Math.atan2(mu.b[1] - mu.a[1], mu.b[0] - mu.a[0]); luzArea(hld, new THREE.Vector3(mx, my, (o.lado || 1) * (((mu.t || 12) / 2) * CM + 0.01)), new THREE.Vector3(0, 0, o.lado || 1), bw, bh, colL, 8 * 1, presup); gz.add(hld); } }
-          else luzArea(gz, new THREE.Vector3(o.cx * CM + (0), o.plano === 'techo' ? (o.h || 260) * CM - 0.01 : 0.01, o.cy * CM), new THREE.Vector3(0, o.plano === 'techo' ? -1 : 1, 0), bw, bh, colL, 8 * 1, presup);
+          else luzArea(gz, new THREE.Vector3(o.cx * CM + (0), o.plano === 'techo' ? (o.h || 260) * CM - 0.01 : (o.z0 || 0) * CM + 0.01, o.cy * CM), new THREE.Vector3(0, o.plano === 'techo' ? -1 : 1, 0), bw, bh, colL, 8 * 1, presup);
         }
         gz.userData.oid = o.id; gz.userData.tipoObj = 'zona'; gz.visible = !ocultas.includes('obj:' + (o.etiqueta || '')) && !(o.plano === 'techo' && ocultas.includes('techos')); // una zona de techo se oculta con los techos
         a.esc.add(gz);
