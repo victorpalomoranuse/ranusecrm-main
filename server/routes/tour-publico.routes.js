@@ -248,6 +248,13 @@ export async function datosLigera(id, todo) {
     const renders = (d.escena3d?.renders || []).filter(r => r.tipo !== '360' && r.tipo !== 'maqueta' && r.publicado && r.url && Number.isFinite(r.meta?.camara?.px)).sort((a, b) => String(a.creado).localeCompare(String(b.creado))).map(r => { const c = r.meta.camara, py = Number.isFinite(c.py) ? c.py : 1.6; let ip = 0; out.forEach((p, i) => { if (p.z <= py * 100 + 20) ip = i; }); return { id: r.id, nombre: r.nombre || '', nota: r.nota || '', url: r.url, thumb: r.thumb || r.url, px: c.px + (offs[ip][0] - offsEd[ip][0]) / 100, pz: c.pz + (offs[ip][1] - offsEd[ip][1]) / 100, py, ip }; });
     for (const r of d.escena3d?.ligera?.renders || []) if (out[r.ip]) renders.push({ id: r.id, nombre: r.nombre, nota: '', url: r.url, thumb: r.url, px: r.px, pz: r.pz, py: out[r.ip].z / 100 + 0.9, ip: r.ip, mio: true });
     out.forEach(p => { p.equipos.forEach(e => { if (e.i && oculto.has(e.i)) e.oc = true; if (ocEd.has('id:' + e.i) || (e.et && ocEd.has('obj:' + e.et))) e.fuera = true; }); /* lo oculto en el modelo no sale, tampoco en edición */ p.equipos = p.equipos.filter(e => !e.fuera); if (!todo) p.equipos = p.equipos.filter(e => !e.oc); });
+    // foto del catálogo en cada ficha (la que se suba para este proyecto manda sobre ella)
+    const cidDe = new Map([...plantas.flatMap(p => p.equipos || []), ...objetos].filter(e => /^[0-9a-f-]{36}$/i.test(String(e.cid || ''))).map(e => [e.id, e.cid]));
+    if (cidDe.size) {
+      const { data: ps } = await supabase.from('catalog_products').select('id, photo_url').in('id', [...new Set(cidDe.values())]);
+      const fotos = new Map((ps || []).filter(p => p.photo_url).map(p => [p.id, p.photo_url]));
+      out.forEach(p => p.equipos.forEach(e => { const u = fotos.get(cidDe.get(e.i)); if (u) e.fc = u; }));
+    }
     return ({ titulo: data.nombre || 'Proyecto', plano: zonas.plano, plantas: out, tipos: Object.fromEntries((zonas.tipos || []).map(t => [t.id, { n: t.nombre, c: t.color }])), pendientes: lista.filter(u => !ligero[u]).length, renders, serie: ac.serie?.on ? ac.serie : null });
 }
 router.get('/:id/:firma/ligera', async (req, res) => {
