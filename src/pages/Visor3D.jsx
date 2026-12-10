@@ -2347,13 +2347,15 @@ function muro(m, h0) {
   return mesh;
 }
 
+// Dos suelos a la misma altura parpadean en dientes de sierra: el más pequeño (una sala dentro de otra, una zona sobre otra) se levanta unos milímetros más
+const alzaSuelo = pts => { let a = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }); return 0.006 / (1 + Math.abs(a) / 200000); };
 function suelo(s, i) {
   const pts = (s.pts || []).map(p => new THREE.Vector2(p[0] * CM, p[1] * CM));
   if (pts.length < 3) return null;
   const g = new THREE.ShapeGeometry(new THREE.Shape(pts));
   g.rotateX(Math.PI / 2); // el plano XY pasa a XZ (mirando hacia arriba)
   const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: color(s.suelo?.c, '#cfc9c2'), roughness: 0.85, side: THREE.DoubleSide })); /* sin desplazamiento de profundidad: empujar el suelo hacia atrás lo dejaba por detrás del plano de fondo y salían rayas */
-  mesh.position.y = 0.002;
+  mesh.position.y = 0.002 + alzaSuelo(s.pts);
   mesh.receiveShadow = true;
   mesh.userData = { capa: 'suelos', salaKey: s.idS || ('s' + i) };
   return mesh;
@@ -5001,7 +5003,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           gz.userData.sinArrastre = true;
         } else {
           geo.rotateX(Math.PI / 2);
-          if (mesh.material) { mesh.material.polygonOffset = true; mesh.material.polygonOffsetFactor = -2; mesh.material.polygonOffsetUnits = -2; } mesh.position.set(o.cx * CM, o.plano === 'techo' ? (o.h || 260) * CM - 0.012 : (o.z0 || 0) * CM + 0.012, o.cy * CM); gz.add(mesh);
+          if (mesh.material) { mesh.material.polygonOffset = true; mesh.material.polygonOffsetFactor = -2; mesh.material.polygonOffsetUnits = -2; } mesh.position.set(o.cx * CM, o.plano === 'techo' ? (o.h || 260) * CM - 0.012 : (o.z0 || 0) * CM + 0.012 + alzaSuelo(o.pts), o.cy * CM); gz.add(mesh);
         }
         if (esLed(o.color)) {
           const xs = o.pts.map(p => p[0]), ys = o.pts.map(p => p[1]), bw = (Math.max(...xs) - Math.min(...xs)) * CM, bh = (Math.max(...ys) - Math.min(...ys)) * CM, mx = ((Math.max(...xs) + Math.min(...xs)) / 2) * CM, my = ((Math.max(...ys) + Math.min(...ys)) / 2) * CM, colL = new THREE.Color(o.color.slice(0, 7));

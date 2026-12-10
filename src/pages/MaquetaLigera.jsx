@@ -35,6 +35,9 @@ const tipoDe = e => (e.tipo && e.tipo !== 'otro' && TIPO[e.tipo]) ? e.tipo : /so
 const COLOR_TIPO = Object.fromEntries(Object.values(TIPO));
 const ORO = '#baafa5', NEGRO = '#111111', PAPEL = '#ece8e1';
 
+// el suelo más pequeño queda unos milímetros por encima: así dos suelos montados no parpadean
+const alza = pts => { let a = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }); return 0.006 / (1 + Math.abs(a) / 200000); };
+
 export default function MaquetaLigera() {
   const { id, firma } = useParams(), editar = typeof window !== 'undefined' && /[?&]editar=1/.test(window.location.search), oscuro = !(typeof window !== 'undefined' && /[?&]fondo=claro/.test(window.location.search));
   const [, setVer] = useState(0);
@@ -124,8 +127,8 @@ export default function MaquetaLigera() {
     };
     datos.plantas.forEach((p, ip) => {
       const g = new THREE.Group(); g.visible = ip === (A.ipAct || 0); scene.add(g); grupos.push(g);
-      p.salas.forEach((s, i) => { if (s.pts.length < 3) return; const geo = new THREE.ShapeGeometry(new THREE.Shape(s.pts.map(q => new THREE.Vector2(q[0] * CM, -q[1] * CM)))); geo.rotateX(-Math.PI / 2); if (s.f?.t || s.f?.loseta) { const uv = geo.attributes.uv, ps = geo.attributes.position, k = 1 / ((s.f.tam || 100) * CM); for (let q = 0; q < uv.count; q++) uv.setXY(q, ps.getX(q) * k, ps.getZ(q) * k); } const m = new THREE.Mesh(geo, matAcab(s.f, M.suelo, null)); m.position.y = 0.002 + i * 0.001; m.receiveShadow = true; g.add(m); });
-      (p.zonas || []).forEach((s, i) => { if (s.pts.length < 3) return; const geo = new THREE.ShapeGeometry(new THREE.Shape(s.pts.map(q => new THREE.Vector2(q[0] * CM, -q[1] * CM)))); geo.rotateX(-Math.PI / 2); if (s.f?.t || s.f?.loseta) { const uv = geo.attributes.uv, ps = geo.attributes.position, k = 1 / ((s.f.tam || 100) * CM); for (let q = 0; q < uv.count; q++) uv.setXY(q, ps.getX(q) * k, ps.getZ(q) * k); } const m = new THREE.Mesh(geo, matAcab(s.f, M.suelo, null)); m.position.y = 0.012 + i * 0.001; m.receiveShadow = true; g.add(m); });
+      p.salas.forEach((s, i) => { if (s.pts.length < 3) return; const geo = new THREE.ShapeGeometry(new THREE.Shape(s.pts.map(q => new THREE.Vector2(q[0] * CM, -q[1] * CM)))); geo.rotateX(-Math.PI / 2); if (s.f?.t || s.f?.loseta) { const uv = geo.attributes.uv, ps = geo.attributes.position, k = 1 / ((s.f.tam || 100) * CM); for (let q = 0; q < uv.count; q++) uv.setXY(q, ps.getX(q) * k, ps.getZ(q) * k); } const m = new THREE.Mesh(geo, matAcab(s.f, M.suelo, null)); m.position.y = 0.002 + alza(s.pts); m.receiveShadow = true; g.add(m); });
+      (p.zonas || []).forEach((s, i) => { if (s.pts.length < 3) return; const geo = new THREE.ShapeGeometry(new THREE.Shape(s.pts.map(q => new THREE.Vector2(q[0] * CM, -q[1] * CM)))); geo.rotateX(-Math.PI / 2); if (s.f?.t || s.f?.loseta) { const uv = geo.attributes.uv, ps = geo.attributes.position, k = 1 / ((s.f.tam || 100) * CM); for (let q = 0; q < uv.count; q++) uv.setXY(q, ps.getX(q) * k, ps.getZ(q) * k); } const m = new THREE.Mesh(geo, matAcab(s.f, M.suelo, null)); m.position.y = 0.012 + alza(s.pts); m.receiveShadow = true; g.add(m); });
       construyeMuros(p, g);
       // accesos: las puertas se marcan en el suelo con una franja y su rótulo, para entender desde dónde se entra a cada zona
       p.muros.forEach(w => { const [ax, ay] = w.a, [bx, by] = w.b, L = Math.hypot(bx - ax, by - ay); if (L < 1) return; w.ab.filter(o => o.k === 'door').forEach(o => {
