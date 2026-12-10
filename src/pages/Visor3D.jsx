@@ -10,6 +10,7 @@ import { completarSalas } from '../components/recintos3d';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
@@ -2438,6 +2439,19 @@ function maquina(e, altTecho) {
   }
   const w = (e.w || e.largo || 100) * CM, d = (e.d || e.fondo || 100) * CM, h = (e.alto || 110) * CM;
   const g = new THREE.Group();
+  // escalera dibujada en Planos: peldaño a peldaño (cada uno es su contorno levantado hasta su altura), no una caja
+  const peld = Array.isArray(e.escalera) ? e.escalera.filter(p => p.pts?.length >= 3 && p.h > 0) : [];
+  if (peld.length) {
+    const geos = peld.map(p => {
+      const geo = new THREE.ExtrudeGeometry(new THREE.Shape(p.pts.map(q => new THREE.Vector2(q[0] * CM - w / 2, q[1] * CM - d / 2))), { depth: p.h * CM, bevelEnabled: false });
+      geo.rotateX(Math.PI / 2); geo.translate(0, p.h * CM, 0); geo.clearGroups(); return geo;
+    });
+    const cuerpo = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ color: 0xbdb8b0, roughness: 0.8 }));
+    geos.forEach(x => x.dispose()); cuerpo.castShadow = cuerpo.receiveShadow = true; g.add(cuerpo);
+    g.position.set(e.cx * CM, (e.z0 || 0) * CM, e.cy * CM); g.rotation.y = -(e.rot || 0) * Math.PI / 180;
+    g.userData.capa = 'equipos'; g.userData.equipo = e; g.userData.cuerpo = cuerpo;
+    return g;
+  }
   const cuerpo = new THREE.Mesh(
     new THREE.BoxGeometry(w, h, d),
     new THREE.MeshStandardMaterial({ color: e.estado === 'ex' ? 0xb8b8b8 : 0x2f6fa8, roughness: 0.5, metalness: 0.15 })
