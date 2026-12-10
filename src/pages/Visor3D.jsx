@@ -4130,7 +4130,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const propios = prev.filter(o => String(o.id).startsWith('sz:'));
       let cambia = propios.length !== deseadas.length; const nuevos = [];
       deseadas.forEach(d => {
-        const ant = propios.find(o => o.id === d.id), { c, ...base } = d, planoCambiado = ant?.cPlano && ant.cPlano !== c, o = { ...base, color: (planoCambiado ? c : ant?.color || c) || '#cccccc', cPlano: c }; // manda lo pintado en 3D hasta que en Planos se cambie el material
+        const ant = propios.find(o => o.id === d.id) || propios.find(o => o.id.slice(0, 3) === d.id.slice(0, 3) && o.id.split(':').slice(2).join(':') === d.id.split(':').slice(2).join(':')) /* si las plantas cambian de orden, el suelo pintado sigue a su trozo */, { c, ...base } = d, planoCambiado = ant?.cPlano && ant.cPlano !== c, o = { ...base, color: (planoCambiado ? c : ant?.color || c) || '#cccccc', cPlano: c }; // manda lo pintado en 3D hasta que en Planos se cambie el material
         if (!ant || JSON.stringify([ant.cx, ant.cy, ant.w, ant.d, ant.z0, ant.h, ant.pts, ant.nombre, ant.plano, ant.cPlano, ant.color]) !== JSON.stringify([o.cx, o.cy, o.w, o.d, o.z0, o.h, o.pts, o.nombre, o.plano, o.cPlano, o.color])) cambia = true;
         nuevos.push(o);
       });
