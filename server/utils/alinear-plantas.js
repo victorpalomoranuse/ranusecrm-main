@@ -13,6 +13,18 @@ const muestras = muros => {
 };
 const caja = pts => { const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]); return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; };
 
+// Una planta puede estar dibujada del revés (girada 180°) respecto a la de abajo: entonces no se puede saber dónde cae su hueco de escalera
+const girados = muros => muros.map(w => ({ ...w, a: [-w.a[0], -w.a[1]], b: [-w.b[0], -w.b[1]] }));
+const coincide = (abajo, arriba) => {
+  const [x, y] = alinearPlantas([abajo, arriba], true)[1], r = new Set(muestras(abajo.muros).map(q => Math.round(q[0] / CELDA) + ',' + Math.round(q[1] / CELDA))), m = muestras(arriba.muros);
+  return m.filter(q => { const i = Math.round((q[0] + x) / CELDA), j = Math.round((q[1] + y) / CELDA); return [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => r.has((i + a) + ',' + (j + b))); }).length / (m.length || 1);
+};
+export function dibujadaDelReves(abajo, arriba) {
+  if (!abajo?.muros?.length || !arriba?.muros?.length) return false;
+  const sinEsc = { muros: abajo.muros };
+  return coincide({ muros: girados(abajo.muros) }, arriba) > coincide(sinEsc, arriba) + 0.1;
+}
+
 export function alinearPlantas(plantas) {
   const offs = [[0, 0]];
   for (let k = 1; k < plantas.length; k++) {

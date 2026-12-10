@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import * as THREE from 'three';
 import { recortaHuecos, rectHueco, huecosDe } from '../utils/huecoEscalera';
-import { alinearPlantas } from '../utils/alinearPlantas';
+import { alinearPlantas, dibujadaDelReves } from '../utils/alinearPlantas';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -3243,7 +3243,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       // las plantas quedan comunicadas: donde llega una escalera se abre el suelo de arriba (y el techo de abajo)
       api3d.current.huecosMundo = [];
       plantas.forEach((p, i) => {
-        const abajo = i ? huecosDe(plantas[i - 1]) : [], dx = i ? offsPl[i - 1][0] - offsPl[i][0] : 0, dy = i ? offsPl[i - 1][1] - offsPl[i][1] : 0;
+        const abajo = i && !dibujadaDelReves(plantas[i - 1], p) ? huecosDe(plantas[i - 1]) : [], dx = i ? offsPl[i - 1][0] - offsPl[i][0] : 0, dy = i ? offsPl[i - 1][1] - offsPl[i][1] : 0;
         const gp = planta(p, p.z, abajo.map(e => rectHueco(e.hueco, dx, dy)), huecosDe(p).map(e => rectHueco(e.hueco)));
         abajo.forEach(e => {
           api3d.current.huecosMundo.push({ z: p.z || 0, r: rectHueco(e.hueco, offsPl[i - 1][0], offsPl[i - 1][1]) });
