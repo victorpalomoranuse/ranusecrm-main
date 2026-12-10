@@ -626,6 +626,7 @@ router.put('/:id', async (req, res) => {
     const { data: previa } = await supabase.from('mediciones').select('id, project_id, data').eq('id', req.params.id).maybeSingle();
     if (previa?.data?.escena3d) data.escena3d = previa.data.escena3d; // el editor 2D no la toca: no se pierde al guardar
     else delete data.escena3d;
+    if (previa?.data?.zonasLamina) data.zonasLamina = previa.data.zonasLamina; // las categorías de las máquinas se cambian fuera de Planos: no se pisan al guardar
     const cam3 = previa?.data?.cambios3d, baseSrv = Number(data.srvBase) || 0;
     reaplicaOps3d(data, previa?.data?.ops3d, baseSrv); // lo hecho en el 3D después de cargar este Planos se vuelve a poner encima
     if (cam3 && typeof cam3 === 'object') {

@@ -49,7 +49,14 @@ router.get('/:id', async (req, res) => {
       maquinas: Object.keys(nombres).map(k => ({ clave: k, nombre: nombres[k], cantidad: cuenta[k] || 0, tipo: zl.clasif[k]?.tipo || 'otro', grupo: zl.clasif[k]?.grupo || 'Otros', alias: zl.clasif[k]?.alias || '', foto: zl.clasif[k]?.foto || '' })).sort((a, b) => a.nombre.localeCompare(b.nombre)) });
   } catch (e) { console.error('lámina zonas:', e); res.status(500).json({ error: 'No se pudo preparar la lámina: ' + String(e.message || '').slice(0, 140) }); }
 });
-router.put('/:id', async (req, res) => {
+// los guardados del mismo plano van de uno en uno: dos cambios seguidos no se pisan entre sí
+const colas = new Map();
+const enFila = (req, res, next) => {
+  const antes = colas.get(req.params.id) || Promise.resolve();
+  const mia = antes.then(() => new Promise(fin => { res.once('close', fin); next(); }));
+  colas.set(req.params.id, mia);
+};
+router.put('/:id', enFila, async (req, res) => {
   try {
     const fila = await cargar(req, res); if (!fila) return; const d = fila.data || {}, zl = (d.zonasLamina = d.zonasLamina || { clasif: {} }); zl.clasif = zl.clasif || {};
     if (req.body?.nuevaZona) {

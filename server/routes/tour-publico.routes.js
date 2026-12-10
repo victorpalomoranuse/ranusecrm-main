@@ -198,7 +198,8 @@ export async function datosLigera(id, todo) {
     const  m = d.modelo3d || {}, plantas = m.plantas || (m.muros ? [m] : []), offs = alinear(plantas), offsEd = alinearPlantas(plantas);
     const cat = await catalogoDePlano(d), porId = {}; for (const q of cat.maquinas) porId[q.id] = q;
     const zonas = zonasDe(data.nombre, d), zmap = {}; for (const q of zonas.maquinas) zmap[q.clave] = q;
-    const zdeNombre = n => zmap[String(n || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120)];
+    const clasif = d.zonasLamina?.clasif || {}; // también vale lo clasificado en piezas que solo existen en el 3D
+    const zdeNombre = n => { const k = String(n || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120); return zmap[k] || (clasif[k] ? { grupo: clasif[k].grupo, tipo: clasif[k].tipo, alias: clasif[k].alias, foto: clasif[k].foto } : undefined); };
     const urls = new Set(), pend = [];
     const fuente = (cid, mod) => { const u = mod?.url || (cid && porId[cid]?.modelo3d?.url) || (cid && cat.modelosGen?.[cid]?.url) || null; if (u) urls.add(u); const r0 = Number(mod?.rot ?? porId[cid]?.modelo3d?.rot ?? cat.modelosGen?.[cid]?.rot) || 0, yaAl = !!(mod?.alineado || porId[cid]?.modelo3d?.alineado); return u ? { u, rot: r0, au: !r0 && !yaAl, mk: String(porId[cid]?.marca || '').trim() || 'Sin marca' } : null; };
     // trozos de suelo con otro material: las «partes de suelo» de Planos y las zonas de suelo dibujadas en 3D
