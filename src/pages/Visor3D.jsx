@@ -3208,7 +3208,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const firmaActual = JSON.stringify([pl?.modelo3d, pl?.nodes, pl?.pts, (pl?.pisos || []).map(q => [q.id, q.b?.nodes, q.b?.pts])]);
       if (!primera && firmaActual === firmaPlano) return;
       firmaPlano = firmaActual;
-      if (primera && !cargadaEscena.current) { cargadaEscena.current = true; setGuardado('inicial'); setObjs((pl?.escena3d?.objetos || []).map(recuperaEscalada)); const ac = pl?.escena3d?.acabados; if (ac) setAcab({ muros: ac.muros || {}, salas: ac.salas || {}, techos: ac.techos || {}, equipos: ac.equipos || {}, pilares: ac.pilares || {}, huecos: ac.huecos || {}, regiones: ac.regiones || {}, serie: ac.serie && typeof ac.serie === 'object' ? ac.serie : undefined, todosMuros: ac.todosMuros || null, todosSuelos: ac.todosSuelos || null, todosTechos: ac.todosTechos || null, todosPilares: ac.todosPilares || null, antirepSuelos: ac.antirepSuelos === true, modoSuelo: ['moteado', 'aguas', 'liso'].includes(ac.modoSuelo) ? ac.modoSuelo : (ac.antirepSuelos === true ? 'moteado' : '') }); setTexturas(pl?.escena3d?.texturas || []); setPaleta(pl?.escena3d?.paleta || []); if (pl?.escena3d?.rodapie) setRodapie(pl.escena3d.rodapie); setGuias(pl?.escena3d?.guias || []); setLucesAj(pl?.escena3d?.luces || {}); setRenders(pl?.escena3d?.renders || []); setEscenas(pl?.escena3d?.escenas || []); setTapetas(pl?.escena3d?.tapetas || {}); setHuecosCfg(pl?.escena3d?.huecosCfg || {}); setModosEq(pl?.escena3d?.modelosEq || {}); if (pl?.escena3d?.iaPrefs) setIaTxt(t => ({ ...t, ...Object.fromEntries(Object.entries(pl.escena3d.iaPrefs).filter(([, v]) => v)) })); if (pl?.escena3d?.hora != null) setHora(pl.escena3d.hora); saltoRef.current = true; }
+      if (primera && !cargadaEscena.current) { cargadaEscena.current = true; setGuardado('inicial'); setObjs((pl?.escena3d?.objetos || []).map(recuperaEscalada)); const ac = pl?.escena3d?.acabados; if (ac) setAcab({ muros: ac.muros || {}, salas: ac.salas || {}, techos: ac.techos || {}, equipos: ac.equipos || {}, pilares: ac.pilares || {}, huecos: ac.huecos || {}, regiones: ac.regiones || {}, serie: ac.serie && typeof ac.serie === 'object' ? ac.serie : undefined, todosMuros: ac.todosMuros || null, todosSuelos: ac.todosSuelos || null, todosTechos: ac.todosTechos || null, todosPilares: ac.todosPilares || null, planoSuelo: ac.planoSuelo, antirepSuelos: ac.antirepSuelos === true, modoSuelo: ['moteado', 'aguas', 'liso'].includes(ac.modoSuelo) ? ac.modoSuelo : (ac.antirepSuelos === true ? 'moteado' : '') }); setTexturas(pl?.escena3d?.texturas || []); setPaleta(pl?.escena3d?.paleta || []); if (pl?.escena3d?.rodapie) setRodapie(pl.escena3d.rodapie); setGuias(pl?.escena3d?.guias || []); setLucesAj(pl?.escena3d?.luces || {}); setRenders(pl?.escena3d?.renders || []); setEscenas(pl?.escena3d?.escenas || []); setTapetas(pl?.escena3d?.tapetas || {}); setHuecosCfg(pl?.escena3d?.huecosCfg || {}); setModosEq(pl?.escena3d?.modelosEq || {}); if (pl?.escena3d?.iaPrefs) setIaTxt(t => ({ ...t, ...Object.fromEntries(Object.entries(pl.escena3d.iaPrefs).filter(([, v]) => v)) })); if (pl?.escena3d?.hora != null) setHora(pl.escena3d.hora); saltoRef.current = true; }
       // el 3D enseña el estado de DISTRIBUCIÓN: lo marcado para demoler (muros, huecos, pilares, máquinas) ya no está
       const sinDem = (p) => ({ ...p, muros: (p.muros || []).filter(w => w.estado !== 'dem').map(w => ({ ...w, ab: (w.ab || []).filter(o => o.estado !== 'dem') })), salas: (p.salas || []).map(s => ({ ...s, pts: quitarPicos(s.pts) })), pilares: (p.pilares || []).filter(x => x.estado !== 'dem'), equipos: (p.equipos || []).filter(x => x.estado !== 'dem'), recrecidos: (p.recrecidos || []).filter(x => x.estado !== 'dem') });
       const modelo0 = pl?.modelo3d || { muros: [], salas: [], pilares: [], equipos: [], altura: 260 };
@@ -4110,11 +4110,26 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const propios = prev.filter(o => String(o.id).startsWith('sz:'));
       let cambia = propios.length !== deseadas.length; const nuevos = [];
       deseadas.forEach(d => {
-        const ant = propios.find(o => o.id === d.id), { c, ...base } = d, o = { ...base, color: ant?.color || c || '#cccccc' };
-        if (!ant || JSON.stringify([ant.cx, ant.cy, ant.w, ant.d, ant.z0, ant.h, ant.pts, ant.nombre, ant.plano]) !== JSON.stringify([o.cx, o.cy, o.w, o.d, o.z0, o.h, o.pts, o.nombre, o.plano])) cambia = true;
+        const ant = propios.find(o => o.id === d.id), { c, ...base } = d, planoCambiado = ant?.cPlano && ant.cPlano !== c, o = { ...base, color: (planoCambiado ? c : ant?.color || c) || '#cccccc', cPlano: c }; // manda lo pintado en 3D hasta que en Planos se cambie el material
+        if (!ant || JSON.stringify([ant.cx, ant.cy, ant.w, ant.d, ant.z0, ant.h, ant.pts, ant.nombre, ant.plano, ant.cPlano, ant.color]) !== JSON.stringify([o.cx, o.cy, o.w, o.d, o.z0, o.h, o.pts, o.nombre, o.plano, o.cPlano, o.color])) cambia = true;
         nuevos.push(o);
       });
       return cambia ? [...prev.filter(o => !String(o.id).startsWith('sz:')), ...nuevos] : prev;
+    });
+  }, [rev, estado]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Suelo de cada sala: manda lo pintado en 3D; si después se cambia el material en Planos, esa sala vuelve a seguir al plano
+  useEffect(() => {
+    const m = api3d.current.modelo; if (!m || estado === 'cargando') return;
+    setAcab(a => {
+      const antes = a.planoSuelo, visto = { ...(antes || {}) }, salas = { ...a.salas }; let cambia = false;
+      (m.plantas || [m]).forEach(pl => (pl.salas || []).forEach((s, i) => {
+        const k = s.idS || ('s' + i), sig = s.suelo?.c ? (s.suelo.n || '') + '|' + s.suelo.c : '';
+        if (visto[k] === sig) return;
+        if (sig && antes && (a.todosSuelos || salas[k])) salas[k] = s.suelo.c;
+        visto[k] = sig; cambia = true;
+      }));
+      return cambia ? { ...a, salas, planoSuelo: visto } : a;
     });
   }, [rev, estado]); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -209,8 +209,28 @@ export async function datosLigera(id, todo) {
     const zdeNombre = n => zmap[String(n || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120)];
     const urls = new Set(), pend = [];
     const fuente = (cid, mod) => { const u = mod?.url || (cid && porId[cid]?.modelo3d?.url) || (cid && cat.modelosGen?.[cid]?.url) || null; if (u) urls.add(u); const r0 = Number(mod?.rot ?? porId[cid]?.modelo3d?.rot ?? cat.modelosGen?.[cid]?.rot) || 0, yaAl = !!(mod?.alineado || porId[cid]?.modelo3d?.alineado); return u ? { u, rot: r0, au: !r0 && !yaAl, mk: String(porId[cid]?.marca || '').trim() || 'Sin marca' } : null; };
+    // trozos de suelo con otro material: las «partes de suelo» de Planos y las zonas de suelo dibujadas en 3D
+    const objetos = d.escena3d?.objetos || [], tapada = o => ocEd.has('id:' + o.id) || (o.etiqueta && ocEd.has('obj:' + o.etiqueta));
+    const zonasSuelo = (p, i) => {
+      const res = [];
+      for (const c of p.partes || []) {
+        if (c.k !== 's' || !(c.pts?.length >= 3)) continue;
+        const o = objetos.find(x => x.id === 'sz:' + i + ':' + c.id); if (o && tapada(o)) continue;
+        const f = o && !(o.cPlano && o.cPlano !== c.c) ? acab(o.color) : null;
+        res.push({ pts: c.pts.map(q => [q[0] + offs[i][0], q[1] + offs[i][1]]), f: f || (c.c ? { c: c.c } : null) });
+      }
+      for (const o of objetos) {
+        if (o.tipo !== 'zona' || o.plano !== 'suelo' || String(o.id).startsWith('sz:') || !(o.pts?.length >= 3) || tapada(o)) continue;
+        let ip = Number.isInteger(o.ip) ? o.ip : 0; if (!Number.isInteger(o.ip)) plantas.forEach((q, n) => { if ((q.z || 0) <= (o.z0 || 0) + 20) ip = n; });
+        if (ip !== i) continue;
+        const r = (Number(o.rot) || 0) * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r), dx = o.cx + offs[i][0] - offsEd[i][0], dy = o.cy + offs[i][1] - offsEd[i][1];
+        res.push({ pts: o.pts.map(([x, y]) => [dx + x * cs - y * sn, dy + x * sn + y * cs]), f: acab(o.color) });
+      }
+      return res;
+    };
     const out = plantas.map((p, i) => ({ nombre: p.nombre || 'Planta ' + (i + 1), z: p.z || 0, altura: p.altura || 260, ox: offs[i][0], oy: offs[i][1],
-      salas: (p.salas || []).map((s, j) => ({ pts: (s.pts || []).map(q => [q[0] + offs[i][0], q[1] + offs[i][1]]), f: acab(ac.salas?.[s.idS || 's' + j] || ac.todosSuelos) })),
+      salas: (p.salas || []).map((s, j) => { const k = s.idS || (i ? 'p' + i + 's' + j : 's' + j), c = s.suelo?.c, cambiado = c && ac.planoSuelo && ac.planoSuelo[k] !== (s.suelo.n || '') + '|' + c; return { pts: (s.pts || []).map(q => [q[0] + offs[i][0], q[1] + offs[i][1]]), f: cambiado ? { c } : (acab(ac.salas?.[k] || ac.todosSuelos) || (c ? { c } : null)) }; }),
+      zonas: zonasSuelo(p, i),
       muros: (p.muros || []).map(w => ({ f: acab(pintado(w.id) || ac.muros?.[w.id] || ac.todosMuros), a: [w.a[0] + offs[i][0], w.a[1] + offs[i][1]], b: [w.b[0] + offs[i][0], w.b[1] + offs[i][1]], h: w.h || p.altura || 260, t: w.t || 12, ab: (w.ab || []).map(o => ({ k: o.tipo === 'win' ? 'win' : 'door', p: o.p, w: o.w, h: o.h, s: o.tipo === 'win' ? (o.sill ?? 90) : 0 })) })),
       pilares: (p.pilares || []).map(q => ({ f: acab(ac.pilares?.[q.id] || ac.todosPilares), cx: q.cx + offs[i][0], cy: q.cy + offs[i][1], w: q.w, d: q.d, rot: q.rot || 0 })),
       equipos: (p.equipos || []).filter(e => e.estado !== 'dem').map(e => { const z = zdeNombre(e.nombre), me = d.escena3d?.modelosEq?.[e.id] || {}, md = me.medidas || {}, gg = fuente(e.cid, null); return { fuera: me.v3 === 'oculto' || undefined, i: e.id, f: acab(ac.equipos?.[e.id]), cx: e.cx + offs[i][0], cy: e.cy + offs[i][1], w: md.w || e.w || e.largo || 100, d: md.d || e.d || e.fondo || 100, alto: md.alto || e.alto || 110, rot: e.rot || 0, fx: !!e.fx, fy: !!e.fy, z0: e.z0 || 0, n: e.nombre || '', cesped: !!e.cesped, cc: e.cesped ? ((d.escena3d?.objetos || []).find(o => o.id === 'c2d-' + e.id)?.cesped || null) : undefined, cp: e.cesped?.preset, cd: e.cesped?.diseno, esc: Array.isArray(e.escalera) ? e.escalera : undefined, rack: !!e.rack, rk: e.rack ? ((d.escena3d?.objetos || []).find(o => o.id === 'r2d-' + e.id) || { tipo: 'rack', rack: e.rack }) : undefined, g: gg && (me.rotM || me.espejo) ? { ...gg, rot: ((gg.rot || 0) + (me.rotM || 0)) % 360, au: gg.au && !me.rotM, es: me.espejo || undefined } : gg, grupo: z?.grupo || null, tipo: z?.tipo || null, al: z?.alias || '', fo: z?.foto || '' }; }) }));
