@@ -5594,7 +5594,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     } catch (e) { setGuardado(e.response?.data?.error || 'No se pudo usar el material'); }
   };
   const [subiendoTex, setSubiendoTex] = useState('');
-  const [verQuitados, setVerQuitados] = useState(false);
+  const [verQuitados, setVerQuitados] = useState(false), [fmtMat, setFmtMat] = useState({}); // formato elegido en cada material
   const [busMat, setBusMat] = useState(''), [catMat, setCatMat] = useState('Suelos'), [subMat, setSubMat] = useState(''), [marcaMat, setMarcaMat] = useState('');
   const [upCat, setUpCat] = useState(''), [upSub, setUpSub] = useState(''), [upMarca, setUpMarca] = useState(''), [edTex, setEdTex] = useState(null), [subirAb, setSubirAb] = useState(false);
   const [texContinua, setTexContinua] = useState(false);
@@ -9924,19 +9924,22 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           const vis = items.filter(i => (!q || normMat(i.nombre + ' ' + i.cat + ' ' + i.sub + ' ' + (i.marca || '')).includes(q)) && (!marcaMat || i.marca === marcaMat));
           const hayOtras = vis.some(i => i.cat === 'Sin clasificar');
           const subsDe = c => [...new Set([...(CATS_MAT.find(x => x[0] === c)?.[2] || []), ...items.filter(i => i.cat === c && i.sub).map(i => i.sub)])];
-          const tarjeta = i => (
+          const base = i => (i.mia ? i.nombre.split(' · ')[0] : i.nombre);
+          const tarjeta = (i, formatos = [i]) => (
             <div key={i.k} onClick={i.fn} title={i.nombre + ' · ' + i.cat + (i.sub ? ' › ' + i.sub : '') + (i.marca ? ' · ' + i.marca : '')} style={{ cursor: 'pointer', outline: i.sel ? '2px solid #e3d5bf' : undefined, border: '1px solid #555', borderRadius: 4, overflow: 'hidden', position: 'relative' }}>
               {i.url ? <img src={i.url} alt={i.nombre} loading="lazy" style={{ width: '100%', height: 52, objectFit: 'cover', display: 'block' }} /> : <div style={{ height: 52, background: i.hex || '#777' }} />}
-              <div style={{ fontSize: 10, padding: '1px 3px', background: '#111', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{i.nombre}</div>
-              {i.marca && <span style={{ position: 'absolute', bottom: 14, left: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 9 }}>{i.marca}</span>}
+              <div style={{ fontSize: 10, padding: '1px 3px', background: '#111', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatos.length > 1 ? base(i) : i.nombre}</div>
+              {formatos.length > 1 && <select value={i.k} onClick={e => e.stopPropagation()} onChange={e => { const v = formatos.find(x => x.k === e.target.value); setFmtMat(f => ({ ...f, [base(i)]: v.k })); v.fn(); }} title="Formato" style={{ display: 'block', width: '100%', boxSizing: 'border-box', background: '#3a342f', color: '#fff', border: 0, fontSize: 10, padding: '2px 0', cursor: 'pointer' }}>{formatos.map(v => <option key={v.k} value={v.k}>{v.nombre.split(' · ').slice(1).join(' · ') || 'Original'}</option>)}</select>}
+              {i.marca && <span style={{ position: 'absolute', top: 37, left: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 9 }}>{i.marca}</span>}
               {i.mia && <>
-                <span onClick={e => { e.stopPropagation(); setSubiendoTex('Haciendo continua «' + i.nombre + '»…'); api.post('/biblioteca3d/mis-texturas/' + i.mia.id + '/continua', {}, { timeout: 120000 }).then(r => { setB3d(b => ({ ...b, mistex: [r.data.textura, ...(b.mistex || [])] })); setSubiendoTex('Copia continua creada ✓ («' + r.data.textura.nombre + '»)'); }).catch(er => setSubiendoTex(er.response?.data?.error || 'No se pudo hacer continua')); }} title="Crear una copia continua (sin juntas)" style={{ position: 'absolute', bottom: 14, right: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>∞</span>
+                <span onClick={e => { e.stopPropagation(); setSubiendoTex('Haciendo continua «' + i.nombre + '»…'); api.post('/biblioteca3d/mis-texturas/' + i.mia.id + '/continua', {}, { timeout: 120000 }).then(r => { setB3d(b => ({ ...b, mistex: [r.data.textura, ...(b.mistex || [])] })); setSubiendoTex('Copia continua creada ✓ («' + r.data.textura.nombre + '»)'); }).catch(er => setSubiendoTex(er.response?.data?.error || 'No se pudo hacer continua')); }} title="Crear una copia continua (sin juntas)" style={{ position: 'absolute', top: 37, right: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>∞</span>
                 <span onClick={e => { e.stopPropagation(); setEdTex({ id: i.mia.id, nombre: i.mia.nombre, tam: i.mia.tam || 60, cat: i.cat === 'Sin clasificar' ? '' : i.cat, sub: i.sub || '', marca: i.marca || '' }); }} title="Cambiar nombre, tamaño, categoría y marca" style={{ position: 'absolute', top: 1, left: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>✎</span>
               </>}
-              <span onClick={e => { e.stopPropagation(); ocultaMat(i.k, !verQuitados); }} title={verQuitados ? 'Recuperar' : 'Quitar del catálogo (se puede recuperar)'} style={{ position: 'absolute', top: 1, right: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>{verQuitados ? '↺' : '✕'}</span>
+              <span onClick={e => { e.stopPropagation(); formatos.forEach(v => ocultaMat(v.k, !verQuitados)); }} title={verQuitados ? 'Recuperar' : 'Quitar del catálogo (se puede recuperar)'} style={{ position: 'absolute', top: 1, right: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>{verQuitados ? '↺' : '✕'}</span>
             </div>
           );
-          const rejilla = lista => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, margin: '6px 0 8px' }}>{lista.map(tarjeta)}</div>;
+          const agrupa = lista => { const g = new Map(); lista.forEach(i => { const b = base(i); if (!g.has(b)) g.set(b, []); g.get(b).push(i); }); return [...g.values()]; };
+          const rejilla = lista => <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, margin: '6px 0 8px' }}>{agrupa(lista).map(g => tarjeta(g.find(x => x.sel) || g.find(x => x.k === fmtMat[base(x)]) || g[0], g))}</div>;
           const selCat = (opts, valor, onCh, vacio) => <select value={valor} onChange={e => onCh(e.target.value)} style={{ ...btn, width: '100%', boxSizing: 'border-box', marginTop: 4 }}><option value="">{vacio}</option>{opts.map(o => <option key={o} value={o}>{o}</option>)}</select>;
           const nuevaSub = (setter) => { const n = (window.prompt('Nombre de la subcategoría nueva:') || '').trim().slice(0, 40); if (n) setter(n); };
           return (
@@ -9972,7 +9975,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
               </div>}
               {(nQuitados > 0 || verQuitados) && <div onClick={() => setVerQuitados(v => !v)} style={{ cursor: 'pointer', fontSize: 11, opacity: 0.75, margin: '2px 0 6px', textDecoration: 'underline' }}>{verQuitados ? '← Volver al catálogo' : '↺ Ver quitados (' + nQuitados + ')'}</div>}
               {q || marcaMat || verQuitados
-                ? <>{vis.length === 0 && <div style={{ opacity: 0.6, fontSize: 12 }}>No hay nada que coincida.</div>}{rejilla(vis.slice(0, 90))}</>
+                ? <>{vis.length === 0 && <div style={{ opacity: 0.6, fontSize: 12 }}>No hay nada que coincida.</div>}{rejilla(agrupa(vis).slice(0, 90).flat())}</>
                 : [...CATS_MAT, ...(hayOtras ? [['Sin clasificar', '❔', []]] : [])].map(([c, ic]) => {
                   const dentro = vis.filter(i => i.cat === c), abierta = catMat === c;
                   const subs = [...subsDe(c), ...(dentro.some(i => !i.sub) && c !== 'Sin clasificar' ? ['Otros'] : [])];
