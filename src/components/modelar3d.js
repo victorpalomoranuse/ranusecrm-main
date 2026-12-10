@@ -28,6 +28,36 @@ export function geometriaExtr(o) {
   return geo;
 }
 
+// La cara de una forma «extr» que se ha tocado (tapa, base o lateral), descrita como una forma plana propia: así se puede trabajar sobre esa cara y no sobre otra.
+// mw = matriz del objeto en la escena, punto = dónde se ha tocado, normal = normal de la cara tocada, mira = dirección desde la cámara (todo en el mundo)
+export function caraExtr(ob, mw, punto, normal, mira) {
+  const V = a => new THREE.Vector3(...a), dist = ob.dist || 0, pl = ob.pl || [];
+  const u = V(ob.o3.u).transformDirection(mw), v = V(ob.o3.v).transformDirection(mw), n = V(ob.o3.n).transformDirection(mw);
+  const O = new THREE.Vector3(0, ((ob.o3.y || 0) + (ob.z0 || 0)) * CM, 0).applyMatrix4(mw);
+  const rel = punto.clone().sub(O), loc = [rel.dot(u) / CM, rel.dot(v) / CM], alto = rel.dot(n) / CM;
+  const cara = (origen, cu, cv, cn, puntos) => ({ ...ob, o3: { ...ob.o3, u: cu.toArray(), v: cv.toArray(), n: cn.toArray(), y: origen.y / CM }, cx: origen.x / CM, cy: origen.z / CM, z0: 0, dist: 0, rot: 0, hueco: undefined, marco: undefined, pl: puntos });
+  const plana = Math.abs(dist) < 0.05;
+  if (plana || Math.abs(normal.dot(n)) > 0.7) { // tapa o base
+    const ht = plana || Math.abs(alto - dist) < Math.abs(alto) ? dist : 0;
+    const fuera = plana ? (mira.dot(n) < 0 ? 1 : -1) : Math.sign(dist) * (ht === dist ? 1 : -1);
+    return cara(O.clone().addScaledVector(n, ht * CM), u, v.clone().multiplyScalar(fuera), n.clone().multiplyScalar(fuera), pl.map(q => [q[0], q[1] * fuera]));
+  }
+  // lateral: la arista del contorno más cercana al punto tocado
+  let area = 0; for (let k = 0; k < pl.length; k++) { const q = pl[k], r = pl[(k + 1) % pl.length]; area += q[0] * r[1] - r[0] * q[1]; }
+  const sg = area >= 0 ? 1 : -1; let mejor = 1e9, idx = -1;
+  for (let k = 0; k < pl.length; k++) {
+    const A = pl[k], B = pl[(k + 1) % pl.length], tg = [B[0] - A[0], B[1] - A[1]], l = Math.hypot(...tg) || 1;
+    const t = Math.max(0, Math.min(1, ((loc[0] - A[0]) * tg[0] + (loc[1] - A[1]) * tg[1]) / (l * l))), d = Math.hypot(loc[0] - A[0] - tg[0] * t, loc[1] - A[1] - tg[1] * t);
+    if (d < mejor) { mejor = d; idx = k; }
+  }
+  if (idx < 0 || mejor > 3) return null;
+  const A = pl[idx], B = pl[(idx + 1) % pl.length], l = Math.hypot(B[0] - A[0], B[1] - A[1]); if (l < 0.5) return null;
+  const tg = [(B[0] - A[0]) / l, (B[1] - A[1]) / l];
+  const cu = u.clone().multiplyScalar(tg[0]).addScaledVector(v, tg[1]), cn = u.clone().multiplyScalar(tg[1] * sg).addScaledVector(v, -tg[0] * sg), cv = new THREE.Vector3().crossVectors(cn, cu);
+  const alt = dist * Math.sign(n.dot(cv) || 1);
+  return cara(O.clone().addScaledVector(u, A[0] * CM).addScaledVector(v, A[1] * CM), cu, cv, cn, [[0, 0], [l, 0], [l, alt], [0, alt]]);
+}
+
 // Medidas reales de una forma «extr» en el mundo (X, Z y altura) y su caja: sirve para las cotas y el Inspector aunque esté dibujada en una pared o inclinada
 export function dimsExtr(o) {
   const geo = geometriaExtr(o); geo.computeBoundingBox(); const bx = geo.boundingBox.clone(); geo.dispose();
@@ -353,7 +383,9 @@ export function crearModelador(c) {
       const h = golpe(e); if (!h) return false;
       let g = h.object; while (g && !g.userData.oid) g = g.parent; if (!g) return false;
       const ob = c.getObjs().find(x => x.id === g.userData.oid); if (!ob || ob.tipo !== 'extr' || !ob.modelado) { c.setAviso('Equidistancia funciona sobre las formas que has dibujado.'); return true; }
-      off = { ob, t: 0 }; c.setSelObj(ob.id); c.setMedida('Mueve hacia dentro para elegir la distancia y haz clic · Esc cancela'); return true;
+      const cara = caraExtr(ob, g.matrixWorld, h.point, h.face.normal.clone().transformDirection(h.object.matrixWorld), c.rayo.ray.direction);
+      if (!cara) { c.setAviso('Toca más al centro de la cara.'); return true; }
+      off = { ob: cara, t: 0 }; c.setSelObj(ob.id); c.setMedida('Mueve hacia dentro para elegir la distancia y haz clic · Esc cancela'); return true;
     }
     if (off.t < 1) { c.setAviso('Mueve el ratón hacia dentro de la forma para dar distancia.'); return true; }
     const { ob, t } = off, pl = contornoInterior(ob.pl, t); if (!pl) { offReset(); return true; }
@@ -363,7 +395,9 @@ export function crearModelador(c) {
   };
   const offMove = e => {
     if (!off) return;
-    const q = puntoEnObj(off.ob, e); if (!q) return;
+    // el ratón se proyecta sobre el plano de la cara elegida, aunque pase por encima de otras
+    rayoDe(e); const o3 = off.ob.o3, org = new V3(off.ob.cx * CM, o3.y * CM, off.ob.cy * CM), p3 = c.rayo.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(new V3(...o3.n), org), new V3()); if (!p3) return;
+    p3.sub(org); const q = [p3.dot(new V3(...o3.u)) / CM, p3.dot(new V3(...o3.v)) / CM];
     const B = puntoBorde(off.ob.pl, q); off.t = Math.round(B.d); offDibuja(off.ob, off.t); c.setMedida('Distancia ' + off.t + ' cm · clic para crear la cara');
   };
   // ── Rotar y Escala (como en SketchUp): clic en la forma, mueve el ratón alrededor / más lejos y clic ──
