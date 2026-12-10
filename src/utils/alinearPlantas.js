@@ -25,14 +25,18 @@ export function dibujadaDelReves(abajo, arriba) {
   return coincide({ muros: girados(abajo.muros) }, arriba) > coincide(sinEsc, arriba) + 0.1;
 }
 
+const hechos = new Map();
 export function alinearPlantas(plantas) {
+  const firma = JSON.stringify(plantas.map(p => [(p.muros || []).map(w => [w.a, w.b]), (p.equipos || []).filter(e => e.hueco && e.estado !== 'dem').map(e => e.hueco)]));
+  const antes = hechos.get(firma); if (antes) return antes;
   const offs = [[0, 0]];
   for (let k = 1; k < plantas.length; k++) {
     const abajo = plantas[k - 1], [ax, ay] = offs[k - 1], mia = plantas[k].muros || [], suya = abajo.muros || [];
     if (!mia.length || !suya.length) { offs.push([ax, ay]); continue; }
-    const rejilla = new Set();
-    for (const [x, y] of muestras(suya)) rejilla.add(Math.round((x + ax) / CELDA) + ',' + Math.round((y + ay) / CELDA));
-    const toca = (x, y) => { const i = Math.round(x / CELDA), j = Math.round(y / CELDA); return rejilla.has(i + ',' + j) ? 1 : (rejilla.has((i + 1) + ',' + j) || rejilla.has((i - 1) + ',' + j) || rejilla.has(i + ',' + (j + 1)) || rejilla.has(i + ',' + (j - 1))) ? 0.4 : 0; };
+    const pts = muestras(suya).map(([x, y]) => [Math.round((x + ax) / CELDA), Math.round((y + ay) / CELDA)]), c0 = caja(pts), W = c0[2] - c0[0] + 3, H = c0[3] - c0[1] + 3;
+    const rejilla = new Float32Array(W * H);
+    for (const [px, py] of pts) for (const [a, b, v] of [[0, 0, 1], [1, 0, 0.4], [-1, 0, 0.4], [0, 1, 0.4], [0, -1, 0.4]]) { const n = (py - c0[1] + 1 + b) * W + (px - c0[0] + 1 + a); if (rejilla[n] < v) rejilla[n] = v; }
+    const toca = (x, y) => { const i = Math.round(x / CELDA) - c0[0] + 1, j = Math.round(y / CELDA) - c0[1] + 1; return i < 0 || j < 0 || i >= W || j >= H ? 0 : rejilla[j * W + i]; };
     const mm = muestras(mia), nodos = pl => pl.flatMap(w => [w.a, w.b]), cm = caja(nodos(mia)), cs = caja(nodos(suya)).map((v, i) => v + (i % 2 ? ay : ax));
     const escaleras = (abajo.equipos || []).filter(e => e.hueco?.length >= 3 && e.estado !== 'dem').map(e => { const c = caja(e.hueco); return [(c[0] + c[2]) / 2 + ax, (c[1] + c[3]) / 2 + ay]; });
     const candidatos = [];
@@ -51,5 +55,7 @@ export function alinearPlantas(plantas) {
     }
     offs.push(mejor);
   }
+  if (hechos.size > 40) hechos.clear();
+  hechos.set(firma, offs);
   return offs;
 }
