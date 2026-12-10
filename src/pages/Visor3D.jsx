@@ -5279,6 +5279,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         if (led) matCara.userData.ledFaceBase = baseCara;
         const me = new THREE.Mesh(geometriaExtr(o), matCara); me.castShadow = me.receiveShadow = !led; ge.add(me);
         if (selIdsRef.current.has(o.id) || planaE) ge.add(new THREE.LineSegments(new THREE.EdgesGeometry(me.geometry), new THREE.LineBasicMaterial({ color: 0x1b6dd6, depthTest: false })));
+        else if (modelado && o.modelado) { const ar = new THREE.LineSegments(new THREE.EdgesGeometry(me.geometry, 25), new THREE.LineBasicMaterial({ color: 0x222222 })); ar.raycast = () => {}; ar.userData.overlay = true; ge.add(ar); } // en «Modelar» las aristas se ven siempre, como en SketchUp
         if (led) { // brillo suave alrededor de la cara (como el resplandor de D5); solo en el visor, no se exporta al render
           const us2 = o.pl.map(p => p[0]), vs2 = o.pl.map(p => p[1]), wU2 = (Math.max(...us2) - Math.min(...us2)) * CM, hV2 = (Math.max(...vs2) - Math.min(...vs2)) * CM, cu2 = (Math.min(...us2) + Math.max(...us2)) / 2, cv2 = (Math.min(...vs2) + Math.max(...vs2)) / 2;
           const nn2 = new THREE.Vector3(...o.o3.n), uu2 = new THREE.Vector3(...o.o3.u), vv2 = new THREE.Vector3(...o.o3.v);
@@ -5351,7 +5352,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       a.esc.add(g);
     });
     a.esc.children.forEach(gr => aplicarRegiones(gr, 'o:' + gr.userData.oid + ':', acab.regiones, texturas));
-  }, [objs, selObj, selExtraKey, estado, biblioteca, ocultas, texturas, rev, 1, ambiente.kLuces, acab.regiones, acab.modoSuelo, acab.antirepSuelos, modoRender, cliente, lucesPl, lucesAj, luzOver]);
+  }, [objs, selObj, selExtraKey, estado, biblioteca, ocultas, texturas, rev, 1, ambiente.kLuces, acab.regiones, acab.modoSuelo, acab.antirepSuelos, modelado, modoRender, cliente, lucesPl, lucesAj, luzOver]);
   useEffect(() => {
     const a=api3d.current;if(!a.scene)return;
     const slots=objs.filter(o=>o.tipo==='led'&&o.led?.empotrado&&o.pts?.length===2);
