@@ -616,16 +616,16 @@
 @media (max-width: 768px) { .pg-plano iframe { display: none; } .pg-plano-btn { width: 100%; text-align: center; } }
 
 /* Galería con ritmo: foto grande, una grande + una pequeña, dos iguales… y vuelta a empezar */
-.pg-grid.pg-ed.pg-ed { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; width: auto; margin-left: 0; }
-.pg-grid.pg-ed.pg-ed .pg-thumb { grid-column: span 3; height: clamp(220px, 28vw, 400px); aspect-ratio: auto; border-radius: 6px; }
-.pg-grid.pg-ed.pg-ed .pg-thumb:nth-child(5n+1) { grid-column: 1 / -1; height: clamp(300px, 50vw, 680px); }
-.pg-grid.pg-ed.pg-ed .pg-thumb:nth-child(5n+2) { grid-column: span 4; height: clamp(240px, 34vw, 480px); }
-.pg-grid.pg-ed.pg-ed .pg-thumb:nth-child(5n+3) { grid-column: span 2; height: clamp(240px, 34vw, 480px); }
-.pg-grid.pg-ed.pg-ed .pg-thumb:last-child:nth-child(5n+2),
-.pg-grid.pg-ed.pg-ed .pg-thumb:last-child:nth-child(5n+4) { grid-column: 1 / -1; height: clamp(260px, 40vw, 520px); }
+.pg-grid.pg-ed.pg-ed.pg-ed.pg-ed.pg-ed { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; width: auto; margin-left: 0; }
+.pg-grid.pg-ed.pg-ed.pg-ed.pg-ed.pg-ed .pg-thumb { grid-column: span 3; height: clamp(220px, 28vw, 400px); aspect-ratio: auto; border-radius: 6px; }
+.pg-grid.pg-ed.pg-ed.pg-ed.pg-ed.pg-ed .pg-thumb:nth-child(5n+1) { grid-column: 1 / -1; height: clamp(300px, 50vw, 680px); }
+.pg-grid.pg-ed.pg-ed.pg-ed.pg-ed.pg-ed .pg-thumb:nth-child(5n+2) { grid-column: span 4; height: clamp(240px, 34vw, 480px); }
+.pg-grid.pg-ed.pg-ed.pg-ed.pg-ed.pg-ed .pg-thumb:nth-child(5n+3) { grid-column: span 2; height: clamp(240px, 34vw, 480px); }
+.pg-grid.pg-ed.pg-ed.pg-ed.pg-ed.pg-ed .pg-thumb:last-child:nth-child(5n+2),
+.pg-grid.pg-ed.pg-ed.pg-ed.pg-ed.pg-ed .pg-thumb:last-child:nth-child(5n+4) { grid-column: 1 / -1; height: clamp(260px, 40vw, 520px); }
 @media (max-width: 768px) {
-  .pg-grid.pg-ed.pg-ed { grid-template-columns: 1fr 1fr; gap: 6px; }
-  .pg-grid.pg-ed.pg-ed .pg-thumb { grid-column: span 1; height: 38vw; }
-  .pg-grid.pg-ed.pg-ed .pg-thumb:nth-child(5n+1), .pg-grid.pg-ed.pg-ed .pg-thumb:nth-child(5n+2), .pg-grid.pg-ed.pg-ed .pg-thumb:nth-child(5n+5), .pg-grid.pg-ed.pg-ed .pg-thumb:last-child:nth-child(5n+2), .pg-grid.pg-ed.pg-ed .pg-thumb:last-child:nth-child(5n+4) { grid-column: 1 / -1; height: 62vw; }
-  .pg-grid.pg-ed.pg-ed .pg-thumb:nth-child(5n+3) { grid-column: span 1; }
+  .pg-grid.pg-ed.pg-ed.pg-ed.pg-ed.pg-ed { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .pg-grid.pg-ed.pg-ed.pg-ed.pg-ed.pg-ed .pg-thumb { grid-column: span 1; height: 38vw; }
+  .pg-grid.pg-ed.pg-ed.pg-ed.pg-ed.pg-ed .pg-thumb:nth-child(5n+1), .pg-grid.pg-ed.pg-ed.pg-ed.pg-ed.pg-ed .pg-thumb:nth-child(5n+2), .pg-grid.pg-ed.pg-ed.pg-ed.pg-ed.pg-ed .pg-thumb:nth-child(5n+5), .pg-grid.pg-ed.pg-ed.pg-ed.pg-ed.pg-ed .pg-thumb:last-child:nth-child(5n+2), .pg-grid.pg-ed.pg-ed.pg-ed.pg-ed.pg-ed .pg-thumb:last-child:nth-child(5n+4) { grid-column: 1 / -1; height: 62vw; }
+  .pg-grid.pg-ed.pg-ed.pg-ed.pg-ed.pg-ed .pg-thumb:nth-child(5n+3) { grid-column: span 1; }
 }
