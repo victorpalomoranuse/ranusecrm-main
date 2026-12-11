@@ -6,7 +6,7 @@ import { disenadorDe, guardiaProyecto, proyectosDe } from '../utils/asignados.js
 // permiso de proyectos + (si es diseñador) solo los proyectos que tiene asignados
 const requireProyectos = [requirePermission('proyectos'), guardiaProyecto];
 const requireTrabajos = requirePermission('trabajos');
-import { uploadProjectRender, deleteProjectRender, uploadProjectDocument, deleteProjectDocument, uploadProjectInvoice, deleteProjectInvoice, uploadDiagnosisImage, deleteDiagnosisImage, uploadMoodboardImage, deleteMoodboardImage } from '../utils/storage.js';
+import { uploadProjectRender, deleteProjectRender, uploadProjectDocument, deleteProjectDocument, uploadProjectInvoice, deleteProjectInvoice, uploadDiagnosisImage, deleteDiagnosisImage, uploadMoodboardImage, deleteMoodboardImage, planoWebUrl } from '../utils/storage.js';
 import { uploadRenderFile, uploadDocumentFile, uploadDiagnosisImageFile, uploadMoodboardImages, handleMulterError } from '../middleware/upload.middleware.js';
 import { callClaude } from '../utils/anthropic.js';
 import { crearHistoria, getHistoriaPublica, TIPOS_PROYECTO } from '../utils/historia.js';
@@ -413,6 +413,7 @@ router.get('/public/portfolio/:slug', async (req, res) => {
       return res.json({
         project: {
           kind: 'legacy',
+          plano_url: await planoWebUrl(legacy.id).catch(() => null),
           slug: legacy.slug,
           title: legacy.title,
           concept: legacy.description || '',
@@ -458,6 +459,7 @@ router.get('/public/portfolio/:slug', async (req, res) => {
         before_photos: beforePhotos,
         result_images: (renders || []).map(r => r.url),
         testimonial_video_url: project.testimonial_video_url || null,
+        plano_url: await planoWebUrl(project.id).catch(() => null),
         equipment: publicos(eqSel),
         materials: publicos(matSel),
       },

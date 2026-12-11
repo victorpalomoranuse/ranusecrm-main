@@ -368,3 +368,23 @@ export async function deleteLcDocument(url) {
     return !error;
   } catch { return false; }
 }
+
+// ── Plano en PDF de un trabajo publicado en la web ────────────────────
+// Se guarda con nombre fijo (planos-web/<id>.pdf): no necesita columna en la base de datos.
+export async function planoWebUrl(id) {
+  const nombre = `${id}.pdf`;
+  const { data } = await supabase.storage.from('project-documents').list('planos-web', { search: nombre });
+  const f = (data || []).find(x => x.name === nombre);
+  if (!f) return null;
+  const { data: { publicUrl } } = supabase.storage.from('project-documents').getPublicUrl(`planos-web/${nombre}`);
+  return `${publicUrl}?v=${encodeURIComponent(f.updated_at || '')}`;
+}
+export async function subirPlanoWeb(buffer, id) {
+  const { error } = await supabase.storage.from('project-documents').upload(`planos-web/${id}.pdf`, buffer, { contentType: 'application/pdf', upsert: true });
+  if (error) throw new Error('Error al subir el plano: ' + error.message);
+  return planoWebUrl(id);
+}
+export async function borrarPlanoWeb(id) {
+  const { error } = await supabase.storage.from('project-documents').remove([`planos-web/${id}.pdf`]);
+  if (error) throw new Error('Error al quitar el plano: ' + error.message);
+}

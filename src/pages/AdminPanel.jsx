@@ -268,6 +268,40 @@ function slugify(text) {
   return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9\s-]/g,'').trim().replace(/\s+/g,'-');
 }
 
+// Plano en PDF para la web: se guarda al momento (no depende del botón Guardar)
+function PlanoWeb({ id }) {
+  const [url, setUrl] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const ref = useRef();
+  useEffect(() => { api.get(`/portfolio/${id}/plano`).then(r => setUrl(r.data.url)).catch(() => {}); }, [id]);
+  const subir = async (e) => {
+    const file = e.target.files?.[0]; if (!file) return;
+    setBusy(true); setError('');
+    try { const form = new FormData(); form.append('pdf', file); const { data } = await api.post(`/portfolio/${id}/plano`, form); setUrl(data.url); }
+    catch (err) { setError(err.response?.data?.error || 'No se pudo subir el plano'); }
+    finally { setBusy(false); e.target.value = ''; }
+  };
+  const quitar = async () => {
+    setBusy(true); setError('');
+    try { await api.delete(`/portfolio/${id}/plano`); setUrl(null); }
+    catch { setError('No se pudo quitar el plano'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="ap-field">
+      <label>Plano con medidas (PDF) <span className="ap-optional">(lo ve cualquiera en la web: sin nombres ni direcciones)</span></label>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" onClick={() => ref.current.click()} disabled={busy}>{busy ? 'Un momento…' : url ? 'Cambiar PDF' : 'Subir PDF'}</button>
+        {url && <a className="ap-btn ap-btn-ghost ap-btn-sm" href={url} target="_blank" rel="noopener noreferrer">Ver</a>}
+        {url && <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" onClick={quitar} disabled={busy}>Quitar</button>}
+      </div>
+      {error && <p style={{ color: '#f87171', fontSize: '0.8rem', marginTop: 6 }}>{error}</p>}
+      <input ref={ref} type="file" accept="application/pdf" onChange={subir} style={{ display: 'none' }} />
+    </div>
+  );
+}
+
 function ProjectModal({ project, onClose, onSaved }) {
   const isEdit = !!project;
   const [title, setTitle] = useState(project?.title || '');
@@ -320,6 +354,7 @@ function ProjectModal({ project, onClose, onSaved }) {
           <div className="ap-field"><label>Slug (URL) *</label><input value={slug} onChange={e => setSlug(e.target.value)} placeholder="f11-futbol" required /><span className="ap-field-hint">/proyecto/{slug || '...'}</span></div>
           <div className="ap-field"><label>Categoría en la web</label><select className="ap-select" value={category} onChange={e => setCategory(e.target.value)}><option value="">Automática (por el título)</option><option value="home">Home gym</option><option value="comercial">Gimnasio comercial</option><option value="otros">Otro proyecto</option></select></div>
           <div className="ap-field"><label>Descripción <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" style={{ marginLeft: 8 }} onClick={writeWithAI} disabled={writing || !title.trim()}>{writing ? 'Escribiendo…' : '✨ Escribir con IA'}</button></label><textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} placeholder="Descripción breve del proyecto..." /></div>
+          {isEdit && <PlanoWeb id={project.id} />}
           <div className="ap-field">
             <label>Imágenes</label>
             <div className="ap-images-grid">
@@ -1653,6 +1688,8 @@ function TabTrabajosWeb({ project }) {
         <label>Categoría en la web</label>
         <select className="ap-select" value={category} onChange={e => setCategory(e.target.value)}><option value="">Automática (por el título)</option><option value="home">Home gym</option><option value="comercial">Gimnasio comercial</option><option value="otros">Otro proyecto</option></select>
       </div>
+
+      <PlanoWeb id={project.id} />
 
       <div className="ap-field">
         <label>URL del proyecto <span className="ap-optional">(se autogenera del nombre si lo dejas vacío)</span></label>

@@ -227,6 +227,19 @@ export function ProjectGallery() {
           </Reveal>
         )}
 
+        {project.plano_url && (
+          <section className="pg-plano">
+            <div className="pg-plano-head">
+              <div>
+                <p className="pg-eyebrow">Plano y medidas</p>
+                <h2>Así se distribuye</h2>
+              </div>
+              <a href={project.plano_url} target="_blank" rel="noopener noreferrer" className="pg-plano-btn">Abrir plano en PDF ↗</a>
+            </div>
+            <iframe src={`${project.plano_url}#view=FitH&toolbar=0`} title={`Plano de ${project.title}`} loading="lazy" />
+          </section>
+        )}
+
         {related.length >= 2 && (
           <section className="pg-more">
             <p className="pg-eyebrow">Otros proyectos</p>

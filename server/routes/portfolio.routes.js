@@ -3,8 +3,8 @@ import { supabase } from '../config/supabase.js';
 import { authenticateToken, requirePermission } from '../middleware/auth.middleware.js';
 
 const requireTrabajos = requirePermission('trabajos');
-import { uploadPortfolioImages, handleMulterError } from '../middleware/upload.middleware.js';
-import { uploadPortfolioImage, deletePortfolioImage } from '../utils/storage.js';
+import { uploadPortfolioImages, uploadProjectPDF, handleMulterError } from '../middleware/upload.middleware.js';
+import { uploadPortfolioImage, deletePortfolioImage, planoWebUrl, subirPlanoWeb, borrarPlanoWeb } from '../utils/storage.js';
 import { callClaude } from '../utils/anthropic.js';
 
 const router = express.Router();
@@ -49,6 +49,27 @@ router.post('/ai-text', authenticateToken, requireTrabajos, async (req, res) => 
     console.error('Error al generar texto IA de trabajo:', err);
     res.status(500).json({ error: err.message || 'Error al generar el texto' });
   }
+});
+
+// Plano en PDF que se enseña en la página pública (vale para trabajos sueltos y proyectos del CRM)
+const idValido = (req, res, next) => (/^[a-zA-Z0-9-]+$/.test(req.params.id) ? next() : res.status(400).json({ error: 'Identificador no válido' }));
+
+router.get('/:id/plano', authenticateToken, requireTrabajos, idValido, async (req, res) => {
+  try { res.json({ url: await planoWebUrl(req.params.id) }); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+router.post('/:id/plano', authenticateToken, requireTrabajos, idValido, uploadProjectPDF, handleMulterError, async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'Elige un PDF' });
+    res.json({ url: await subirPlanoWeb(req.file.buffer, req.params.id) });
+  } catch (err) {
+    console.error('Error al subir plano:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+router.delete('/:id/plano', authenticateToken, requireTrabajos, idValido, async (req, res) => {
+  try { await borrarPlanoWeb(req.params.id); res.json({ ok: true }); }
+  catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // POST /api/portfolio — crear proyecto con imágenes
