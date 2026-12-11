@@ -147,6 +147,7 @@ export default function ChatImagenes({ compacto = false, capturarVista = null, o
   const [motor, setMotor] = useState(() => { try { return localStorage.getItem('ciMotor') || 'openai'; } catch { return 'openai'; } }), [cantidad, setCantidad] = useState(1);
   const fin = useRef(null), fichero = useRef(null), area = useRef(null);
   const [pista, setPista] = useState('');
+  const [amplio, setAmplio] = useState(false);
   const usaPlantilla = p => {
     setTexto(p.t); setLibre(!!p.libre); setCantidad(p.cantidad || 1); setSoloImg(false); setError(''); setPista('Adjunta ' + p.foto + (p.t.includes('[') ? ' y cambia lo que está entre [corchetes]' : '') + '.');
     setTimeout(() => { const el = area.current; if (!el) return; el.focus(); const a = p.t.indexOf('['); if (a >= 0) el.setSelectionRange(a, p.t.indexOf(']', a) + 1); }, 0);
@@ -244,7 +245,7 @@ export default function ChatImagenes({ compacto = false, capturarVista = null, o
   const urlsOk = (u) => typeof u === 'string' && u.startsWith('http');
 
   return (
-    <div className={'ci' + (compacto ? ' compacto' : '')}>
+    <div className={'ci' + (compacto ? ' compacto' : '')} style={compacto && amplio ? { position: 'fixed', inset: 12, height: 'auto', zIndex: 2000, boxShadow: '0 0 0 100vmax rgba(0,0,0,.7)' } : undefined}>
       <style>{CSS}</style>
       <aside className={'ci-lado' + (menu ? ' abierto' : '')}>
         <button type="button" className="ci-nuevo" onClick={nueva}>＋ Nueva conversación</button>
@@ -292,6 +293,7 @@ export default function ChatImagenes({ compacto = false, capturarVista = null, o
               {compacto && <button type="button" className="ci-btn" onClick={() => setMenu(m => !m)} title="Conversaciones y galería">☰</button>}
               <input className="t" value={titulo} onChange={e => setTitulo(e.target.value)} onBlur={renombra} onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); }} title="Pulsa para cambiar el nombre" />
               <select className="ci-sel" value={marcaId} onChange={e => setMarcaId(e.target.value)} title="La IA aplica los colores, el tono y el logo de esta marca"><option value="">Sin marca</option>{marcas.map(m => <option key={m.id} value={m.id}>{m.nombre}</option>)}</select>
+              {compacto && <button type="button" className="ci-btn" onClick={() => setAmplio(a => !a)} title={amplio ? 'Volver a tamaño pequeño' : 'Ver en grande'}>{amplio ? '🗗 Reducir' : '⛶ Ampliar'}</button>}
               {compacto && onCerrar && <button type="button" className="ci-btn" onClick={onCerrar} title="Cerrar">✕</button>}
             </div>
             <div className="ci-msgs">
@@ -348,7 +350,7 @@ export default function ChatImagenes({ compacto = false, capturarVista = null, o
                       ))}
                     </div>
                   )}
-                  <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'thin' }}>
+                  <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6, flexWrap: amplio || !compacto ? 'wrap' : 'nowrap', scrollbarWidth: 'thin', scrollbarColor: 'rgba(255,255,255,.18) transparent' }}>
                     {PLANTILLAS.map(p => <button key={p.n} type="button" className="ci-btn" style={{ flex: '0 0 auto', whiteSpace: 'nowrap' }} onClick={() => usaPlantilla(p)}>{p.n}</button>)}
                   </div>
                   {pista && texto && <small style={{ display: 'block', color: '#c9a06a', padding: '0 2px 4px' }}>{pista}</small>}
