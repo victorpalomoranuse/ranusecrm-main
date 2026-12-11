@@ -1,4 +1,5 @@
 import express from 'express';
+import { colorDelOriginal } from '../utils/color-original.js';
 import multer from 'multer';
 import { supabase } from '../config/supabase.js';
 import { authenticateToken, requirePermission } from '../middleware/auth.middleware.js';
@@ -536,7 +537,9 @@ router.post('/chat', async (req, res) => {
         const ims = [];
         for (const p of ps.filter(p => p.inlineData?.data || p.inline_data?.data)) {
           const d = p.inlineData || p.inline_data;
-          try { ims.push('data:image/jpeg;base64,' + (await sharp(Buffer.from(d.data, 'base64')).resize({ width: 3072, height: 3072, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92, chromaSubsampling: '4:4:4' }).toBuffer()).toString('base64')); }
+          let crudo = Buffer.from(d.data, 'base64');
+          if (original) { try { crudo = await colorDelOriginal(Buffer.from(original, 'base64'), crudo); } catch (e) { console.warn('estudio-ideas: sin corregir el color:', String(e.message || e).slice(0, 100)); } }
+          try { ims.push('data:image/jpeg;base64,' + (await sharp(crudo).resize({ width: 3072, height: 3072, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92, chromaSubsampling: '4:4:4' }).toBuffer()).toString('base64')); }
           catch { ims.push('data:' + (d.mimeType || d.mime_type || 'image/png') + ';base64,' + d.data); }
         }
         return { texto: ps.filter(p => p.text).map(p => p.text).join('\n').trim(), imagenes: ims, id: undefined, modelo: modeloGem };
