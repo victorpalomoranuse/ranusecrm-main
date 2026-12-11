@@ -240,3 +240,4 @@
 .rn-cta-social a { display: inline-flex; align-items: center; gap: 0.55rem; padding: 0.7rem 1.3rem; border: 1px solid rgba(244, 239, 232, 0.28); border-radius: 999px; background: rgba(255, 255, 255, 0.06); backdrop-filter: blur(8px); color: var(--ink); font-size: 0.88rem; font-weight: 600; text-decoration: none; transition: background 0.3s, border-color 0.3s, transform 0.3s; }
 .rn-cta-social a:hover { background: var(--ink); color: #0a0a0a; border-color: var(--ink); transform: translateY(-2px); }
 .rn-cta-social svg { width: 18px; height: 18px; fill: currentColor; }
+@media (min-width: 801px) { .rn .rn-ideas-grid { grid-auto-flow: dense; } .rn .rn-idea:first-child { grid-column: span 2; grid-row: span 2; aspect-ratio: auto; } }
