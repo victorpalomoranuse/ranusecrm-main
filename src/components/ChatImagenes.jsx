@@ -125,6 +125,20 @@ const CSS = `
 @media(max-width:900px){.ci{grid-template-columns:1fr}.ci-lado{display:none}}
 `;
 
+// Peticiones ya escritas: se rellena la caja y solo hay que ajustar lo que va entre [corchetes]
+const PLANTILLAS = [
+  { n: '✨ Mejorar realismo', foto: 'la foto a mejorar', libre: true, t: 'Haz este render más realista, como una fotografía real del local ya construido. No inventes nada: mismos objetos, misma distribución, mismos colores y mismo encuadre.' },
+  { n: '🧊 Render desde el 3D', foto: 'la captura del 3D', libre: true, t: 'Esto es una captura de mi modelo 3D. Conviértela en una fotografía realista desde cero: materiales, luz y sombras reales. Respeta exactamente la arquitectura, las máquinas, su posición y el encuadre. No inventes nada.' },
+  { n: '➕ Añadir algo', foto: 'la foto', t: 'Añade [qué cosa] en [dónde]. Todo lo demás queda exactamente igual.' },
+  { n: '➖ Quitar algo', foto: 'la foto', t: 'Quita [qué cosa] y rellena el hueco de forma natural. Todo lo demás queda exactamente igual.' },
+  { n: '🎨 Cambiar material', foto: 'la foto', t: 'Cambia [la pared / el suelo / el techo] a [material o color]. Todo lo demás queda exactamente igual.' },
+  { n: '💡 Cambiar luz', foto: 'la foto', t: 'Cambia solo la iluminación: [más cálida / más luz / de noche]. No añadas ni quites objetos.' },
+  { n: '📐 Cambiar formato', foto: 'la foto', t: 'Pasa esta imagen a formato [horizontal / vertical / cuadrado]. Completa lo que falte alrededor de forma coherente, sin recortar ni deformar lo que ya se ve.' },
+  { n: '🖌 Copiar estilo', foto: 'DOS fotos: la tuya primero y la de referencia después', t: 'La primera es la foto que hay que cambiar. La segunda es solo referencia de luz, color y materiales. No copies sus objetos ni su espacio.' },
+  { n: '🛋 Ideas decorativas', foto: 'la foto del espacio', libre: true, cantidad: 3, t: 'Dame ideas decorativas para este espacio, respetando su arquitectura y el encuadre. Quiero un estilo [sobrio, negro y madera].' },
+  { n: '🏗 Propuesta completa', foto: 'la foto o el plano', libre: true, t: 'Hazme una propuesta completa para este espacio: es [qué sala] y quiero [estilo y qué tiene que tener]. Respeta paredes, ventanas y puertas.' },
+];
+
 export default function ChatImagenes({ compacto = false, capturarVista = null, obtenerContexto = null, onCerrar = null }) {
   const [chats, setChats] = useState([]), [chatId, setChatId] = useState(null), [titulo, setTitulo] = useState('Conversación nueva'), [mensajes, setMensajes] = useState([]), [previo, setPrevio] = useState(null);
   const [texto, setTexto] = useState(''), [adj, setAdj] = useState([]), [trabajando, setTrabajando] = useState(false), [error, setError] = useState(''), [soloImg, setSoloImg] = useState(false);
@@ -132,6 +146,11 @@ export default function ChatImagenes({ compacto = false, capturarVista = null, o
   const [envio, setEnvio] = useState(null), [arrastra, setArrastra] = useState(false), [guardadas, setGuardadas] = useState({}), [menu, setMenu] = useState(false), [usarCtx, setUsarCtx] = useState(false), [libre, setLibre] = useState(true);
   const [motor, setMotor] = useState(() => { try { return localStorage.getItem('ciMotor') || 'openai'; } catch { return 'openai'; } }), [cantidad, setCantidad] = useState(1);
   const fin = useRef(null), fichero = useRef(null), area = useRef(null);
+  const [pista, setPista] = useState('');
+  const usaPlantilla = p => {
+    setTexto(p.t); setLibre(!!p.libre); setCantidad(p.cantidad || 1); setSoloImg(false); setError(''); setPista('Adjunta ' + p.foto + (p.t.includes('[') ? ' y cambia lo que está entre [corchetes]' : '') + '.');
+    setTimeout(() => { const el = area.current; if (!el) return; el.focus(); const a = p.t.indexOf('['); if (a >= 0) el.setSelectionRange(a, p.t.indexOf(']', a) + 1); }, 0);
+  };
 
   const cargaChats = () => api.get('/ia-chats').then(r => setChats(r.data?.chats || [])).catch(() => {});
   const cargaGaleria = () => api.get('/ia-chats/galeria').then(r => setGaleria(r.data?.items || [])).catch(() => {});
@@ -169,6 +188,8 @@ export default function ChatImagenes({ compacto = false, capturarVista = null, o
 
   const enviar = async (textoForzado) => {
     const t = (textoForzado ?? texto).trim(); if ((!t && !adj.length) || trabajando) return;
+    if (/\[[^\]]*\]/.test(t)) { setError('Cambia lo que está entre [corchetes] antes de enviar.'); return; }
+    setPista('');
     const etiquetas = Object.fromEntries(adj.map((a, i) => [i, a.et])), adjPrevios = adj;
     const lista = adj.length ? 'Imágenes adjuntas en este mensaje: ' + adj.map((a, i) => (i + 1) + ' = ' + NOMBRE_ET[a.et]).join('; ') + '.' : '';
     const delUsuario = { id: uid(), rol: 'yo', texto: t, imagenes: adj.map(a => a.url), etiquetas };
@@ -327,6 +348,10 @@ export default function ChatImagenes({ compacto = false, capturarVista = null, o
                       ))}
                     </div>
                   )}
+                  <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 6, scrollbarWidth: 'thin' }}>
+                    {PLANTILLAS.map(p => <button key={p.n} type="button" className="ci-btn" style={{ flex: '0 0 auto', whiteSpace: 'nowrap' }} onClick={() => usaPlantilla(p)}>{p.n}</button>)}
+                  </div>
+                  {pista && texto && <small style={{ display: 'block', color: '#c9a06a', padding: '0 2px 4px' }}>{pista}</small>}
                   <textarea ref={area} rows={1} value={texto} placeholder="Escribe aquí… (Enter envía, Mayús+Enter salto de línea). Puedes pegar o arrastrar imágenes." onChange={e => setTexto(e.target.value)} onPaste={alPegar}
                     onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(); } }} />
                   <div className="ci-bar">
