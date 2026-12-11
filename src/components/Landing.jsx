@@ -135,7 +135,8 @@ function Ideas({ projects }) {
   return (
     <section className="rn-sec rn-ideas" id="ideas">
       <div className="rn-wrap">
-        <h2 className="rn-ideas-title">Ideas para <em>tu gym.</em></h2>
+        <h2 className="rn-ideas-title">Nuestros proyectos, <em>por dentro.</em></h2>
+        <p className="rn-ideas-sub">Gimnasios diseñados por Ranuse. Toca una foto para ver el proyecto.</p>
         <div className="rn-ideas-filtros">
           {[['todos', 'Todos'], ['home', 'Home gym'], ['comercial', 'Comercial']].map(([id, t]) => (
             <button key={id} type="button" className={filtro === id ? 'is-on' : ''} onClick={() => setFiltro(id)}>{t}</button>
