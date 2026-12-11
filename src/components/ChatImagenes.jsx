@@ -127,7 +127,7 @@ const CSS = `
 
 // Peticiones ya escritas: se rellena la caja y solo hay que ajustar lo que va entre [corchetes]
 const PLANTILLAS = [
-  { n: '✨ Mejorar realismo', foto: 'la foto a mejorar', libre: true, t: 'Haz este render más realista, como una fotografía real del local ya construido. No inventes nada: mismos objetos, misma distribución, mismos colores y mismo encuadre.' },
+  { n: '✨ Mejorar realismo', foto: 'la foto a mejorar', libre: true, t: 'Haz este render más realista, como una fotografía real del local ya construido. Haz los materiales mucho más realistas: textura y detalle visibles en paredes, suelo, tapicería, madera, metal y plantas, con sus reflejos y sombras naturales, sin aspecto liso ni de plástico. No inventes nada: mismos objetos, misma distribución, mismos colores y mismo encuadre.' },
   { n: '🧊 Render desde el 3D', foto: 'la captura del 3D', libre: true, t: 'Esto es una captura de mi modelo 3D. Conviértela en una fotografía realista desde cero: materiales, luz y sombras reales. Respeta exactamente la arquitectura, las máquinas, su posición y el encuadre. No inventes nada.' },
   { n: '➕ Añadir algo', foto: 'la foto', t: 'Añade [qué cosa] en [dónde]. Todo lo demás queda exactamente igual.' },
   { n: '➖ Quitar algo', foto: 'la foto', t: 'Quita [qué cosa] y rellena el hueco de forma natural. Todo lo demás queda exactamente igual.' },
