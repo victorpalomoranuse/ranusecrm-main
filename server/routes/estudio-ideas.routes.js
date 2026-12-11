@@ -432,7 +432,7 @@ router.post('/chat', async (req, res) => {
     const objetos = !solo && PIDE_OBJETOS.test(texto) && (imagenes.length > 0 || !!previo);
     const preguntar = req.body?.fase === 'preguntar' && !solo && !objetos;
     const pideIdeas = /inspir|ideas?\b|propuesta|redise[ñn]|sorpr[eé]nd|invent/i.test(texto.replace(SIN_INVENTAR, ' '));
-    const modo = solo ? 'solo' : objetos ? 'respetar' : (req.body?.modo === 'libre' && (!imagenes.length || pideIdeas) ? 'libre' : req.body?.modo === 'sorprende' ? 'sorprende' : 'respetar');
+    const modo = solo ? 'solo' : objetos ? 'respetar' : (req.body?.modo === 'libre' && (!imagenes.length || pideIdeas || PIDE_REALISMO.test(texto)) ? 'libre' : req.body?.modo === 'sorprende' ? 'sorprende' : 'respetar');
     const marcaId = objetos ? '' : String(req.body?.marcaId || ''); // al poner objetos en el render no se aplica la marca (si no, hacía carteles)
     let ficha = '', logoUrl = null, marcaNombre = ''; if (marcaId) { const m = (await leerMarcas()).find(x => x.id === marcaId); if (m) { marcaNombre = m.nombre; if (!preguntar) logoUrl = await logoDe(m).catch(() => null); ficha = '\n\nMARCA DEL CLIENTE (obligatoria: toda idea debe ser reconocible como de esta marca, con su paleta, su tono y sus materiales; nunca uses colores o estilos que la marca desaconseje). Marca «' + m.nombre + '»:\n' + m.ficha + (m.logo ? '\n\nEl logo oficial de la marca está guardado y se usará tal cual.' : '\n\nNo hay logo oficial guardado: no inventes uno ni dibujes uno «parecido»; si la idea lo necesita, deja el hueco o pide que lo adjunten.'); } }
     if (logoUrl) { contenido[0].text += '\n\n(Última imagen adjunta = LOGO OFICIAL de ' + (marcaNombre || 'la marca') + '. Si el diseño lleva logo, colócalo EXACTAMENTE así: misma forma, proporciones, letras y colores. Prohibido redibujarlo, deformarlo o inventar otro.)'; contenido.push({ type: 'input_image', image_url: logoUrl }); }
@@ -443,7 +443,8 @@ router.post('/chat', async (req, res) => {
     const tam = FORMATOS[String(req.body?.formato || '')] || null;
     // calidad alta por defecto (sin indicarla la API usa «auto» y suele salir más floja); si esta versión de la API no admite algún ajuste, se reintenta con la herramienta mínima
     const minima = { type: 'image_generation', ...(process.env.OPENAI_IMAGE_MODEL ? { model: process.env.OPENAI_IMAGE_MODEL } : {}) };
-    const base = { ...minima, quality: process.env.OPENAI_IMAGE_QUALITY || 'high', ...(hayBase && modo !== 'libre' ? { input_fidelity: 'high' } : {}) };
+    const modeloImg = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-2.6-sunburst';
+    const base = { ...minima, model: modeloImg, quality: process.env.OPENAI_IMAGE_QUALITY || 'high', ...(hayBase && modo !== 'libre' && /gpt-image-1/.test(modeloImg) ? { input_fidelity: 'high' } : {}) };
     const transp = solo && req.body?.transparente === true;
     const herramienta = solo ? { ...base, action: 'generate', ...(tam ? { size: tam } : {}), ...(transp ? { background: 'transparent', output_format: 'png' } : {}) } : (hayBase ? { ...base, action: 'edit' } : base);
     if (objetos) contenido[0].text += EXTRA_OBJETOS;
@@ -472,7 +473,8 @@ router.post('/chat', async (req, res) => {
       }).filter(Boolean);
       // CEREBRO: un modelo de texto (Claude) lee TODA la conversación y las imágenes, entiende qué se pide y prepara una instrucción exacta por cada imagen; Nano Banana solo ejecuta
       let plan = null, respuestaPlan = '';
-      try {
+      const directo = modo === 'libre' && imagenes.length > 0 && PIDE_REALISMO.test(texto) && !pideIdeas;
+      if (!directo) try {
         const hist = (Array.isArray(req.body?.historial) ? req.body.historial : []).slice(-10).map(h => (h?.rol === 'ia' ? 'ASISTENTE: ' : 'USUARIO: ') + String(h?.texto || '').slice(0, 1200) + (h?.imagenes?.length ? ' [' + h.imagenes.length + ' imagen(es)]' : '')).join('\n');
         const bloques = [];
         for (const [k, u] of imagenes.entries()) { const mm = /^data:image\/(?:png|jpeg|webp);base64,(.+)$/.exec(u); if (!mm) continue; const jpg = await sharp(Buffer.from(mm[1], 'base64')).resize({ width: 1024, height: 1024, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer(); bloques.push({ type: 'text', text: 'Imagen ' + (k + 1) + ':' }, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpg.toString('base64') } }); }
@@ -491,7 +493,7 @@ router.post('/chat', async (req, res) => {
       const una = async i => {
         // Con fotos adjuntas y sin pedir ideas nuevas: EDICIÓN ESTRICTA. Cada resultado sale de UNA foto concreta (la i-ésima, y si se piden más imágenes que fotos, un encuadre de detalle de esas mismas fotos): nada inventado
         const esDetalle = /detalle|zoom|primer plano|acerca|de cerca/i.test(texto), DET = ['el cuarto izquierdo de la imagen', 'el cuarto derecho de la imagen', 'la parte central, más cerca', 'la parte inferior (suelo, base de los equipos)'];
-        const nF = partesBase.length, estricto = nF > 0 && !/inspir|ideas?\b|propuesta|redise[ñn]|sorpr[eé]nd|invent|dise[ñn]a (?:un|una|el|la)/i.test(texto.replace(SIN_INVENTAR, ' '));
+        const nF = partesBase.length, estricto = !directo && nF > 0 && !/inspir|ideas?\b|propuesta|redise[ñn]|sorpr[eé]nd|invent|dise[ñn]a (?:un|una|el|la)/i.test(texto.replace(SIN_INVENTAR, ' '));
         const it = plan?.[i] || null;
         let fotos = estricto ? [partesBase[i % nF]] : partesBase;
         const ESTRICTO = 'Eres un retocador fotográfico profesional de renders de interiorismo. La imagen BASE debe quedar IDÉNTICA en composición, encuadre, punto de vista de la cámara, ángulo, lente, perspectiva, objetos, número de objetos, posición, materiales, colores y arquitectura. Solo haces dos cosas: (1) subir el realismo fotográfico (luz natural y creíble, materiales mates sin brillos ni reflejos plásticos, textura y nitidez sutiles, grano de cámara ligero) y (2) aplicar EXACTAMENTE los cambios concretos que pida el usuario, y nada más. PROHIBIDO añadir, quitar, mover o cambiar de modelo cualquier objeto o elemento que no se pida expresamente, rediseñar el espacio, inventar vistas o decoración, y añadir texto o logotipos. Devuelve UNA sola imagen completa, sin collage.' + (esDetalle || i >= nF ? ' Esta imagen es un ENCUADRE DE DETALLE (mucho más cercano, como un zoom o recorte fotográfico) de ' + DET[(esDetalle ? i : i - nF) % DET.length] + ' de la imagen adjunta: muestra únicamente lo que ya se ve en esa zona, sin inventar nada fuera de lo que existe. Cada detalle de la serie es de una zona distinta, nunca repitas el encuadre completo.' : '');
@@ -510,6 +512,7 @@ router.post('/chat', async (req, res) => {
           const fm = { '1:1': '1:1', '16:9': '16:9', '4:5': '4:5' }[String(it.formato || '')]; if (fm) propI = fm; else if (formatos.length < cantidad && !prop) propI = null;
           pedido = (it.creativo === true ? instrucciones() : ESTRICTO) + '\n\nINSTRUCCIÓN PARA ESTA IMAGEN:\n' + String(it.instruccion).slice(0, 1500) + fmtTxt(propI) + '\n\nDevuelve UNA sola fotografía a pantalla completa, sin collage ni cuadrantes.';
         }
+        if (directo) pedido = 'Convierte este render en una fotografía real de arquitectura interior del local ya construido: luz, sombras, reflejos y texturas de materiales como los capta una cámara. No inventes nada: mismos objetos, misma distribución y mismo encuadre.\n\nPetición: ' + limpia + fmtTxt(propI) + '\n\nDevuelve UNA sola fotografía a pantalla completa.';
         const quiereReal = nF > 0 && it?.creativo !== true && PIDE_REALISMO.test(texto + ' ' + (it?.instruccion || ''));
         if (quiereReal) pedido += '\n\nMUY IMPORTANTE: «idéntica» se refiere SOLO a la geometría, el encuadre y los objetos. El ACABADO tiene que cambiar de forma claramente visible: devolver la imagen tal cual es un error. Debe parecer una foto hecha con cámara réflex en el local ya construido: iluminación física con rebotes y degradados suaves, sombras de contacto bajo cada mueble y máquina, caída de luz real de las tiras LED sobre la pared, textura visible en microcemento, suelo de caucho, tapicería, metal pintado y hojas, reflejos coherentes en los metales, rango dinámico de cámara y grano fino.';
         let { rg, jg } = await llamarG(pedido, { ...(propI ? { aspectRatio: propI } : {}), imageSize: '4K' }, fotos);
@@ -560,7 +563,7 @@ router.post('/chat', async (req, res) => {
       const t0 = Date.now(); let o;
       for (let intento = 0; intento < 3; intento++) {
         o = await llama(modelo, extra, false, textoUsuario);
-        if (!o.r.ok && errAjuste(o.j)) o = await llama(modelo, extra, true, textoUsuario); // si esta versión de la API no admite esos ajustes, se reintenta sin ellos
+        if (!o.r.ok && (errAjuste(o.j) || (o.j?.error?.param === 'tools'))) o = await llama(modelo, extra, true, textoUsuario); // si esta versión de la API no admite esos ajustes, se reintenta sin ellos
         if (!transitorio(o) || Date.now() - t0 > 150000) break;
         console.warn('estudio-ideas: fallo temporal de OpenAI, reintento', intento + 1, o.j?.error?.message?.slice(0, 80));
         await new Promise(ok => setTimeout(ok, 2500 * (intento + 1)));
