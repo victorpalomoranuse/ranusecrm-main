@@ -318,7 +318,7 @@ function ProjectModal({ project, onClose, onSaved }) {
         <form onSubmit={handleSubmit} className="ap-modal-form">
           <div className="ap-field"><label>Título *</label><input value={title} onChange={handleTitleChange} placeholder="F11 · Centro de Fútbol" required /></div>
           <div className="ap-field"><label>Slug (URL) *</label><input value={slug} onChange={e => setSlug(e.target.value)} placeholder="f11-futbol" required /><span className="ap-field-hint">/proyecto/{slug || '...'}</span></div>
-          <div className="ap-field"><label>Categoría en la web</label><select className="ap-select" value={category} onChange={e => setCategory(e.target.value)}></select></div>
+          <div className="ap-field"><label>Categoría en la web</label><select className="ap-select" value={category} onChange={e => setCategory(e.target.value)}><option value="">Automática (por el título)</option><option value="home">Home gym</option><option value="comercial">Gimnasio comercial</option><option value="otros">Otro proyecto</option></select></div>
           <div className="ap-field"><label>Descripción <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" style={{ marginLeft: 8 }} onClick={writeWithAI} disabled={writing || !title.trim()}>{writing ? 'Escribiendo…' : '✨ Escribir con IA'}</button></label><textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} placeholder="Descripción breve del proyecto..." /></div>
           <div className="ap-field">
             <label>Imágenes</label>
@@ -1651,7 +1651,7 @@ function TabTrabajosWeb({ project }) {
 
       <div className="ap-field">
         <label>Categoría en la web</label>
-        <select className="ap-select" value={category} onChange={e => setCategory(e.target.value)}></select>
+        <select className="ap-select" value={category} onChange={e => setCategory(e.target.value)}><option value="">Automática (por el título)</option><option value="home">Home gym</option><option value="comercial">Gimnasio comercial</option><option value="otros">Otro proyecto</option></select>
       </div>
 
       <div className="ap-field">
