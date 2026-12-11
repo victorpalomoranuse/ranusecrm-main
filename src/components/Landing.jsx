@@ -119,6 +119,41 @@ function VideoModal({ item, onClose }) {
 }
 
 // ── Página ──────────────────────────────────────────────────────────
+// Mosaico de ideas: fotos de los proyectos publicados, repartidas por turnos
+function Ideas({ projects }) {
+  const [filtro, setFiltro] = useState('todos');
+  const lista = projects.filter(p => categoriaDe(p) !== 'otros' && (filtro === 'todos' || categoriaDe(p) === filtro));
+  const fotos = (p) => [...new Set(p.images || [])].filter(u => u && !u.startsWith('blob:') && u !== p.cover_url);
+  const ideas = [];
+  for (let i = 0; i < 6 && ideas.length < 9; i++) {
+    for (const p of lista) {
+      const src = fotos(p)[i] || (i === 0 ? p.cover_url : null);
+      if (src && ideas.length < 9) ideas.push({ src, p });
+    }
+  }
+  if (projects.length === 0) return null;
+  return (
+    <section className="rn-sec rn-ideas" id="ideas">
+      <div className="rn-wrap">
+        <h2 className="rn-ideas-title">Ideas para <em>tu gym.</em></h2>
+        <div className="rn-ideas-filtros">
+          {[['todos', 'Todos'], ['home', 'Home gym'], ['comercial', 'Comercial']].map(([id, t]) => (
+            <button key={id} type="button" className={filtro === id ? 'is-on' : ''} onClick={() => setFiltro(id)}>{t}</button>
+          ))}
+        </div>
+        <div className="rn-ideas-grid">
+          {ideas.map(({ src, p }) => (
+            <Link key={src} to={`/proyecto/${p.slug}`} className="rn-idea">
+              <img src={src} alt={p.title} loading="lazy" />
+              <span><b>{p.title}</b>{p.m2 ? <i>{p.m2} m²</i> : null}</span>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function Landing() {
   const location = useLocation();
   const [slide, setSlide] = useState(0);
@@ -275,6 +310,8 @@ export function Landing() {
       </section>
 
       {/* ── TESTIMONIOS EN VÍDEO ─────────────────── */}
+      <Ideas projects={projects} />
+
       <section className="rn-sec rn-vid" id="testimonios">
         <div className="rn-wrap rn-rowhead">
           <SectionHead eyebrow="Clientes reales">Mejor que lo contemos nosotros, <i>que te lo cuenten ellos.</i></SectionHead>

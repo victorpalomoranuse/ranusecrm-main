@@ -6,7 +6,7 @@ import { disenadorDe, guardiaProyecto, proyectosDe } from '../utils/asignados.js
 // permiso de proyectos + (si es diseñador) solo los proyectos que tiene asignados
 const requireProyectos = [requirePermission('proyectos'), guardiaProyecto];
 const requireTrabajos = requirePermission('trabajos');
-import { uploadProjectRender, deleteProjectRender, uploadProjectDocument, deleteProjectDocument, uploadProjectInvoice, deleteProjectInvoice, uploadDiagnosisImage, deleteDiagnosisImage, uploadMoodboardImage, deleteMoodboardImage, planoWebUrl } from '../utils/storage.js';
+import { uploadProjectRender, deleteProjectRender, uploadProjectDocument, deleteProjectDocument, uploadProjectInvoice, deleteProjectInvoice, uploadDiagnosisImage, deleteDiagnosisImage, uploadMoodboardImage, deleteMoodboardImage, planoWebUrl, leerDatosWeb } from '../utils/storage.js';
 import { uploadRenderFile, uploadDocumentFile, uploadDiagnosisImageFile, uploadMoodboardImages, handleMulterError } from '../middleware/upload.middleware.js';
 import { callClaude } from '../utils/anthropic.js';
 import { crearHistoria, getHistoriaPublica, TIPOS_PROYECTO } from '../utils/historia.js';
@@ -350,6 +350,16 @@ router.get('/public/portfolio', async (req, res) => {
     const merged = [...legacyProjects, ...linkedProjects]
       .sort((a, b) => a.order - b.order)
       .map(({ order, ...p }) => p);
+    // Metros cuadrados y, en los proyectos del CRM, algunas fotos (para el mosaico de ideas)
+    const datos = await leerDatosWeb().catch(() => ({}));
+    const idsLinked = linkedProjects.map(p => p.id);
+    const { data: renders } = idsLinked.length
+      ? await supabase.from('project_renders').select('project_id, url').in('project_id', idsLinked).order('display_order', { ascending: true, nullsFirst: false })
+      : { data: [] };
+    for (const p of merged) {
+      p.m2 = datos[p.id]?.m2 || null;
+      if (p.type === 'linked') p.images = (renders || []).filter(r => r.project_id === p.id).slice(0, 6).map(r => r.url);
+    }
     res.json({ projects: merged });
   } catch (err) {
     console.error('Error al listar trabajos:', err);
@@ -413,6 +423,7 @@ router.get('/public/portfolio/:slug', async (req, res) => {
       return res.json({
         project: {
           kind: 'legacy',
+          m2: (await leerDatosWeb().catch(() => ({})))[legacy.id]?.m2 || null,
           plano_url: await planoWebUrl(legacy.id).catch(() => null),
           slug: legacy.slug,
           title: legacy.title,
@@ -460,6 +471,7 @@ router.get('/public/portfolio/:slug', async (req, res) => {
         result_images: (renders || []).map(r => r.url),
         testimonial_video_url: project.testimonial_video_url || null,
         plano_url: await planoWebUrl(project.id).catch(() => null),
+        m2: (await leerDatosWeb().catch(() => ({})))[project.id]?.m2 || null,
         equipment: publicos(eqSel),
         materials: publicos(matSel),
       },

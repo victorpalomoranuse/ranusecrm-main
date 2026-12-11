@@ -369,6 +369,22 @@ export async function deleteLcDocument(url) {
   } catch { return false; }
 }
 
+// Datos sueltos de los trabajos de la web (metros cuadrados), en un único JSON:
+// { "<id>": { "m2": 45 } }. Así no hace falta tocar la base de datos.
+export async function leerDatosWeb() {
+  const { data } = await supabase.storage.from('project-documents').download('planos-web/datos.json');
+  if (!data) return {};
+  try { return JSON.parse(await data.text()); } catch { return {}; }
+}
+export async function guardarDatoWeb(id, cambios) {
+  const todos = await leerDatosWeb();
+  todos[id] = { ...todos[id], ...cambios };
+  const { error } = await supabase.storage.from('project-documents')
+    .upload('planos-web/datos.json', Buffer.from(JSON.stringify(todos)), { contentType: 'application/json', upsert: true, cacheControl: '0' });
+  if (error) throw new Error('Error al guardar: ' + error.message);
+  return todos[id];
+}
+
 // ── Plano en PDF de un trabajo publicado en la web ────────────────────
 // Se guarda con nombre fijo (planos-web/<id>.pdf): no necesita columna en la base de datos.
 export async function planoWebUrl(id) {

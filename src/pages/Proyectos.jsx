@@ -53,7 +53,7 @@ export function Proyectos() {
                   return (
                     <Link key={project.id} to={`/proyecto/${project.slug}`} className="proyectos-card">
                       <span className="proyectos-card-img"><LazyImage src={cover} alt={project.title} /></span>
-                      <span className="proyectos-card-cap"><b>{project.title}</b><i>{sec.etiqueta}</i><em aria-hidden="true">↗</em></span>
+                      <span className="proyectos-card-cap"><b>{project.title}</b><i>{[sec.etiqueta, project.m2 && `${project.m2} m²`].filter(Boolean).join(' · ')}</i><em aria-hidden="true">↗</em></span>
                     </Link>
                   );
                 })}

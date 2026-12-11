@@ -183,6 +183,7 @@ export function ProjectGallery() {
           </Link>
           <div className="pg-hero-content">
             <h1>{project.title}</h1>
+            {project.m2 && <p className="pg-m2">{project.m2} m²</p>}
           </div>
         </div>
       ) : (

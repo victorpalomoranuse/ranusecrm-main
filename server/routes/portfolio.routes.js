@@ -4,7 +4,7 @@ import { authenticateToken, requirePermission } from '../middleware/auth.middlew
 
 const requireTrabajos = requirePermission('trabajos');
 import { uploadPortfolioImages, uploadProjectPDF, handleMulterError } from '../middleware/upload.middleware.js';
-import { uploadPortfolioImage, deletePortfolioImage, planoWebUrl, subirPlanoWeb, borrarPlanoWeb } from '../utils/storage.js';
+import { uploadPortfolioImage, deletePortfolioImage, planoWebUrl, subirPlanoWeb, borrarPlanoWeb, leerDatosWeb, guardarDatoWeb } from '../utils/storage.js';
 import { callClaude } from '../utils/anthropic.js';
 
 const router = express.Router();
@@ -53,6 +53,20 @@ router.post('/ai-text', authenticateToken, requireTrabajos, async (req, res) => 
 
 // Plano en PDF que se enseña en la página pública (vale para trabajos sueltos y proyectos del CRM)
 const idValido = (req, res, next) => (/^[a-zA-Z0-9-]+$/.test(req.params.id) ? next() : res.status(400).json({ error: 'Identificador no válido' }));
+
+router.get('/:id/datos', authenticateToken, requireTrabajos, idValido, async (req, res) => {
+  try { res.json((await leerDatosWeb())[req.params.id] || {}); }
+  catch (err) { res.status(500).json({ error: err.message }); }
+});
+router.put('/:id/datos', authenticateToken, requireTrabajos, idValido, async (req, res) => {
+  try {
+    const m2 = Math.round(Number(req.body?.m2));
+    res.json(await guardarDatoWeb(req.params.id, { m2: m2 > 0 && m2 < 100000 ? m2 : null }));
+  } catch (err) {
+    console.error('Error al guardar datos web:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
 
 router.get('/:id/plano', authenticateToken, requireTrabajos, idValido, async (req, res) => {
   try { res.json({ url: await planoWebUrl(req.params.id) }); }

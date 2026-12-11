@@ -268,6 +268,23 @@ function slugify(text) {
   return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9\s-]/g,'').trim().replace(/\s+/g,'-');
 }
 
+// Metros cuadrados para la web: se guardan al salir de la casilla
+function MetrosWeb({ id }) {
+  const [m2, setM2] = useState('');
+  const [msg, setMsg] = useState('');
+  useEffect(() => { api.get(`/portfolio/${id}/datos`).then(r => setM2(r.data.m2 || '')).catch(() => {}); }, [id]);
+  const guardar = async () => {
+    try { await api.put(`/portfolio/${id}/datos`, { m2 }); setMsg('Guardado'); }
+    catch (err) { setMsg(err.response?.data?.error || 'No se pudo guardar'); }
+  };
+  return (
+    <div className="ap-field">
+      <label>Superficie (m²) <span className="ap-optional">{msg}</span></label>
+      <input className="ap-field-input" type="number" min="1" value={m2} onChange={e => { setM2(e.target.value); setMsg(''); }} onBlur={guardar} placeholder="45" />
+    </div>
+  );
+}
+
 // Plano en PDF para la web: se guarda al momento (no depende del botón Guardar)
 function PlanoWeb({ id }) {
   const [url, setUrl] = useState(null);
@@ -354,6 +371,7 @@ function ProjectModal({ project, onClose, onSaved }) {
           <div className="ap-field"><label>Slug (URL) *</label><input value={slug} onChange={e => setSlug(e.target.value)} placeholder="f11-futbol" required /><span className="ap-field-hint">/proyecto/{slug || '...'}</span></div>
           <div className="ap-field"><label>Categoría en la web</label><select className="ap-select" value={category} onChange={e => setCategory(e.target.value)}><option value="">Automática (por el título)</option><option value="home">Home gym</option><option value="comercial">Gimnasio comercial</option><option value="otros">Otro proyecto</option></select></div>
           <div className="ap-field"><label>Descripción <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" style={{ marginLeft: 8 }} onClick={writeWithAI} disabled={writing || !title.trim()}>{writing ? 'Escribiendo…' : '✨ Escribir con IA'}</button></label><textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} placeholder="Descripción breve del proyecto..." /></div>
+          {isEdit && <MetrosWeb id={project.id} />}
           {isEdit && <PlanoWeb id={project.id} />}
           <div className="ap-field">
             <label>Imágenes</label>
@@ -1689,6 +1707,7 @@ function TabTrabajosWeb({ project }) {
         <select className="ap-select" value={category} onChange={e => setCategory(e.target.value)}><option value="">Automática (por el título)</option><option value="home">Home gym</option><option value="comercial">Gimnasio comercial</option><option value="otros">Otro proyecto</option></select>
       </div>
 
+      <MetrosWeb id={project.id} />
       <PlanoWeb id={project.id} />
 
       <div className="ap-field">

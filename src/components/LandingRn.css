@@ -1,5 +1,20 @@
 @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap');
 
+/* Ideas */
+.rn .rn-ideas-title { margin: 0 0 1.25rem; font-size: clamp(1.8rem, 3.2vw, 2.9rem); font-weight: 600; letter-spacing: -.02em; color: #f4efe8; }
+.rn .rn-ideas-title em { color: #d9c9b6; font-style: normal; }
+.rn .rn-ideas-filtros { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.5rem; }
+.rn .rn-ideas-filtros button { padding: .55rem 1.1rem; border-radius: 999px; border: 1px solid rgba(244,239,232,.22); background: none; color: #f4efe8; font: inherit; font-size: .84rem; cursor: pointer; }
+.rn .rn-ideas-filtros button.is-on { background: #f4efe8; color: #111; border-color: #f4efe8; }
+.rn .rn-ideas-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rn .rn-idea { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 10px; background: #111; color: #f4efe8; text-decoration: none; }
+.rn .rn-idea img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .6s; }
+.rn .rn-idea:hover img { transform: scale(1.05); }
+.rn .rn-idea span { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: end; gap: .75rem; padding: 2rem .9rem .75rem; background: linear-gradient(transparent, rgba(0,0,0,.8)); font-size: .82rem; }
+.rn .rn-idea b { font-weight: 600; }
+.rn .rn-idea i { font-style: normal; white-space: nowrap; color: #d9c9b6; }
+@media (max-width: 800px) { .rn .rn-ideas-grid { grid-template-columns: repeat(2, 1fr); } .rn .rn-idea:nth-child(9) { display: none; } .rn .rn-idea b { display: none; } .rn .rn-idea span { justify-content: flex-end; } }
+
 .rn {
   --bg: #050505;
   --ink: #f4efe8;
