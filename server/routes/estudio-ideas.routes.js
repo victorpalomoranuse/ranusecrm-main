@@ -402,6 +402,15 @@ router.delete('/marcas/:id', async (req, res) => {
   catch (e) { res.status(500).json({ error: 'No se pudo borrar' }); }
 });
 
+const SIN_INVENTAR = /\b(?:sin|no|nada de)\s+(?:invent\w+|a[ñn]adir)(?:\s+nada)?(?:\s+nuevo)?/gi;
+const PIDE_REALISMO = /realis|real\b|fotograf|fotorreal|que no parezca (?:un )?render|calidad/i;
+// parecido entre dos imágenes (diferencia media de gris, 0 = la misma)
+async function diferencia(a64, b64) {
+  const g = x => sharp(Buffer.from(x, 'base64')).resize(256, 256, { fit: 'fill' }).greyscale().raw().toBuffer();
+  const [a, b] = await Promise.all([g(a64), g(b64)]); let suma = 0; for (let i = 0; i < a.length; i++) suma += Math.abs(a[i] - b[i]);
+  return suma / a.length;
+}
+
 router.post('/chat', async (req, res) => {
   const motorG = req.body?.motor === 'gemini';
   const clave = motorG ? process.env.GEMINI_API_KEY : process.env.OPENAI_API_KEY;
@@ -422,7 +431,7 @@ router.post('/chat', async (req, res) => {
     const solo = req.body?.soloDiseno === true || PIDE_SOLO.test(texto);
     const objetos = !solo && PIDE_OBJETOS.test(texto) && (imagenes.length > 0 || !!previo);
     const preguntar = req.body?.fase === 'preguntar' && !solo && !objetos;
-    const pideIdeas = /inspir|ideas?\b|propuesta|redise[ñn]|sorpr[eé]nd|invent/i.test(texto);
+    const pideIdeas = /inspir|ideas?\b|propuesta|redise[ñn]|sorpr[eé]nd|invent/i.test(texto.replace(SIN_INVENTAR, ' '));
     const modo = solo ? 'solo' : objetos ? 'respetar' : (req.body?.modo === 'libre' && (!imagenes.length || pideIdeas) ? 'libre' : req.body?.modo === 'sorprende' ? 'sorprende' : 'respetar');
     const marcaId = objetos ? '' : String(req.body?.marcaId || ''); // al poner objetos en el render no se aplica la marca (si no, hacía carteles)
     let ficha = '', logoUrl = null, marcaNombre = ''; if (marcaId) { const m = (await leerMarcas()).find(x => x.id === marcaId); if (m) { marcaNombre = m.nombre; if (!preguntar) logoUrl = await logoDe(m).catch(() => null); ficha = '\n\nMARCA DEL CLIENTE (obligatoria: toda idea debe ser reconocible como de esta marca, con su paleta, su tono y sus materiales; nunca uses colores o estilos que la marca desaconseje). Marca «' + m.nombre + '»:\n' + m.ficha + (m.logo ? '\n\nEl logo oficial de la marca está guardado y se usará tal cual.' : '\n\nNo hay logo oficial guardado: no inventes uno ni dibujes uno «parecido»; si la idea lo necesita, deja el hueco o pide que lo adjunten.'); } }
@@ -482,7 +491,7 @@ router.post('/chat', async (req, res) => {
       const una = async i => {
         // Con fotos adjuntas y sin pedir ideas nuevas: EDICIÓN ESTRICTA. Cada resultado sale de UNA foto concreta (la i-ésima, y si se piden más imágenes que fotos, un encuadre de detalle de esas mismas fotos): nada inventado
         const esDetalle = /detalle|zoom|primer plano|acerca|de cerca/i.test(texto), DET = ['el cuarto izquierdo de la imagen', 'el cuarto derecho de la imagen', 'la parte central, más cerca', 'la parte inferior (suelo, base de los equipos)'];
-        const nF = partesBase.length, estricto = nF > 0 && !/inspir|ideas?\b|propuesta|redise[ñn]|sorpr[eé]nd|invent|dise[ñn]a (?:un|una|el|la)/i.test(texto);
+        const nF = partesBase.length, estricto = nF > 0 && !/inspir|ideas?\b|propuesta|redise[ñn]|sorpr[eé]nd|invent|dise[ñn]a (?:un|una|el|la)/i.test(texto.replace(SIN_INVENTAR, ' '));
         const it = plan?.[i] || null;
         let fotos = estricto ? [partesBase[i % nF]] : partesBase;
         const ESTRICTO = 'Eres un retocador fotográfico profesional de renders de interiorismo. La imagen BASE debe quedar IDÉNTICA en composición, encuadre, punto de vista de la cámara, ángulo, lente, perspectiva, objetos, número de objetos, posición, materiales, colores y arquitectura. Solo haces dos cosas: (1) subir el realismo fotográfico (luz natural y creíble, materiales mates sin brillos ni reflejos plásticos, textura y nitidez sutiles, grano de cámara ligero) y (2) aplicar EXACTAMENTE los cambios concretos que pida el usuario, y nada más. PROHIBIDO añadir, quitar, mover o cambiar de modelo cualquier objeto o elemento que no se pida expresamente, rediseñar el espacio, inventar vistas o decoración, y añadir texto o logotipos. Devuelve UNA sola imagen completa, sin collage.' + (esDetalle || i >= nF ? ' Esta imagen es un ENCUADRE DE DETALLE (mucho más cercano, como un zoom o recorte fotográfico) de ' + DET[(esDetalle ? i : i - nF) % DET.length] + ' de la imagen adjunta: muestra únicamente lo que ya se ve en esa zona, sin inventar nada fuera de lo que existe. Cada detalle de la serie es de una zona distinta, nunca repitas el encuadre completo.' : '');
@@ -501,11 +510,26 @@ router.post('/chat', async (req, res) => {
           const fm = { '1:1': '1:1', '16:9': '16:9', '4:5': '4:5' }[String(it.formato || '')]; if (fm) propI = fm; else if (formatos.length < cantidad && !prop) propI = null;
           pedido = (it.creativo === true ? instrucciones() : ESTRICTO) + '\n\nINSTRUCCIÓN PARA ESTA IMAGEN:\n' + String(it.instruccion).slice(0, 1500) + fmtTxt(propI) + '\n\nDevuelve UNA sola fotografía a pantalla completa, sin collage ni cuadrantes.';
         }
+        const quiereReal = nF > 0 && it?.creativo !== true && PIDE_REALISMO.test(texto + ' ' + (it?.instruccion || ''));
+        if (quiereReal) pedido += '\n\nMUY IMPORTANTE: «idéntica» se refiere SOLO a la geometría, el encuadre y los objetos. El ACABADO tiene que cambiar de forma claramente visible: devolver la imagen tal cual es un error. Debe parecer una foto hecha con cámara réflex en el local ya construido: iluminación física con rebotes y degradados suaves, sombras de contacto bajo cada mueble y máquina, caída de luz real de las tiras LED sobre la pared, textura visible en microcemento, suelo de caucho, tapicería, metal pintado y hojas, reflejos coherentes en los metales, rango dinámico de cámara y grano fino.';
         let { rg, jg } = await llamarG(pedido, { ...(propI ? { aspectRatio: propI } : {}), imageSize: '4K' }, fotos);
         if (!rg.ok && /imageConfig|imageSize|aspect|unknown name|invalid/i.test(JSON.stringify(jg?.error || {}))) ({ rg, jg } = await llamarG(pedido, { ...(propI ? { aspectRatio: propI } : {}), imageSize: '2K' }, fotos));
         if (!rg.ok && /imageConfig|imageSize|aspect|unknown name|invalid/i.test(JSON.stringify(jg?.error || {}))) ({ rg, jg } = await llamarG(pedido, null, fotos));
         if (!rg.ok) throw new Error(jg?.error?.message || ('Gemini respondió ' + rg.status));
-        const ps = jg?.candidates?.[0]?.content?.parts || [];
+        let ps = jg?.candidates?.[0]?.content?.parts || [];
+        // si ha devuelto prácticamente la misma imagen, se le pide una segunda vez con más contundencia
+        const dato = lista => { const p = lista.find(x => x.inlineData?.data || x.inline_data?.data); return p && (p.inlineData || p.inline_data).data; };
+        const original = fotos.find(x => x.inlineData)?.inlineData.data;
+        if (quiereReal && original && dato(ps)) {
+          try {
+            const d1 = await diferencia(original, dato(ps));
+            if (d1 < 4) {
+              const otra = await llamarG(pedido + '\n\nEl intento anterior salió prácticamente igual que la imagen base. Esta vez vuelve a FOTOGRAFIAR la escena: recalcula toda la luz, las sombras y las texturas de los materiales, manteniendo cada objeto en su sitio.', { ...(propI ? { aspectRatio: propI } : {}), imageSize: '2K' }, fotos);
+              const ps2 = otra.jg?.candidates?.[0]?.content?.parts || [];
+              if (otra.rg.ok && dato(ps2) && await diferencia(original, dato(ps2)) > d1) ps = ps2;
+            }
+          } catch (e) { console.warn('estudio-ideas: no se pudo comparar o repetir:', String(e.message || e).slice(0, 120)); }
+        }
         const ims = [];
         for (const p of ps.filter(p => p.inlineData?.data || p.inline_data?.data)) {
           const d = p.inlineData || p.inline_data;
