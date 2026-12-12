@@ -3103,6 +3103,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       enMov = movi;
       const a0 = api3d.current;
       { const lpz = api3d.current.luzPool; if (lpz && ahora - lpz.t > 250) { lpz.t = ahora; if (lpz.ult.distanceToSquared(cam.position) > 0.25) { lpz.ult.copy(cam.position); lpz.asigna(cam.position); } } }
+      // sin mapa de sombras creado, cada pieza que recibe sombra falla al dibujarse (GL_INVALID_OPERATION): se crea ya, aunque se esté moviendo la cámara o cargando
+      if (renderer.shadowMap.enabled && sol.castShadow && !sol.shadow.map) { renderer.shadowMap.needsUpdate = true; ultSombra = ahora; }
       if (!movi && ahora - ultSombra > 500) { renderer.shadowMap.needsUpdate = true; ultSombra = ahora; }
       if (espejoSucio && ahora - (a0.ultEsp || 0) > 250) { espejoSucio = false; a0.ultEsp = ahora; aplicaEspejos(scene, modoRenderRef.current || cliente); try { const conFx = (modoRenderRef.current || cliente) && !!a0.composer; planosEspejo(a0, scene, !GL_SOFTWARE, !conFx); } catch (er) { console.warn('espejos planos', er); } }
       if (ctrl.update()) { a0.despierta = ahora + 400; }
