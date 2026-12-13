@@ -122,7 +122,9 @@ function VideoModal({ item, onClose }) {
 // Mosaico de ideas: fotos de los proyectos publicados, repartidas por turnos
 function Ideas({ projects }) {
   const [filtro, setFiltro] = useState('todos');
-  const lista = projects.filter(p => categoriaDe(p) !== 'otros' && (filtro === 'todos' || categoriaDe(p) === filtro));
+  const lista = projects
+    .filter(p => categoriaDe(p) !== 'otros' && (filtro === 'todos' || categoriaDe(p) === filtro))
+    .sort((a, b) => (categoriaDe(a) !== 'home') - (categoriaDe(b) !== 'home'));
   const fotos = (p) => [...new Set(p.images || [])].filter(u => u && !u.startsWith('blob:') && u !== p.cover_url);
   const ideas = [];
   for (let i = 0; i < 6 && ideas.length < 9; i++) {
@@ -194,7 +196,7 @@ export function Landing() {
   const railProjects = projects.length
     ? projects.map((p) => {
         const cover = p.cover_url && !p.cover_url.startsWith('blob:') ? p.cover_url : p.images?.find(u => u && !u.startsWith('blob:'));
-        return { id: p.id, title: p.title, description: p.description, img: cover, to: `/proyecto/${p.slug}` };
+        return { id: p.id, title: p.title, description: p.description, category: p.category, slug: p.slug, img: cover, to: `/proyecto/${p.slug}` };
       })
     : fallbackProjects;
   const isHG = (p) => categoriaDe(p) === 'home';
