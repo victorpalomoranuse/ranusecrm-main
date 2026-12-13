@@ -70,7 +70,7 @@ const WA_ICON = (
 const TESTIMONIOS = [
   { name: 'Antonio Raíllo', tag: 'Cómo se cuida a alguien de élite', src: '/testimonios/raillo.mp4', poster: '/testimonios/raillo.jpg' },
   { name: 'Ángel Juan', tag: 'Rehab by Ángel Juan', src: '/testimonios/angel-juan-resumen.mp4', poster: '/testimonios/angel-juan-resumen.jpg' },
-  { name: 'Dani', tag: 'Un cliente fácil', src: '/testimonios/dani.mp4', poster: '/testimonios/dani.jpg' },
+  { name: 'Dani', tag: 'Medido al milímetro', src: '/testimonios/dani.mp4', poster: '/testimonios/dani.jpg' },
   { name: 'Andrea', tag: 'La excelencia', src: '/testimonios/andrea.mp4', poster: '/testimonios/andrea.jpg' },
   { name: 'David Esquivel', tag: 'Recomendado al 100%', src: '/testimonios/david.mp4', poster: '/testimonios/david.jpg' },
 ];
