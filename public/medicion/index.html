@@ -2829,7 +2829,7 @@ function lumDims(q){
 var INS_TXT={empotrada:'empotrada',superficie:'de superficie',colgada:'colgada',perfil:'con perfil'};
 function insDe(g){
   var v=g.cat&&g.cat.ins;if(v&&INS_TXT[v])return INS_TXT[v];
-  var k=g.k;return (k==='foco'||k==='suel'||k==='spot')?'empotrada':(k==='plaf'||k==='aplq'||k==='esp'||k==='mue'||k==='spotl'||k==='carril')?'de superficie':(k==='colg'||k==='linealc')?'colgada':'';
+  var k=g.k;if(k==='spot'&&(g.ids||[]).some(function(id){return st.v.pts.some(function(q){return q.id===id&&q.rc})}))return 'en carril';return (k==='foco'||k==='suel'||k==='spot')?'empotrada':(k==='plaf'||k==='aplq'||k==='esp'||k==='mue'||k==='spotl'||k==='carril')?'de superficie':(k==='colg'||k==='linealc')?'colgada':'';
 }
 function lumKey(q,d,mq){return (q.lid||('k:'+q.k))+'|'+mq+(d.lin?'|'+ptPerfil(q):'')+(q.nm?'|n:'+q.nm:'')+(q.lm>0?'|lm:'+q.lm:'')+(q.ap>0?'|ap:'+q.ap:'')}
 /* la misma luminaria lleva la misma etiqueta (L1, L2…) en todas las plantas: el orden sale de recorrer todas las plantas */
