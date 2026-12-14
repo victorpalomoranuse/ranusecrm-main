@@ -3274,10 +3274,10 @@ function elevSvg(C,px,el,codes,flat){
       h+=ln(mx0,my+m.h-3,mx0+mw,my+m.h-3,'#ffcf6b',4*px)+txt(C,px,mx0+mw/2,my+18+16*px,'Lamas de madera',C.label,10,600);if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
     }
     if(m.k==='cort'){ /* panel corten con las letras recortadas y luz detrás */
-      var tx0=mx0+mw/2,ty0=my+m.h*0.5,fs0=Math.min(m.h*0.3,mw*0.2);
+      var tx0=mx0+mw/2,ty0=my+m.h*0.36,fs0=Math.min(m.h*0.3,mw*0.2);
       h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" style="fill:#8f4a22;stroke:'+(slx?C.accent:'#4d2610')+';stroke-width:'+f2(1.4*px)+'"/>';
       if(!m.sinTxt)h+=txt(C,px,tx0,ty0+fs0*0.36,esc(m.txt1||'GYM'),'#ffd98a',fs0/px,600,'#6e3514');
-      h+=ln(mx0,my+m.h-3,mx0+mw,my+m.h-3,'#ffcf6b',4*px)+txt(C,px,tx0,my+18+16*px,m.sinTxt?'Acero corten':'Acero corten · letras retroiluminadas','#ffffff',10,600,'#6e3514');if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
+      h+=ln(mx0,my+m.h-3,mx0+mw,my+m.h-3,'#ffcf6b',4*px)+(m.sinTxt?'':txt(C,px,tx0,my+18+16*px,'Acero corten · letras retroiluminadas','#ffffff',10,600,'#6e3514'));if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
     }
     if(m.k==='jard'){ /* jardinera de obra en el suelo, con plantas y luz por debajo */
       var hoja=function(cx,cy,largo,ang,col2){var a=ang*Math.PI/180,ex=cx+Math.sin(a)*largo,ey=cy-Math.cos(a)*largo,nx=Math.cos(a)*largo*0.16,ny=Math.sin(a)*largo*0.16,mx2=(cx+ex)/2,my2=(cy+ey)/2;return '<polygon points="'+f2(cx)+','+f2(cy)+' '+f2(mx2+nx)+','+f2(my2+ny)+' '+f2(ex)+','+f2(ey)+' '+f2(mx2-nx)+','+f2(my2-ny)+'" style="fill:'+col2+';stroke:none"/>'};
