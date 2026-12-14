@@ -10764,20 +10764,20 @@ var GEO2={
     o.rect(back,y0-75,cara-back,15,'board');o.rect(back,y1+60,cara-back,15,'board');
     [y0-60,y1+44].forEach(function(y){o.rect(225,y,24,16,'metal');o.box(227,y===y0-60?y+16:y-5,20,5,'#fff7a8',INK,0.12)});
     o.rect(back,690,22,120,'wood');
-    o.dimH(back,cara+15,H+60,'rehundido 80');o.dimV(cara+130,y0,y1,'Ø 2200 (abreviado)');o.dimV(cara+70,y0-60,y0,'ceja 60');
+    o.dimH(back,cara+15,H+60,'rehundido 80');o.dimV(cara+130,y0,y1,'Ø '+P.D+' (abreviado)');o.dimV(cara+70,y0-60,y0,'ceja 60');
     o.call(1,55,200,6,-6,'Muro existente');o.call(2,150,30,8,-6,'Perfilería del trasdosado');o.call(3,cara+8,200,9,-4,'Placa de yeso del trasdosado, recortada en círculo');
     o.call(4,back-8,880,-10,6,'Fondo del círculo: placa retranqueada');o.call(5,237,y1+55,10,8,'Tira LED 3000 K oculta tras la ceja');o.call(6,back+11,750,9,0,'Logo en relieve');
     o.bw=520;o.bh=H+140;
   }
   function elevCirc(P,o){
-    var c=1300,R=1100,s=o.s,arco=[],i;
-    o.rect(0,0,2600,2600,'air');
+    var R=P.D/2,c=R+200,s=o.s,arco=[],i;
+    o.rect(0,0,2*c,2*c,'air');
     o.circ(c,c,R,'#d6c9b0',INK,0.35);o.circ(c,c,R-70,'#efe6d6','#ffd27a',1.1);
     for(i=0;i<=24;i++){var an=Math.PI*(1.08+0.84*i/24);arco.push([c+Math.cos(an)*(R-22),c+Math.sin(an)*(R-22)])}
     for(i=0;i<24;i++)o.line(arco[i][0],arco[i][1],arco[i+1][0],arco[i+1][1],0.7,null,'#8d7f66');
     o.sh+=logoGotas(c*s,c*s,R*0.62*s,'#a89a86','#efe6d6');
-    o.dimH(c-R,c+R,2720,'Ø 2200');
-    o.bw=2600;o.bh=2850;
+    o.dimH(c-R,c+R,2*c+120,'Ø '+P.D+(P.suelo?' · a '+P.suelo+' del suelo':''));
+    o.bw=2*c;o.bh=2*c+250;
   }
   function secJard(P,o){ /* sección de la jardinera de obra (mm) */
     o.rect(0,900,1100,150,'conc');
@@ -10787,7 +10787,7 @@ var GEO2={
     o.rect(240,185,120,15,'board');o.rect(740,185,120,15,'board');
     o.box(755,880,70,16,'#fff7a8');
     o.dimH(250,850,140,'600');o.dimV(930,200,900,'700');
-    o.call(1,420,420,-9,-6,'Sustrato y plantas de sombra');o.call(2,420,805,-9,4,'Capa de drenaje con geotextil');o.call(3,352,600,-11,0,'Impermeabilización interior');o.call(4,800,500,8,-2,'Fábrica con revoco color arena');o.call(5,790,888,8,6,'Tira LED exterior IP65');
+    o.call(1,420,420,-9,-6,'Sustrato y plantas de sombra');o.call(2,420,805,-9,4,'Capa de drenaje con geotextil');o.call(3,352,600,-11,0,'Impermeabilización interior');o.call(4,800,500,8,-2,'Fábrica con mortero o microcemento color arena');o.call(5,790,888,8,6,'Tira LED exterior IP65');
     o.bw=1300;o.bh=1100;
   }
   function secVuelo(P,o){ /* sección del faldón que sobresale (mm) */
@@ -10796,7 +10796,7 @@ var GEO2={
     o.rect(450,100,12,912,'board');o.rect(162,1000,300,12,'board');
     o.rect(130,78,352,22,'metal');o.rect(462,1012,10,26,'metal');
     o.dimH(162,462,1110,'300');o.dimV(580,100,1012,'1000');
-    o.call(1,300,88,-4,-7,'Albardilla de chapa con pendiente');o.call(2,300,500,9,-3,'Estructura auxiliar de acero anclada al muro');o.call(3,456,620,7,3,'Placa de fibrocemento + revoco color arena');o.call(4,300,1006,-8,7,'Cara inferior forrada');o.call(5,467,1026,7,7,'Goterón');
+    o.call(1,300,88,-4,-7,'Albardilla de chapa con pendiente');o.call(2,300,500,9,-3,'Estructura auxiliar de acero anclada al muro');o.call(3,456,620,7,3,'Placa de fibrocemento + mortero o microcemento color arena');o.call(4,300,1006,-8,7,'Cara inferior forrada');o.call(5,467,1026,7,7,'Goterón');
     o.bw=800;o.bh=1250;
   }
   [['E-vuelo','Faldón saliente de la fachada',secVuelo,'El faldón de 1,00 m sobresale 30 cm del resto de la fachada en todo el perímetro. Calcular la estructura con un técnico.'],
@@ -10804,7 +10804,7 @@ var GEO2={
    ['E-mostr','Mostrador de recepción a medida',secMostr,'Medidas 150 × 60 × 90 cm. Frente de lamas de madera, encimera blanca, lado de trabajo con 3 cajones y 2 puertas. Propuesta a confirmar con el carpintero.'],
    ['E-mueb','Mueble estantería a medida',secMueble,'Medidas 180 × 45 × 220 cm. Madera (tono como las lamas). Arriba 9 hornacinas abiertas y abajo 3 puertas. Fijar a la pared. Propuesta a confirmar.']
   ].forEach(function(d){var ax={'E-mueb':axoMueble,'E-mostr':axoMostr}[d[0]];GEO2[d[0]]={views:ax?[['Frente',d[2]],['Axonometría',ax]]:[['Frente',d[2]]],ps:[]};DLIB[d[0]]={id:d[0],grp:'Carpintería',n:d[1],geo:d[0],layers:[],note:d[3]}});
-  GEO2['E-circ']={views:[['Sección',secCirc],['Alzado',elevCirc]],ps:[]};DLIB['E-circ']={id:'E-circ',grp:'Paredes',n:'Círculo rehundido con logo retroiluminado',geo:'E-circ',layers:[],note:'El círculo va metido dentro del trasdosado, sin sobresalir de la pared. La tira LED queda oculta tras la ceja. Fuente con registro accesible.'};
+  GEO2['E-circ']={views:[['Sección',secCirc],['Alzado',elevCirc]],ps:[{k:'D',n:'Diámetro (mm)',v:2200},{k:'suelo',n:'Altura desde el suelo (mm)',v:0}]};DLIB['E-circ']={id:'E-circ',grp:'Paredes',n:'Círculo rehundido con logo retroiluminado',geo:'E-circ',layers:[],note:'El círculo va metido dentro del trasdosado, sin sobresalir de la pared. La tira LED queda oculta tras la ceja. Fuente con registro accesible.'};
   DLIB['A-cerr']={id:'A-cerr',grp:'Paredes',n:'Cerramiento y faldón: fibrocemento fuera, pladur dentro',layers:[{n:'Placa de fibrocemento (exterior)',e:10,k:'board'},{n:'Perfilería metálica con lana mineral',e:70,k:'ins'},{n:'Placa de yeso laminado 15 mm (interior)',e:15,k:'board'},{n:'Revestimiento color lino, igual que el resto',e:3,k:'plast'}],note:'El fibrocemento va solo por el exterior. Por dentro, pladur con el mismo acabado que las demás paredes, también en el faldón sobre el vidrio.'};
   DLIB['A-tras']={id:'A-tras',grp:'Paredes',n:'Trasdosado acústico (masa-muelle-masa)',layers:[{n:'Muro existente',e:150,k:'conc'},{n:'Banda acústica y perfil autoportante con lana mineral',e:70,k:'ins'},{n:'Placa de yeso laminado',e:15,k:'board'},{n:'Placa de yeso laminado',e:15,k:'board'},{n:'Pintura plástica',e:1,k:'fin'}],note:'Banda elástica en el perímetro. Evitar pasar cables o cajas que hagan puente acústico.'};
 })();
@@ -10817,9 +10817,16 @@ function geoDef(id){
   if(d.geo==='esp')return {views:[['Sección',secMirror],['Alzado',elevMirror]],ps:GP.esp};
   return {views:[['Sección',secMirror],['Alzado',function(P,o){elevMirror(P,o,true)}]],ps:GP.red};
 }
+function detDelPlano(id){
+  var mm=(st.v&&st.v.mm)||[],busca=function(f){return mm.filter(f)[0]},m;
+  if(id==='E-esp'){m=busca(function(q){return q.ac==='esp'});return m?{W:Math.round((m.s1-m.s0)*10),H:Math.round(m.h*10)}:{}}
+  if(id==='E-circ'){m=busca(function(q){return q.k==='logo'});return m?{D:Math.round(Math.min(m.s1-m.s0,m.h)*10),suelo:Math.round((m.y0||0)*10)}:{}}
+  return {};
+}
 function detP(id){
   var g=geoDef(id),d=detState(),ov=(d.over[id]&&d.over[id].params)||{},P={};
-  g.ps.forEach(function(q){var v=ov[q.k];P[q.k]=(v!=null&&isFinite(v))?+v:q.v});return P;
+  var pl=detDelPlano(id);
+  g.ps.forEach(function(q){var v=ov[q.k];P[q.k]=(v!=null&&isFinite(v))?+v:pl[q.k]!=null?pl[q.k]:q.v});return P;
 }
 function detGeo(id,Wmax,Hmax){
   var g=geoDef(id),P=detP(id),n=g.views.length,Ns=[2,5,10,15,20,25,50,75,100],gap=6,vw=(Wmax-(n-1)*gap-8*n)/n,legMax=22,sh='',x=0,legend={},hs=0,scl=[];
