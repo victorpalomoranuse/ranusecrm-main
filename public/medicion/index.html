@@ -5578,8 +5578,17 @@ function render(){
   }
   fondoMenu();
   dimHits=[];cotaLineas=[];llamHits=[];colectaDim=true;
-  svg.innerHTML='<g id="vp" transform="translate('+f2(st.tx)+' '+f2(st.ty)+') scale('+st.k+')">'+gridSvg(CSS,st.k)+fondoSvg(st.view)+pisoFantasmaSvg(st.view)+scene(CSS,st.k,st.view,{sel:st.sel,nodes:true,dims:st.dims,limpio:true,adj:!!st.cotasAdj,adjSel:st.adjSel,marks:!!st.verMarcas||!!st.v.alzMarcas})+multiSvg()+'<path id="prev" style="fill:none;stroke:var(--accent);stroke-width:'+f2(2.4/st.k)+';stroke-linecap:round;stroke-linejoin:round"/></g>';
+  svg.innerHTML='<g id="vp" transform="translate('+f2(st.tx)+' '+f2(st.ty)+') scale('+st.k+')">'+gridSvg(CSS,st.k)+fondoSvg(st.view)+pisoFantasmaSvg(st.view)+extSvg(st.view)+scene(CSS,st.k,st.view,{sel:st.sel,nodes:true,dims:st.dims,limpio:true,adj:!!st.cotasAdj,adjSel:st.adjSel,marks:!!st.verMarcas||!!st.v.alzMarcas})+multiSvg()+'<path id="prev" style="fill:none;stroke:var(--accent);stroke-width:'+f2(2.4/st.k)+';stroke-linecap:round;stroke-linejoin:round"/></g>';
   colectaDim=false;
+}
+/* en Distribución se ven (suaves) las zonas exteriores, para colocar máquinas en ellas */
+function extSvg(view){
+  if(view!=='distrib')return '';
+  return (st.v.sp||[]).map(function(r){
+    if(r.k!=='s'||!r.ext)return '';var p=spPts(r);if(!p)return '';var m=matOf('suelos',r.mat);
+    var cx=p.reduce(function(a,q){return a+q.x},0)/p.length,cy=p.reduce(function(a,q){return a+q.y},0)/p.length;
+    return '<polygon points="'+p.map(function(q){return f2(q.x)+','+f2(q.y)}).join(' ')+'" style="fill:'+(m.c||'#a9cf92')+';fill-opacity:.35;stroke:'+(m.c||'#a9cf92')+';stroke-width:'+f2(1.5/st.k)+';stroke-dasharray:'+f2(6/st.k)+' '+f2(4/st.k)+'"/><text x="'+f2(cx)+'" y="'+f2(cy)+'" text-anchor="middle" style="font-size:'+f2(12/st.k)+'px;fill:#5d7a4c">Zona exterior</text>';
+  }).join('');
 }
 var raf=0;
 function req(){if(!raf)raf=requestAnimationFrame(function(){raf=0;render()})}
@@ -5887,7 +5896,7 @@ svg.addEventListener('pointerdown',function(e){
     dimHits.forEach(function(hh){if((hh.kind==='spe'||hh.kind==='spg')&&((hh.rot||hh.ux===0)?(Math.abs((wdd.x-hh.x)*st.k)<14&&Math.abs((wdd.y-hh.y)*st.k)<26):(Math.abs((wdd.x-hh.x)*st.k)<24&&Math.abs((wdd.y-hh.y)*st.k)<11)))dsp2=hh});
     if(dsp2&&!(st.spPoly&&st.spPoly.length)){gesture={type:'sptapdim',id:e.pointerId,hit:dsp2};return}
   }
-  if(st.tool==='paint'&&(st.view==='suelos'||st.view==='techos')&&(st.sueloModo==='parte'||st.sueloModo==='oval')&&!pan){gesture={type:'spdrag',id:e.pointerId,x0:p.x,y0:p.y,x1:p.x,y1:p.y,moved:false};return}
+  if(st.tool==='paint'&&(st.view==='suelos'||st.view==='techos')&&(st.sueloModo==='parte'||st.sueloModo==='oval'||st.sueloModo==='ext')&&!pan){gesture={type:'spdrag',id:e.pointerId,x0:p.x,y0:p.y,x1:p.x,y1:p.y,moved:false};return}
   if(st.tool==='paint'&&st.view==='demol'&&st.demModo==='parte'&&st.pal.demol!=='fr'&&!pan){gesture={type:'rzdrag',id:e.pointerId,x0:p.x,y0:p.y,x1:p.x,y1:p.y,moved:false};return}
   if(st.tool==='paint'&&st.view==='alz'&&st.alzModo==='trozo'&&!pan){gesture={type:'fzdrag',id:e.pointerId,x0:p.x,y0:p.y,x1:p.x,y1:p.y,moved:false};return}
   var drawOk=st.tool==='pen'&&!pan&&(e.pointerType==='pen'||(e.pointerType==='mouse')||(e.pointerType==='touch'&&st.fingerDraws));
@@ -6134,9 +6143,11 @@ function endPtr(e){
   else if(g.type==='spdrag'&&g.id===e.pointerId){
     gesture=null;$('marq').hidden=true;
     if(e.type!=='pointerup')return;
-    if(!g.moved){toast('Arrastra un rectángulo dentro de la sala: solo esa parte llevará este material');return}
+    var modoExt=st.view==='suelos'&&st.sueloModo==='ext';
+    if(!g.moved){toast(modoExt?'Arrastra un rectángulo fuera de las paredes para crear la zona exterior':'Arrastra un rectángulo dentro de la sala: solo esa parte llevará este material');return}
     var sa=toW({x:g.x0,y:g.y0}),sb=toW({x:g.x1,y:g.y1}),sfc=faceAt({x:(sa.x+sb.x)/2,y:(sa.y+sb.y)/2},st.view);
     var sExt=!sfc&&zkind(st.view)==='s'; /* fuera de las salas, en suelos: zona exterior sin recortar */
+    if(modoExt&&sfc){toast('La zona exterior va fuera de las paredes');return}
     if(!sfc&&!sExt){toast('Dibuja el rectángulo dentro de una sala cerrada por muros');return}
     var sbb=sExt?{x0:-1e9,y0:-1e9,x1:1e9,y1:1e9}:sfc.inner.reduce(function(a,q){return {x0:Math.min(a.x0,q.x),y0:Math.min(a.y0,q.y),x1:Math.max(a.x1,q.x),y1:Math.max(a.y1,q.y)}},{x0:1e9,y0:1e9,x1:-1e9,y1:-1e9});
     var s5=function(n){return Math.round(n/5)*5};
@@ -6145,6 +6156,7 @@ function endPtr(e){
     var snq=nearNode((sx0+sx1)/2,(sy0+sy1)/2,1e9,null);if(!snq)return;
     snap();
     var nsp={id:uid('q'),k:zkind(st.view),n:snq.id,dx:f2((sx0+sx1)/2-snq.x),dy:f2((sy0+sy1)/2-snq.y),bw:f2(sx1-sx0),bh:f2(sy1-sy0),mat:palAcab(st.view),sis:palSis(st.view),nm:''};
+    if(modoExt){nsp.ext=true;nsp.nm='Zona exterior'}
     if(st.sueloModo==='oval'){
       var ocx=(sx0+sx1)/2,ocy=(sy0+sy1)/2,orx=(sx1-sx0)/2,ory=(sy1-sy0)/2,opp=[],oi;
       for(oi=0;oi<40;oi++){var oa=oi/40*2*Math.PI;opp.push({x:f2(ocx+orx*Math.cos(oa)-snq.x),y:f2(ocy+ory*Math.sin(oa)-snq.y)})}
@@ -6457,6 +6469,7 @@ function tap(w){
     var pv=st.view;
     if((pv==='suelos'||pv==='techos')&&st.sueloModo==='poli'){spTap(w);return}
     if(pv==='suelos'||pv==='techos'){
+      if(st.sueloModo==='ext'&&pv==='suelos'){toast('Arrastra un rectángulo fuera de las paredes');return}
       if(st.sueloModo==='parte'||st.sueloModo==='oval'){toast(st.sueloModo==='oval'?'Arrastra un recuadro dentro de la sala: la zona saldrá redonda':'Arrastra un rectángulo dentro de la sala: solo esa parte llevará este material');return}
       var fc=faceAt(w,pv);
       if(!fc){toast('Toca dentro de una sala cerrada por muros');return}
@@ -7459,9 +7472,11 @@ function drawPal(){
     $('alz-modo').hidden=v!=='alz'&&v!=='suelos'&&v!=='techos';
     if(v==='suelos'||v==='techos'){
       st.sueloModo=st.sueloModo||'sala';
-      $('alz-modo').innerHTML=[['sala','Toda la sala'],['parte','Rectángulo (arrastra)'],['oval','Óvalo / círculo (arrastra)'],['poli','Dibujar la zona (puntos)']].map(function(x){return '<button data-sm="'+x[0]+'" aria-pressed="'+(st.sueloModo===x[0])+'">'+x[1]+'</button>'}).join('')+(v==='suelos'||v==='techos'?'<button data-sm="medzonas" aria-pressed="'+(st.verMedZonas!==false)+'" title="Enseña el largo de cada lado de las zonas y a cuánto está cada lado del muro">Medidas de las zonas: '+(st.verMedZonas!==false?'sí':'no')+'</button>':'')+('<button data-sm="cotamuros" aria-pressed="'+!!st.verCotasMuros+'" title="Enseña también las cotas de los muros">Cotas de los muros: '+(st.verCotasMuros?'sí':'no')+'</button>')+(v==='suelos'?'<button data-sm="equipo" aria-pressed="'+(st.verEqSuelo!==false)+'" title="Enseña las máquinas y el mobiliario sobre el suelo">Ver equipamiento: '+(st.verEqSuelo!==false?'sí':'no')+'</button>':'')+(v==='suelos'?'<button data-sm="rodapie" aria-pressed="'+infoOn('rodapie')+'" title="Si el rodapié ya existe o no lo vas a tocar, quítalo: no sale en la lámina de suelos">Rodapié en la lámina: '+(infoOn('rodapie')?'sí':'no')+'</button>':'')+(st.sueloModo==='poli'?'<button data-sm="libre" aria-pressed="'+!st.spLibre+'" title="Con las líneas rectas, cada tramo sale horizontal o vertical y se pega a las esquinas de la sala">Líneas rectas: '+(st.spLibre?'no':'sí')+'</button>':'')+(st.sueloModo==='poli'&&st.spPoly&&st.spPoly.length>=3?'<button data-sm="cerrar" class="pri">Cerrar la zona</button>':'');
+      if(v!=='suelos'&&st.sueloModo==='ext')st.sueloModo='sala';
+      $('alz-modo').innerHTML=[['sala','Toda la sala'],['parte','Rectángulo (arrastra)'],['oval','Óvalo / círculo (arrastra)'],['poli','Dibujar la zona (puntos)']].concat(v==='suelos'?[['ext','🌿 Zona exterior (arrastra)']]:[]).map(function(x){return '<button data-sm="'+x[0]+'" aria-pressed="'+(st.sueloModo===x[0])+'">'+x[1]+'</button>'}).join('')+(v==='suelos'||v==='techos'?'<button data-sm="medzonas" aria-pressed="'+(st.verMedZonas!==false)+'" title="Enseña el largo de cada lado de las zonas y a cuánto está cada lado del muro">Medidas de las zonas: '+(st.verMedZonas!==false?'sí':'no')+'</button>':'')+('<button data-sm="cotamuros" aria-pressed="'+!!st.verCotasMuros+'" title="Enseña también las cotas de los muros">Cotas de los muros: '+(st.verCotasMuros?'sí':'no')+'</button>')+(v==='suelos'?'<button data-sm="equipo" aria-pressed="'+(st.verEqSuelo!==false)+'" title="Enseña las máquinas y el mobiliario sobre el suelo">Ver equipamiento: '+(st.verEqSuelo!==false?'sí':'no')+'</button>':'')+(v==='suelos'?'<button data-sm="rodapie" aria-pressed="'+infoOn('rodapie')+'" title="Si el rodapié ya existe o no lo vas a tocar, quítalo: no sale en la lámina de suelos">Rodapié en la lámina: '+(infoOn('rodapie')?'sí':'no')+'</button>':'')+(st.sueloModo==='poli'?'<button data-sm="libre" aria-pressed="'+!st.spLibre+'" title="Con las líneas rectas, cada tramo sale horizontal o vertical y se pega a las esquinas de la sala">Líneas rectas: '+(st.spLibre?'no':'sí')+'</button>':'')+(st.sueloModo==='poli'&&st.spPoly&&st.spPoly.length>=3?'<button data-sm="cerrar" class="pri">Cerrar la zona</button>':'');
       if(st.sueloModo==='poli')$('pal-n').textContent='Elige el material y toca los puntos del contorno de la zona (una esquina tras otra). Los tramos salen rectos (horizontal o vertical) y se pegan a las esquinas de la sala; con «Líneas rectas: no» dibujas libre. Para cerrarla, toca el primer punto o pulsa «Cerrar la zona». Solo esa zona llevará ese material.';
       if(st.sueloModo==='oval')$('pal-n').textContent='Elige el material y ARRASTRA un recuadro dentro de la sala: la zona saldrá redonda (círculo si el recuadro es cuadrado, óvalo si no). Luego ajusta su altura, su luz y sus puntos en el panel.';
+      if(st.sueloModo==='ext')$('pal-n').textContent='Elige el material (césped, tarima, hormigón…) y ARRASTRA un rectángulo FUERA de las paredes, pegado a la casa. En el 3D saldrá como terraza o jardín, se puede pisar y puedes poner máquinas encima.';
       if(st.sueloModo==='parte')$('pal-n').textContent='Elige el material y ARRASTRA un rectángulo dentro de la sala: solo esa parte llevará ese material (el resto conserva el suyo). Luego ajusta sus medidas en el panel.';
     }
     if(v==='suelos'||v==='techos')pintaListaZonas(v);
@@ -7521,6 +7536,7 @@ $('alz-modo').addEventListener('click',function(e){
     if(sm==='medzonas'){st.verMedZonas=st.verMedZonas===false;drawPal();render();return}
     if(sm==='equipo'){st.verEqSuelo=st.verEqSuelo===false;drawPal();render();return}
     if(sm==='libre'){st.spLibre=!st.spLibre;st.spHover=null;drawPal();render();return}
+    if(sm==='ext')st.pal.suelos='cesped';
     st.sueloModo=sm;st.spPoly=null;st.spHover=null;st.tool='paint';drawPal();toolbar();hint();render();return;
   }
   var bd=e.target.closest('button[data-dm]');
@@ -11676,7 +11692,7 @@ function buildModelo3d1(){
       vg:z.vg?{s:z.vg.s||60,w:z.vg.w||10,h:z.vg.h||20,d:z.vg.d==='v'?'v':'h',mv:z.vg.mv||{},del:z.vg.del||{}}:null,cr:z.cr?{s:z.cr.s||100,mv:z.cr.mv||{},del:z.cr.del||{}}:null,c:m?m.c:'#f6f4f1',tl:(z.tl||[]).map(function(t){return {x:f2(t.x),y:f2(t.y),w:t.w,d:t.d}})});
   });
   out.cielos=(v.sp||[]).filter(function(r){return r.k==='t'&&num(r.h)>0}).map(function(r){var p=spPts(r),m=matOf('techos',r.mat);return p?{id:r.id,nombre:r.nm||'',h:num(r.h),pts:p.map(function(q){return [f2(q.x),f2(q.y)]}),c:(m&&m.c)||'#f6f4f1',luz:!!r.luz,lados:r.lados||null,gap:r.fos>0?num(r.fos):null}:null}).filter(Boolean);
-  out.partes=(v.sp||[]).filter(function(r){return !(r.k==='t'&&num(r.h)>0)&&r.mat}).map(function(r){var p=spPts(r),m=matOf(r.k==='s'?'suelos':'techos',r.mat);return p&&m?{id:r.id,k:r.k==='s'?'s':'t',nombre:r.nm||'',pts:p.map(function(q){return [f2(q.x),f2(q.y)]}),c:m.c||'#cccccc'}:null}).filter(Boolean);
+  out.partes=(v.sp||[]).filter(function(r){return !(r.k==='t'&&num(r.h)>0)&&r.mat}).map(function(r){var p=spPts(r),m=matOf(r.k==='s'?'suelos':'techos',r.mat);return p&&m?{id:r.id,k:r.k==='s'?'s':'t',ext:r.k==='s'&&(!!r.ext||!faceAt({x:p.reduce(function(a,q){return a+q.x},0)/p.length,y:p.reduce(function(a,q){return a+q.y},0)/p.length},'distrib')),nombre:r.nm||'',pts:p.map(function(q){return [f2(q.x),f2(q.y)]}),c:m.c||'#cccccc'}:null}).filter(Boolean);
   out.a_medida=(v.mm||[]).filter(function(m){return m.k!=='hor'}).map(function(m){var q=mmPoly(m);return q?{id:m.id,nombre:mmNombre(m),pts:q.pts.map(function(p){return [f2(p.x),f2(p.y)]}),z0:f2(m.y0||0),z1:f2((m.y0||0)+m.h),luz:!!m.luz}:null}).filter(Boolean);
   out.recrecidos=[];(v.rc||[]).forEach(function(rc){var q=rcPoly(rc);if(!q||q.len<2)return;rcTrozos(rc).forEach(function(t,i){var qt=rcPolyR(rc,t.s0,t.s1);if(!qt)return;out.recrecidos.push({id:rc.id,trozo:i,muro:rc.wall,pts:qt.pts.map(function(p){return [f2(p.x),f2(p.y)]}),t:rc.t||10,z0:f2(t.z0),h:f2(t.z1-t.z0),material:rc.mat||'',estado:rc.s||'new'})})});
   /* zonas de acabado dibujadas en un alzado: de momento al 3D solo van las de espejo (las de pintura se siguen pintando en el 3D) */

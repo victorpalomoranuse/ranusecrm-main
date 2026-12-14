@@ -69,7 +69,7 @@ function dentroDelEspacio(modelo, x, z, offs, soloPlanta) {
   for (let ip = 0; ip < plantas.length; ip++) {
     if (soloPlanta != null && ip !== soloPlanta) continue; // solo la planta donde está el visitante (las otras están a otra altura)
     const pl = plantas[ip], [ox, oy] = (offs || [])[ip] || [0, 0], X = x / CM - ox, Z = z / CM - oy;
-    for (const sa of (pl.salas || [])) {
+    for (const sa of [...(pl.salas || []), ...(pl.partes || []).filter(c => c.ext)]) { // las zonas exteriores (terraza, jardín) también se pisan
       const pts = sa.pts; if (!pts || pts.length < 3) continue; hay = true;
       if (puntoEnPoligono([X, Z], pts)) return true;
       for (let i = 0; i < pts.length; i++) {
