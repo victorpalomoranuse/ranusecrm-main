@@ -6326,7 +6326,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       setGuardado('Alineando ' + (prod.nombre || cid).slice(0, 30) + '…');
       try {
         const r = await alinearConBloque(await cargarModelo(mod), bq.planta, bq.largo || prod.w, bq.fondo || prod.d);
-        if (!r || r.parecido < 0.3) { informe.push({ nombre: prod.nombre, motivo: 'silueta poco parecida', r }); continue; }
+        if (!r || r.parecido < 0.3 || (r.parecido < 0.6 && !r.claro)) { informe.push({ nombre: prod.nombre, motivo: 'silueta poco parecida', r }); continue; }
         const rotM = ((r.rot - (mod.rot || 0)) % 360 + 360) % 360;
         eqs.filter(e => e.cid === cid).forEach(e => { cambios[e.id] = rotM; });
         informe.push({ nombre: prod.nombre, rot: r.rot, modRot: mod.rot || 0, parecido: Math.round(r.parecido * 100), claro: r.claro });

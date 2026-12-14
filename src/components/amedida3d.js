@@ -193,7 +193,7 @@ export function exterior(muros) {
   cx.fillStyle = '#a9a7a3'; cx.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 260; i++) {
     const r = 8 + az(i) * 70, x = az(i + 1) * 512, y = az(i + 2) * 512, g = cx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, i % 2 ? 'rgba(255,255,255,.07)' : 'rgba(40,38,35,.07)'); g.addColorStop(1, 'rgba(128,128,128,0)');
+    g.addColorStop(0, i % 2 ? 'rgba(255,255,255,.035)' : 'rgba(40,38,35,.035)'); g.addColorStop(1, 'rgba(128,128,128,0)');
     cx.fillStyle = g; cx.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
   for (let i = 0; i < 3000; i++) { cx.fillStyle = i % 2 ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.1)'; cx.fillRect(az(i + 3) * 512, az(i + 4) * 512, 1.5, 1.5); }
