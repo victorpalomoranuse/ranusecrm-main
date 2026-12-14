@@ -1851,7 +1851,8 @@ function construirHojaBase(o, mu, cfg, valHoja, texturas, valCristal) {
   const t = (mu.t || 12) * CM, fr = 0.05, x0 = o.p * CM, x1 = (o.p + o.w) * CM, y0 = (o.sill || 0) * CM, y1 = y0 + o.h * CM;
   const ix0 = x0 + fr, ix1 = x1 - fr, iy0 = esPuerta ? y0 : y0 + fr, iy1 = y1 - fr, iw = ix1 - ix0, ih = iy1 - iy0, cx = (ix0 + ix1) / 2, cy = (iy0 + iy1) / 2;
   const vidrio = !esPuerta || /vidrio|cristal|glass/i.test(mat + ' ' + String(o.nm || '')), metal = /chapa|panel|lama|alum|metal/i.test(mat) || /seccional|basculante|enrollable/.test(tip);
-  const hojaM = new THREE.MeshStandardMaterial({ color: metal ? 0x9aa0a6 : esPuerta ? 0xc9a77c : 0xf2f2f2, roughness: metal ? 0.45 : 0.6, metalness: metal ? 0.5 : 0 });
+  const negra = /negr/i.test(mat); // «perfilería negra» en el material de la puerta o ventana: perfiles lacados en negro
+  const hojaM = new THREE.MeshStandardMaterial({ color: negra ? 0x141416 : metal ? 0x9aa0a6 : esPuerta ? 0xc9a77c : 0xf2f2f2, roughness: negra ? 0.4 : metal ? 0.45 : 0.6, metalness: negra ? 0.45 : metal ? 0.5 : 0 });
   aplicarValorMat(hojaM, valHoja, texturas, o);
   // Tipos de cristal: transparente (por defecto), satinado (esmerilado), ahumado, azulado y espejo. Reflejan el entorno en modo ✨ Realista
   const tv = (mat + ' ' + String(o.nm || '')).toLowerCase();
