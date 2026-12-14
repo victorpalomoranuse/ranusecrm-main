@@ -11624,7 +11624,7 @@ function sheetPage(doc,view,idx,total,o){
           else{p.line(xL,y+rh*0.7,xL+12,y+rh*0.7,INK,1.3);p.line(xL,y+rh*0.7,xL+12,y+rh*0.7,'#ffffff',0.55)}
         }else p.svg('<g transform="translate('+(xL+6)+' '+f2(y+rh*0.7)+')">'+ptSym(k,elecColor(kb)||INK,0.46)+'</g>');
         var deToma=kb==='enchufe'||kb==='e220'||kb==='datos';
-        var nm=d.n+(suelo?' en suelo · caja de pavimento':(deToma?' en pared':'')+(hk.length?'  · a '+hk.join(' y ')+' cm':''));
+        var nm=(kb==='datos'?'Datos':d.n)+(suelo?' en suelo (caja)':(deToma?' en pared':'')+(hk.length?'  · '+hk.join('/')+' cm':''));
         p.text(xL+16,y+4.6*f,fitTxt(nm,pw-16-14,false,body*25.4/72),body,{col:INK});
         p.text(xR,y+4.6*f,d.lin?m2(kk.len/100)+' m':'× '+kk.n,body,{col:INK,anchor:'end',bold:true});
         y+=rh*1.5;
