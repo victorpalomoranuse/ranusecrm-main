@@ -4055,6 +4055,7 @@ function descCota(key){
   if(t==='e'){var e=by(st.v.eq,p[1]);return (e?e.nm:'Máquina')+' · distancia al muro'}
   if(t==='q')return 'Distancia entre dos máquinas';
   if(t==='t'){var o=opn(p[1]);return 'Etiqueta de '+(o?(o.t==='door'?'puerta':'ventana'):'hueco')}
+  if(t==='zl')return 'Nombre de una zona';
   if(t==='z')return 'Medida de una zona';
   var DIRC={l:'a la izquierda',r:'a la derecha',u:'hacia arriba',d:'hacia abajo'};
   if(t==='l'||t==='m'){var pq=by(st.v.pts,p[1]);return (t==='l'?'Luz':'Mecanismo')+(pq&&pq.nm?' '+pq.nm:'')+' · distancia '+(DIRC[sub]||'')}
@@ -4572,7 +4573,7 @@ function scene0(C,k,view,o){
         h+=clSvg(C,px,f.inner,z.cl,hexMix((o.flat?hexMix(m.c,'#ffffff',0.55):m.c),'#000000',0.16),!!o.flat);
       }
       var l1=(codes[z.mat]||'')+(z.nm?'  '+z.nm:''),l2=m2((f.area-spEn(f,zk))/10000)+' m²'+(view==='techos'&&z.h?'  ·  h '+fmtU(z.h):'');
-      var dispZ=o.flat?hexMix(m.c,'#ffffff',0.55):m.c,oscZ=lumHex(dispZ)<0.62,hZ=oscZ?hexMix(dispZ,'#000000',0.45):hexMix(m.c,'#ffffff',o.flat?0.55:0.4),cLz=oscZ?'#ffffff':C.label,cDz=oscZ?'#e8e8e8':C.dim;zlab+=txt(C,px,f.cx,f.cy-2*px,l1,cLz,13,600,hZ)+txt(C,px,f.cx,f.cy+14*px,l2,cLz,11,500,hZ)+(m.cod?txt(C,px,f.cx,f.cy+28*px,m.cod,cDz,9,500,hZ):'')+(z.sis?txt(C,px,f.cx,f.cy+(m.cod?41:28)*px,'Sist. '+(sisC[z.sis]||''),cDz,9,500,hZ):'');
+      var dispZ=o.flat?hexMix(m.c,'#ffffff',0.55):m.c,oscZ=lumHex(dispZ)<0.62,hZ=oscZ?hexMix(dispZ,'#000000',0.45):hexMix(m.c,'#ffffff',o.flat?0.55:0.4),cLz=oscZ?'#ffffff':C.label,cDz=oscZ?'#e8e8e8':C.dim;zlab+=adjK('zl:'+z.id,txt(C,px,f.cx,f.cy-2*px,l1,cLz,13,600,hZ)+txt(C,px,f.cx,f.cy+14*px,l2,cLz,11,500,hZ)+(m.cod?txt(C,px,f.cx,f.cy+28*px,m.cod,cDz,9,500,hZ):'')+(z.sis?txt(C,px,f.cx,f.cy+(m.cod?41:28)*px,'Sist. '+(sisC[z.sis]||''),cDz,9,500,hZ):''),f.cx,f.cy+6*px);
     });
     (v.sp||[]).forEach(function(r){
       if(r.k!==zk)return;
@@ -4654,7 +4655,7 @@ function scene0(C,k,view,o){
         }
       }
       var cLs=oscuro?'#ffffff':C.label,cDs=oscuro?'#e8e8e8':C.dim;
-      zlab+=zOut.s+txt(C,px,q.cx,q.cy-2*px,(codes[r.mat]||'')+(r.nm?'  '+r.nm:''),cLs,12,600,hCol)+txt(C,px,q.cx,q.cy+13*px,m2(spArea(r)/10000)+' m²',cLs,10.5,500,hCol)+(m.cod?txt(C,px,q.cx,q.cy+26*px,m.cod,cDs,9,500,hCol):'')+(r.sis?txt(C,px,q.cx,q.cy+(m.cod?38:26)*px,'Sist. '+(sisC[r.sis]||''),cDs,9,500,hCol):'');
+      zlab+=zOut.s+adjK('zl:'+r.id,txt(C,px,q.cx,q.cy-2*px,(codes[r.mat]||'')+(r.nm?'  '+r.nm:''),cLs,12,600,hCol)+txt(C,px,q.cx,q.cy+13*px,m2(spArea(r)/10000)+' m²',cLs,10.5,500,hCol)+(m.cod?txt(C,px,q.cx,q.cy+26*px,m.cod,cDs,9,500,hCol):'')+(r.sis?txt(C,px,q.cx,q.cy+(m.cod?38:26)*px,'Sist. '+(sisC[r.sis]||''),cDs,9,500,hCol):''),q.cx,q.cy+6*px);
     });
     if(o.nodes&&st.spPoly&&st.spPoly.length){ /* zona que se está dibujando */
       var spp=st.spPoly;
@@ -5712,6 +5713,10 @@ svg.addEventListener('pointerdown',function(e){
     gesture={type:'drdraw',id:e.pointerId,k:st.drK||'line',p0:wd0,p1:wd0,moved:false};
     return;
   }
+  if((st.tool==='select'||st.tool==='paint')&&!pan&&!st.cotasAdj&&!(st.spPoly&&st.spPoly.length)){ /* los nombres de las zonas (S1, S2, m²…) se arrastran directamente */
+    var wlz=toW(p),lz=null;adjHits.forEach(function(hh){if(hh.k.indexOf('zl:')===0&&Math.abs(wlz.x-hh.x)*st.k<60&&Math.abs(wlz.y-hh.y)*st.k<24)lz=hh});
+    if(lz){var ml=mvVista(st.view)[lz.k];snap();gesture={type:'dragCota',id:e.pointerId,k:lz.k,w0:wlz,dx0:ml?ml.dx:0,dy0:ml?ml.dy:0,moved:false,sx:p.x,sy:p.y,lab:true};return}
+  }
   if(st.tool==='select'&&!pan&&!st.cotasAdj){ /* arrastrar el número de cualquier cota la mueve; un clic sin arrastrar abre Quitar / Editar */
     var wdc=toW(p),dNum=null;dimHits.forEach(function(hh){var dx=(wdc.x-hh.x)*st.k,dy=(wdc.y-hh.y)*st.k;if((hh.rot||hh.ux===0)?(Math.abs(dx)<14&&Math.abs(dy)<26):(Math.abs(dx)<24&&Math.abs(dy)<11))dNum=hh});
     var tapD=(dNum&&dNum.k&&dNum.k.charAt(0)!=='w')?dNum:null; /* cotas que se escriben tocándolas (máquinas, pilares, zonas): arrastrar las mueve, un clic las escribe */
@@ -6257,7 +6262,7 @@ function endPtr(e){
   }
   else if(g.type==='dragCota'&&g.id===e.pointerId){
     gesture=null;
-    if(!g.moved){hist.pop();if(g.tapDim)openDimEd(g.tapDim);else if(g.menu)cotaMenu(g.menu);else{panelSel();render()}return}
+    if(!g.moved){hist.pop();if(g.lab){if(e.type==='pointerup')tap(toW(loc(e)))}else if(g.tapDim)openDimEd(g.tapDim);else if(g.menu)cotaMenu(g.menu);else{panelSel();render()}return}
     commit();panelSel();
   }
   else if(g.type==='dragCotaOff'&&g.id===e.pointerId){
