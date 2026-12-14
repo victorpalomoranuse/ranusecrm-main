@@ -2398,6 +2398,8 @@ function muro(m, h0) {
 
 // Dos suelos a la misma altura parpadean en dientes de sierra: el más pequeño (una sala dentro de otra, una zona sobre otra) se levanta unos milímetros más
 const alzaSuelo = pts => { let a = 0; pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }); return 0.006 / (1 + Math.abs(a) / 200000); };
+// los mármoles de Planos tienen su textura real en la biblioteca Paviflex
+const marmolDe = n => /marble\s*carbono/i.test(n || '') ? 'tex:pavi-mcarbono-3' : /marble\s*(sand|arena)/i.test(n || '') ? 'tex:pavi-marble-sand-03' : null;
 function suelo(s, i, huecos) {
   const pts = (s.pts || []).map(p => new THREE.Vector2(p[0] * CM, p[1] * CM));
   if (pts.length < 3) return null;
@@ -2406,7 +2408,7 @@ function suelo(s, i, huecos) {
   const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: color(s.suelo?.c, '#cfc9c2'), roughness: 0.85, side: THREE.DoubleSide })); /* sin desplazamiento de profundidad: empujar el suelo hacia atrás lo dejaba por detrás del plano de fondo y salían rayas */
   mesh.position.y = 0.002 + alzaSuelo(s.pts);
   mesh.receiveShadow = true;
-  mesh.userData = { capa: 'suelos', salaKey: s.idS || ('s' + i), defecto: s.suelo?.tx ? 'tex:pl-' + s.suelo.tx : null };
+  mesh.userData = { capa: 'suelos', salaKey: s.idS || ('s' + i), defecto: marmolDe(s.suelo?.n) || (s.suelo?.tx ? 'tex:pl-' + s.suelo.tx : null) };
   return mesh;
 }
 
@@ -2542,7 +2544,9 @@ export function planta(m, z0, hSuelo, hTecho) {
     const sh = new THREE.Shape(rc.pts.map(p => new THREE.Vector2(p[0], -p[1])));
     const geo = new THREE.ExtrudeGeometry(sh, { depth: hCm, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); if (rc.z0 > 0) geo.translate(0, rc.z0, 0); geo.scale(CM, CM, CM); // z0: trozo por encima de una puerta o ventana
     const x = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: rc.c || (rc.estado === 'new' ? 0xf1ece6 : 0xe4e0db), roughness: 0.95 }));
-    x.castShadow = x.receiveShadow = true; x.userData = { capa: 'muros', muroId: 'rc-' + rc.id, recrecidoId: rc.id }; g.add(x); // pintable como un muro (su color se guarda con la clave rc-…)
+    // trasdosados y placas llevan el mismo acabado que su muro (si no, tapaban la textura elegida en Planos)
+    const ct = /trasdosado|placa/i.test(rc.material || '') && (m.muros || []).find(w => w.id === rc.muro)?.ct, tx = ct && (/placa/i.test(rc.material) ? ct.p || ct.m : ct.m || ct.p);
+    x.castShadow = x.receiveShadow = true; x.userData = { capa: 'muros', muroId: 'rc-' + rc.id, recrecidoId: rc.id, defecto: tx ? 'tex:pl-' + tx : null }; g.add(x); // pintable como un muro (su color se guarda con la clave rc-…)
   });
   // zonas de espejo dibujadas en un alzado de Planos: una luna fina pegada a la cara del muro (refleja como los espejos de deco)
   (m.zonasPared || []).forEach(z => {
@@ -4190,7 +4194,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (!Array.isArray(c.pts) || c.pts.length < 3) return;
       const [ox, oy] = offs[ip] || [0, 0], H = pl.altura || m.altura || 260, xs = c.pts.map(p => p[0]), ys = c.pts.map(p => p[1]);
       const cx = Math.round(((Math.min(...xs) + Math.max(...xs)) / 2 + ox) * 10) / 10, cy = Math.round(((Math.min(...ys) + Math.max(...ys)) / 2 + oy) * 10) / 10, techo = c.k === 't';
-      deseadas.push({ id: 'sz:' + ip + ':' + c.id, tipo: 'zona', plano: techo ? 'techo' : 'suelo', h: techo ? H + (pl.z || 0) : undefined, nombre: c.nombre || (techo ? 'Zona de techo' : 'Zona de suelo'), etiqueta: 'Zonas', cx, cy, rot: 0, w: Math.round(Math.max(...xs) - Math.min(...xs)), d: Math.round(Math.max(...ys) - Math.min(...ys)), alto: 1, z0: techo ? 0 : (pl.z || 0), pts: c.pts.map(p => [Math.round((p[0] + ox - cx) * 10) / 10, Math.round((p[1] + oy - cy) * 10) / 10]), c: c.c });
+      deseadas.push({ id: 'sz:' + ip + ':' + c.id, tipo: 'zona', plano: techo ? 'techo' : 'suelo', h: techo ? H + (pl.z || 0) : undefined, nombre: c.nombre || (techo ? 'Zona de techo' : 'Zona de suelo'), etiqueta: 'Zonas', cx, cy, rot: 0, w: Math.round(Math.max(...xs) - Math.min(...xs)), d: Math.round(Math.max(...ys) - Math.min(...ys)), alto: 1, z0: techo ? 0 : (pl.z || 0), pts: c.pts.map(p => [Math.round((p[0] + ox - cx) * 10) / 10, Math.round((p[1] + oy - cy) * 10) / 10]), c: marmolDe(c.n) || c.c });
     }));
     setObjs(prev => {
       const propios = prev.filter(o => String(o.id).startsWith('sz:'));
