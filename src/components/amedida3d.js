@@ -156,9 +156,9 @@ PIEZAS.frase = (g, am, W, D, z0, H) => {
   const lineas = String(am.txt || '').split('|'), alto = Math.round(2048 * H / W);
   const cv = document.createElement('canvas'); cv.width = 2048; cv.height = alto;
   const cx = cv.getContext('2d'), paso = alto / (lineas.length + 0.2);
-  cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = '#4a2f1d'; cx.shadowColor = 'rgba(255,206,130,.9)'; cx.shadowBlur = 26;
+  cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = '#2f1b0e'; cx.shadowColor = 'rgba(255,206,130,.55)'; cx.shadowBlur = 10;
   if ('letterSpacing' in cx) cx.letterSpacing = '8px';
-  lineas.forEach((t, i) => { cx.font = (i ? '400 ' : '600 ') + Math.round(paso * 0.6) + 'px Montserrat, "Helvetica Neue", Arial, sans-serif'; cx.fillText(t, 1024, paso * (i + 0.6), 2000); });
+  lineas.forEach((t, i) => { cx.font = (i ? '600 ' : '700 ') + Math.round(paso * 0.64) + 'px Montserrat, "Helvetica Neue", Arial, sans-serif'; cx.fillText(t, 1024, paso * (i + 0.6), 2000); });
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
   plano(g, new THREE.PlaneGeometry(W * CM, H * CM), 0, z0 + H / 2, D + 0.4, new THREE.MeshBasicMaterial({ map: tx, transparent: true, toneMapped: false }));
 };
