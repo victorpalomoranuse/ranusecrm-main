@@ -2555,6 +2555,13 @@ function maquina(e, altTecho) {
     g.userData.capa = 'equipos'; g.userData.equipo = e; g.userData.cuerpo = cuerpo;
     return g;
   }
+  if (e.tapado) {
+    const cuerpo = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ visible: false }));
+    cuerpo.position.y = h / 2; g.add(cuerpo);
+    g.position.set(e.cx * CM, (e.z0 || 0) * CM, e.cy * CM); g.rotation.y = -(e.rot || 0) * Math.PI / 180;
+    g.userData.capa = 'equipos'; g.userData.equipo = e; g.userData.cuerpo = cuerpo;
+    return g;
+  }
   if (/armario|mostrador|taquilla|mueble/i.test(e.nombre || '') && !e.mod3) {
     // caja invisible para seleccionarlo y moverlo; lo que se ve es el mueble de madera
     const cuerpo = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ visible: false }));
@@ -2619,7 +2626,9 @@ export function planta(m, z0, hSuelo, hTecho) {
     x.rotation.y = -Math.atan2(dz, dx); x.receiveShadow = true;
     x.userData = { capa: 'muros', zonaParedId: z.id, espejoDeco: true }; g.add(x);
   });
-  (m.equipos || []).filter(e => !e.cesped && !e.rack).forEach(e => g.add(maquina(e, m.altura)));
+  // el espejo de la biblioteca sobra si la pared ya lleva el espejo dibujado en el alzado (si no, sale como una caja azul)
+  const conEspejo = (m.a_medida || []).some(a => a.k === 'pan' && a.esp);
+  (m.equipos || []).filter(e => !e.cesped && !e.rack).forEach(e => g.add(maquina(conEspejo && /^espejo/i.test(e.nombre || '') && !e.mod3 ? { ...e, tapado: true } : e, m.altura)));
   // obra a medida y tomas eléctricas dibujadas en Planos
   const luz = hex => matTiraLed(new THREE.Color(hex));
   (m.a_medida || []).forEach(am => { const x = piezaAMedida(am, luz); if (x) g.add(x); });
