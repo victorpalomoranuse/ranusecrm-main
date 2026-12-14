@@ -3473,7 +3473,7 @@ function elevSvg(C,px,el,codes,flat){
     if(colectaDim&&!flat){llamHits.push({k:llK(k),part:'c',x:(el.x||0)+p.bx,y:(el.y||0)+p.by});if(p.ax!=null)llamHits.push({k:llK(k),part:'p',x:(el.x||0)+p.ax,y:(el.y||0)+p.ay})}
     return p;
   }
-  if(m){var pw=llPos('pared',c1+26*px,yLl,c1-Math.min(Lv*0.12,60),yLl);h+=acabLlamada(C,px,pw.ax,pw.ay,pw.bx,code,m,pw.by);yLl+=62*px}
+  if(m&&!flat){var pw=llPos('pared',c1+26*px,yLl,c1-Math.min(Lv*0.12,60),yLl);h+=acabLlamada(C,px,pw.ax,pw.ay,pw.bx,code,m,pw.by);yLl+=62*px}
   /* puertas de vidrio: hojas enteras de cristal sin marco, con herrajes y tiradores; el muro hace de marco alrededor */
   el.ops.forEach(function(o){var q=by(st.v.ops,o.id);if(!q||o.t!=='door'||!/vidrio/i.test(q.nm||''))return;var y0=H-Math.min(H,o.h),cx0=o.x0+o.w/2,j;
     h+='<rect x="'+f2(o.x0)+'" y="'+f2(y0)+'" width="'+f2(o.w)+'" height="'+f2(H-y0)+'" style="fill:#d4e9f2;stroke:#6d9fb8;stroke-width:'+f2(px)+'"/>'+ln(cx0,y0,cx0,H,'#6d9fb8',px);
