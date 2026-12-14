@@ -615,13 +615,56 @@ function clasificaPieza(m, nombre, clases) {
   const n = String(nombre || '').toLowerCase(), c = m.color || new THREE.Color(0x808080), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, met = m.metalness ?? 0, rou = m.roughness ?? 0.5;
   const mx = Math.max(c.r, c.g, c.b), mn = Math.min(c.r, c.g, c.b), sat = mx > 0 ? (mx - mn) / mx : 0;
   if (/tapiz|cuero|piel|leather|vinil|vinyl|skai|espuma|foam|cushion|cojin|cojín|upholst|asiento|respaldo|seat|banqueta/.test(n)) return 'tapizado';
+  if (/antracita|pavonad|grafito|negro|black|preto|pintad|painted/.test(n) && !/goma|rubber|tornill|bolt/.test(n)) return 'estructura'; // acero pintado: es estructura, no cromo
   if (/cromo|chrome|inox|stainless|acero|steel|niquel|níquel|nickel|aluminio|alumin|plata|silver|pulid|polish/.test(n)) return 'cromo';
   if (/goma|rubber|plast|nylon|grip|empu|handle|tornill|bolt|screw/.test(n)) return 'detalles';
   if (met > 0.7 && rou < 0.4 && lum > 0.3) return 'cromo';
   if (rou > 0.5 && met < 0.3 && sat > 0.25) return 'tapizado';
   return 'estructura';
 }
-function aplicaSerie(mm, marca, serie) {
+// Los modelos no dicen qué pieza es el tapizado: se reconoce por la forma. Acolchado = cuerpo suelto, grueso (4–17 cm), relleno y de tamaño asiento, respaldo o rodillo.
+// Devuelve los índices de los triángulos separados en [acolchados, resto]
+function separaAcolchados(geo, mw) {
+  const P = geo.attributes.position, I = geo.index.array, nv = P.count, pos = new Float32Array(nv * 3), v = new THREE.Vector3(), mapa = new Map(), rep = new Int32Array(nv), padre = new Int32Array(nv);
+  for (let i = 0; i < nv; i++) {
+    v.fromBufferAttribute(P, i).applyMatrix4(mw); pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z;
+    const k = Math.round(v.x * 500) + ',' + Math.round(v.y * 500) + ',' + Math.round(v.z * 500); let r = mapa.get(k); if (r === undefined) { r = i; mapa.set(k, i); } rep[i] = r; padre[i] = i;
+  }
+  const raiz = i => { while (padre[i] !== i) { padre[i] = padre[padre[i]]; i = padre[i]; } return i; };
+  for (let t = 0; t < I.length; t += 3) { const a = raiz(rep[I[t]]), b = raiz(rep[I[t + 1]]), c = raiz(rep[I[t + 2]]); padre[b] = a; padre[raiz(c)] = a; }
+  const piezas = new Map();
+  for (let t = 0; t < I.length; t += 3) { const r = raiz(rep[I[t]]); let l = piezas.get(r); if (!l) piezas.set(r, l = []); l.push(t); }
+  const cojin = [], resto = [];
+  for (const tris of piezas.values()) {
+    let es = false;
+    if (tris.length >= 12) {
+      let n = 0, mx = 0, my = 0, mz = 0, area = 0;
+      for (const t of tris) for (let k = 0; k < 3; k++) { const j = 3 * I[t + k]; mx += pos[j]; my += pos[j + 1]; mz += pos[j + 2]; n++; }
+      mx /= n; my /= n; mz /= n;
+      const C = [0, 0, 0, 0, 0, 0];
+      for (const t of tris) {
+        const a = 3 * I[t], b = 3 * I[t + 1], c = 3 * I[t + 2], ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], wx = pos[c] - pos[a], wy = pos[c + 1] - pos[a + 1], wz = pos[c + 2] - pos[a + 2];
+        area += Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 2;
+        for (const j of [a, b, c]) { const x = pos[j] - mx, y = pos[j + 1] - my, z = pos[j + 2] - mz; C[0] += x * x; C[1] += y * y; C[2] += z * z; C[3] += x * y; C[4] += x * z; C[5] += y * z; }
+      }
+      // ejes propios de la pieza (Jacobi), para medirla aunque el respaldo esté inclinado
+      const A = [[C[0], C[3], C[4]], [C[3], C[1], C[5]], [C[4], C[5], C[2]]], E = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+      for (let it = 0; it < 12; it++) for (const [p, q] of [[0, 1], [0, 2], [1, 2]]) {
+        if (Math.abs(A[p][q]) < 1e-12) continue;
+        const th = 0.5 * Math.atan2(2 * A[p][q], A[q][q] - A[p][p]), co = Math.cos(th), si = Math.sin(th);
+        for (let k = 0; k < 3; k++) { const x = A[k][p], y = A[k][q]; A[k][p] = co * x - si * y; A[k][q] = si * x + co * y; }
+        for (let k = 0; k < 3; k++) { const x = A[p][k], y = A[q][k]; A[p][k] = co * x - si * y; A[q][k] = si * x + co * y; }
+        for (let k = 0; k < 3; k++) { const x = E[k][p], y = E[k][q]; E[k][p] = co * x - si * y; E[k][q] = si * x + co * y; }
+      }
+      const lados = [0, 1, 2].map(e => { let lo = 1e9, hi = -1e9; for (const t of tris) for (let k = 0; k < 3; k++) { const j = 3 * I[t + k], d = pos[j] * E[0][e] + pos[j + 1] * E[1][e] + pos[j + 2] * E[2][e]; if (d < lo) lo = d; if (d > hi) hi = d; } return hi - lo; }).sort((x, y) => y - x);
+      const [a, b, c] = lados, caja = 2 * (a * b + b * c + a * c), lleno = caja > 0 ? area / caja : 0;
+      es = c >= 0.045 && c <= 0.17 && b >= 0.11 && b <= 0.6 && a >= 0.22 && a <= 1.4 && !(a / b < 1.12 && c < 0.085) && lleno >= 0.55 && lleno <= 1.35;
+    }
+    const dst = es ? cojin : resto; for (const t of tris) dst.push(I[t], I[t + 1], I[t + 2]);
+  }
+  return [cojin, resto];
+}
+function aplicaSerie(mm, marca, serie, tapizar) {
   try {
     const serieMats = matsSerie(marca, serie), clases = (serie && serie.clases) || null;
     mm.updateMatrixWorld(true);
@@ -651,7 +694,16 @@ function aplicaSerie(mm, marca, serie) {
     for (const { slot, nom, geos } of Object.values(grupos)) {
       if (!geos.length) continue;
       const geo = fusionaSegura(geos); if (!geo) return false;
-      const me = new THREE.Mesh(geo, serieMats[slot]); me.name = nom; me.userData.parte = nom; me.userData.serieSlot = slot; me.castShadow = true; me.receiveShadow = true; nuevos.push(me);
+      const añade = (gm, sl, nm) => { const me = new THREE.Mesh(gm, serieMats[sl]); me.name = nm; me.userData.parte = nm; me.userData.serieSlot = sl; me.castShadow = true; me.receiveShadow = true; nuevos.push(me); };
+      if (tapizar && (slot === 'estructura' || slot === 'detalles') && !(clases && clases[nom]) && geo.index) {
+        const [cojin, resto] = separaAcolchados(geo, mm.matrixWorld);
+        if (cojin.length) {
+          const parte = ix => { const g2 = new THREE.BufferGeometry(); for (const [n2, at] of Object.entries(geo.attributes)) g2.setAttribute(n2, at); g2.setIndex(ix); return g2; };
+          añade(parte(cojin), 'tapizado', nom + ' · tapizado'); if (resto.length) añade(parte(resto), slot, nom);
+          continue;
+        }
+      }
+      añade(geo, slot, nom);
     }
     if (!nuevos.length) return false;
     orig.forEach(x => x.removeFromParent()); nuevos.forEach(me => mm.add(me)); mm.userData.serie = true;
@@ -4854,7 +4906,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         mm.userData.tri = triMm;
         setMtick(v => v + 1);
         sobrescribirModelo(mm, {}, texturas); mm.userData.modeloEq = true; instalarSeleccionRapida(mm); mm.rotation.y = -(rotE * Math.PI) / 180;
-        if (acabRef.current?.serie?.on && !/armario|mostrador|mueble/i.test((prod && prod.nombre) || e.nombre || '') && !aplicaSerie(mm, ((prod && prod.marca) || '').trim() || 'Sin marca', acabRef.current.serie)) a.serieFallos = (a.serieFallos || 0) + 1;
+        if (acabRef.current?.serie?.on && !/armario|mostrador|mueble/i.test((prod && prod.nombre) || e.nombre || '') && !aplicaSerie(mm, ((prod && prod.marca) || '').trim() || 'Sin marca', acabRef.current.serie, !/cinta|escaladora|el[ií]ptica|mancuerna/i.test((prod && prod.nombre) || e.nombre || ''))) a.serieFallos = (a.serieFallos || 0) + 1;
         { // posición, elevación y espejo propios del modelo (solo esta copia): el bloque del plano no se mueve
           const me2 = modosEq[e.id] || {}, phi = g.rotation.y;
           if (me2.pos || me2.zM) { const dxw = me2.pos ? (me2.pos.x - e.cx) * CM : 0, dzw = me2.pos ? (me2.pos.y - e.cy) * CM : 0; mm.position.x += dxw * Math.cos(phi) - dzw * Math.sin(phi); mm.position.z += dxw * Math.sin(phi) + dzw * Math.cos(phi); mm.position.y += (me2.zM || 0) * CM; }
