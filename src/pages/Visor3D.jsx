@@ -9335,12 +9335,14 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       {presAbierto && (
         <div style={{ position: 'absolute', right: 12, top: 56, bottom: 12, width: 330, background: 'rgba(24,24,24,0.95)', color: '#fff', borderRadius: 10, padding: 10, overflow: 'auto', fontSize: 13, zIndex: 6, boxShadow: '0 4px 16px rgba(0,0,0,0.3)' }}>
           <div style={{ fontWeight: 700, marginBottom: 8, display: 'flex', alignItems: 'flex-start' }}><span style={{ flex: 1 }}>5 · Presentar el modelo <span style={{ fontWeight: 400, opacity: 0.55, fontSize: 11 }}>lo que ve el cliente</span></span><span onClick={() => setPresAbierto(false)} title="Cerrar" style={{ cursor: 'pointer', opacity: 0.7, padding: '0 4px', fontSize: 15 }}>✕</span></div>
+          <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#c9a46c', color: '#1e1b18', fontWeight: 700 }} onClick={() => setEntrega(true)} title="Renders, planos y activar la presentación en el portal del cliente, todo en una ventana">📦 Entrega al cliente</button>
+          <details style={{ marginBottom: 4 }}>
+            <summary style={{ cursor: 'pointer', opacity: 0.65, fontSize: 12, padding: '6px 2px', marginBottom: 8 }}>Otras formas de presentar (tour, maqueta…)</summary>
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8 }} disabled={generandoParada || generando360 || estado !== 'listo'} onClick={() => { setPresAbierto(false); setTourPipeline(true); }}>🎬 Crear tour</button>
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#3f7d3a' }} onClick={() => { setToursAbierto(true); cargaToursV(); }} title="Genera el tour con las paradas marcadas «En el tour» y copia o abre su enlace">🎫 Tour del cliente: generar, ver y copiar enlace</button>
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 6, background: '#3f5f4a' }} disabled={estado !== 'listo'} onClick={async () => { try { const r = await api.get('/medicion/' + id + '/tour-firma'); window.open(window.location.origin + '/maqueta/' + encodeURIComponent(id) + '/' + r.data.firma, '_blank'); setAviso('Vista previa abierta en otra pestaña: es la presentación con lo último que has guardado, tal y como la verá el cliente. Si te gusta, pulsa Publicar.'); } catch (e) { setAviso('No se pudo abrir la vista previa: ' + (e?.response?.data?.error || e.message)); } }} title="Abre en otra pestaña la presentación tal y como la verá el cliente, sin publicar nada">👁 Ver cómo la verá el cliente (vista previa)</button>
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#111' }} disabled={estado !== 'listo'} onClick={() => enlaceLigera(false)} title="Distribución por plantas con máquinas por grupo muscular y m² por zona. Ligera: va igual en cualquier móvil. Se actualiza sola con el proyecto">📐 Copiar enlace de la distribución (ligera)</button>
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8 }} disabled={estado !== 'listo'} onClick={() => enlaceLigera(true)} title="Abre la distribución en modo edición: toca una máquina y pulsa Ocultar para que el cliente no la vea">✏️ Editar la distribución (fichas, renders, ocultar)</button>
-          <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#c9a46c', color: '#1e1b18', fontWeight: 700 }} onClick={() => setEntrega(true)} title="Renders, planos y activar la presentación en el portal del cliente, todo en una ventana">📦 Entrega al cliente</button>
           <div style={{ border: '1px solid #3a3a3a', borderRadius: 8, padding: 8, marginBottom: 8 }}>
             <div style={{ fontWeight: 600, marginBottom: 4 }}>🏠 Maqueta para el presentador</div>
             <div style={{ opacity: 0.65, fontSize: 11, lineHeight: 1.4, marginBottom: 6 }}>Saca la casa en isométrico (sin techos) y la IA la convierte en una imagen fotorrealista de maqueta.</div>
@@ -9350,6 +9352,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             </div>}
             {giroEst?.trabajando ? <div style={{ fontSize: 12, color: '#d2ad70', marginTop: 6 }}>⏳ {giroEst.texto}</div> : <button style={{ ...btn, width: '100%', marginTop: 6, background: '#3f7d3a' }} disabled={estado !== 'listo'} onClick={exportarGiro} title="Prepara 36 vistas alrededor de la casa para renderizarlas gratis con Blender en tu PC y poder girar la maqueta">🎞 Giro 360° gratis (Blender en tu PC)</button>}
           </div>
+          </details>
         </div>
       )}
       {galAbierta && (
