@@ -3187,24 +3187,6 @@ function elevSvg(C,px,el,codes,flat){
     if(hc<H)h+='<rect x="'+f2(c0)+'" y="0" width="'+f2(Lv)+'" height="'+f2(H-hc)+'" style="fill:#d8d5cf;stroke:'+col+';stroke-width:'+f2(px)+'"/>'+txt(C,px,c0+Lv/2,(H-hc)/2+4*px,'Faldón de fibrocemento (tipo Plycem) · h '+fmtU(H-hc),col,10,600);
   }
   var llamZ=[]; /* llamadas de la derecha: trozos de acabado, recrecidos y piezas con acabado */
-  (st&&st.v&&st.v.mm||[]).forEach(function(m){
-    if(m.wall!==el.w.id||m.sd!==el.sd)return;
-    var mx0=el.rev?el.L-m.s1:m.s0,mw=m.s1-m.s0,my=H-(m.y0||0)-m.h,slx=st.sel&&st.sel.t==='mm'&&st.sel.id===m.id;
-    if(mw<=0)return;
-    if(m.k==='tv'){ /* tele: pantalla negra con un reflejo suave */
-      h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" rx="'+f2(Math.min(3,m.h*0.04))+'" style="fill:#1c1c1e;stroke:'+(slx?C.accent:'#000')+';stroke-width:'+f2((slx?2.6:1.2)*px)+'"/>';
-      h+='<rect x="'+f2(mx0+2.5)+'" y="'+f2(my+2.5)+'" width="'+f2(Math.max(0,mw-5))+'" height="'+f2(Math.max(0,m.h-5))+'" style="fill:#2a2c31;stroke:none"/>';
-      h+='<polygon points="'+f2(mx0+mw*0.55)+','+f2(my+2.5)+' '+f2(mx0+mw-2.5)+','+f2(my+2.5)+' '+f2(mx0+mw-2.5)+','+f2(my+m.h*0.45)+'" style="fill:#ffffff;fill-opacity:.06"/>';
-      h+=txt(C,px,mx0+mw/2,my+m.h+12*px,mmCod(m)+' '+mmNombre(m),C.label,9.5,600);
-      if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);
-      return;
-    }
-    if(m.ac){h+=acVisSvg(m.ac,mx0,my,mw,m.h,flat,px);llamZ.push({k:'m:'+m.id,ax:mx0+mw*0.75,ay:my+Math.min(m.h*0.35,60),code:codes[m.ac]||'',m:conNombre(matOf('acab',m.ac),m.mat)})}
-    h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" style="fill:'+(m.luz?C.warn:col)+';fill-opacity:'+(m.ac?0:m.luz?.22:m.k==='pan'?.18:.07)+';stroke:'+(slx?C.accent:col)+';stroke-width:'+f2((slx?2.6:1.2)*px)+(m.k==='hor'?';stroke-dasharray:'+f2(5*px)+' '+f2(3*px):'')+'"/>';
-    if(m.k==='mue'||m.k==='baj')h+=ln(mx0+mw/2,my,mx0+mw/2,my+m.h,col,0.8*px)+ln(mx0,my+m.h*0.5,mx0+mw,my+m.h*0.5,col,0.6*px);
-    h+=txt(C,px,mx0+mw/2,my+Math.min(m.h/2,18*px)+4*px,mmCod(m)+' '+mmNombre(m),col,10,600);
-    if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);
-  });
   (st&&st.v&&st.v.fz||[]).forEach(function(z){
     if(z.wall!==el.w.id||z.sd!==el.sd)return;
     var zm=matOf('acab',z.mat),zx=z.x0,zw=z.x1-z.x0,zy=H-z.y1,zh=z.y1-z.y0;
@@ -3235,6 +3217,25 @@ function elevSvg(C,px,el,codes,flat){
       }
     });
     if(slr){var gs0=Math.max(0,Math.min(L,rc.s0)),gs1=Math.max(0,Math.min(L,rc.s1));guiasPieza('rc',rc.id,el.rev?L-gs1:gs0,gs1-gs0,0,Math.min(H,rcAlto(rc)))}
+  });
+  /* teles, espejos y muebles van montados sobre el trasdosado: se dibujan después para que no queden tapados */
+  (st&&st.v&&st.v.mm||[]).forEach(function(m){
+    if(m.wall!==el.w.id||m.sd!==el.sd)return;
+    var mx0=el.rev?el.L-m.s1:m.s0,mw=m.s1-m.s0,my=H-(m.y0||0)-m.h,slx=st.sel&&st.sel.t==='mm'&&st.sel.id===m.id;
+    if(mw<=0)return;
+    if(m.k==='tv'){ /* tele: pantalla negra con un reflejo suave */
+      h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" rx="'+f2(Math.min(3,m.h*0.04))+'" style="fill:#1c1c1e;stroke:'+(slx?C.accent:'#000')+';stroke-width:'+f2((slx?2.6:1.2)*px)+'"/>';
+      h+='<rect x="'+f2(mx0+2.5)+'" y="'+f2(my+2.5)+'" width="'+f2(Math.max(0,mw-5))+'" height="'+f2(Math.max(0,m.h-5))+'" style="fill:#2a2c31;stroke:none"/>';
+      h+='<polygon points="'+f2(mx0+mw*0.55)+','+f2(my+2.5)+' '+f2(mx0+mw-2.5)+','+f2(my+2.5)+' '+f2(mx0+mw-2.5)+','+f2(my+m.h*0.45)+'" style="fill:#ffffff;fill-opacity:.06"/>';
+      h+=txt(C,px,mx0+mw/2,my+m.h+12*px,mmCod(m)+' '+mmNombre(m),C.label,9.5,600);
+      if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);
+      return;
+    }
+    if(m.ac){h+=acVisSvg(m.ac,mx0,my,mw,m.h,flat,px);llamZ.push({k:'m:'+m.id,ax:mx0+mw*0.75,ay:my+Math.min(m.h*0.35,60),code:codes[m.ac]||'',m:conNombre(matOf('acab',m.ac),m.mat)})}
+    h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" style="fill:'+(m.luz?C.warn:col)+';fill-opacity:'+(m.ac?0:m.luz?.22:m.k==='pan'?.18:.07)+';stroke:'+(slx?C.accent:col)+';stroke-width:'+f2((slx?2.6:1.2)*px)+(m.k==='hor'?';stroke-dasharray:'+f2(5*px)+' '+f2(3*px):'')+'"/>';
+    if(m.k==='mue'||m.k==='baj')h+=ln(mx0+mw/2,my,mx0+mw/2,my+m.h,col,0.8*px)+ln(mx0,my+m.h*0.5,mx0+mw,my+m.h*0.5,col,0.6*px);
+    h+=txt(C,px,mx0+mw/2,my+Math.min(m.h/2,18*px)+4*px,mmCod(m)+' '+mmNombre(m),col,10,600);
+    if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);
   });
   (el.pils||[]).filter(function(q){return q.att}).forEach(function(q){
     h+='<rect x="'+f2(q.x0)+'" y="0" width="'+f2(q.w)+'" height="'+H+'" style="fill:'+hexMix(C.bg,'#000000',0.09)+';stroke:'+col+';stroke-width:'+f2(1.5*px)+'"/>';
@@ -5677,7 +5678,7 @@ function cristalSvg(view){
   if(view==='alz')return ''; /* en los alzados el cristal se dibuja dentro de cada alzado */
   return st.v.walls.map(function(w){
     if(!w.cri||!wallVis(w,view)||(w.criDem&&view!=='actual'&&view!=='demol'))return '';var g=wg(w);
-    return '<line x1="'+f2(g.a.x)+'" y1="'+f2(g.a.y)+'" x2="'+f2(g.b.x)+'" y2="'+f2(g.b.y)+'" style="stroke:#8fc3dc;stroke-width:'+f2((w.t||12)*0.6)+(w.criDem&&view==='demol'?';stroke:#d9534f;stroke-dasharray:14 8':'')+';pointer-events:none"/>'+(w.criDem?'':faldonRotulo(w,g));
+    return '<line x1="'+f2(g.a.x)+'" y1="'+f2(g.a.y)+'" x2="'+f2(g.b.x)+'" y2="'+f2(g.b.y)+'" style="stroke:#8fc3dc;stroke-width:'+f2((w.t||12)*0.6)+(w.criDem&&view==='demol'?';stroke:#d9534f;stroke-dasharray:14 8':'')+';pointer-events:none"/>'+(w.criDem||view==='actual'||view==='demol'?'':faldonRotulo(w,g));
   }).join('');
 }
 /* cotas y etiquetas: al acercar mantienen su tamaño en pantalla; al alejar más allá de «el plano entero» encogen con el dibujo, para que no se coman el plano */
