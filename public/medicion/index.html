@@ -5578,7 +5578,7 @@ function render(){
   }
   fondoMenu();
   dimHits=[];cotaLineas=[];llamHits=[];colectaDim=true;
-  svg.innerHTML='<g id="vp" transform="translate('+f2(st.tx)+' '+f2(st.ty)+') scale('+st.k+')">'+gridSvg(CSS,st.k)+fondoSvg(st.view)+pisoFantasmaSvg(st.view)+extSvg(st.view)+scene(CSS,st.k,st.view,{sel:st.sel,nodes:true,dims:st.dims,limpio:true,adj:!!st.cotasAdj,adjSel:st.adjSel,marks:!!st.verMarcas||!!st.v.alzMarcas})+multiSvg()+'<path id="prev" style="fill:none;stroke:var(--accent);stroke-width:'+f2(2.4/st.k)+';stroke-linecap:round;stroke-linejoin:round"/></g>';
+  svg.innerHTML='<g id="vp" transform="translate('+f2(st.tx)+' '+f2(st.ty)+') scale('+st.k+')">'+gridSvg(CSS,st.k)+fondoSvg(st.view)+pisoFantasmaSvg(st.view)+extSvg(st.view)+scene(CSS,st.k,st.view,{sel:st.sel,nodes:true,dims:st.dims,limpio:true,adj:!!st.cotasAdj,adjSel:st.adjSel,marks:!!st.verMarcas||!!st.v.alzMarcas})+cristalSvg(st.view)+multiSvg()+'<path id="prev" style="fill:none;stroke:var(--accent);stroke-width:'+f2(2.4/st.k)+';stroke-linecap:round;stroke-linejoin:round"/></g>';
   colectaDim=false;
 }
 /* en Distribución se ven (suaves) las zonas exteriores, para colocar máquinas en ellas */
@@ -5588,6 +5588,12 @@ function extSvg(view){
     if(r.k!=='s'||!r.ext)return '';var p=spPts(r);if(!p)return '';var m=matOf('suelos',r.mat);
     var cx=p.reduce(function(a,q){return a+q.x},0)/p.length,cy=p.reduce(function(a,q){return a+q.y},0)/p.length;
     return '<polygon points="'+p.map(function(q){return f2(q.x)+','+f2(q.y)}).join(' ')+'" style="fill:'+(m.c||'#a9cf92')+';fill-opacity:.35;stroke:'+(m.c||'#a9cf92')+';stroke-width:'+f2(1.5/st.k)+';stroke-dasharray:'+f2(6/st.k)+' '+f2(4/st.k)+'"/><text x="'+f2(cx)+'" y="'+f2(cy)+'" text-anchor="middle" style="font-size:'+f2(12/st.k)+'px;fill:#5d7a4c">Zona exterior</text>';
+  }).join('');
+}
+function cristalSvg(view){
+  return st.v.walls.map(function(w){
+    if(!w.cri||!wallVis(w,view))return '';var g=wg(w);
+    return '<line x1="'+f2(g.a.x)+'" y1="'+f2(g.a.y)+'" x2="'+f2(g.b.x)+'" y2="'+f2(g.b.y)+'" style="stroke:#8fc3dc;stroke-width:'+f2((w.t||12)*0.6)+';pointer-events:none"/>';
   }).join('');
 }
 var raf=0;
@@ -7739,6 +7745,7 @@ function panelSel(focus){
       if(aA)h+=fld('adj_a','Muro que corta al inicio (cm, '+(st.v.cb==='int'?'interior':'a ejes')+')',Math.round(wg(aA).l-offInt(aA)));
       if(aB)h+=fld('adj_b','Muro que corta al final (cm, '+(st.v.cb==='int'?'interior':'a ejes')+')',Math.round(wg(aB).l-offInt(aB)));
     }
+    h+='<label class="fld chk"><input type="checkbox" data-t="w_cri"'+(w.cri?' checked':'')+'><span><b>Todo de cristal</b> (como una pista de pádel)</span></label><p class="note" style="margin:0 0 6px">El muro entero es de cristal, sin marcos ni postes en las esquinas. No hace falta poner ventanas; las puertas sí se respetan.</p>';
     h+='<div class="lab">Estado</div>'+seg3(w.s,'wstate');
     var gtipo=w.tipo||(w.s==='new'&&w.auto?'TAB-new':null),gE=espesorTipo(gtipo);
     h+='<div style="height:10px"></div>'+fld('thick','Grosor (cm)'+(gE&&!w.tm?' · según el tipo':''),w.t);
@@ -8695,6 +8702,7 @@ $('side').addEventListener('change',function(e){
   }
   if(t==='eq_lock'&&st.sel&&st.sel.t==='eq'){var ql=by(st.v.eq,st.sel.id);if(ql){snap();ql.lock=!!e.target.checked;commit(false)}return}
   if(t==='pil_dir'&&st.sel&&st.sel.t==='pil'){var pd=pl(st.sel.id);if(pd){snap();pd.dir=e.target.value==='v'?'v':'h';commit(false);panelSel()}return}
+  if(t==='w_cri'&&st.sel&&st.sel.t==='wall'){var wcr=wl(st.sel.id);if(wcr){snap();if(e.target.checked)wcr.cri=true;else delete wcr.cri;commit(false);render();panelSel()}return}
   if(t==='w_tnm'&&st.sel&&st.sel.t==='wall'){var wn=wl(st.sel.id);if(wn){snap();var tv=e.target.value.trim().slice(0,60);if(tv)wn.tnm=tv;else delete wn.tnm;commit(false);panelSel()}return}
   if(t==='w_tipo'&&st.sel&&st.sel.t==='wall'){var wq=wl(st.sel.id);if(wq){snap();if(e.target.value)wq.tipo=e.target.value;else delete wq.tipo;delete wq.tm;aplicarTipo(wq);commit(false);panelSel();drawDet();if(wq.tipo&&espesorTipo(wq.tipo))toast('Grosor del muro: '+fmt(espesorTipo(wq.tipo)*10)+' mm, según las capas del tipo elegido')}return}
   if(t==='alt_g'){var ng=num(e.target.value);if(!(ng>=100&&ng<=1000)){toast('Escribe una altura entre 100 y 1000 cm');return}snap();st.v.altura=ng;try{$('v-altura').value=ng}catch(_){}commit(false);panelSel();toast('Altura de las paredes: '+fmt(ng)+' cm');return}
@@ -11675,8 +11683,8 @@ function buildModelo3d1(){
   var v=st.v,out={version:1,nombre:v.nombre||'',altura:wallH(),muros:[],salas:[],pilares:[],equipos:[]};
   v.walls.forEach(function(w){
     var g=wg(w);
-    out.muros.push({id:w.id,a:[f2(g.a.x),f2(g.a.y)],b:[f2(g.b.x),f2(g.b.y)],t:w.t||12,h:wh(w),estado:w.s||'ex',
-      ab:v.ops.filter(function(o){return o.wall===w.id}).map(function(o){return {id:o.id,p:f2(o.p),w:f2(o.w),h:f2(o.h),sill:f2(o.sill||0),tipo:o.t,tip:o.tip||'',mat:o.mat||'',nm:o.nm||'',estado:o.s||'ex',flip:!!o.flip,side:o.side<0?-1:1}})});
+    out.muros.push({id:w.id,a:[f2(g.a.x),f2(g.a.y)],b:[f2(g.b.x),f2(g.b.y)],t:w.t||12,h:wh(w),estado:w.s||'ex',cristal:!!w.cri,
+      ab:v.ops.filter(function(o){return o.wall===w.id&&!(w.cri&&o.t!=='door')}).map(function(o){return {id:o.id,p:f2(o.p),w:f2(o.w),h:f2(o.h),sill:f2(o.sill||0),tipo:o.t,tip:o.tip||'',mat:o.mat||'',nm:o.nm||'',estado:o.s||'ex',flip:!!o.flip,side:o.side<0?-1:1}})});
   });
   roomFaces('distrib').forEach(function(f){
     var zs=zoneIn(f,'s'),zt=zoneIn(f,'t'),ms=zs?matOf('suelos',zs.mat):null,mt=zt?matOf('techos',zt.mat):null;

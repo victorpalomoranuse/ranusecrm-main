@@ -2295,6 +2295,37 @@ function muroGeo(L, alto, t, abs, nichos) {
   g.scale(CM, CM, CM);
   return g;
 }
+// Muro entero de cristal, como el de una pista de pádel: paños de unos 2 m sin marcos, separados por una junta fina y cogidos con herrajes redondos.
+// Va de nodo a nodo, así dos muros de cristal se juntan en la esquina sin poste. Las puertas se recortan del cristal.
+function muroCristal(m, L, alto) {
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial());
+  mesh.userData = { capa: 'muros', muroId: m.id };
+  const vidrio = new THREE.MeshPhysicalMaterial({ color: 0xdcebee, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.6 });
+  const acero = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.3, metalness: 0.85 });
+  const puertas = (m.ab || []).map(o => [o.p, o.p + o.w, (o.sill || 0) + (o.h || 210)]);
+  const n = Math.max(1, Math.round(L / 200)), paso = L / n, J = 0.4;
+  const pano = (x0, x1, y0, y1) => {
+    if (x1 - x0 < 2 || y1 - y0 < 2) return;
+    const b = new THREE.Mesh(new THREE.BoxGeometry((x1 - x0) * CM, (y1 - y0) * CM, 1.2 * CM), vidrio);
+    b.position.set((x0 + x1) / 2 * CM, (y0 + y1) / 2 * CM, 0);
+    b.userData = { capa: 'huecos', hueco: { muroId: m.id, id: m.id, p: 0, w: L, h: alto, sill: 0, tipo: 'window' }, zona: 'cristal' };
+    mesh.add(b);
+    if (x1 - x0 < 40 || y1 - y0 < 40) return;
+    [[x0 + 12, y0 + 12], [x1 - 12, y0 + 12], [x0 + 12, y1 - 12], [x1 - 12, y1 - 12]].forEach(([px, py]) => {
+      const h = new THREE.Mesh(new THREE.CylinderGeometry(2.2 * CM, 2.2 * CM, 2.6 * CM, 16), acero);
+      h.rotation.x = Math.PI / 2; h.position.set(px * CM, py * CM, 0); h.userData = { capa: 'huecos', zona: 'herraje' }; mesh.add(h);
+    });
+  };
+  for (let i = 0; i < n; i++) {
+    const a = i * paso + (i ? J : 0), b = (i + 1) * paso - (i < n - 1 ? J : 0);
+    const cortes = [...new Set([a, b, ...puertas.flatMap(p => [p[0], p[1]]).filter(x => x > a && x < b)])].sort((x, y) => x - y);
+    for (let k = 0; k < cortes.length - 1; k++) {
+      const x0 = cortes[k], x1 = cortes[k + 1], med = (x0 + x1) / 2, p = puertas.find(q => med > q[0] && med < q[1]);
+      pano(x0, x1, p ? Math.min(alto, p[2]) : 0, alto);
+    }
+  }
+  return mesh;
+}
 function muro(m, h0) {
   const [ax, ay] = m.a, [bx, by] = m.b;
   const L = Math.hypot(bx - ax, by - ay);
@@ -2310,9 +2341,8 @@ function muro(m, h0) {
     abs.push([x0, y0, x1, y1]);
   }
   const t = m.t || 12;
-  const g = muroGeo(L, alto, t, abs, []);
-  const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: m.estado === 'new' ? 0xf1ece6 : 0xe4e0db, roughness: 0.95 }));
-  mesh.userData = { capa: 'muros', muroId: m.id, geoBase: { L, alto, t, abs } };
+  const mesh = m.cristal ? muroCristal(m, L, alto) : new THREE.Mesh(muroGeo(L, alto, t, abs, []), new THREE.MeshStandardMaterial({ color: m.estado === 'new' ? 0xf1ece6 : 0xe4e0db, roughness: 0.95 }));
+  if (!m.cristal) mesh.userData = { capa: 'muros', muroId: m.id, geoBase: { L, alto, t, abs } };
   // puertas y ventanas: marco y hoja (puerta) o cristal (ventana), en el hueco del muro (el muro está en metros y centrado en su grosor)
   for (const o of m.ab || []) {
     const x0 = Math.max(0.5, Math.min(L - 1, o.p)), x1 = Math.max(x0 + 1, Math.min(L - 0.5, o.p + o.w));
@@ -2327,7 +2357,7 @@ function muro(m, h0) {
   }
   // Esquinas: dos muros que se juntan por sus extremos dejaban un hueco cuadrado en el rincón exterior (cada caja llega hasta el eje del otro muro, no hasta su cara).
   // Se rellena con un trozo del mismo grosor que sigue el acabado del muro (muroId) y que no cuenta como parte pintable (overlay).
-  (m.rel || []).forEach(r => {
+  (m.cristal ? [] : (m.rel || [])).forEach(r => {
     const f = new THREE.Mesh(new THREE.BoxGeometry(r.ext * CM, alto * CM, t * CM), new THREE.MeshStandardMaterial({ color: m.estado === 'new' ? 0xf1ece6 : 0xe4e0db, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     f.position.set((r.fin === 'a' ? -r.ext / 2 : L + r.ext / 2) * CM, (alto / 2) * CM, 0);
     f.castShadow = f.receiveShadow = true; f.userData = { capa: 'muros', muroId: m.id, overlay: true, relleno: true, parte: 'canto-' + r.fin }; mesh.add(f);
