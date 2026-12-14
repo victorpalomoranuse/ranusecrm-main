@@ -5630,7 +5630,7 @@ function render(){
   }
   fondoMenu();
   dimHits=[];cotaLineas=[];llamHits=[];colectaDim=true;
-  svg.innerHTML='<g id="vp" transform="translate('+f2(st.tx)+' '+f2(st.ty)+') scale('+st.k+')">'+gridSvg(CSS,st.k)+fondoSvg(st.view)+pisoFantasmaSvg(st.view)+extSvg(st.view)+scene(CSS,st.k,st.view,{sel:st.sel,nodes:true,dims:st.dims,limpio:true,adj:!!st.cotasAdj,adjSel:st.adjSel,marks:!!st.verMarcas||!!st.v.alzMarcas})+cristalSvg(st.view)+multiSvg()+'<path id="prev" style="fill:none;stroke:var(--accent);stroke-width:'+f2(2.4/st.k)+';stroke-linecap:round;stroke-linejoin:round"/></g>';
+  svg.innerHTML='<g id="vp" transform="translate('+f2(st.tx)+' '+f2(st.ty)+') scale('+st.k+')">'+gridSvg(CSS,st.k)+fondoSvg(st.view)+pisoFantasmaSvg(st.view)+extSvg(st.view)+scene(CSS,kRotulos(),st.view,{sel:st.sel,nodes:true,dims:st.dims,limpio:true,adj:!!st.cotasAdj,adjSel:st.adjSel,marks:!!st.verMarcas||!!st.v.alzMarcas})+cristalSvg(st.view)+multiSvg()+'<path id="prev" style="fill:none;stroke:var(--accent);stroke-width:'+f2(2.4/st.k)+';stroke-linecap:round;stroke-linejoin:round"/></g>';
   colectaDim=false;
 }
 /* en Distribución se ven (suaves) las zonas exteriores, para colocar máquinas en ellas */
@@ -5647,6 +5647,11 @@ function cristalSvg(view){
     if(!w.cri||!wallVis(w,view))return '';var g=wg(w);
     return '<line x1="'+f2(g.a.x)+'" y1="'+f2(g.a.y)+'" x2="'+f2(g.b.x)+'" y2="'+f2(g.b.y)+'" style="stroke:#8fc3dc;stroke-width:'+f2((w.t||12)*0.6)+';pointer-events:none"/>';
   }).join('');
+}
+/* cotas y etiquetas: al acercar mantienen su tamaño en pantalla; al alejar más allá de «el plano entero» encogen con el dibujo, para que no se coman el plano */
+function kRotulos(){
+  var b=bbox();if(!b||!(W>0&&H>0))return st.k;
+  return Math.max(st.k,clampK(Math.min(W/(b.x1-b.x0+240),H/(b.y1-b.y0+240)))); /* la misma escala que «Encajar» */
 }
 var raf=0;
 function req(){if(!raf)raf=requestAnimationFrame(function(){raf=0;render()})}
