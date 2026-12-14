@@ -2304,6 +2304,11 @@ function muroCristal(m, L, alto) {
   const acero = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.3, metalness: 0.85 });
   const puertas = (m.ab || []).map(o => [o.p, o.p + o.w, (o.sill || 0) + (o.h || 210)]);
   const n = Math.max(1, Math.round(L / 200)), paso = L / n, J = 0.4;
+  const tope = m.criH > 0 ? Math.min(alto, m.criH) : alto; // altura del vidrio; por encima, faldón de fibrocemento
+  if (tope < alto - 1) {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(L * CM, (alto - tope) * CM, (m.t || 12) * CM), new THREE.MeshStandardMaterial({ color: 0xd8d5cf, roughness: 0.9 }));
+    f.position.set(L / 2 * CM, (tope + alto) / 2 * CM, 0); f.userData = { capa: 'muros', muroId: m.id }; mesh.add(f);
+  }
   const pano = (x0, x1, y0, y1) => {
     if (x1 - x0 < 2 || y1 - y0 < 2) return;
     const b = new THREE.Mesh(new THREE.BoxGeometry((x1 - x0) * CM, (y1 - y0) * CM, 1.2 * CM), vidrio);
@@ -2321,7 +2326,7 @@ function muroCristal(m, L, alto) {
     const cortes = [...new Set([a, b, ...puertas.flatMap(p => [p[0], p[1]]).filter(x => x > a && x < b)])].sort((x, y) => x - y);
     for (let k = 0; k < cortes.length - 1; k++) {
       const x0 = cortes[k], x1 = cortes[k + 1], med = (x0 + x1) / 2, p = puertas.find(q => med > q[0] && med < q[1]);
-      pano(x0, x1, p ? Math.min(alto, p[2]) : 0, alto);
+      pano(x0, x1, p ? Math.min(tope, p[2]) : 0, tope);
     }
   }
   return mesh;
