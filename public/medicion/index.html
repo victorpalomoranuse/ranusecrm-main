@@ -11050,18 +11050,22 @@ function muebleLam(doc,idx,total,o,id){
   var d=Object.assign({},DLIB[id],detState().over[id]||{}),g=GEO2[DLIB[id].geo],vs=g.lam;
   var F=carpFrame(doc,idx,total,o,'Mueble a medida · '+d.n.replace(/ a medida$/i,''),'Cotas en mm. El carpintero mide el hueco antes de fabricar.'),p=F.p,mg=F.mg,PW=F.PW,fy=F.fy,f=F.f;
   var Ns=[5,10,15,20,25,50,75],W=PW-2*mg-18,x=mg+9,y=mg+30,filaH=0,H=fy-y-26*f,legend={},altoF=H/2-4;
-  vs.forEach(function(v,i){
-    var cols=vs.length>3?2:vs.length,cw=W/cols,ch=vs.length>3?altoF:H,cx=x+(i%cols)*cw,cy=y+Math.floor(i/cols)*(ch+4);
-    var pr=mkG(1);v[1]({},pr);var N=Ns[Ns.length-1],j;for(j=0;j<Ns.length;j++){if(pr.bw/Ns[j]<=cw-18&&pr.bh/Ns[j]<=ch-14){N=Ns[j];break}}
-    var q=mkG(N);v[1]({},q);
-    p.svg('<g transform="translate('+f2(cx+(cw-q.bw*q.s)/2+4)+' '+f2(cy+6)+')">'+q.sh+'</g>');
-    p.text(cx+cw/2,cy+ch-1,v[0]+' · 1:'+N,7.5*f,{bold:true,col:INK,anchor:'middle'});
-    Object.keys(q.leg).forEach(function(k){legend[k]=q.leg[k]});
-  });
+  function busca(re){return vs.filter(function(v){return re.test(v[0])})[0]}
+  var fr=vs[0],lat=busca(/lateral/i),pla=busca(/^Planta/i),axo=busca(/Axonom/i),c1=W*(pla?0.4:0.36),c2=W*(pla?0.18:0.22),c3=W-c1-c2;
+  function med(v){var m=mkG(1);v[1]({},m);return m}
+  var mF=med(fr),mL=lat?med(lat):null,mP=pla?med(pla):null,mA=axo?med(axo):null,N=50,k;
+  for(k=0;k<Ns.length;k++){var n=Ns[k];if(mF.bw/n<=c1-12&&(!mL||mL.bw/n<=c2-8)&&(mF.bh+(mP?mP.bh:0))/n<=H-(mP?26:14)){N=n;break}}
+  function pinta(v,n,cx,top,cw){var q=mkG(n);v[1]({},q);p.svg('<g transform="translate('+f2(cx+(cw-q.bw*q.s)/2+3)+' '+f2(top)+')">'+roble(q.sh)+'</g>');p.text(cx+cw/2,top+q.bh*q.s+5,v[0]+' · 1:'+n,7.5*f,{bold:true,col:INK,anchor:'middle'});Object.keys(q.leg).forEach(function(kk){legend[kk]=q.leg[kk]});return q.bh*q.s}
+  var y1=y+8,hF=pinta(fr,N,x,y1,c1);
+  if(pla)pinta(pla,N,x,y1+hF+14,c1);
+  if(lat)pinta(lat,N,x+c1,y1,c2);
+  if(axo){var NA=50;for(k=0;k<Ns.length;k++){if(mA.bw/Ns[k]<=c3-14&&mA.bh/Ns[k]<=H-20){NA=Ns[k];break}}pinta(axo,NA,x+c1+c2,y1,c3)}
   var ks=Object.keys(legend).sort(function(a,b){return a-b}),ly=fy-22*f;
   ks.forEach(function(k,i){p.text(x+Math.floor(i/3)*(W/3),ly+(i%3)*4.2*f,k+'. '+legend[k],7*f,{col:INK})});
   if(d.note)wrapTxt(d.note,W,7.2*f*25.4/72,2).forEach(function(t,j){p.text(x,ly+14*f+j*3.6*f,t,7.2*f,{bold:true,col:INK})});
 }
+/* la madera de los muebles se dibuja en tono roble marrón */
+function roble(sh){var m={'#ecd9bd':'#94714f','#b08a5c':'#6e5136','#e2c59c':'#a9845e','#d9b98d':'#96734f','#d3ae80':'#8e6c4a','#c9a477':'#846342','#b98f63':'#6f5236','#8a6a46':'#553f2a','#6f5436':'#47331f'};return sh.replace(/#[0-9a-f]{6}/gi,function(c){return m[c.toLowerCase()]||c})}
 function detPage(doc,idx,total,o,pg){
   if(pg.mueble)return muebleLam(doc,idx,total,o,pg.mueble);
   var F=carpFrame(doc,idx,total,o,'Detalles constructivos','Espesores en mm. Validar con el proyecto técnico y los fabricantes.'),p=F.p,f=F.f,mg=F.mg,PW=F.PW,fy=F.fy,body=7*f+(F.A3?0:0.4);
@@ -11072,7 +11076,7 @@ function detPage(doc,idx,total,o,pg){
     p.text(cx+3,cy+6*f,fitTxt(d.n,cw-8,true,(body+1.5)*25.4/72),body+1.5,{bold:true,col:INK});
     if(d.geo){
       p.line(cx,cy+9*f,cx+cw,cy+9*f,LINEC,0.2);
-      var gg=detGeo(id,cw-8,chh-14*f-(d.note?9*f:0));
+      var gg=detGeo(id,cw-8,chh-14*f-(d.note?9*f:0));if(/^E-(mueb|mostr)$/.test(id)&&gg)gg.shapes=roble(gg.shapes);
       p.svg('<g transform="translate('+f2(cx+4)+' '+f2(cy+11*f)+')">'+gg.shapes+'</g>');
       if(d.note){wrapTxt(d.note,cw-8,(5*f+0.6)*25.4/72,3).forEach(function(t,j){p.text(cx+4,cy+chh-9*f+j*3.2*f,t,5*f+0.6,{col:INK})})}
       return;
