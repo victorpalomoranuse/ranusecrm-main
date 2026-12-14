@@ -61,7 +61,9 @@ router.get('/portal/:code/vista3d', async (req, res) => {
     const { data: proyecto } = await supabase.from('client_projects').select('id').eq('access_code', code).maybeSingle();
     if (!proyecto) return res.status(404).json({ error: 'Proyecto no encontrado' });
     const { data: planos } = await supabase.from('mediciones').select('id, data').eq('project_id', proyecto.id).order('updated_at', { ascending: false }).limit(5);
-    const plano = (planos || []).find(p => p.data?.walls?.length);
+    // al cliente solo el plano marcado como «enseñar»; con ?prueba=1 se puede ver antes el último
+    const conMuros = (planos || []).filter(p => p.data?.walls?.length);
+    const plano = conMuros.find(p => p.data.escena3d?.ligera?.portal) || (req.query.prueba ? conMuros[0] : null);
     res.set('Cache-Control', 'no-store');
     res.json({ ruta: plano ? '/maqueta-ligera/' + plano.id + '/' + firmaTour(plano.id) : null });
   } catch (err) { console.error('portal vista3d:', err); res.status(500).json({ error: 'No se pudo cargar la vista 3D' }); }

@@ -867,7 +867,8 @@ router.put('/:id/escena3d', async (req, res) => {
     if (error) throw error;
     if (!fila) return res.status(404).json({ error: 'Plano no encontrado' });
     const previa = fila.data?.escena3d || {};
-    const data = { ...fila.data, escena3d: { objetos: limpios, acabados, paleta, rodapie, guias, luces, texturas: previa.texturas || [], renders: previa.renders || [], iaPrefs: previa.iaPrefs || null,
+    // ...previa: lo que este guardado no toca (p. ej. `ligera`: puntos de render, zonas, flechas, ocultas) se conserva
+    const data = { ...fila.data, escena3d: { ...previa, objetos: limpios, acabados, paleta, rodapie, guias, luces, texturas: previa.texturas || [], renders: previa.renders || [], iaPrefs: previa.iaPrefs || null,
       modelosEq: req.body?.modelosEq === undefined ? (previa.modelosEq || {}) : Object.fromEntries(Object.entries(req.body.modelosEq && typeof req.body.modelosEq === 'object' ? req.body.modelosEq : {}).slice(0, 300).map(([k, v]) => [String(k).slice(0, 60), { modo: ['auto', 'caber', 'estirar', 'nativo'].includes(v?.modo) ? v.modo : 'estirar', rotM: [0, 90, 180, 270].includes(Number(v?.rotM)) ? Number(v.rotM) : 0, espejo: v?.espejo === 'z' ? 'z' : (v?.espejo ? 'x' : undefined), alin: v?.alin ? true : undefined, pos: (v?.pos && Number.isFinite(Number(v.pos.x)) && Number.isFinite(Number(v.pos.y))) ? { x: Math.round(Number(v.pos.x) * 10) / 10, y: Math.round(Number(v.pos.y) * 10) / 10 } : undefined, zM: Number.isFinite(Number(v?.zM)) && Number(v.zM) !== 0 ? Math.max(-500, Math.min(1000, Number(v.zM))) : undefined, medidas: (v?.medidas && [v.medidas.w, v.medidas.d, v.medidas.alto].every(n => Number(n) >= 5 && Number(n) <= 2000)) ? { w: Math.round(Number(v.medidas.w) * 10) / 10, d: Math.round(Number(v.medidas.d) * 10) / 10, alto: Math.round(Number(v.medidas.alto) * 10) / 10 } : undefined, v3: ['caja', 'otro', 'oculto'].includes(v?.v3) ? v.v3 : undefined, mod3: v?.v3 === 'otro' && String(v?.mod3?.url || '').startsWith('http') ? { url: String(v.mod3.url).slice(0, 500), tipo: String(v.mod3.tipo || 'glb').slice(0, 8), rot: Number(v.mod3.rot) || 0 } : undefined }])),
       huecosCfg: req.body?.huecosCfg === undefined ? (previa.huecosCfg || {}) : Object.fromEntries(Object.entries(req.body.huecosCfg && typeof req.body.huecosCfg === 'object' ? req.body.huecosCfg : {}).slice(0, 300).map(([k, v]) => [String(k).slice(0, 60), { abierta: Math.max(0, Math.min(110, num(v?.abierta, 0))), bisagra: v?.bisagra === 'der' ? 'der' : 'izq', sentido: v?.sentido === 'B' ? 'B' : 'A', estilo: ['lisa', 'moldurada', 'ranurada', 'vidrio_sup', 'vidrio_vert', 'vidrio_central', 'lamas'].includes(v?.estilo) ? v.estilo : undefined, manilla: ['palanca', 'barra', 'pomo', 'ninguna'].includes(v?.manilla) ? v.manilla : undefined, manillaColor: ['inox', 'negro', 'laton', 'blanco', 'cobre'].includes(v?.manillaColor) ? v.manillaColor : undefined, hojas: num(v?.hojas, 1) > 1 ? Math.min(8, Math.round(num(v?.hojas, 1))) : undefined, travesanos: num(v?.travesanos, 0) > 0 ? Math.min(6, Math.round(num(v?.travesanos, 0))) : undefined }])),
       tapetas: req.body?.tapetas === undefined ? (previa.tapetas || {}) : Object.fromEntries(Object.entries(req.body.tapetas && typeof req.body.tapetas === 'object' ? req.body.tapetas : {}).slice(0, 300).map(([k, v]) => [String(k).slice(0, 60), { on: !!v?.on, ancho: Math.max(2, Math.min(30, num(v?.ancho, 7))), vuelo: Math.max(0.3, Math.min(6, num(v?.vuelo, 1.2))), lados: ['ambos', 'a', 'b'].includes(v?.lados) ? v.lados : 'ambos', alfeizar: !!v?.alfeizar }])),
@@ -1187,6 +1188,22 @@ router.put('/:id/ligera-etiquetas', async (req, res) => {
     const { error } = await supabase.from('mediciones').update({ data: { ...f.data, escena3d: { ...esc, ligera: { ...(esc.ligera || {}), ...cambia } } } }).eq('id', req.params.id); if (error) throw error;
     res.json({ ok: true });
   } catch (err) { console.error('ligera etiquetas:', err); res.status(500).json({ error: 'No se pudo guardar' }); }
+});
+// «Enseñar el 3D al cliente»: la vista 3D sale en el portal del proyecto al que está vinculado el plano
+router.get('/:id/ligera-portal', async (req, res) => {
+  try {
+    const { data: f } = await supabase.from('mediciones').select('data, project_id').eq('id', req.params.id).maybeSingle(); if (!f) return res.status(404).json({ error: 'Plano no encontrado' });
+    res.json({ activo: !!f.data?.escena3d?.ligera?.portal, vinculado: !!f.project_id });
+  } catch (err) { console.error('ligera portal:', err); res.status(500).json({ error: 'No se pudo consultar' }); }
+});
+router.put('/:id/ligera-portal', async (req, res) => {
+  try {
+    if (!await planoPermitido(req, req.params.id)) return res.status(403).json({ error: 'No tienes acceso a este plano.' });
+    const { data: f } = await supabase.from('mediciones').select('data, project_id').eq('id', req.params.id).maybeSingle(); if (!f) return res.status(404).json({ error: 'Plano no encontrado' });
+    const esc = f.data?.escena3d || { objetos: [] }, activo = !!req.body?.activo;
+    const { error } = await supabase.from('mediciones').update({ data: { ...f.data, escena3d: { ...esc, ligera: { ...(esc.ligera || {}), portal: activo } } } }).eq('id', req.params.id); if (error) throw error;
+    res.json({ activo, vinculado: !!f.project_id });
+  } catch (err) { console.error('ligera portal:', err); res.status(500).json({ error: 'No se pudo guardar' }); }
 });
 router.put('/:id/ligera-ocultos', async (req, res) => {
   try {
