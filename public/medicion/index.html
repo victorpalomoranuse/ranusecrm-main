@@ -5801,6 +5801,17 @@ svg.addEventListener('pointerdown',function(e){
     gesture={type:'drdraw',id:e.pointerId,k:st.drK||'line',p0:wd0,p1:wd0,moved:false};
     return;
   }
+  if(st.corta&&!pan){ /* dividir un muro tocando el punto */
+    var cwl=wl(st.corta),cg0=cwl&&wg(cwl);st.corta=null;
+    if(cg0){
+      var wq=toW(p),sq=(wq.x-cg0.a.x)*cg0.ux+(wq.y-cg0.a.y)*cg0.uy,dq=Math.abs(-(wq.x-cg0.a.x)*cg0.uy+(wq.y-cg0.a.y)*cg0.ux);
+      sq=Math.round(sq/5)*5;
+      if(dq>cwl.t/2+24/st.k||sq<5||sq>cg0.l-5)toast('No has tocado ese muro: vuelve a pulsar «Poner un punto»');
+      else if(st.v.ops.some(function(o){return o.wall===cwl.id&&o.p<sq&&o.p+o.w>sq}))toast('Ahí hay una puerta o ventana: pon el punto fuera');
+      else{snap();partirMuro(cwl,sq);st.sel={t:'wall',id:cwl.id};commit();panelSel();toast('Muro dividido: '+Math.round(sq)+' y '+Math.round(cg0.l-sq)+' cm. Toca cada parte para cambiarla')}
+      return;
+    }
+  }
   if(!pan&&!st.cotasAdj&&st.sel&&st.sel.t==='rc'&&rcVis(st.view)){ /* los puntos de los extremos del recrecido seleccionado mandan sobre todo lo demás (cotas, muros, herramienta) */
     var rh=by(st.v.rc||[],st.sel.id),qh=rh&&rcPoly(rh);
     if(qh){
@@ -7847,6 +7858,7 @@ function panelSel(focus){
     }
     h+='<label class="fld chk"><input type="checkbox" data-t="w_cri"'+(w.cri?' checked':'')+'><span><b>Todo de cristal</b> (como una pista de pádel)</span></label><p class="note" style="margin:0 0 6px">El muro entero es de cristal, sin marcos ni postes en las esquinas. No hace falta poner ventanas; las puertas sí se respetan.</p>';
     if(w.cri)h+='<label class="fld"><span>El cristal llega hasta (cm)</span><input data-t="w_crih" type="number" inputmode="decimal" value="'+(w.criH||'')+'" placeholder="entero"></label><p class="note" style="margin:0 0 6px">Si este muro es más alto, por encima va un faldón de fibrocemento (tipo Plycem). La altura del muro se pone en «Altura de este muro».</p>';
+    if(!w.arc)h+='<div class="btns"><button data-a="punto">✂ Poner un punto para dividir este muro</button></div>';
     if(!w.cri&&!w.arc){var gcr=wg(w),hz=Math.abs(gcr.ux)>=Math.abs(gcr.uy),deA=hz?gcr.ux>0:gcr.uy>0,n1=hz?'la izquierda':'arriba',n2=hz?'la derecha':'abajo';
       h+='<div class="lab">Cristal solo en una parte</div><label class="fld"><span>Cuántos cm son de cristal</span><input id="cri-l" type="number" inputmode="decimal" placeholder="400"></label><div class="btns"><button data-a="crit" data-s="'+(deA?'a':'b')+'">Desde '+n1+'</button><button data-a="crit" data-s="'+(deA?'b':'a')+'">Desde '+n2+'</button></div>';
     }
@@ -8707,6 +8719,7 @@ function doAction(a,el){
   if(a==='prodsubir'&&s.t==='eq'){var pe2=by(st.v.eq,s.id);if(!pe2)return;subirProd=catById(pe2.cid);if(!subirProd)return;$('prod-dxf').click();return}
   if(a==='eqnmrest'){var qr=by(st.v.eq,s.id),cr=qr&&catById(qr.cid);if(qr&&cr){snap();qr.nm=cr.nombre;delete qr.nml;commit(false);panelSel()}return}
   if(a==='eqcat'){var q3=by(st.v.eq,s.id);saveCat({id:q3.cid||('c'+Date.now().toString(36)),nombre:q3.nm,tipo:q3.ty,w:q3.w,d:q3.d,ref:q3.ref||''});toast('Medidas guardadas en el catálogo');return}
+  if(a==='punto'&&s.t==='wall'){st.corta=s.id;toast('Ahora toca el muro donde quieras el punto');return}
   if(a==='crit'&&s.t==='wall'){ /* cristal en una parte del muro: se parte ahí y ese tramo queda todo de cristal */
     var mw=wl(s.id),mg=mw&&wg(mw);if(!mg)return;
     var desdeA=el.getAttribute('data-s')==='a',lc=num($('cri-l').value);
