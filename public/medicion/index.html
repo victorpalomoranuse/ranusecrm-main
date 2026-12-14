@@ -1395,7 +1395,7 @@ function mmOf(m){return m.of||mmKind(m.k).of||'obra'}
 function mmCod(m){return 'M'+((st.v.mm||[]).indexOf(m)+1)}
 function mmPoly(m){
   var w=wl(m.wall);if(!w)return null;
-  var g=wg(w),sg=m.sd==='m'?-1:1,nx=-g.uy*sg,ny=g.ux*sg,o=w.t/2,s0=Math.max(0,Math.min(g.l,m.s0)),s1=Math.max(0,Math.min(g.l,m.s1)),d=m.d||10,inset=m.k==='hor';
+  var g=wg(w),sg=m.sd==='m'?-1:1,nx=-g.uy*sg,ny=g.ux*sg,o=w.t/2,s0=Math.max(0,Math.min(g.l,m.s0)),s1=Math.max(0,Math.min(g.l,m.s1)),d=m.d||10,inset=m.k==='hor'||m.k==='logo';
   /* si el muro lleva trasdosado en ese tramo, la pieza va montada por delante de él */
   var capa=0;((st.v.rc)||[]).forEach(function(rc){if(rc.wall===w.id&&(rc.sd||'p')===(m.sd||'p')&&rc.s!=='dem'&&rc.s0<s1&&rc.s1>s0)capa=Math.max(capa,rcSep(rc)+(rc.t||0))});o+=capa;
   function P(s,dd){return {x:g.a.x+g.ux*s+nx*dd,y:g.a.y+g.uy*s+ny*dd}}
@@ -3308,9 +3308,10 @@ function elevSvg(C,px,el,codes,flat){
     }
     if(m.k==='logo'){ /* círculo rehundido con luz alrededor y el logo en el centro */
       var cx=mx0+mw/2,cy=my+m.h/2,R=Math.min(mw,m.h)/2,i2;
-      h+='<circle cx="'+f2(cx)+'" cy="'+f2(cy)+'" r="'+f2(R+7)+'" style="fill:none;stroke:#ffd27a;stroke-width:10;stroke-opacity:.75"/><circle cx="'+f2(cx)+'" cy="'+f2(cy)+'" r="'+f2(R)+'" style="fill:#e9dfcd;stroke:'+(slx?C.accent:col)+';stroke-width:'+f2(1.3*px)+'"/>';
-      h+=logoGotas(cx,cy,R*0.66,'#a89a86','#e9dfcd');
-      h+=txt(C,px,cx,my+m.h+18*px,mmCod(m)+' '+mmNombre(m)+' · Ø '+fmtU(2*R),C.label,9.5,600);if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
+      var arco='',ia;for(ia=0;ia<=24;ia++){var an=Math.PI*(1.08+0.84*ia/24);arco+=(ia?' L ':'M ')+f2(cx+Math.cos(an)*(R-4))+' '+f2(cy+Math.sin(an)*(R-4))}
+      h+='<circle cx="'+f2(cx)+'" cy="'+f2(cy)+'" r="'+f2(R)+'" style="fill:#d6c9b0;stroke:'+(slx?C.accent:col)+';stroke-width:'+f2(1.6*px)+'"/><circle cx="'+f2(cx)+'" cy="'+f2(cy)+'" r="'+f2(R-12)+'" style="fill:#efe6d6;stroke:#ffd27a;stroke-width:9"/><path d="'+arco+'" style="fill:none;stroke:#8d7f66;stroke-width:8"/>';
+      h+=logoGotas(cx,cy,R*0.62,'#a89a86','#efe6d6');
+      h+=txt(C,px,cx,my+m.h+18*px,mmCod(m)+' '+mmNombre(m)+' · Ø '+fmtU(2*R)+' · rehundido',C.label,9.5,600);if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
     }
     if(m.ac){h+=acVisSvg(m.ac,mx0,my,mw,m.h,flat,px);llamZ.push({k:'m:'+m.id,ax:mx0+mw*0.75,ay:my+Math.min(m.h*0.35,60),code:codes[m.ac]||'',m:conNombre(matOf('acab',m.ac),m.mat)})}
     h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" style="fill:'+(m.ac?'none':m.luz?C.warn:col)+';fill-opacity:'+(m.ac?0:m.luz?.22:m.k==='pan'?.18:.07)+';stroke:'+(slx?C.accent:col)+';stroke-width:'+f2((slx?2.6:1.2)*px)+(m.k==='hor'?';stroke-dasharray:'+f2(5*px)+' '+f2(3*px):'')+'"/>';
@@ -4559,7 +4560,7 @@ function mmSvg(C,px,sel,o,filtro,colBase){
     }
     if(m.k==='jar'||m.k==='jard')h+=jardPlanta(q,m,px,slm?C.accent:'#4a4a4a');
     else if(m.k==='tv')h+='<polygon points="'+pts+'" style="fill:#1c1c1e;stroke:'+(slm?C.accent:'#000')+';stroke-width:'+f2((slm?2.4:1)*px)+'"/>';
-    else if(m.k==='hor')h+='<polygon points="'+pts+'" style="fill:'+C.bg+';stroke:'+col+';stroke-width:'+f2((slm?2.4:1.2)*px)+';stroke-dasharray:'+f2(5*px)+' '+f2(3*px)+'"/>';
+    else if(m.k==='hor'||m.k==='logo')h+='<polygon points="'+pts+'" style="fill:'+C.bg+';stroke:'+col+';stroke-width:'+f2((slm?2.4:1.2)*px)+';stroke-dasharray:'+f2(5*px)+' '+f2(3*px)+'"/>';
     else{
       h+='<polygon points="'+pts+'" style="fill:'+col+';fill-opacity:'+(m.k==='pan'?.35:.1)+';stroke:'+col+';stroke-width:'+f2((slm?2.4:1.3)*px)+'"/>';
       if(m.k==='mue'||m.k==='luz')h+=ln(q.pts[0].x,q.pts[0].y,q.pts[2].x,q.pts[2].y,col,px*0.8,'butt')+ln(q.pts[1].x,q.pts[1].y,q.pts[3].x,q.pts[3].y,col,px*0.8,'butt');
@@ -10754,6 +10755,30 @@ var GEO2={
     cota(T(0,0,0),T(W,0,0),'1500',-60,104);cota(T(W,0,0),T(W,D,0),'600',60,104);cota(T(0,0,0),T(0,0,H),'900',-110,0);
     o.bw=(W+D)*0.866+120;o.bh=H+(W+D)*0.5+230;
   }
+  function secCirc(P,o){ /* sección vertical del círculo metido en el trasdosado (mm); la sala queda a la derecha */
+    var H=1500,y0=420,y1=1080,back=190,cara=255;
+    o.poly([[235,y0-48],[back+12,y0-48],[back+12,y0+170],[cara,y0+40],[cara,y0]],GLOW);o.poly([[235,y1+48],[back+12,y1+48],[back+12,y1-170],[cara,y1-40],[cara,y1]],GLOW);
+    o.rect(0,0,110,H,'conc');o.rect(110,0,back-110,60,'metal');o.rect(110,H-60,back-110,60,'metal');
+    o.rect(back-15,y0-75,15,y1-y0+150,'board');
+    o.rect(cara,0,15,y0,'board');o.rect(cara,y1,15,H-y1,'board');
+    o.rect(back,y0-75,cara-back,15,'board');o.rect(back,y1+60,cara-back,15,'board');
+    [y0-60,y1+44].forEach(function(y){o.rect(225,y,24,16,'metal');o.box(227,y===y0-60?y+16:y-5,20,5,'#fff7a8',INK,0.12)});
+    o.rect(back,690,22,120,'wood');
+    o.dimH(back,cara+15,H+60,'rehundido 80');o.dimV(cara+130,y0,y1,'Ø 2200 (abreviado)');o.dimV(cara+70,y0-60,y0,'ceja 60');
+    o.call(1,55,200,6,-6,'Muro existente');o.call(2,150,30,8,-6,'Perfilería del trasdosado');o.call(3,cara+8,200,9,-4,'Placa de yeso del trasdosado, recortada en círculo');
+    o.call(4,back-8,880,-10,6,'Fondo del círculo: placa retranqueada');o.call(5,237,y1+55,10,8,'Tira LED 3000 K oculta tras la ceja');o.call(6,back+11,750,9,0,'Logo en relieve');
+    o.bw=520;o.bh=H+140;
+  }
+  function elevCirc(P,o){
+    var c=1300,R=1100,s=o.s,arco=[],i;
+    o.rect(0,0,2600,2600,'air');
+    o.circ(c,c,R,'#d6c9b0',INK,0.35);o.circ(c,c,R-70,'#efe6d6','#ffd27a',1.1);
+    for(i=0;i<=24;i++){var an=Math.PI*(1.08+0.84*i/24);arco.push([c+Math.cos(an)*(R-22),c+Math.sin(an)*(R-22)])}
+    for(i=0;i<24;i++)o.line(arco[i][0],arco[i][1],arco[i+1][0],arco[i+1][1],0.7,null,'#8d7f66');
+    o.sh+=logoGotas(c*s,c*s,R*0.62*s,'#a89a86','#efe6d6');
+    o.dimH(c-R,c+R,2720,'Ø 2200');
+    o.bw=2600;o.bh=2850;
+  }
   function secJard(P,o){ /* sección de la jardinera de obra (mm) */
     o.rect(0,900,1100,150,'conc');
     o.rect(250,200,100,700,'brick');o.rect(750,200,100,700,'brick');
@@ -10779,6 +10804,7 @@ var GEO2={
    ['E-mostr','Mostrador de recepción a medida',secMostr,'Medidas 150 × 60 × 90 cm. Frente de lamas de madera, encimera blanca, lado de trabajo con 3 cajones y 2 puertas. Propuesta a confirmar con el carpintero.'],
    ['E-mueb','Mueble estantería a medida',secMueble,'Medidas 180 × 45 × 220 cm. Madera (tono como las lamas). Arriba 9 hornacinas abiertas y abajo 3 puertas. Fijar a la pared. Propuesta a confirmar.']
   ].forEach(function(d){var ax={'E-mueb':axoMueble,'E-mostr':axoMostr}[d[0]];GEO2[d[0]]={views:ax?[['Frente',d[2]],['Axonometría',ax]]:[['Frente',d[2]]],ps:[]};DLIB[d[0]]={id:d[0],grp:'Carpintería',n:d[1],geo:d[0],layers:[],note:d[3]}});
+  GEO2['E-circ']={views:[['Sección',secCirc],['Alzado',elevCirc]],ps:[]};DLIB['E-circ']={id:'E-circ',grp:'Paredes',n:'Círculo rehundido con logo retroiluminado',geo:'E-circ',layers:[],note:'El círculo va metido dentro del trasdosado, sin sobresalir de la pared. La tira LED queda oculta tras la ceja. Fuente con registro accesible.'};
   DLIB['A-cerr']={id:'A-cerr',grp:'Paredes',n:'Cerramiento y faldón: fibrocemento fuera, pladur dentro',layers:[{n:'Placa de fibrocemento (exterior)',e:10,k:'board'},{n:'Perfilería metálica con lana mineral',e:70,k:'ins'},{n:'Placa de yeso laminado 15 mm (interior)',e:15,k:'board'},{n:'Revestimiento color lino, igual que el resto',e:3,k:'plast'}],note:'El fibrocemento va solo por el exterior. Por dentro, pladur con el mismo acabado que las demás paredes, también en el faldón sobre el vidrio.'};
   DLIB['A-tras']={id:'A-tras',grp:'Paredes',n:'Trasdosado acústico (masa-muelle-masa)',layers:[{n:'Muro existente',e:150,k:'conc'},{n:'Banda acústica y perfil autoportante con lana mineral',e:70,k:'ins'},{n:'Placa de yeso laminado',e:15,k:'board'},{n:'Placa de yeso laminado',e:15,k:'board'},{n:'Pintura plástica',e:1,k:'fin'}],note:'Banda elástica en el perímetro. Evitar pasar cables o cajas que hagan puente acústico.'};
 })();
