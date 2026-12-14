@@ -1382,6 +1382,8 @@ var MMK=[
   {k:'tv',n:'Televisión',d:6,h:68,y0:120,len:122,of:'carp'},
   {k:'jar',n:'Jardinera mural con planta',d:22,h:95,y0:230,len:110,of:'carp'},
   {k:'est',n:'Mueble estantería a medida',d:45,h:220,y0:0,len:180,of:'carp'},
+  {k:'jard',n:'Jardinera de obra con plantas',d:60,h:70,y0:0,len:200,of:'obra'},
+  {k:'rot',n:'Rótulo de fachada',d:3,h:160,y0:110,len:260,of:'carp'},
   {k:'logo',n:'Logo retroiluminado',d:6,h:220,y0:110,len:220,luz:true,of:'carp'}
 ];
 function mmKind(k){for(var i=0;i<MMK.length;i++)if(MMK[i].k===k)return MMK[i];return MMK[0]}
@@ -3063,6 +3065,8 @@ function elevList(view){
     f.edges.forEach(function(e){used[e.w.id]=1;list.push(mk(e.w,e.sd,e.sd==='m',rn))});
   });
   v.walls.forEach(function(w){if(wallVis(w,view)&&!used[w.id])list.push(mk(w,'p',false,''))});
+  /* fachadas: la cara de fuera de los muros marcados (w.fach='p'|'m'), como se ve desde la calle */
+  v.walls.filter(function(w){return w.fach&&wallVis(w,view)}).sort(function(a,b){return (a.fachOrd||0)-(b.fachOrd||0)}).forEach(function(w){var e=mk(w,w.fach,w.fach==='m','');e.fach=w.fachNm||'Fachada';list.push(e)});
   list.forEach(function(e,i){e.id=i<26?String.fromCharCode(65+i):'A'+String.fromCharCode(65+i-26)});
   return list;
 }
@@ -3190,12 +3194,12 @@ function elevSvg(C,px,el,codes,flat){
     h+='<rect x="'+f2(gx)+'" y="'+f2(H-gh)+'" width="'+f2(gw2)+'" height="'+f2(gh)+'" style="fill:#dbeef7;stroke:#5a9dbd;stroke-width:'+f2(1.4*px)+'"/>';
     for(var mi=1;mi<Math.round(gw2/200);mi++)h+=ln(gx+gw2*mi/Math.round(gw2/200),H-gh,gx+gw2*mi/Math.round(gw2/200),H,'#5a9dbd',px);
     h+=txt(C,px,gx+gw2/2,H-gh/2,'Cristal · h '+fmtU(gh),C.label,10,600);
-    if(gh<H)h+='<rect x="'+f2(gx)+'" y="0" width="'+f2(gw2)+'" height="'+f2(H-gh)+'" style="fill:'+(m?'none':'#eee8de')+';stroke:'+col+';stroke-width:'+f2(px)+'"/>'+txt(C,px,gx+gw2/2,(H-gh)/2+4*px,'Faldón pladur pintado · h '+fmtU(H-gh),col,10,600);
+    if(gh<H)h+='<rect x="'+f2(gx)+'" y="0" width="'+f2(gw2)+'" height="'+f2(H-gh)+'" style="fill:'+(m?'none':'#eee8de')+';stroke:'+col+';stroke-width:'+f2(px)+'"/>'+txt(C,px,gx+gw2/2,(H-gh)/2+4*px,(el.fach?'Faldón · h ':'Faldón pladur pintado · h ')+fmtU(H-gh),col,10,600);
   });
   if(el.w.cri&&!el.w.criDem){ /* muro de cristal: vidrio hasta su altura y, por encima, faldón de fibrocemento */
     var hc=el.w.criH>0?Math.min(H,el.w.criH):H;
     h+='<rect x="'+f2(c0)+'" y="'+f2(H-hc)+'" width="'+f2(Lv)+'" height="'+f2(hc)+'" style="fill:#8fc3dc;fill-opacity:.28;stroke:#5a9dbd;stroke-width:'+f2(px)+'"/>';
-    if(hc<H)h+='<rect x="'+f2(c0)+'" y="0" width="'+f2(Lv)+'" height="'+f2(H-hc)+'" style="fill:'+(m?'none':'#eee8de')+';stroke:'+col+';stroke-width:'+f2(px)+'"/>'+txt(C,px,c0+Lv/2,(H-hc)/2+4*px,'Faldón de pladur pintado (fibrocemento por fuera) · h '+fmtU(H-hc),col,10,600);
+    if(hc<H)h+='<rect x="'+f2(c0)+'" y="0" width="'+f2(Lv)+'" height="'+f2(H-hc)+'" style="fill:'+(m?'none':'#eee8de')+';stroke:'+col+';stroke-width:'+f2(px)+'"/>'+txt(C,px,c0+Lv/2,(H-hc)/2+4*px,(el.fach?'Faldón · h ':'Faldón de pladur pintado (fibrocemento por fuera) · h ')+fmtU(H-hc),col,10,600);
   }
   var llamZ=[]; /* llamadas de la derecha: trozos de acabado, recrecidos y piezas con acabado */
   (st&&st.v&&st.v.fz||[]).forEach(function(z){
@@ -3250,6 +3254,21 @@ function elevSvg(C,px,el,codes,flat){
         h+='<rect x="'+f2(xx+2)+'" y="'+f2(my+m.h-hp-8)+'" width="'+f2(cw-4)+'" height="'+f2(hp)+'" style="fill:#8d6a45;stroke:#3a2816;stroke-width:'+f2(px)+'"/>'+ln(xx+(ci%2?8:cw-8),my+m.h-hp/2-18,xx+(ci%2?8:cw-8),my+m.h-hp/2+2,'#1d130d',2.2*px);
       }
       h+=txt(C,px,mx0+mw/2,my+m.h+14*px,mmCod(m)+' Mueble '+fmtU(mw)+' × '+fmtU(m.h),C.label,9.5,600);if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
+    }
+    if(m.k==='jard'){ /* jardinera de obra en el suelo, con plantas y luz por debajo */
+      var hoja=function(cx,cy,largo,ang,col2){var a=ang*Math.PI/180,ex=cx+Math.sin(a)*largo,ey=cy-Math.cos(a)*largo,nx=Math.cos(a)*largo*0.16,ny=Math.sin(a)*largo*0.16,mx2=(cx+ex)/2,my2=(cy+ey)/2;return '<polygon points="'+f2(cx)+','+f2(cy)+' '+f2(mx2+nx)+','+f2(my2+ny)+' '+f2(ex)+','+f2(ey)+' '+f2(mx2-nx)+','+f2(my2-ny)+'" style="fill:'+col2+';stroke:none"/>'};
+      var nm2=Math.max(2,Math.round(mw/45));
+      for(var pi=0;pi<nm2;pi++){var px0=mx0+mw*(pi+0.5)/nm2,alto=38+((pi*13)%4)*16;[-55,-28,0,30,58].forEach(function(an,k){h+=hoja(px0,my+2,alto*(1-Math.abs(an)/150),an,(k+pi)%2?'#4f7a3d':'#6d9a52')})}
+      if(m.palma){var tx=mx0+mw/2;h+=ln(tx,my,tx,my-150,'#7a5a38',5*px);[-105,-70,-35,0,35,70,105].forEach(function(an,k){h+=hoja(tx,my-148,92,an,k%2?'#4f7a3d':'#6d9a52')})}
+      h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" style="fill:#e4d8c4;stroke:'+(slx?C.accent:col)+';stroke-width:'+f2(1.4*px)+'"/>';
+      h+=ln(mx0+6,my+m.h-3,mx0+mw-6,my+m.h-3,'#f2b84b',3*px);
+      h+=txt(C,px,mx0+mw/2,my+m.h/2+4*px,mmCod(m)+' Jardinera '+fmtU(mw)+' × '+fmtU(m.h),C.label,9.5,600);if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
+    }
+    if(m.k==='rot'){ /* rótulo: flor de loto, nombre grande y línea pequeña */
+      var rx=mx0+mw/2,pet=function(an,l){var a=an*Math.PI/180,by=my+m.h*0.34,ex=rx+Math.sin(a)*l,ey=by-Math.cos(a)*l,nx=Math.cos(a)*l*0.28,ny=Math.sin(a)*l*0.28;return '<polygon points="'+f2(rx)+','+f2(by)+' '+f2((rx+ex)/2+nx)+','+f2((by+ey)/2+ny)+' '+f2(ex)+','+f2(ey)+' '+f2((rx+ex)/2-nx)+','+f2((by+ey)/2-ny)+'" style="fill:none;stroke:#3a2d22;stroke-width:'+f2(1.3*px)+'"/>'};
+      var R2=m.h*0.26;h+=pet(0,R2)+pet(-40,R2*0.85)+pet(40,R2*0.85)+pet(-75,R2*0.65)+pet(75,R2*0.65);
+      h+=txt(C,px,rx,my+m.h*0.62,m.txt1||'GYM','#3a2d22',20,700)+ln(rx-mw*0.3,my+m.h*0.74,rx+mw*0.3,my+m.h*0.74,'#3a2d22',px)+txt(C,px,rx,my+m.h*0.9,m.txt2||'SPORTS COMPLEX · WELLNESS','#3a2d22',9,600);
+      if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
     }
     if(m.k==='jar'){ /* jardinera: cajón oscuro con la planta colgando */
       var cj=Math.min(24,m.h*0.3);h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(cj)+'" style="fill:#3a2b22;stroke:'+(slx?C.accent:'#1d130d')+';stroke-width:'+f2(1.2*px)+'"/>';
@@ -3386,7 +3405,7 @@ function elevSvg(C,px,el,codes,flat){
   h=h.slice(0,hA)+adjK(kAz+':alt',h.slice(hA),xv-13*px,H/2);
   /* título */
   var code=el.mat?(codes[el.mat]||''):'';
-  h+=txt(C,px,(c0+c1)/2,(items.length?yt:yd)-22*px,'ALZADO '+el.id+(el.room?' · '+el.room:''),C.label,13,600);
+  h+=txt(C,px,(c0+c1)/2,(items.length?yt:yd)-22*px,(el.fach?el.fach.toUpperCase():'ALZADO '+el.id)+(el.room?' · '+el.room:''),C.label,13,600);
   var yLl=H*0.22;
   var LLo=(st&&st.v&&st.v.llam)||{},llK=function(k){return el.w.id+':'+el.sd+':'+k};
   function llPos(k,bx,by,ax,ay){
@@ -4477,7 +4496,7 @@ function mmSvg(C,px,sel,o,filtro,colBase){
       var gp=[q.pts[0],q.pts[1],{x:q.pts[1].x+q.nx*18,y:q.pts[1].y+q.ny*18},{x:q.pts[0].x+q.nx*18,y:q.pts[0].y+q.ny*18}].map(function(p){return f2(p.x)+','+f2(p.y)}).join(' ');
       h+='<polygon points="'+gp+'" style="fill:'+C.warn+';fill-opacity:.14;stroke:'+C.warn+';stroke-width:'+f2(px)+';stroke-dasharray:'+f2(4*px)+' '+f2(3*px)+'"/>';
     }
-    if(m.k==='jar')h+='<polygon points="'+pts+'" style="fill:#5e8c4a;stroke:#2f5324;stroke-width:'+f2((slm?2.4:1.2)*px)+'"/>';
+    if(m.k==='jar'||m.k==='jard')h+='<polygon points="'+pts+'" style="fill:#5e8c4a;stroke:#2f5324;stroke-width:'+f2((slm?2.4:1.2)*px)+'"/>';
     else if(m.k==='tv')h+='<polygon points="'+pts+'" style="fill:#1c1c1e;stroke:'+(slm?C.accent:'#000')+';stroke-width:'+f2((slm?2.4:1)*px)+'"/>';
     else if(m.k==='hor')h+='<polygon points="'+pts+'" style="fill:'+C.bg+';stroke:'+col+';stroke-width:'+f2((slm?2.4:1.2)*px)+';stroke-dasharray:'+f2(5*px)+' '+f2(3*px)+'"/>';
     else{
@@ -10606,7 +10625,19 @@ var GEO2={
     o.call(1,300,220,-4,-8,'Hornacinas abiertas con LED bajo cada balda');o.call(2,900,1700,10,-6,'Puertas en madera, tirador uñero negro');o.call(3,1500,2160,6,8,'Zócalo retranqueado 80 mm');o.call(4,1210,900,8,4,'Tablero 25 mm chapado en roble o laminado madera');
     o.bw=2150;o.bh=2350;
   }
-  [['E-mostr','Mostrador de recepción a medida',secMostr,'Medidas 150 × 60 × 90 cm. Frente de lamas de madera, encimera blanca, lado de trabajo con 3 cajones y 2 puertas. Propuesta a confirmar con el carpintero.'],
+  function secJard(P,o){ /* sección de la jardinera de obra (mm) */
+    o.rect(0,900,1100,150,'conc');
+    o.rect(250,200,100,700,'brick');o.rect(750,200,100,700,'brick');
+    o.rect(350,850,400,50,'conc');o.rect(350,760,400,90,'air');o.rect(350,260,400,500,'wood');
+    o.line(352,262,352,850,0.6);o.line(748,262,748,850,0.6);
+    o.rect(240,185,120,15,'board');o.rect(740,185,120,15,'board');
+    o.box(755,880,70,16,'#fff7a8');
+    o.dimH(250,850,140,'600');o.dimV(930,200,900,'700');
+    o.call(1,420,420,-9,-6,'Sustrato y plantas de sombra');o.call(2,420,805,-9,4,'Capa de drenaje con geotextil');o.call(3,352,600,-11,0,'Impermeabilización interior');o.call(4,800,500,8,-2,'Fábrica con revoco color arena');o.call(5,790,888,8,6,'Tira LED exterior IP65');
+    o.bw=1300;o.bh=1100;
+  }
+  [['E-jardo','Jardinera de obra en fachada',secJard,'Jardinera de 60 cm de fondo y 70 de alto con desagüe. Prever toma de agua para riego por goteo y luz IP65. Propuesta a confirmar.'],
+   ['E-mostr','Mostrador de recepción a medida',secMostr,'Medidas 150 × 60 × 90 cm. Frente de lamas de madera, encimera blanca, lado de trabajo con 3 cajones y 2 puertas. Propuesta a confirmar con el carpintero.'],
    ['E-mueb','Mueble estantería a medida',secMueble,'Medidas 180 × 45 × 220 cm. Madera (tono como las lamas). Arriba 9 hornacinas abiertas y abajo 3 puertas. Fijar a la pared. Propuesta a confirmar.']
   ].forEach(function(d){GEO2[d[0]]={views:[['Frente',d[2]]],ps:[]};DLIB[d[0]]={id:d[0],grp:'Carpintería',n:d[1],geo:d[0],layers:[],note:d[3]}});
   DLIB['A-cerr']={id:'A-cerr',grp:'Paredes',n:'Cerramiento y faldón: fibrocemento fuera, pladur dentro',layers:[{n:'Placa de fibrocemento (exterior)',e:10,k:'board'},{n:'Perfilería metálica con lana mineral',e:70,k:'ins'},{n:'Placa de yeso laminado 15 mm (interior)',e:15,k:'board'},{n:'Revestimiento color lino, igual que el resto',e:3,k:'plast'}],note:'El fibrocemento va solo por el exterior. Por dentro, pladur con el mismo acabado que las demás paredes, también en el faldón sobre el vidrio.'};
