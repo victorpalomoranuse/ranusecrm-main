@@ -22,11 +22,11 @@ function portadaDe(project) {
 }
 
 export default function Vista3DPortal({ code, project }) {
-  const [ruta, setRuta] = useState(''), [activa, setActiva] = useState(false), [lista, setLista] = useState(false);
+  const [ruta, setRuta] = useState(''), [hayPlanos, setHayPlanos] = useState(false), [activa, setActiva] = useState(false), [lista, setLista] = useState(false);
   useEffect(() => {
     if (!code) return;
     const prueba = new URLSearchParams(window.location.search).has('vista3d') ? '?prueba=1' : '';
-    fetch(API + '/tour-publico/portal/' + encodeURIComponent(code) + '/vista3d' + prueba).then(r => (r.ok ? r.json() : null)).then(j => setRuta(j?.ruta || '')).catch(() => {});
+    fetch(API + '/tour-publico/portal/' + encodeURIComponent(code) + '/vista3d' + prueba).then(r => (r.ok ? r.json() : null)).then(j => { setRuta(j?.ruta || ''); setHayPlanos(!!j?.hayPlanos); }).catch(() => {});
   }, [code]);
   if (!ruta) return null;
   const planos = planosDe(project), portada = portadaDe(project);
@@ -60,6 +60,7 @@ export default function Vista3DPortal({ code, project }) {
         <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: 22, padding: '10px 12px', borderTop: '1px solid rgba(255,255,255,.1)' }}>
           {planos.length === 1 && <a href={planos[0].url} target="_blank" rel="noopener noreferrer" style={{ ...boton, padding: '10px 22px', fontSize: '.8rem', boxShadow: 'none' }}>⬇ Descargar planos</a>}
           {planos.length > 1 && <button type="button" onClick={() => setLista(v => !v)} style={{ ...boton, padding: '10px 22px', fontSize: '.8rem', boxShadow: 'none' }}>⬇ Descargar planos</button>}
+          {!planos.length && hayPlanos && <a href="/cliente" style={{ ...boton, padding: '10px 22px', fontSize: '.8rem', boxShadow: 'none' }}>⬇ Descargar planos</a>}
           <button type="button" onClick={() => ir('sp-mas')} style={enlace}>Ver más ↓</button>
           {lista && (
             <div style={{ position: 'absolute', bottom: '100%', left: 12, right: 12, margin: '0 auto', maxWidth: 420, background: '#1b1815', border: '1px solid rgba(255,255,255,.18)', borderRadius: 14, padding: 6 }}>

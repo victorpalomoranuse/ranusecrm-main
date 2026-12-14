@@ -65,7 +65,9 @@ router.get('/portal/:code/vista3d', async (req, res) => {
     const conMuros = (planos || []).filter(p => p.data?.walls?.length);
     const plano = conMuros.find(p => p.data.escena3d?.ligera?.portal) || (req.query.prueba ? conMuros[0] : null);
     res.set('Cache-Control', 'no-store');
-    res.json({ ruta: plano ? '/maqueta-ligera/' + plano.id + '/' + firmaTour(plano.id) : null });
+    // hayPlanos: sin usuario no se entregan los documentos, pero el botón debe salir (lleva a acceder)
+    const { count } = plano ? await supabase.from('project_documents').select('id', { count: 'exact', head: true }).eq('project_id', proyecto.id).eq('doc_type', 'plano') : { count: 0 };
+    res.json({ ruta: plano ? '/maqueta-ligera/' + plano.id + '/' + firmaTour(plano.id) : null, hayPlanos: !!count });
   } catch (err) { console.error('portal vista3d:', err); res.status(500).json({ error: 'No se pudo cargar la vista 3D' }); }
 });
 
