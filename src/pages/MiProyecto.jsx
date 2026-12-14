@@ -1019,6 +1019,7 @@ function MiProyectoCuerpo({ onPermiso }) {
   if (project.historia?.capitulos?.length) {
     const hayGlobal = Boolean(project.notes?.length || project.documents?.length);
     return (
+      <Vista3DPortal code={code} project={project}>
       <StorytellingPortal
         project={project}
         code={code}
@@ -1037,6 +1038,7 @@ function MiProyectoCuerpo({ onPermiso }) {
           </div>
         )}
       />
+      </Vista3DPortal>
     );
   }
 
@@ -1051,6 +1053,7 @@ function MiProyectoCuerpo({ onPermiso }) {
   const hasGlobalContent = Boolean(project.notes?.length || project.documents?.length);
 
   return (
+    <Vista3DPortal code={code} project={project}>
     <div className="mp">
       <Stars count={120} style={{ position: 'fixed' }} />
       <header className="mp-header">
@@ -1059,8 +1062,6 @@ function MiProyectoCuerpo({ onPermiso }) {
           <span>Ranuse Design</span>
         </a>
       </header>
-
-      <Vista3DPortal code={code} project={project} />
 
       <main className="mp-main">
         {coverImage && (
@@ -1120,5 +1121,6 @@ function MiProyectoCuerpo({ onPermiso }) {
         )}
       </footer>
     </div>
+    </Vista3DPortal>
   );
 }

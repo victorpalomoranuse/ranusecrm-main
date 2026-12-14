@@ -1,3 +1,4 @@
+import { getHistoriaPublica } from '../utils/historia.js';
 import { leerTexturasMias } from './biblioteca3d.routes.js';
 import { alinearPlantas, dibujadaDelReves } from '../utils/alinear-plantas.js';
 import express from 'express';
@@ -65,9 +66,20 @@ router.get('/portal/:code/vista3d', async (req, res) => {
     const conMuros = (planos || []).filter(p => p.data?.walls?.length);
     const plano = conMuros.find(p => p.data.escena3d?.ligera?.portal) || (req.query.prueba ? conMuros[0] : null);
     res.set('Cache-Control', 'no-store');
-    // hayPlanos: sin usuario no se entregan los documentos, pero el botón debe salir (lleva a acceder)
-    const { count } = plano ? await supabase.from('project_documents').select('id', { count: 'exact', head: true }).eq('project_id', proyecto.id).eq('doc_type', 'plano') : { count: 0 };
-    res.json({ ruta: plano ? '/maqueta-ligera/' + plano.id + '/' + firmaTour(plano.id) : null, hayPlanos: !!count });
+    if (!plano) return res.json({ ruta: null });
+    // qué se puede descargar en el panel (la descarga en sí exige usuario y la sirve historia-publica)
+    const [{ data: docs }, { count: nMood }, { data: ficha }, historia] = await Promise.all([
+      supabase.from('project_documents').select('id, name').eq('project_id', proyecto.id).eq('doc_type', 'plano').order('created_at', { ascending: false }),
+      supabase.from('project_moodboard_images').select('id', { count: 'exact', head: true }).eq('project_id', proyecto.id),
+      supabase.from('client_projects').select('moodboard_palette').eq('id', proyecto.id).maybeSingle(),
+      getHistoriaPublica(proyecto.id).catch(() => null),
+    ]);
+    const descargas = {
+      planos: (docs || []).map(d => ({ id: d.id, nombre: d.name || 'Planos' })), moodboard: !!nMood,
+      estilo: !!historia?.estilo || (ficha?.moodboard_palette || []).length > 0,
+      renders: !!historia?.capitulos?.some(c => c.render_url || c.bloques.some(b => b.tipo !== 'plano' && b.imagen_url)),
+    };
+    res.json({ ruta: '/maqueta-ligera/' + plano.id + '/' + firmaTour(plano.id), descargas });
   } catch (err) { console.error('portal vista3d:', err); res.status(500).json({ error: 'No se pudo cargar la vista 3D' }); }
 });
 

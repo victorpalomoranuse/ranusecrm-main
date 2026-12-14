@@ -24,7 +24,7 @@ const cargarSharp = () => (sharpPromise ||= import('sharp').then(m => m.default)
 
 // Devuelve un data URI (pdfkit lo cachea por valor: la misma imagen usada
 // varias veces se incrusta una sola vez en el PDF).
-async function descargarImagen(url) {
+export async function descargarImagen(url) {
   if (!url) return null;
   try {
     const r = await fetch(url);
@@ -45,7 +45,7 @@ async function descargarImagen(url) {
   } catch { return null; }
 }
 
-function cubrir(doc, buf, x, y, w, h) {
+export function cubrir(doc, buf, x, y, w, h) {
   if (!buf) {
     doc.save().rect(x, y, w, h).fill(SOFT).restore();
     return;

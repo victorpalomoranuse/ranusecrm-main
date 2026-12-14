@@ -3,6 +3,7 @@ import archiver from 'archiver';
 import { supabase } from '../config/supabase.js';
 import { getHistoriaPublica } from '../utils/historia.js';
 import { generarHistoriaPdf } from '../utils/historia-pdf.js';
+import { generarMoodboardPdf, generarGuiaEstiloPdf } from '../utils/portal-pdf.js';
 import { puedeDescargar, firmaDescarga } from '../utils/portal.js';
 
 // Descargas públicas (con el código de acceso del cliente) de la historia.
@@ -28,6 +29,47 @@ router.post('/:code/enlace', async (req, res) => {
     if (!(await puedeDescargar(req, project.id))) return res.status(403).json({ error: 'Para descargar necesitas acceder con tu usuario' });
     res.json({ token: firmaDescarga(project.id) });
   } catch (e) { res.status(500).json({ error: 'No se pudo preparar la descarga' }); }
+});
+
+// Descargables sueltos del panel del portal. Todos exigen usuario (o su enlace firmado)
+async function proyectoConPermiso(req, res) {
+  const { data: p } = await supabase.from('client_projects').select('id, project_name, moodboard_description, moodboard_palette').eq('access_code', String(req.params.code).toUpperCase()).maybeSingle();
+  if (!p) { res.status(404).json({ error: 'Código no válido' }); return null; }
+  if (!(await puedeDescargar(req, p.id))) { res.status(403).json({ error: 'Para descargar necesitas acceder con tu usuario' }); return null; }
+  return p;
+}
+const imagenesMood = async id => ((await supabase.from('project_moodboard_images').select('url').eq('project_id', id).order('display_order', { ascending: true })).data || []).map(x => x.url);
+const comoPdf = (res, nombre) => { res.setHeader('Content-Type', 'application/pdf'); res.setHeader('Content-Disposition', `attachment; filename="${nombre}.pdf"`); };
+
+router.get('/:code/documento/:docId', async (req, res) => {
+  try {
+    const p = await proyectoConPermiso(req, res); if (!p) return;
+    const { data: d } = await supabase.from('project_documents').select('url, name').eq('id', req.params.docId).eq('project_id', p.id).eq('doc_type', 'plano').maybeSingle();
+    if (!d) return res.status(404).json({ error: 'Documento no encontrado' });
+    const r = await fetch(d.url); if (!r.ok) throw new Error('almacenamiento ' + r.status);
+    comoPdf(res, `${limpio(d.name || 'planos')}-${limpio(p.project_name)}`);
+    res.send(Buffer.from(await r.arrayBuffer()));
+  } catch (e) { console.error('descarga documento:', e); if (!res.headersSent) res.status(500).json({ error: 'No se pudo descargar' }); }
+});
+
+router.get('/:code/moodboard.pdf', async (req, res) => {
+  try {
+    const p = await proyectoConPermiso(req, res); if (!p) return;
+    const imagenes = await imagenesMood(p.id);
+    if (!imagenes.length) return res.status(404).json({ error: 'Todavía no hay moodboard' });
+    comoPdf(res, 'moodboard-' + limpio(p.project_name));
+    await generarMoodboardPdf(res, { proyecto: p.project_name, imagenes, paleta: p.moodboard_palette || [] });
+  } catch (e) { console.error('descarga moodboard:', e); if (!res.headersSent) res.status(500).json({ error: 'No se pudo preparar el moodboard' }); }
+});
+
+router.get('/:code/guia-estilo.pdf', async (req, res) => {
+  try {
+    const p = await proyectoConPermiso(req, res); if (!p) return;
+    const [historia, imagenes, { data: materiales }] = await Promise.all([getHistoriaPublica(p.id).catch(() => null), imagenesMood(p.id),
+      supabase.from('project_material_selections').select('name, brand, image_url').eq('project_id', p.id).order('display_order', { ascending: true, nullsFirst: false })]);
+    comoPdf(res, 'guia-de-estilo-' + limpio(p.project_name));
+    await generarGuiaEstiloPdf(res, { proyecto: p.project_name, nombre: historia?.estilo?.nombre, texto: historia?.estilo?.texto || p.moodboard_description || '', paleta: p.moodboard_palette || [], imagenes, materiales: materiales || [] });
+  } catch (e) { console.error('descarga guía:', e); if (!res.headersSent) res.status(500).json({ error: 'No se pudo preparar la guía' }); }
 });
 
 router.get('/:code/renders.zip', async (req, res) => {
