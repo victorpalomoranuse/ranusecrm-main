@@ -1189,12 +1189,37 @@ router.put('/:id/ligera-etiquetas', async (req, res) => {
     res.json({ ok: true });
   } catch (err) { console.error('ligera etiquetas:', err); res.status(500).json({ error: 'No se pudo guardar' }); }
 });
-// «Enseñar el 3D al cliente»: la vista 3D sale en el portal del proyecto al que está vinculado el plano
-router.get('/:id/ligera-portal', async (req, res) => {
+// «Entrega al cliente»: lo que hace falta para presentar el proyecto en su portal (renders con sitio en el 3D, PDF de planos y si está activado)
+const conSitio = r => r.tipo !== '360' && r.tipo !== 'maqueta' && r.url && Number.isFinite(r.meta?.camara?.px);
+router.get('/:id/entrega', async (req, res) => {
   try {
+    if (!await planoPermitido(req, req.params.id)) return res.status(403).json({ error: 'No tienes acceso a este plano.' });
     const { data: f } = await supabase.from('mediciones').select('data, project_id').eq('id', req.params.id).maybeSingle(); if (!f) return res.status(404).json({ error: 'Plano no encontrado' });
-    res.json({ activo: !!f.data?.escena3d?.ligera?.portal, vinculado: !!f.project_id });
-  } catch (err) { console.error('ligera portal:', err); res.status(500).json({ error: 'No se pudo consultar' }); }
+    let proyecto = null, planos = [];
+    if (f.project_id) {
+      const [{ data: p }, { data: docs }] = await Promise.all([
+        supabase.from('client_projects').select('id, access_code').eq('id', f.project_id).maybeSingle(),
+        supabase.from('project_documents').select('id, name, url').eq('project_id', f.project_id).eq('doc_type', 'plano').order('created_at', { ascending: false }),
+      ]);
+      if (p) proyecto = { id: p.id, code: p.access_code };
+      planos = docs || [];
+    }
+    const esc = f.data?.escena3d || {};
+    res.json({ proyecto, planos, activo: !!esc.ligera?.portal, aMano: esc.ligera?.renders?.length || 0,
+      renders: (esc.renders || []).filter(conSitio).map(r => ({ id: r.id, url: r.url, nombre: r.nombre || 'Render', on: r.enMaqueta ?? !!r.publicado })) });
+  } catch (err) { console.error('entrega:', err); res.status(500).json({ error: 'No se pudo cargar' }); }
+});
+router.put('/:id/entrega-renders', async (req, res) => {
+  try {
+    if (!await planoPermitido(req, req.params.id)) return res.status(403).json({ error: 'No tienes acceso a este plano.' });
+    if (!Array.isArray(req.body?.ids)) return res.status(400).json({ error: 'Lista no válida' });
+    const ids = new Set(req.body.ids.map(String));
+    const { data: f } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle(); if (!f) return res.status(404).json({ error: 'Plano no encontrado' });
+    const esc = f.data?.escena3d || { objetos: [] };
+    const renders = (esc.renders || []).map(r => conSitio(r) ? { ...r, enMaqueta: ids.has(String(r.id)) } : r);
+    const { error } = await supabase.from('mediciones').update({ data: { ...f.data, escena3d: { ...esc, renders } } }).eq('id', req.params.id); if (error) throw error;
+    res.json({ ok: true });
+  } catch (err) { console.error('entrega renders:', err); res.status(500).json({ error: 'No se pudo guardar' }); }
 });
 router.put('/:id/ligera-portal', async (req, res) => {
   try {

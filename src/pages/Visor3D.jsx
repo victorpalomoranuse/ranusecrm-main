@@ -8,6 +8,7 @@ import { dibujarModelar } from '../components/vistaModelar3d';
 import { impactoVisible } from '../components/seleccion3d';
 import { completarSalas } from '../components/recintos3d';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import EntregaCliente from '../components/EntregaCliente';
 import { useParams, useNavigate } from 'react-router-dom';
 import * as THREE from 'three';
 import { recortaHuecos, rectHueco, huecosDe } from '../utils/huecoEscalera';
@@ -6915,13 +6916,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const t = setTimeout(() => { api.put('/medicion/' + id + '/ligera-ocultas-editor', { anade, quita }).catch(() => {}); }, 800); return () => clearTimeout(t);
   }, [ocultas, estado]); // eslint-disable-line react-hooks/exhaustive-deps
   // Maqueta ligera (distribución por plantas, ligera para cualquier móvil): enlace en vivo para el cliente y modo edición para ocultar máquinas
-  const [portal3d, setPortal3d] = useState(null);
-  useEffect(() => { if (id && !cliente) api.get('/medicion/' + id + '/ligera-portal').then(r => setPortal3d(r.data)).catch(() => {}); }, [id]);
-  const alternaPortal = async () => {
-    try { const r = (await api.put('/medicion/' + id + '/ligera-portal', { activo: !portal3d?.activo })).data; setPortal3d(r);
-      setAviso(!r.activo ? 'El cliente ya no ve el 3D en su portal.' : r.vinculado ? 'Activado: el cliente ve el 3D al entrar en su portal.' : 'Activado, pero este plano no está vinculado a ningún proyecto de cliente: vincúlalo para que le salga.');
-    } catch { setAviso('No se pudo cambiar'); }
-  };
+  const [entrega, setEntrega] = useState(false);
   const enlaceLigera = async (editar) => {
     try { const f = (await api.get('/medicion/' + id + '/tour-firma')).data.firma, u = window.location.origin + '/maqueta-ligera/' + encodeURIComponent(id) + '/' + f;
       if (editar) { window.open(u + '?editar=1', '_blank'); return; }
@@ -9327,7 +9322,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 6, background: '#3f5f4a' }} disabled={estado !== 'listo'} onClick={async () => { try { const r = await api.get('/medicion/' + id + '/tour-firma'); window.open(window.location.origin + '/maqueta/' + encodeURIComponent(id) + '/' + r.data.firma, '_blank'); setAviso('Vista previa abierta en otra pestaña: es la presentación con lo último que has guardado, tal y como la verá el cliente. Si te gusta, pulsa Publicar.'); } catch (e) { setAviso('No se pudo abrir la vista previa: ' + (e?.response?.data?.error || e.message)); } }} title="Abre en otra pestaña la presentación tal y como la verá el cliente, sin publicar nada">👁 Ver cómo la verá el cliente (vista previa)</button>
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#111' }} disabled={estado !== 'listo'} onClick={() => enlaceLigera(false)} title="Distribución por plantas con máquinas por grupo muscular y m² por zona. Ligera: va igual en cualquier móvil. Se actualiza sola con el proyecto">📐 Copiar enlace de la distribución (ligera)</button>
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8 }} disabled={estado !== 'listo'} onClick={() => enlaceLigera(true)} title="Abre la distribución en modo edición: toca una máquina y pulsa Ocultar para que el cliente no la vea">✏️ Editar la distribución (fichas, renders, ocultar)</button>
-          <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: portal3d?.activo ? '#2f7d4f' : undefined }} disabled={!portal3d} onClick={alternaPortal} title="La distribución 3D sale como primera pantalla del portal del proyecto, con portada y el botón de planos">{portal3d?.activo ? '✓ El cliente ve el 3D en su portal' : '👁 Enseñar el 3D al cliente'}</button>
+          <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#c9a46c', color: '#1e1b18', fontWeight: 700 }} onClick={() => setEntrega(true)} title="Renders, planos y activar la presentación en el portal del cliente, todo en una ventana">📦 Entrega al cliente</button>
           <div style={{ border: '1px solid #3a3a3a', borderRadius: 8, padding: 8, marginBottom: 8 }}>
             <div style={{ fontWeight: 600, marginBottom: 4 }}>🏠 Maqueta para el presentador</div>
             <div style={{ opacity: 0.65, fontSize: 11, lineHeight: 1.4, marginBottom: 6 }}>Saca la casa en isométrico (sin techos) y la IA la convierte en una imagen fotorrealista de maqueta.</div>
@@ -9917,6 +9912,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         {Object.entries(modosEq).filter(([, v]) => v?.v3 === 'oculto').map(([eid]) => <div key={eid} style={{ display: 'flex', gap: 8, marginBottom: 8 }}><span style={{ flex: 1 }}>{(api3d.current.modelo?.plantas || [api3d.current.modelo]).flatMap(p => p?.equipos || []).find(e => e.id === eid)?.nombre || 'Equipo ' + eid}</span><button style={btn} onClick={() => setModosEq(m => ({ ...m, [eid]: { ...m[eid], v3: undefined } }))}>Mostrar</button></div>)}
         {nOcultos > 0 && <button style={{ ...btn, width: '100%', marginTop: 8 }} onClick={() => { mostrarTodo(); setOcultas([]); }}>Mostrar todo</button>}
       </div>}
+      {entrega && !cliente && <EntregaCliente id={id} onCerrar={() => setEntrega(false)} onColocar={() => enlaceLigera(true)} />}
       {aviso && (
         <div style={{ position: 'absolute', top: 56, left: '50%', transform: 'translateX(-50%)', maxWidth: 560, background: 'rgba(22,20,18,0.95)', color: '#fff', borderRadius: 8, padding: '8px 12px', fontSize: 13, zIndex: 7, display: 'flex', gap: 10, alignItems: 'center' }}>
           <span>{aviso}</span><button style={btn} onClick={() => setAviso('')}>OK</button>
