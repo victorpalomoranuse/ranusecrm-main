@@ -2358,7 +2358,7 @@ function muro(m, h0) {
     if (!m.cf[sd]) return;
     const piel = new THREE.Mesh(muroGeo(L, alto, 0.4, abs, []), new THREE.MeshStandardMaterial({ color: m.cf[sd], roughness: 0.92 }));
     piel.position.z = sg * (t / 2 + 0.25) * CM; piel.receiveShadow = true;
-    piel.userData = { capa: 'muros', muroId: m.id, overlay: true, relleno: true, parte: 'cara-' + sd }; mesh.add(piel);
+    piel.userData = { capa: 'muros', muroId: m.id, overlay: true, relleno: true, parte: 'cara-' + sd, defecto: m.ct?.[sd] ? 'tex:pl-' + m.ct[sd] : null }; mesh.add(piel);
   });
   // puertas y ventanas: marco y hoja (puerta) o cristal (ventana), en el hueco del muro (el muro está en metros y centrado en su grosor)
   for (const o of m.ab || []) {
@@ -2397,7 +2397,7 @@ function suelo(s, i, huecos) {
   const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: color(s.suelo?.c, '#cfc9c2'), roughness: 0.85, side: THREE.DoubleSide })); /* sin desplazamiento de profundidad: empujar el suelo hacia atrás lo dejaba por detrás del plano de fondo y salían rayas */
   mesh.position.y = 0.002 + alzaSuelo(s.pts);
   mesh.receiveShadow = true;
-  mesh.userData = { capa: 'suelos', salaKey: s.idS || ('s' + i) };
+  mesh.userData = { capa: 'suelos', salaKey: s.idS || ('s' + i), defecto: s.suelo?.tx ? 'tex:pl-' + s.suelo.tx : null };
   return mesh;
 }
 
@@ -2840,7 +2840,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const cargadaEscena = useRef(false);
   const [acab, setAcab] = useState({ muros: {}, salas: {}, techos: {}, equipos: {}, pilares: {}, huecos: {}, regiones: {}, todosMuros: null, todosSuelos: null, todosTechos: null, todosPilares: null });
   const [texturasBase, setTexturas] = useState([]);
-  const texturas = useMemo(() => [...[...ESPEJOS, ...CRISTALES, ...SUELOS_TEC].map(f => (acab.giros?.[f.id] ? { ...f, rot: acab.giros[f.id] } : f)), ...texturasBase], [texturasBase, acab.giros]); // el giro de los materiales de serie se guarda con el plano
+  const [texPlano, setTexPlano] = useState([]); // imágenes de los acabados elegidos en Planos
+  const texturas = useMemo(() => [...[...ESPEJOS, ...CRISTALES, ...SUELOS_TEC].map(f => (acab.giros?.[f.id] ? { ...f, rot: acab.giros[f.id] } : f)), ...texPlano, ...texturasBase], [texturasBase, texPlano, acab.giros]); // el giro de los materiales de serie se guarda con el plano
   const texturasRef = useRef([]); texturasRef.current = texturasBase;
   const [mtTab, setMtTab] = useState('color'), [mtLock, setMtLock] = useState(true), [mtAvz, setMtAvz] = useState(false);
   const [mtImg, setMtImg] = useState({ br: 100, co: 100, sa: 100, hu: 0 }), [mtImgOcup, setMtImgOcup] = useState(false);
@@ -3272,7 +3273,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const firmaActual = JSON.stringify([pl?.modelo3d, pl?.nodes, pl?.pts, (pl?.pisos || []).map(q => [q.id, q.b?.nodes, q.b?.pts])]);
       if (!primera && firmaActual === firmaPlano) return;
       firmaPlano = firmaActual;
-      if (primera && !cargadaEscena.current) { cargadaEscena.current = true; setGuardado('inicial'); setObjs((pl?.escena3d?.objetos || []).map(recuperaEscalada)); const ac = pl?.escena3d?.acabados; if (ac) setAcab({ muros: ac.muros || {}, salas: ac.salas || {}, techos: ac.techos || {}, equipos: ac.equipos || {}, pilares: ac.pilares || {}, huecos: ac.huecos || {}, regiones: ac.regiones || {}, serie: ac.serie && typeof ac.serie === 'object' ? ac.serie : undefined, todosMuros: ac.todosMuros || null, todosSuelos: ac.todosSuelos || null, todosTechos: ac.todosTechos || null, todosPilares: ac.todosPilares || null, planoSuelo: ac.planoSuelo, giros: ac.giros || {}, antirepSuelos: ac.antirepSuelos === true, modoSuelo: ['moteado', 'aguas', 'liso'].includes(ac.modoSuelo) ? ac.modoSuelo : (ac.antirepSuelos === true ? 'moteado' : '') }); setTexturas(pl?.escena3d?.texturas || []); setPaleta(pl?.escena3d?.paleta || []); if (pl?.escena3d?.rodapie) setRodapie(pl.escena3d.rodapie); setGuias(pl?.escena3d?.guias || []); setLucesAj(pl?.escena3d?.luces || {}); setRenders(pl?.escena3d?.renders || []); setEscenas(pl?.escena3d?.escenas || []); setTapetas(pl?.escena3d?.tapetas || {}); setHuecosCfg(pl?.escena3d?.huecosCfg || {}); setModosEq(pl?.escena3d?.modelosEq || {}); if (pl?.escena3d?.iaPrefs) setIaTxt(t => ({ ...t, ...Object.fromEntries(Object.entries(pl.escena3d.iaPrefs).filter(([, v]) => v)) })); if (pl?.escena3d?.hora != null) setHora(pl.escena3d.hora); saltoRef.current = true; }
+      if (primera && !cargadaEscena.current) { cargadaEscena.current = true; setGuardado('inicial'); setObjs((pl?.escena3d?.objetos || []).map(recuperaEscalada)); const ac = pl?.escena3d?.acabados; if (ac) setAcab({ muros: ac.muros || {}, salas: ac.salas || {}, techos: ac.techos || {}, equipos: ac.equipos || {}, pilares: ac.pilares || {}, huecos: ac.huecos || {}, regiones: ac.regiones || {}, serie: ac.serie && typeof ac.serie === 'object' ? ac.serie : undefined, todosMuros: ac.todosMuros || null, todosSuelos: ac.todosSuelos || null, todosTechos: ac.todosTechos || null, todosPilares: ac.todosPilares || null, planoSuelo: ac.planoSuelo, giros: ac.giros || {}, antirepSuelos: ac.antirepSuelos === true, modoSuelo: ['moteado', 'aguas', 'liso'].includes(ac.modoSuelo) ? ac.modoSuelo : (ac.antirepSuelos === true ? 'moteado' : '') }); setTexturas(pl?.escena3d?.texturas || []); setTexPlano(Object.entries(pl?.modelo3d?.tx || {}).map(([tid, t]) => ({ id: 'pl-' + tid, nombre: t.n || tid, url: t.uri, tam: t.w || 100 }))); setPaleta(pl?.escena3d?.paleta || []); if (pl?.escena3d?.rodapie) setRodapie(pl.escena3d.rodapie); setGuias(pl?.escena3d?.guias || []); setLucesAj(pl?.escena3d?.luces || {}); setRenders(pl?.escena3d?.renders || []); setEscenas(pl?.escena3d?.escenas || []); setTapetas(pl?.escena3d?.tapetas || {}); setHuecosCfg(pl?.escena3d?.huecosCfg || {}); setModosEq(pl?.escena3d?.modelosEq || {}); if (pl?.escena3d?.iaPrefs) setIaTxt(t => ({ ...t, ...Object.fromEntries(Object.entries(pl.escena3d.iaPrefs).filter(([, v]) => v)) })); if (pl?.escena3d?.hora != null) setHora(pl.escena3d.hora); saltoRef.current = true; }
       // el 3D enseña el estado de DISTRIBUCIÓN: lo marcado para demoler (muros, huecos, pilares, máquinas) ya no está
       const sinDem = (p) => ({ ...p, muros: (p.muros || []).filter(w => w.estado !== 'dem').map(w => ({ ...w, ab: (w.ab || []).filter(o => o.estado !== 'dem') })), salas: (p.salas || []).map(s => ({ ...s, pts: quitarPicos(s.pts) })), pilares: (p.pilares || []).filter(x => x.estado !== 'dem'), equipos: (p.equipos || []).filter(x => x.estado !== 'dem'), recrecidos: (p.recrecidos || []).filter(x => x.estado !== 'dem') });
       const modelo0 = pl?.modelo3d || { muros: [], salas: [], pilares: [], equipos: [], altura: 260 };
@@ -4143,8 +4144,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const u = o.userData;
       if (u.pilarId) { pintar(o, acab.pilares?.[u.pilarId] || acab.todosPilares, texturas, true, u.dimBox || [30, 260]); return; }
       if (u.hueco && (u.zona === 'marco' || u.zona === 'hoja' || u.zona === 'tapeta')) { const hh = u.hueco; pintar(o, acab.huecos?.[hh.id || (hh.muroId + ':' + hh.p)]?.[u.zona], texturas, true, [hh.w || 90, hh.h || 210]); return; }
-      if (u.muroId) pintar(o, acab.muros[u.muroId] || acab.todosMuros, texturas, true);
-      else if (u.salaKey) pintar(o, acab.salas[u.salaKey] || acab.todosSuelos, texturas, false, undefined, acab.modoSuelo || (acab.antirepSuelos ? 'moteado' : ''));
+      if (u.muroId) pintar(o, acab.muros[u.muroId] || acab.todosMuros || u.defecto, texturas, true);
+      else if (u.salaKey) pintar(o, acab.salas[u.salaKey] || acab.todosSuelos || u.defecto, texturas, false, undefined, acab.modoSuelo || (acab.antirepSuelos ? 'moteado' : ''));
       else if (u.techoKey) pintar(o, acab.techos[u.techoKey] || acab.todosTechos, texturas, false);
     });
   }, [acab, rev, estado, texturas]);

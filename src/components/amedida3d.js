@@ -5,6 +5,29 @@ import * as THREE from 'three';
 const CM = 0.01;
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...extra });
 
+// veta de madera o manchas de acero corten dibujadas en un lienzo (siempre iguales)
+function lienzo(tipo, baseColor) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+  const cx = cv.getContext('2d'), az = i => { const v = Math.sin(i * 91.7) * 43758.5453; return v - Math.floor(v); };
+  cx.fillStyle = baseColor; cx.fillRect(0, 0, 512, 512);
+  if (tipo === 'madera') for (let i = 0; i < 260; i++) {
+    const x = az(i) * 512;
+    cx.strokeStyle = i % 3 ? 'rgba(45,22,8,' + (0.05 + az(i + 3) * 0.2) + ')' : 'rgba(255,220,175,' + (0.05 + az(i + 5) * 0.12) + ')';
+    cx.lineWidth = 0.6 + az(i + 1) * 3.5; cx.beginPath(); cx.moveTo(x, -10);
+    cx.bezierCurveTo(x + (az(i + 2) - 0.5) * 30, 170, x + (az(i + 4) - 0.5) * 30, 340, x + (az(i + 6) - 0.5) * 18, 522); cx.stroke();
+  } else for (let i = 0; i < 900; i++) {
+    const r = 3 + az(i + 2) * az(i + 9) * 46, x = az(i) * 512, y = az(i + 1) * 512, g = cx.createRadialGradient(x, y, 0, x, y, r);
+    const c = ['60,24,10', '190,100,45', '120,55,25', '215,135,70'][i % 4];
+    g.addColorStop(0, 'rgba(' + c + ',' + (0.12 + az(i + 4) * 0.25) + ')'); g.addColorStop(1, 'rgba(' + c + ',0)');
+    cx.fillStyle = g; cx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  return t;
+}
+const madera = (color, extra = {}) => mat(0xffffff, { map: lienzo('madera', color), roughness: 0.55, ...extra });
+// tira LED a lo largo del pie de una pieza, por delante de su cara
+const tira = (g, W, y, z, luz) => { if (luz) caja(g, W - 8, 2, 1.5, 0, y, z, luz('#ffd48a')); };
+
 // Coloca un grupo en la trasera de la pieza: x a lo largo (centrado), y hacia arriba, z hacia fuera de la pared
 function marco(pts) {
   const [a, b, c, d] = pts;
@@ -69,14 +92,14 @@ function letrero(texto, alto) {
 
 const PIEZAS = {
   est(g, am, W, D, z0, H) {
-    const madera = mat(0x84603f), fondo = mat(0x6b4c31), cols = Math.max(1, Math.round(W / 60)), cw = W / cols, puerta = Math.min(80, H * 0.36);
+    const roble = madera('#86603d'), fondo = madera('#6d4b2e'), cols = Math.max(1, Math.round(W / 60)), cw = W / cols, puerta = Math.min(80, H * 0.36);
     caja(g, W - 4, 8, D - 6, 0, z0, 0, mat(0x55555a));
     caja(g, W, H - 8, 2, 0, z0 + 8, 0, fondo);
-    for (let i = 0; i <= cols; i++) caja(g, 2.5, H - 8, D, -W / 2 + i * cw + (i === 0 ? 1.25 : i === cols ? -1.25 : 0), z0 + 8, 0, madera);
-    [8, puerta, puerta + (H - puerta) / 3, puerta + (H - puerta) * 2 / 3, H - 2.5].forEach(y => caja(g, W, 2.5, D, 0, z0 + y, 0, madera));
+    for (let i = 0; i <= cols; i++) caja(g, 2.5, H - 8, D, -W / 2 + i * cw + (i === 0 ? 1.25 : i === cols ? -1.25 : 0), z0 + 8, 0, roble);
+    [8, puerta, puerta + (H - puerta) / 3, puerta + (H - puerta) * 2 / 3, H - 2.5].forEach(y => caja(g, W, 2.5, D, 0, z0 + y, 0, roble));
     for (let i = 0; i < cols; i++) {
       const x = -W / 2 + cw * (i + 0.5);
-      caja(g, cw - 3, puerta - 10, 2, x, z0 + 10, D - 2, madera);
+      caja(g, cw - 3, puerta - 10, 2, x, z0 + 10, D - 2, roble);
       caja(g, 1.5, 22, 2, x + cw * 0.36, z0 + puerta / 2 - 6, D, mat(0x1c1c1e));
     }
   },
@@ -88,9 +111,10 @@ const PIEZAS = {
     caja(g, W, 22, D, 0, z0, 0, mat(0x2b2723));
     follaje(g, -W / 2 + 5, W / 2 - 5, z0 + 26, H - 30, 4, D + 8, Math.round(W * 0.9), 45);
   },
-  jard(g, am, W, D, z0, H) {
+  jard(g, am, W, D, z0, H, luz) {
     caja(g, W, H, D, 0, z0, 0, mat(am.c || 0xc9a98a, { roughness: 0.95 }));
     caja(g, W - 14, 1, D - 14, 0, z0 + H, 7, mat(0x3a2a1c));
+    tira(g, W, z0 + 3, D + 0.2, luz);
     follaje(g, -W / 2 + 10, W / 2 - 10, z0 + H + 6, am.selva ? 90 : 40, 10, D - 10, Math.round(W * (am.selva ? 0.7 : 0.4)));
   },
   pan(g, am, W, D, z0, H, luz) {
@@ -112,22 +136,38 @@ const PIEZAS = {
     gotas(g, R * 1.04, 0, y, D - 1, luz('#ffb347'));
     gotas(g, R, 0, y, D, mat(0xffd98a, { emissive: 0x8a5a20, roughness: 0.5 }));
   },
-  lam(g, am, W, D, z0, H) {
-    const madera = mat(0x8a5f3c), paso = 10, n = Math.max(1, Math.floor(W / paso));
-    for (let i = 0; i < n; i++) caja(g, 5.5, H, D, -W / 2 + (i + 0.5) * (W / n), z0, 0, madera);
+  lam(g, am, W, D, z0, H, luz) {
+    const listón = madera('#94653e'), paso = 10, n = Math.max(1, Math.floor(W / paso));
+    for (let i = 0; i < n; i++) caja(g, 5.5, H, D, -W / 2 + (i + 0.5) * (W / n), z0, 0, listón);
+    tira(g, W, z0 + 1, D + 0.4, luz);
   },
-  cort(g, am, W, D, z0, H) {
-    caja(g, W, H, D, 0, z0, 0, mat(0x8a4726, { roughness: 0.9, metalness: 0.25 }));
+  cort(g, am, W, D, z0, H, luz) {
+    const oxido = lienzo('corten', '#8a4726'); oxido.repeat.set(Math.max(1, W / 220), Math.max(1, H / 220));
+    caja(g, W, H, D, 0, z0, 0, mat(0xffffff, { map: oxido, roughness: 0.85, metalness: 0.2 }));
+    tira(g, W, z0 + 1, D + 0.4, luz);
     if (!am.txt) return;
     const t = letrero(am.txt, Math.min(H * 0.34, W * 0.3));
     t.position.set(0, (z0 + H * 0.58) * CM, (D + 0.5) * CM); g.add(t);
   },
 };
 // banco de obra: base de fábrica retranqueada y asiento de listones de madera
-PIEZAS.baj = (g, am, W, D, z0, H) => {
+// frase decorativa en letras finas, con un velo de luz cálida detrás
+PIEZAS.frase = (g, am, W, D, z0, H) => {
+  const lineas = String(am.txt || '').split('|'), alto = Math.round(2048 * H / W);
+  const cv = document.createElement('canvas'); cv.width = 2048; cv.height = alto;
+  const cx = cv.getContext('2d'), paso = alto / (lineas.length + 0.2);
+  cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = '#4a2f1d'; cx.shadowColor = 'rgba(255,206,130,.9)'; cx.shadowBlur = 26;
+  if ('letterSpacing' in cx) cx.letterSpacing = '8px';
+  lineas.forEach((t, i) => { cx.font = (i ? '400 ' : '600 ') + Math.round(paso * 0.6) + 'px Montserrat, "Helvetica Neue", Arial, sans-serif'; cx.fillText(t, 1024, paso * (i + 0.6), 2000); });
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+  plano(g, new THREE.PlaneGeometry(W * CM, H * CM), 0, z0 + H / 2, D + 0.4, new THREE.MeshBasicMaterial({ map: tx, transparent: true, toneMapped: false }));
+};
+PIEZAS.baj = (g, am, W, D, z0, H, luz) => {
   caja(g, W, H - 6, D - 8, 0, z0, 0, mat(am.c || 0xc9a98a, { roughness: 0.95 }));
-  const madera = mat(0x8a5f3c, { roughness: 0.6 }), n = 4, paso = D / n;
-  for (let i = 0; i < n; i++) caja(g, W, 6, paso - 1.2, 0, z0 + H - 6, i * paso, madera);
+  const liston = madera('#8a5f3c'), n = 4, paso = D / n;
+  liston.map.rotation = Math.PI / 2;
+  for (let i = 0; i < n; i++) caja(g, W, 6, paso - 1.2, 0, z0 + H - 6, i * paso, liston);
+  tira(g, W, z0 + 2, D - 7.8, luz);
 };
 PIEZAS.mueble = PIEZAS.faldon = (g, am, W, D, z0, H) => { caja(g, W, H, D, 0, z0, 0, mat(am.c || 0xc9a98a, { roughness: 0.92 })); };
 

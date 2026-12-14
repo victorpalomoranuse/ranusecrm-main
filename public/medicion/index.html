@@ -1387,6 +1387,7 @@ var MMK=[
   {k:'cort',n:'Panel de acero corten con letras iluminadas',d:6,h:300,y0:0,len:600,of:'carp'},
   {k:'logoc',n:'Logotipo retroiluminado de fachada',d:6,h:200,y0:90,len:200,of:'carp'},
   {k:'rot',n:'Rótulo de fachada',d:3,h:160,y0:110,len:260,of:'carp'},
+  {k:'frase',n:'Frase decorativa',d:2,h:80,y0:245,len:300,of:'carp'},
   {k:'logo',n:'Logo retroiluminado',d:6,h:220,y0:110,len:220,luz:true,of:'carp'}
 ];
 function mmKind(k){for(var i=0;i<MMK.length;i++)if(MMK[i].k===k)return MMK[i];return MMK[0]}
@@ -3322,6 +3323,11 @@ function elevSvg(C,px,el,codes,flat){
       h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" style="fill:#e4d8c4;stroke:'+(slx?C.accent:col)+';stroke-width:'+f2(1.4*px)+'"/>';
       h+=ln(mx0+6,my+m.h-3,mx0+mw-6,my+m.h-3,'#f2b84b',3*px);
       h+=txt(C,px,mx0+mw/2,my+m.h/2+4*px,mmCod(m)+' Jardinera '+fmtU(mw)+' × '+fmtU(m.h),C.label,9.5,600);if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
+    }
+    if(m.k==='frase'){ /* frase de pared, en líneas separadas por | */
+      var fl=String(m.txt1||'').split('|'),fp=m.h/(fl.length+0.2),ft=Math.min(fp*0.62,mw/22);
+      fl.forEach(function(t,i){h+=txt(C,px,mx0+mw/2,my+fp*(i+0.85),esc(t),'#4a2f1d',ft/px,i?400:700)});
+      if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
     }
     if(m.k==='rot'){ /* rótulo: flor de loto, nombre grande y línea pequeña */
       var rx=mx0+mw/2,pet=function(an,l){var a=an*Math.PI/180,by=my+m.h*0.34,ex=rx+Math.sin(a)*l,ey=by-Math.cos(a)*l,nx=Math.cos(a)*l*0.28,ny=Math.sin(a)*l*0.28;return '<polygon points="'+f2(rx)+','+f2(by)+' '+f2((rx+ex)/2+nx)+','+f2((by+ey)/2+ny)+' '+f2(ex)+','+f2(ey)+' '+f2((rx+ex)/2-nx)+','+f2((by+ey)/2-ny)+'" style="fill:none;stroke:#3a2d22;stroke-width:'+f2(1.3*px)+'"/>'};
@@ -12363,10 +12369,15 @@ function buildModelo3d1(){
   });
   out.cielos=(v.sp||[]).filter(function(r){return r.k==='t'&&num(r.h)>0}).map(function(r){var p=spPts(r),m=matOf('techos',r.mat);return p?{id:r.id,nombre:r.nm||'',h:num(r.h),pts:p.map(function(q){return [f2(q.x),f2(q.y)]}),c:(m&&m.c)||'#f6f4f1',luz:!!r.luz,lados:r.lados||null,gap:r.fos>0?num(r.fos):null}:null}).filter(Boolean);
   out.partes=(v.sp||[]).filter(function(r){return !(r.k==='t'&&num(r.h)>0)&&r.mat}).map(function(r){var p=spPts(r),m=matOf(r.k==='s'?'suelos':'techos',r.mat);return p&&m?{id:r.id,k:r.k==='s'?'s':'t',ext:r.k==='s'&&(!!r.ext||!faceAt({x:p.reduce(function(a,q){return a+q.x},0)/p.length,y:p.reduce(function(a,q){return a+q.y},0)/p.length},'distrib')),nombre:r.nm||'',pts:p.map(function(q){return [f2(q.x),f2(q.y)]}),c:m.c||'#cccccc'}:null}).filter(Boolean);
-  out.a_medida=(v.mm||[]).filter(function(m){return m.k!=='hor'}).map(function(m){var q=mmPoly(m);return q?{id:m.id,nombre:mmNombre(m),k:m.k,muro:m.wall,selva:!!m.selva,txt:m.k==='cort'&&!m.sinTxt?(m.txt1||''):'',esp:m.k==='pan'&&(m.ac==='esp'||/espejo/i.test(m.nm||'')),c:m.k==='jard'||m.k==='baj'?fachColor(q.w):null,pts:q.pts.map(function(p){return [f2(p.x),f2(p.y)]}),z0:f2(m.y0||0),z1:f2((m.y0||0)+m.h),luz:!!m.luz}:null}).filter(Boolean);
+  out.a_medida=(v.mm||[]).filter(function(m){return m.k!=='hor'}).map(function(m){var q=mmPoly(m);return q?{id:m.id,nombre:mmNombre(m),k:m.k,muro:m.wall,selva:!!m.selva,txt:(m.k==='cort'&&!m.sinTxt)||m.k==='frase'?(m.txt1||''):'',esp:m.k==='pan'&&(m.ac==='esp'||/espejo/i.test(m.nm||'')),c:m.k==='jard'||m.k==='baj'?fachColor(q.w):null,pts:q.pts.map(function(p){return [f2(p.x),f2(p.y)]}),z0:f2(m.y0||0),z1:f2((m.y0||0)+m.h),luz:!!m.luz}:null}).filter(Boolean);
   /* colores de acabado por cara de muro y trasdosados con su acabado */
   function colorCara(w,sd){var m=w&&w.f&&w.f[sd]?matOf('acab',w.f[sd]):null;return m?m.c:null}
-  out.muros.forEach(function(om){var w=wl(om.id),p=colorCara(w,'p'),n=colorCara(w,'m');if(p||n)om.cf={p:p,m:n}});
+  /* la imagen de cada acabado viaja una sola vez y muros y suelos la citan por su id */
+  out.tx={};
+  function texDe(vista,id){var m=id?matOf(vista,id):null;if(!m||!m.uri)return null;out.tx[m.id]={n:m.n||'',uri:m.uri,w:m.w||100};return m.id}
+  out.muros.forEach(function(om){var w=wl(om.id),p=colorCara(w,'p'),n=colorCara(w,'m');if(p||n)om.cf={p:p,m:n};
+    var tp=texDe('acab',w&&w.f&&w.f.p),tn=texDe('acab',w&&w.f&&w.f.m);if(tp||tn)om.ct={p:tp,m:tn}});
+  (out.salas||[]).forEach(function(s){var z=(v.zn||[]).filter(function(q){return q.k==='s'&&q.id===s.idS})[0];if(z&&s.suelo){var t=texDe('suelos',z.m);if(t)s.suelo.tx=t}});
   /* faldón saliente y pilastras de fachada */
   v.walls.forEach(function(w){
     var vu=num(w.vuelo)||0;if(vu<=0)return;
