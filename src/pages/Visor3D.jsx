@@ -52,7 +52,10 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import apiReal from '../services/api';
 import { crearModelador, geometriaExtr, dimsExtr, redondeaPl, conectadasExtr, contornoInterior } from '../components/modelar3d';
 import { planosEspejo } from '../components/espejosPlanos3d';
-import { piezaAMedida, tomaElectrica } from '../components/amedida3d';
+import { piezaAMedida, tomaElectrica, exterior } from '../components/amedida3d';
+
+// cristal fijo dibujado en Planos sobre un muro: va a hueso, sin marco
+const cristalAHueso = o => /-v\d+$/.test(o.id || '') && o.nm === 'Cristal';
 import { vistaDePano, pegaEnPano } from '../utils/editarPano';
 // En modo cliente (enlace público del recorrido) el visor solo lee: el plano sale del enlace firmado y cualquier escritura se rechaza
 let api = apiReal;
@@ -1820,6 +1823,7 @@ function construirHojaBase(o, mu, cfg, valHoja, texturas, valCristal) {
   const pieza = (padre, bw, bh, bd, px, py, pz, m, zona) => { const b = new THREE.Mesh(new THREE.BoxGeometry(Math.max(bw, 0.002), Math.max(bh, 0.002), Math.max(bd, 0.002)), m); b.position.set(px, py, pz); b.castShadow = m !== vidM || /espejo/.test(tv); b.userData = { capa: 'huecos', hueco: info, zona }; padre.add(b); return b; };
   const cilindro = (padre, rad, largo, px, py, pz, m, eje) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, Math.max(largo, 0.002), 20), m); c.position.set(px, py, pz); if (eje === 'z') c.rotation.x = Math.PI / 2; else if (eje === 'x') c.rotation.z = Math.PI / 2; c.castShadow = true; c.userData = { capa: 'huecos', hueco: info, zona: 'herraje' }; padre.add(c); return c; };
   const esfera = (padre, rad, px, py, pz, m) => { const e = new THREE.Mesh(new THREE.SphereGeometry(rad, 18, 14), m); e.position.set(px, py, pz); e.castShadow = true; e.userData = { capa: 'huecos', hueco: info, zona: 'herraje' }; padre.add(e); return e; };
+  if (cristalAHueso(o)) { pieza(g, o.w * CM - 0.004, o.h * CM, 0.012, (o.p + o.w / 2) * CM, y0 + (o.h * CM) / 2, 0, vidM, 'cristal'); return g; }
   // Manilla por las dos caras de la hoja. hx, hy = centro; cara = distancia del plano medio a la cara; haciaBisagra = +1/-1 (la palanca apunta al lado de la bisagra)
   const manilla = (padre, hx, hy, cara, haciaBisagra, pz = 0) => {
     const tipoM = cfg.manilla || 'palanca'; if (tipoM === 'ninguna') return;
@@ -2362,6 +2366,7 @@ function muro(m, h0) {
     const y0 = Math.max(0, o.sill || 0), y1 = Math.min(alto - 0.5, y0 + (o.h || 210));
     if (y1 <= y0) continue;
     const w = (x1 - x0) * CM, h = (y1 - y0) * CM, cx = ((x0 + x1) / 2) * CM, cy = ((y0 + y1) / 2) * CM, tt = (m.t || 12) * CM;
+    if (cristalAHueso(o)) continue;
     const fr = 0.05, marco = new THREE.MeshStandardMaterial({ color: o.t === 'door' || o.tipo === 'door' ? 0x8a6a4a : 0xf2f2f2, roughness: 0.6 });
     const parte = (bw, bh, bd, px, py, mat, extra) => { const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat); b.position.set(px, py, 0); b.castShadow = true; b.userData = { capa: 'huecos', hueco: { flip: !!o.flip, side: o.side, muroId: m.id, id: o.id || null, p: o.p, w: o.w, h: o.h, sill: o.sill || 0, tipo: o.tipo || o.t, tip: o.tip, mat: o.mat }, zona: mat === marco ? 'marco' : (mat.transparent ? 'cristal' : 'hoja'), ...(extra || {}) }; mesh.add(b); return b; };
     parte(w, fr, tt * 1.02, cx, y1 * CM - fr / 2, marco); parte(w, fr, tt * 1.02, cx, y0 * CM + fr / 2, marco);
@@ -2544,6 +2549,8 @@ export function planta(m, z0, hSuelo, hTecho) {
   const luz = hex => matTiraLed(new THREE.Color(hex));
   (m.a_medida || []).forEach(am => { const x = piezaAMedida(am, luz); if (x) g.add(x); });
   (m.tomas || []).forEach(t => { const x = tomaElectrica(t); if (x) g.add(x); });
+  // con fachada dibujada, se pone el exterior (acera y césped) para los renders
+  if ((m.a_medida || []).some(a => /lam|cort|logoc/.test(a.k))) { const x = exterior(m.muros); if (x) g.add(x); }
   return g;
 }
 

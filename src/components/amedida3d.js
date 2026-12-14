@@ -123,6 +123,12 @@ const PIEZAS = {
     t.position.set(0, (z0 + H * 0.58) * CM, (D + 0.5) * CM); g.add(t);
   },
 };
+// banco de obra: base de fábrica retranqueada y asiento de listones de madera
+PIEZAS.baj = (g, am, W, D, z0, H) => {
+  caja(g, W, H - 6, D - 8, 0, z0, 0, mat(am.c || 0xc9a98a, { roughness: 0.95 }));
+  const madera = mat(0x8a5f3c, { roughness: 0.6 }), n = 4, paso = D / n;
+  for (let i = 0; i < n; i++) caja(g, W, 6, paso - 1.2, 0, z0 + H - 6, i * paso, madera);
+};
 PIEZAS.mueble = PIEZAS.faldon = (g, am, W, D, z0, H) => { caja(g, W, H, D, 0, z0, 0, mat(am.c || 0xc9a98a, { roughness: 0.92 })); };
 
 export function piezaAMedida(am, luz) {
@@ -133,6 +139,35 @@ export function piezaAMedida(am, luz) {
   (PIEZAS[am.k] || PIEZAS.mueble)(g, am, W, D, am.z0, H, luz);
   g.userData = { capa: 'aMedida', aMedidaId: am.id };
   g.traverse(o => { o.raycast = () => {}; if (o !== g && !o.userData.espejoDeco) o.userData = { capa: 'aMedida' }; });
+  return g;
+}
+
+// Exterior para el render: acera de losas alrededor del local y césped más allá
+export function exterior(muros) {
+  const xs = [], ys = [];
+  for (const m of muros || []) for (const p of [m.a, m.b]) { xs.push(p[0]); ys.push(p[1]); }
+  if (!xs.length) return null;
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const g = new THREE.Group();
+  const losas = () => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    const cx = cv.getContext('2d');
+    cx.fillStyle = '#b9b3aa'; cx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2600; i++) { cx.fillStyle = i % 2 ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.07)'; cx.fillRect((i * 97) % 256, (i * 57 + (i >> 3)) % 256, 2, 2); }
+    cx.strokeStyle = '#8f8981'; cx.lineWidth = 3; cx.strokeRect(0, 0, 256, 256);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    return t;
+  };
+  const piso = (margen, y, material) => {
+    const w = x1 - x0 + 2 * margen, d = y1 - y0 + 2 * margen;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w * CM, d * CM), material);
+    m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2 * CM, y, (y0 + y1) / 2 * CM); m.receiveShadow = true;
+    g.add(m); return [w, d];
+  };
+  piso(900, -0.016, mat(0x7d9560, { roughness: 1 }));
+  const t = losas(), [w, d] = piso(350, -0.008, mat(0xffffff, { map: t, roughness: 0.92 }));
+  t.repeat.set(w / 90, d / 90);
+  g.traverse(o => { o.raycast = () => {}; o.userData = { capa: 'aMedida' }; });
   return g;
 }
 
