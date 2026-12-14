@@ -2549,7 +2549,7 @@ export function planta(m, z0, hSuelo, hTecho) {
   const luz = hex => matTiraLed(new THREE.Color(hex));
   (m.a_medida || []).forEach(am => { const x = piezaAMedida(am, luz); if (x) g.add(x); });
   (m.tomas || []).forEach(t => { const x = tomaElectrica(t); if (x) g.add(x); });
-  // con fachada dibujada, se pone el exterior (acera y césped) para los renders
+  // con fachada dibujada, se pone la solera exterior para los renders
   if ((m.a_medida || []).some(a => /lam|cort|logoc/.test(a.k))) { const x = exterior(m.muros); if (x) g.add(x); }
   return g;
 }

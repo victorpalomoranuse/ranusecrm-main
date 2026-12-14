@@ -182,33 +182,29 @@ export function piezaAMedida(am, luz) {
   return g;
 }
 
-// Exterior para el render: acera de losas alrededor del local y césped más allá
+// Exterior para el render: solera de hormigón alrededor del local (está dentro de una nave o carpa, sin césped)
 export function exterior(muros) {
   const xs = [], ys = [];
   for (const m of muros || []) for (const p of [m.a, m.b]) { xs.push(p[0]); ys.push(p[1]); }
   if (!xs.length) return null;
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const g = new THREE.Group();
-  const losas = () => {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-    const cx = cv.getContext('2d');
-    cx.fillStyle = '#b9b3aa'; cx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 2600; i++) { cx.fillStyle = i % 2 ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.07)'; cx.fillRect((i * 97) % 256, (i * 57 + (i >> 3)) % 256, 2, 2); }
-    cx.strokeStyle = '#8f8981'; cx.lineWidth = 3; cx.strokeRect(0, 0, 256, 256);
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-    return t;
-  };
-  const piso = (margen, y, material) => {
-    const w = x1 - x0 + 2 * margen, d = y1 - y0 + 2 * margen;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w * CM, d * CM), material);
-    m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2 * CM, y, (y0 + y1) / 2 * CM); m.receiveShadow = true;
-    g.add(m); return [w, d];
-  };
-  piso(900, -0.016, mat(0x7d9560, { roughness: 1 }));
-  const t = losas(), [w, d] = piso(350, -0.008, mat(0xffffff, { map: t, roughness: 0.92 }));
-  t.repeat.set(w / 90, d / 90);
-  g.traverse(o => { o.raycast = () => {}; o.userData = { capa: 'aMedida' }; });
-  return g;
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), margen = 900;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+  const cx = cv.getContext('2d'), az = i => { const v = Math.sin(i * 73.1) * 43758.5453; return v - Math.floor(v); };
+  cx.fillStyle = '#a9a7a3'; cx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 260; i++) {
+    const r = 8 + az(i) * 70, x = az(i + 1) * 512, y = az(i + 2) * 512, g = cx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, i % 2 ? 'rgba(255,255,255,.07)' : 'rgba(40,38,35,.07)'); g.addColorStop(1, 'rgba(128,128,128,0)');
+    cx.fillStyle = g; cx.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  for (let i = 0; i < 3000; i++) { cx.fillStyle = i % 2 ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.1)'; cx.fillRect(az(i + 3) * 512, az(i + 4) * 512, 1.5, 1.5); }
+  cx.strokeStyle = 'rgba(60,58,54,.45)'; cx.lineWidth = 2; cx.strokeRect(0, 0, 512, 512); // junta de retracción cada 3 m
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  const w = x1 - x0 + 2 * margen, d = y1 - y0 + 2 * margen;
+  t.repeat.set(w / 300, d / 300);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w * CM, d * CM), mat(0xffffff, { map: t, roughness: 0.85 }));
+  m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2 * CM, -0.008, (y0 + y1) / 2 * CM); m.receiveShadow = true;
+  m.raycast = () => {}; m.userData = { capa: 'aMedida' };
+  return m;
 }
 
 // Placa de enchufe, datos o cuadro en la cara de la pared (las ocultas dentro de un mueble no se dibujan)
