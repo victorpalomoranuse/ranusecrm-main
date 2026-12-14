@@ -1385,6 +1385,7 @@ var MMK=[
   {k:'jard',n:'Jardinera de obra con plantas',d:60,h:70,y0:0,len:200,of:'obra'},
   {k:'lam',n:'Paño de lamas verticales',d:8,h:300,y0:0,len:300,of:'carp'},
   {k:'cort',n:'Panel de acero corten con letras iluminadas',d:6,h:300,y0:0,len:600,of:'carp'},
+  {k:'logoc',n:'Logotipo a color retroiluminado',d:6,h:200,y0:90,len:200,of:'carp'},
   {k:'rot',n:'Rótulo de fachada',d:3,h:160,y0:110,len:260,of:'carp'},
   {k:'logo',n:'Logo retroiluminado',d:6,h:220,y0:110,len:220,luz:true,of:'carp'}
 ];
@@ -3178,6 +3179,14 @@ function texLines(id,L,H,px,col){
   else if(id==='micro'){var seed=7;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647}for(i=0;i<46;i++){x=rnd()*L;y=rnd()*H;h+=ln2(x,y,x+30+rnd()*40,y+(rnd()-0.5)*14,0.5*px)}}
   return h;
 }
+function logoGotas(cx,cy,R,color,hueco){
+  var h='',g=function(ang,largo,r,col){var a=ang*Math.PI/180,D=largo-r,ox=cx+Math.cos(a)*D,oy=cy+Math.sin(a)*D,pts=[f2(cx+Math.cos(a)*largo*0.12)+','+f2(cy+Math.sin(a)*largo*0.12)],i;
+    for(i=0;i<=20;i++){var t=(ang-125+250*i/20)*Math.PI/180;pts.push(f2(ox+Math.cos(t)*r)+','+f2(oy+Math.sin(t)*r))}
+    return '<polygon points="'+pts.join(' ')+'" style="fill:'+col+';stroke:none"/><circle cx="'+f2(ox)+'" cy="'+f2(oy)+'" r="'+f2(r*0.38)+'" style="fill:'+hueco+';stroke:none"/>'};
+  [0,90,180,270].forEach(function(an){h+=g(an,R,R*0.27,color||'#2558a8')});
+  [[-135,'#e8621a'],[-45,'#bfd531'],[135,'#bfd531'],[45,'#e8621a']].forEach(function(q){h+=g(q[0],R*0.76,R*0.17,color||q[1])});
+  return h;
+}
 function elevSvg(C,px,el,codes,flat){
   var alzLeds=[];
   var L=el.L,H=el.H,h='',m=el.mat?matOf('acab',el.mat):null,col=C.ink,i,c0=el.c0||0,c1=el.c1!=null?el.c1:el.L,Lv=c1-c0;
@@ -3258,6 +3267,7 @@ function elevSvg(C,px,el,codes,flat){
       }
       h+=txt(C,px,mx0+mw/2,my+m.h+14*px,mmCod(m)+' Mueble '+fmtU(mw)+' × '+fmtU(m.h),C.label,9.5,600);if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
     }
+    if(m.k==='logoc'){var lr=Math.min(mw,m.h)/2,lcx=mx0+mw/2,lcy=my+m.h/2;h+=logoGotas(lcx,lcy,lr*1.07,'#ffd27a','#ffd27a')+logoGotas(lcx,lcy,lr,null,'#ffd98a');if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;}
     if(m.k==='lam'){ /* lamas verticales con luz rasante abajo */
       h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" style="fill:#b07c46;stroke:'+(slx?C.accent:'#5a3a1e')+';stroke-width:'+f2(1.2*px)+'"/>';
       for(var lx=mx0+7;lx<mx0+mw-4;lx+=14)h+='<rect x="'+f2(lx)+'" y="'+f2(my)+'" width="6" height="'+f2(m.h)+'" style="fill:#d9a66a;stroke:none"/>';
@@ -3266,13 +3276,14 @@ function elevSvg(C,px,el,codes,flat){
     if(m.k==='cort'){ /* panel corten con las letras recortadas y luz detrás */
       var tx0=mx0+mw/2,ty0=my+m.h*0.5,fs0=Math.min(m.h*0.3,mw*0.2);
       h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" style="fill:#8f4a22;stroke:'+(slx?C.accent:'#4d2610')+';stroke-width:'+f2(1.4*px)+'"/>';
-      h+=txt(C,px,tx0,ty0+fs0*0.36,esc(m.txt1||'GYM'),'#ffd98a',fs0/px,600,'#6e3514');
-      h+=ln(mx0,my+m.h-3,mx0+mw,my+m.h-3,'#ffcf6b',4*px)+txt(C,px,tx0,my+18+16*px,'Acero corten · letras retroiluminadas','#ffffff',10,600,'#6e3514');if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
+      if(!m.sinTxt)h+=txt(C,px,tx0,ty0+fs0*0.36,esc(m.txt1||'GYM'),'#ffd98a',fs0/px,600,'#6e3514');
+      h+=ln(mx0,my+m.h-3,mx0+mw,my+m.h-3,'#ffcf6b',4*px)+txt(C,px,tx0,my+18+16*px,m.sinTxt?'Acero corten':'Acero corten · letras retroiluminadas','#ffffff',10,600,'#6e3514');if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
     }
     if(m.k==='jard'){ /* jardinera de obra en el suelo, con plantas y luz por debajo */
       var hoja=function(cx,cy,largo,ang,col2){var a=ang*Math.PI/180,ex=cx+Math.sin(a)*largo,ey=cy-Math.cos(a)*largo,nx=Math.cos(a)*largo*0.16,ny=Math.sin(a)*largo*0.16,mx2=(cx+ex)/2,my2=(cy+ey)/2;return '<polygon points="'+f2(cx)+','+f2(cy)+' '+f2(mx2+nx)+','+f2(my2+ny)+' '+f2(ex)+','+f2(ey)+' '+f2(mx2-nx)+','+f2(my2-ny)+'" style="fill:'+col2+';stroke:none"/>'};
       var nm2=Math.max(2,Math.round(mw/45));
       for(var pi=0;pi<nm2;pi++){var px0=mx0+mw*(pi+0.5)/nm2,alto=38+((pi*13)%4)*16;[-55,-28,0,30,58].forEach(function(an,k){h+=hoja(px0,my+2,alto*(1-Math.abs(an)/150),an,(k+pi)%2?'#4f7a3d':'#6d9a52')})}
+      if(m.selva){for(var qx=mx0+60,qi=0;qx<mx0+mw-30;qx+=105,qi++){var al=[120,80,105,65][qi%4];[-42,-18,4,24,46].forEach(function(an,k){h+=hoja(qx,my+2,al*(1-Math.abs(an)/170),an,(k+qi)%2?'#3f6a31':'#5b8a43')})}}
       if(m.palma){var tx=mx0+mw/2;h+=ln(tx,my,tx,my-150,'#7a5a38',5*px);[-105,-70,-35,0,35,70,105].forEach(function(an,k){h+=hoja(tx,my-148,92,an,k%2?'#4f7a3d':'#6d9a52')})}
       h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" style="fill:#e4d8c4;stroke:'+(slx?C.accent:col)+';stroke-width:'+f2(1.4*px)+'"/>';
       h+=ln(mx0+6,my+m.h-3,mx0+mw-6,my+m.h-3,'#f2b84b',3*px);
@@ -3294,7 +3305,7 @@ function elevSvg(C,px,el,codes,flat){
     if(m.k==='logo'){ /* círculo rehundido con luz alrededor y el logo en el centro */
       var cx=mx0+mw/2,cy=my+m.h/2,R=Math.min(mw,m.h)/2,i2;
       h+='<circle cx="'+f2(cx)+'" cy="'+f2(cy)+'" r="'+f2(R+7)+'" style="fill:none;stroke:#ffd27a;stroke-width:10;stroke-opacity:.75"/><circle cx="'+f2(cx)+'" cy="'+f2(cy)+'" r="'+f2(R)+'" style="fill:#e9dfcd;stroke:'+(slx?C.accent:col)+';stroke-width:'+f2(1.3*px)+'"/>';
-      for(i2=0;i2<8;i2++){var an=i2*Math.PI/4,rr=R*(i2%2?0.42:0.5),ex=cx+Math.cos(an)*rr,ey=cy+Math.sin(an)*rr;h+='<circle cx="'+f2(ex)+'" cy="'+f2(ey)+'" r="'+f2(R*(i2%2?0.11:0.16))+'" style="fill:#a89a86;stroke:none"/>'}
+      h+=logoGotas(cx,cy,R*0.66,'#a89a86','#e9dfcd');
       h+=txt(C,px,cx,my+m.h+18*px,mmCod(m)+' '+mmNombre(m)+' · Ø '+fmtU(2*R),C.label,9.5,600);if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
     }
     if(m.ac){h+=acVisSvg(m.ac,mx0,my,mw,m.h,flat,px);llamZ.push({k:'m:'+m.id,ax:mx0+mw*0.75,ay:my+Math.min(m.h*0.35,60),code:codes[m.ac]||'',m:conNombre(matOf('acab',m.ac),m.mat)})}
@@ -3434,6 +3445,7 @@ function elevSvg(C,px,el,codes,flat){
     });
     /* faldón que sobresale de la fachada (w.vuelo en cm): se ve más ancho que el muro y deja sombra debajo */
     var vu=el.w.vuelo||0,fh=Math.max(0,H-(el.w.vueloH||300));
+    (el.w.pilastras||[]).forEach(function(q){var pw2=q[1]-q[0];h+='<g transform="translate('+f2(q[0])+' '+f2(fh)+')"><rect x="0" y="0" width="'+f2(pw2)+'" height="'+f2(H-fh)+'" style="fill:'+(m?m.c:'#e4d8c4')+';stroke:none"/>'+(m&&m.tx?txTiles(m.tx,pw2,H-fh,flat,px):'')+'</g><rect x="'+f2(q[0])+'" y="'+f2(fh)+'" width="'+f2(pw2)+'" height="'+f2(H-fh)+'" style="fill:none;stroke:'+col+';stroke-width:'+f2(1.8*px)+'"/>'});
     if(vu>0&&fh>0){h+='<rect x="'+f2(-vu)+'" y="'+f2(fh)+'" width="'+f2(el.L+2*vu)+'" height="12" style="fill:#8d8070;stroke:none"/>';
       h+='<g transform="translate('+f2(-vu)+' 0)"><rect x="0" y="0" width="'+f2(el.L+2*vu)+'" height="'+f2(fh)+'" style="fill:'+(m?m.c:'#e4d8c4')+';stroke:none"/>'+(m&&m.tx?txTiles(m.tx,el.L+2*vu,fh,flat,px):'')+'</g>';
       h+='<rect x="'+f2(-vu)+'" y="0" width="'+f2(el.L+2*vu)+'" height="'+f2(fh)+'" style="fill:none;stroke:'+col+';stroke-width:'+f2(1.8*px)+'"/>'+txt(C,px,el.L/2,fh/2+4*px,'Faldón saliente '+vu+' cm · h '+fmtU(fh),C.label,10,600)}
