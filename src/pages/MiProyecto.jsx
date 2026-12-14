@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Stars } from '../components/Stars';
 import { StorytellingPortal } from './StorytellingPortal';
 import './MiProyecto.css';
+import Vista3DPortal from '../components/Vista3DPortal';
 
 const PHASE_STATUS_LABELS = {
   completado: 'Completado',
@@ -1058,6 +1059,8 @@ function MiProyectoCuerpo({ onPermiso }) {
           <span>Ranuse Design</span>
         </a>
       </header>
+
+      <Vista3DPortal code={code} project={project} />
 
       <main className="mp-main">
         {coverImage && (

@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import './StorytellingPortal.css';
+import Vista3DPortal from '../components/Vista3DPortal';
 import RecorridoEscenas from '../components/RecorridoEscenas';
 import { BotonDescarga, usePuedeDescargar } from '../components/PortalPermisos';
 
@@ -389,6 +390,8 @@ export function StorytellingPortal({ project, dossier, code }) {
           </a>
         ))}
       </nav>
+
+      <Vista3DPortal code={code} project={project} />
 
       <section className="sp-hero" id="sp-top">
         {portada && <div className="sp-hero-bg"><img src={portada} alt="" /></div>}
