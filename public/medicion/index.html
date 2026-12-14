@@ -3256,7 +3256,7 @@ function elevSvg(C,px,el,codes,flat){
       for(var hi=0;hi<14;hi++){var hx=mx0+mw*(0.06+0.88*hi/13),largo=(m.h-cj)*(0.45+0.55*((hi*7)%5)/4);h+=ln(hx,my+cj,hx,my+cj+largo,'#4f7a3d',1.2*px);
         for(var hj=0;hj<5;hj++){var ly=my+cj+largo*(hj+0.5)/5;h+='<circle cx="'+f2(hx+((hj+hi)%2?4:-4))+'" cy="'+f2(ly)+'" r="'+f2(5.5)+'" style="fill:'+(((hi+hj)%3)?'#5e8c4a':'#7aa861')+';stroke:none"/>'}}
       for(var hk=0;hk<9;hk++)h+='<circle cx="'+f2(mx0+mw*(0.07+0.86*hk/8))+'" cy="'+f2(my-(hk%2?3:7))+'" r="8" style="fill:'+((hk%2)?'#5e8c4a':'#7aa861')+';stroke:none"/>';
-      h+=txt(C,px,mx0+mw/2,my+m.h+12*px,mmCod(m)+' Jardinera',C.label,9.5,600);if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
+      h+=txt(C,px,mx0+mw/2,my+m.h+24*px,mmCod(m)+' Jardinera',C.label,9.5,600);if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
     }
     if(m.k==='logo'){ /* círculo rehundido con luz alrededor y el logo en el centro */
       var cx=mx0+mw/2,cy=my+m.h/2,R=Math.min(mw,m.h)/2,i2;
@@ -3317,6 +3317,10 @@ function elevSvg(C,px,el,codes,flat){
     if(s<-5||s>g.l+5||Math.abs(dn)>el.w.t/2+30||(dn>=0?'p':'m')!==el.sd)return;
     mecs.push({q:q,pd:pd,x:el.rev?L-s:s,zz:q.h!=null?+q.h:(pd.h!=null?pd.h:30)});
   });
+  /* tomas iguales y seguidas forman un grupo: un solo rótulo («Enchufe ×4 · h 0,3») y se acota solo la primera, para que no se pisen */
+  var rot=mecs.filter(function(o){return !swT[o.q.id]}).sort(function(a,b){return (a.pd.n||'').localeCompare(b.pd.n||'')||Math.round((a.zz-b.zz)/16)||a.x-b.x}),gr=[];
+  rot.forEach(function(o){var u=gr[gr.length-1],ult=u&&u[u.length-1];if(ult&&ult.pd.n===o.pd.n&&Math.abs(ult.zz-o.zz)<=15&&o.x-ult.x<=220)u.push(o);else gr.push([o])});
+  gr.forEach(function(g){var guia=(g[0].x-c0)<=(c1-g[g.length-1].x)?g[0]:g[g.length-1];g.forEach(function(o){if(o!==guia)o.sig=true})});
   mecs.forEach(function(mc){
     var q=mc.q,pd=mc.pd,x=mc.x,zz=mc.zz,y=H-zz,a=4.5,sl=st.sel&&st.sel.t==='pt'&&st.sel.id===q.id,ce=sl?C.accent:C.ink,CM='#4f8196';
     /* cota horizontal: hasta lo más cercano a su altura, la pared o el mecanismo de al lado (cotas en cadena, sin montarse) */
@@ -3324,17 +3328,14 @@ function elevSvg(C,px,el,codes,flat){
     mecs.forEach(function(o){if(o===mc||Math.abs(o.zz-zz)>15)return;var dx=o.x-x;if(dx<-0.5&&-dx<ri.d)ri={d:-dx,ex:o.x};if(dx>0.5&&dx<rd.d)rd={d:dx,ex:o.x}});
     var fila=mecs.filter(function(o){return Math.abs(o.zz-zz)<=15}),xm=fila.reduce(function(s2,o){return s2+o.x},0)/fila.length; /* la fila se acota desde la pared más cercana a ella, cada uno hasta el anterior */
     var izq=(xm-c0)<=(c1-xm),rr=izq?ri:rd,dh=rr.d,ex=rr.ex;
-    if(dh>1){mecH+=dimLine(C,px,ex,y,x,y,fmtU(dh),CM,CM,'k:'+q.id+':x');if(colectaDim&&!flat)dimHits.push({kind:'mecalz',eje:'x',q:q.id,lado:izq?1:-1,rev:!!el.rev,wall:el.w.id,val:dh,x:(el.x||0)+(ex+x)/2,y:(el.y||0)+y-6*px})}
-    if(zz>1){mecH+=dimLine(C,px,x,H,x,y,fmtU(zz),CM,CM,'k:'+q.id+':z');if(colectaDim&&!flat)dimHits.push({kind:'mecalz',eje:'z',q:q.id,val:zz,rot:true,x:(el.x||0)+x+14*px,y:(el.y||0)+(H+y)/2})}
+    if(dh>1&&!mc.sig){mecH+=dimLine(C,px,ex,y,x,y,fmtU(dh),CM,CM,'k:'+q.id+':x');if(colectaDim&&!flat)dimHits.push({kind:'mecalz',eje:'x',q:q.id,lado:izq?1:-1,rev:!!el.rev,wall:el.w.id,val:dh,x:(el.x||0)+(ex+x)/2,y:(el.y||0)+y-6*px})}
+    if(zz>1&&!mc.sig){mecH+=dimLine(C,px,x,H,x,y,fmtU(zz),CM,CM,'k:'+q.id+':z');if(colectaDim&&!flat)dimHits.push({kind:'mecalz',eje:'z',q:q.id,val:zz,rot:true,x:(el.x||0)+x+14*px,y:(el.y||0)+(H+y)/2})}
     var etq=swT[q.id]?swT[q.id].tag+' · '+(pd.n||''):'';
     mecH+='<rect x="'+f2(x-a)+'" y="'+f2(y-a)+'" width="'+f2(2*a)+'" height="'+f2(2*a)+'" rx="1" style="fill:#ffffff;stroke:'+ce+';stroke-width:'+f2((sl?2:1)*px)+'"/>';
     mecH+='<g transform="translate('+f2(x)+' '+f2(y)+')">'+ptSym(q.k,ce,Math.min(0.55,a/6))+'</g>';
     if(etq)mecH+=adjK('k:'+q.id+':t',txt(C,px,x,y-a-5*px,etq,ce,8.5,600),x,y-a-5*px);
   });
-  /* tomas iguales y seguidas: un solo rótulo para el grupo («Enchufe ×4»), para que no se pisen */
-  var rot=mecs.filter(function(o){return !swT[o.q.id]}).sort(function(a,b){return (a.pd.n||'').localeCompare(b.pd.n||'')||Math.round((a.zz-b.zz)/16)||a.x-b.x}),gr=[];
-  rot.forEach(function(o){var u=gr[gr.length-1],ult=u&&u[u.length-1];if(ult&&ult.pd.n===o.pd.n&&Math.abs(ult.zz-o.zz)<=15&&o.x-ult.x<=220)u.push(o);else gr.push([o])});
-  gr.forEach(function(g){var xm=(g[0].x+g[g.length-1].x)/2,y=H-g[0].zz,yt=g[0].zz>150?y+16*px:y-10*px,t=(g[0].pd.n||'')+(g.length>1?' ×'+g.length:'');if(g[0].pd.n)mecH+=adjK('k:'+g[0].q.id+':t',txt(C,px,xm,yt,t,C.ink,8.5,600),xm,yt)});
+  gr.forEach(function(g){if(!g[0].pd.n)return;var xm=(g[0].x+g[g.length-1].x)/2,zz=g[0].zz,y=H-zz,yt=zz>150?y+16*px:y-10*px,t=g[0].pd.n+(g.length>1?' ×'+g.length:'')+(zz>1?' · h '+fmtU(zz):' · en suelo');mecH+=adjK('k:'+g[0].q.id+':t',txt(C,px,xm,yt,t,C.ink,8.5,600),xm,yt)});
   (el.pils||[]).filter(function(q){return !q.att}).forEach(function(q){ /* pilar suelto, delante del muro: a trazos */
     h+='<rect x="'+f2(q.x0)+'" y="0" width="'+f2(q.w)+'" height="'+H+'" style="fill:none;stroke:'+C.dim+';stroke-width:'+f2(1.1*px)+';stroke-dasharray:'+f2(6*px)+' '+f2(4*px)+'"/>';
     if(q.w/px>30)h+=txt(C,px,q.x0+q.w/2,H/2+4*px,'Pilar a '+fmtU(q.gap),C.dim,9.5,500);
@@ -5726,7 +5727,7 @@ function cristalSvg(view){
       if(!t.dem&&!hoy){var mitad={a:{x:gv.a.x+gv.ux*t.s0,y:gv.a.y+gv.uy*t.s0},b:{x:gv.a.x+gv.ux*t.s1,y:gv.a.y+gv.uy*t.s1},ux:gv.ux,uy:gv.uy};o+=faldonRotulo({t:w.t,criH:t.h,h:w.h,id:w.id},mitad)}
       return o}).join('')}
     if(!w.cri||!wallVis(w,view)||(w.criDem&&view!=='actual'&&view!=='demol'))return '';var g=wg(w);
-    return '<line x1="'+f2(g.a.x)+'" y1="'+f2(g.a.y)+'" x2="'+f2(g.b.x)+'" y2="'+f2(g.b.y)+'" style="stroke:#8fc3dc;stroke-width:'+f2((w.t||12)*0.6)+(w.criDem&&view==='demol'?';stroke:#d9534f;stroke-dasharray:14 8':'')+';pointer-events:none"/>'+(w.criDem||view==='actual'||view==='demol'?'':faldonRotulo(w,g));
+    return '<line x1="'+f2(g.a.x)+'" y1="'+f2(g.a.y)+'" x2="'+f2(g.b.x)+'" y2="'+f2(g.b.y)+'" style="stroke:'+(w.criDem&&view==='demol'?'#d9534f;stroke-dasharray:14 8':'#8fc3dc')+';stroke-width:'+f2((w.t||12)*0.6)+';pointer-events:none"/>'+(w.criDem||view==='actual'||view==='demol'?'':faldonRotulo(w,g));
   }).join('');
 }
 /* cotas y etiquetas: al acercar mantienen su tamaño en pantalla; al alejar más allá de «el plano entero» encogen con el dibujo, para que no se coman el plano */
