@@ -3197,12 +3197,12 @@ function elevSvg(C,px,el,codes,flat){
     h+='<rect x="'+f2(gx)+'" y="'+f2(H-gh)+'" width="'+f2(gw2)+'" height="'+f2(gh)+'" style="fill:#dbeef7;stroke:#5a9dbd;stroke-width:'+f2(1.4*px)+'"/>';
     for(var mi=1;mi<Math.round(gw2/200);mi++)h+=ln(gx+gw2*mi/Math.round(gw2/200),H-gh,gx+gw2*mi/Math.round(gw2/200),H,'#5a9dbd',px);
     h+=txt(C,px,gx+gw2/2,H-gh/2,'Cristal · h '+fmtU(gh),C.label,10,600);
-    if(gh<H)h+='<rect x="'+f2(gx)+'" y="0" width="'+f2(gw2)+'" height="'+f2(H-gh)+'" style="fill:'+(m?'none':'#eee8de')+';stroke:'+col+';stroke-width:'+f2(px)+'"/>'+txt(C,px,gx+gw2/2,(H-gh)/2+4*px,(el.fach?'Faldón · h ':'Faldón pladur pintado · h ')+fmtU(H-gh),col,10,600);
+    if(gh<H&&!(el.fach&&el.w.vuelo))h+='<rect x="'+f2(gx)+'" y="0" width="'+f2(gw2)+'" height="'+f2(H-gh)+'" style="fill:'+(m?'none':'#eee8de')+';stroke:'+col+';stroke-width:'+f2(px)+'"/>'+txt(C,px,gx+gw2/2,(H-gh)/2+4*px,(el.fach?'Faldón · h ':'Faldón pladur pintado · h ')+fmtU(H-gh),col,10,600);
   });
   if(el.w.cri&&!el.w.criDem){ /* muro de cristal: vidrio hasta su altura y, por encima, faldón de fibrocemento */
     var hc=el.w.criH>0?Math.min(H,el.w.criH):H;
     h+='<rect x="'+f2(c0)+'" y="'+f2(H-hc)+'" width="'+f2(Lv)+'" height="'+f2(hc)+'" style="fill:#8fc3dc;fill-opacity:.28;stroke:#5a9dbd;stroke-width:'+f2(px)+'"/>';
-    if(hc<H)h+='<rect x="'+f2(c0)+'" y="0" width="'+f2(Lv)+'" height="'+f2(H-hc)+'" style="fill:'+(m?'none':'#eee8de')+';stroke:'+col+';stroke-width:'+f2(px)+'"/>'+txt(C,px,c0+Lv/2,(H-hc)/2+4*px,(el.fach?'Faldón · h ':'Faldón de pladur pintado (fibrocemento por fuera) · h ')+fmtU(H-hc),col,10,600);
+    if(hc<H&&!(el.fach&&el.w.vuelo))h+='<rect x="'+f2(c0)+'" y="0" width="'+f2(Lv)+'" height="'+f2(H-hc)+'" style="fill:'+(m?'none':'#eee8de')+';stroke:'+col+';stroke-width:'+f2(px)+'"/>'+txt(C,px,c0+Lv/2,(H-hc)/2+4*px,(el.fach?'Faldón · h ':'Faldón de pladur pintado (fibrocemento por fuera) · h ')+fmtU(H-hc),col,10,600);
   }
   var llamZ=[]; /* llamadas de la derecha: trozos de acabado, recrecidos y piezas con acabado */
   (st&&st.v&&st.v.fz||[]).forEach(function(z){
@@ -3432,7 +3432,11 @@ function elevSvg(C,px,el,codes,flat){
     el.ops.forEach(function(o){var q=by(st.v.ops,o.id);if(!q||o.t!=='door'||!/vidrio/i.test(q.nm||''))return;var y0=H-Math.min(H,o.h),cx0=o.x0+o.w/2;
       h+='<rect x="'+f2(o.x0)+'" y="'+f2(y0)+'" width="'+f2(o.w)+'" height="'+f2(H-y0)+'" style="fill:#cfe6f0;stroke:#2b2b2e;stroke-width:'+f2(2*px)+'"/>'+ln(cx0,y0,cx0,H,'#2b2b2e',1.6*px)+ln(cx0-12,H-165,cx0-12,H-65,'#1c1c1e',4*px)+ln(cx0+12,H-165,cx0+12,H-65,'#1c1c1e',4*px)+txt(C,px,cx0,y0+24*px,'Puerta de vidrio',C.label,10,600);
     });
-    if(H>300)h+=ln(0,H-300,el.L,H-300,col,1.2*px);
+    /* faldón que sobresale de la fachada (w.vuelo en cm): se ve más ancho que el muro y deja sombra debajo */
+    var vu=el.w.vuelo||0,fh=Math.max(0,H-(el.w.vueloH||300));
+    if(vu>0&&fh>0){h+='<rect x="'+f2(-vu)+'" y="'+f2(fh)+'" width="'+f2(el.L+2*vu)+'" height="16" style="fill:#000000;fill-opacity:.22;stroke:none"/>';
+      h+='<g transform="translate('+f2(-vu)+' 0)"><rect x="0" y="0" width="'+f2(el.L+2*vu)+'" height="'+f2(fh)+'" style="fill:'+(m?m.c:'#e4d8c4')+';stroke:none"/>'+(m&&m.tx?txTiles(m.tx,el.L+2*vu,fh,flat,px):'')+'</g>';
+      h+='<rect x="'+f2(-vu)+'" y="0" width="'+f2(el.L+2*vu)+'" height="'+f2(fh)+'" style="fill:none;stroke:'+col+';stroke-width:'+f2(1.8*px)+'"/>'+txt(C,px,el.L/2,fh/2+4*px,'Faldón saliente '+vu+' cm · h '+fmtU(fh),C.label,10,600)}
   }
   /* el mismo material, una sola llamada (la más cercana a la leyenda) */
   var porMat={};llamZ.forEach(function(q){var k=(q.code||'')+'|'+((q.m&&q.m.n)||'');if(!porMat[k]||q.ax>porMat[k].ax)porMat[k]=q});
@@ -10656,7 +10660,17 @@ var GEO2={
     o.call(1,420,420,-9,-6,'Sustrato y plantas de sombra');o.call(2,420,805,-9,4,'Capa de drenaje con geotextil');o.call(3,352,600,-11,0,'Impermeabilización interior');o.call(4,800,500,8,-2,'Fábrica con revoco color arena');o.call(5,790,888,8,6,'Tira LED exterior IP65');
     o.bw=1300;o.bh=1100;
   }
-  [['E-jardo','Jardinera de obra en fachada',secJard,'Jardinera de 60 cm de fondo y 70 de alto con desagüe. Prever toma de agua para riego por goteo y luz IP65. Propuesta a confirmar.'],
+  function secVuelo(P,o){ /* sección del faldón que sobresale (mm) */
+    o.rect(0,0,150,1900,'ins');o.rect(150,0,12,1900,'board');
+    o.rect(162,100,288,40,'metal');o.rect(162,960,288,40,'metal');o.rect(410,140,40,820,'metal');o.line(170,960,420,140,0.5);
+    o.rect(450,100,12,912,'board');o.rect(162,1000,300,12,'board');
+    o.rect(130,78,352,22,'metal');o.rect(462,1012,10,26,'metal');
+    o.dimH(162,462,1110,'300');o.dimV(580,100,1012,'1000');
+    o.call(1,300,88,-4,-7,'Albardilla de chapa con pendiente');o.call(2,300,500,9,-3,'Estructura auxiliar de acero anclada al muro');o.call(3,456,620,7,3,'Placa de fibrocemento + revoco color arena');o.call(4,300,1006,-8,7,'Cara inferior forrada');o.call(5,467,1026,7,7,'Goterón');
+    o.bw=800;o.bh=1250;
+  }
+  [['E-vuelo','Faldón saliente de la fachada',secVuelo,'El faldón de 1,00 m sobresale 30 cm del resto de la fachada en todo el perímetro. Calcular la estructura con un técnico.'],
+   ['E-jardo','Jardinera de obra en fachada',secJard,'Jardinera de 60 cm de fondo y 70 de alto con desagüe. Prever toma de agua para riego por goteo y luz IP65. Propuesta a confirmar.'],
    ['E-mostr','Mostrador de recepción a medida',secMostr,'Medidas 150 × 60 × 90 cm. Frente de lamas de madera, encimera blanca, lado de trabajo con 3 cajones y 2 puertas. Propuesta a confirmar con el carpintero.'],
    ['E-mueb','Mueble estantería a medida',secMueble,'Medidas 180 × 45 × 220 cm. Madera (tono como las lamas). Arriba 9 hornacinas abiertas y abajo 3 puertas. Fijar a la pared. Propuesta a confirmar.']
   ].forEach(function(d){GEO2[d[0]]={views:[['Frente',d[2]]],ps:[]};DLIB[d[0]]={id:d[0],grp:'Carpintería',n:d[1],geo:d[0],layers:[],note:d[3]}});
