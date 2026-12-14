@@ -53,7 +53,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import apiReal from '../services/api';
 import { crearModelador, geometriaExtr, dimsExtr, redondeaPl, conectadasExtr, contornoInterior } from '../components/modelar3d';
 import { planosEspejo } from '../components/espejosPlanos3d';
-import { piezaAMedida, tomaElectrica, exterior } from '../components/amedida3d';
+import { piezaAMedida, tomaElectrica, exterior, muebleMadera } from '../components/amedida3d';
 
 // cristal fijo dibujado en Planos sobre un muro: va a hueso, sin marco
 const cristalAHueso = o => /-v\d+$/.test(o.id || '') && o.nm === 'Cristal';
@@ -2550,6 +2550,14 @@ function maquina(e, altTecho) {
     });
     const cuerpo = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ color: 0xbdb8b0, roughness: 0.8 }));
     geos.forEach(x => x.dispose()); cuerpo.castShadow = cuerpo.receiveShadow = true; g.add(cuerpo);
+    g.position.set(e.cx * CM, (e.z0 || 0) * CM, e.cy * CM); g.rotation.y = -(e.rot || 0) * Math.PI / 180;
+    g.userData.capa = 'equipos'; g.userData.equipo = e; g.userData.cuerpo = cuerpo;
+    return g;
+  }
+  if (/armario|mostrador|taquilla|mueble/i.test(e.nombre || '') && !e.mod3) {
+    // caja invisible para seleccionarlo y moverlo; lo que se ve es el mueble de madera
+    const cuerpo = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ visible: false }));
+    cuerpo.position.y = h / 2; g.add(cuerpo, muebleMadera(w / CM, d / CM, h / CM));
     g.position.set(e.cx * CM, (e.z0 || 0) * CM, e.cy * CM); g.rotation.y = -(e.rot || 0) * Math.PI / 180;
     g.userData.capa = 'equipos'; g.userData.equipo = e; g.userData.cuerpo = cuerpo;
     return g;

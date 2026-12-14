@@ -194,6 +194,17 @@ const PIEZAS = {
 // banco de obra: base de fábrica retranqueada y asiento de listones de madera
 // frase decorativa en letras finas, con un velo de luz cálida detrás
 PIEZAS.frase = (g, am, W, D, z0, H) => {
+  // en una sola línea: letra fina, muy espaciada, como rótulo de interiorismo
+  if (!String(am.txt || '').includes('|')) {
+    const AN = 4096, al = Math.max(64, Math.round(AN * H / W)), c = document.createElement('canvas'); c.width = AN; c.height = al;
+    const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#4a3423'; x.shadowColor = 'rgba(255,206,130,.6)'; x.shadowBlur = 14;
+    let px = Math.round(al * 0.62); const fuente = () => { x.font = '300 ' + px + 'px Montserrat, "Helvetica Neue", Arial, sans-serif'; if ('letterSpacing' in x) x.letterSpacing = Math.round(px * 0.2) + 'px'; };
+    fuente(); const ancho = x.measureText(am.txt || '').width; if (ancho > AN - 60) { px = Math.floor(px * (AN - 60) / ancho); fuente(); }
+    x.fillText(am.txt || '', AN / 2, al / 2);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    plano(g, new THREE.PlaneGeometry(W * CM, H * CM), 0, z0 + H / 2, D + 0.4, new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }));
+    return;
+  }
   const lineas = String(am.txt || '').split('|'), alto = Math.round(2048 * H / W);
   const cv = document.createElement('canvas'); cv.width = 2048; cv.height = alto;
   const cx = cv.getContext('2d'), paso = alto / (lineas.length + 0.2);
@@ -211,6 +222,24 @@ PIEZAS.baj = (g, am, W, D, z0, H, luz) => {
   tira(g, W, z0 + 2, D - 7.8, luz);
 };
 PIEZAS.mueble = PIEZAS.faldon = (g, am, W, D, z0, H) => { caja(g, W, H, D, 0, z0, 0, mat(am.c || 0xc9a98a, { roughness: 0.92 })); };
+
+// Armarios y mostradores de la biblioteca (no tienen modelo 3D): mueble de roble con puertas, tiradores negros, zócalo y, si es bajo, encimera de piedra.
+// Medidas en cm; queda centrado en el origen, con puertas por las dos caras largas
+export function muebleMadera(w, d, h) {
+  const g = new THREE.Group(), largo = Math.max(w, d), fondo = Math.min(w, d), bajo = h <= 130;
+  const roble = madera('#86603d'), sombra = madera('#5e4027'), negro = mat(0x161618, { roughness: 0.4, metalness: 0.5 });
+  const top = bajo ? 4 : 0, alto = h - 8 - top, n = Math.max(1, Math.round(largo / 55)), cw = largo / n, z = -fondo / 2;
+  caja(g, largo - 6, 8, fondo - 8, 0, 0, z + 4, negro);
+  caja(g, largo, alto, fondo - 4, 0, 8, z + 2, sombra);
+  for (const cara of [z, fondo / 2 - 2]) for (let i = 0; i < n; i++) {
+    const x = -largo / 2 + cw * (i + 0.5);
+    caja(g, cw - 0.8, alto - 0.8, 2, x, 8.4, cara, roble);
+    caja(g, 1.4, Math.min(34, alto * 0.4), 1.6, x + (i % 2 ? -1 : 1) * (cw / 2 - 5), 8 + alto * (bajo ? 0.45 : 0.4), cara < 0 ? cara - 1.6 : cara + 2, negro);
+  }
+  if (bajo) caja(g, largo + 3, top, fondo + 3, 0, h - top, z - 1.5, mat(0xd9cfc0, { roughness: 0.35 }));
+  if (d > w) g.rotation.y = Math.PI / 2;
+  return g;
+}
 
 export function piezaAMedida(am, luz) {
   if (!Array.isArray(am.pts) || am.pts.length < 4) return null;
