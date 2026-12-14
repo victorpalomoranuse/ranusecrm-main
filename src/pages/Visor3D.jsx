@@ -2291,11 +2291,20 @@ function color(hex, def) {
 
 // geometría de un muro: rectángulo con los huecos de puertas y ventanas y, si los hay, nichos (huecos con forma que la zona cierra por detrás con su fondo)
 function muroGeo(L, alto, t, abs, nichos) {
-  const sh = new THREE.Shape();
-  sh.moveTo(0, 0); sh.lineTo(L, 0); sh.lineTo(L, alto); sh.lineTo(0, alto); sh.closePath();
-  for (const [x0, y0, x1, y1] of abs) { const hole = new THREE.Path(); hole.moveTo(x0, y0); hole.lineTo(x1, y0); hole.lineTo(x1, y1); hole.lineTo(x0, y1); hole.closePath(); sh.holes.push(hole); }
+  // cristal a hueso que llega hasta un extremo del muro: allí no queda ninguna jamba (en la esquina se junta vidrio con vidrio)
+  const alExtremo = a => a[4] && a[1] <= 0.5 && (a[0] <= 1 || a[2] >= L - 1);
+  let ini = 0, fin = L;
+  const dinteles = [];
+  for (const a of abs.filter(alExtremo)) {
+    const alInicio = a[0] <= 1;
+    if (alInicio) ini = Math.max(ini, a[2]); else fin = Math.min(fin, a[0]);
+    if (a[3] < alto - 1) dinteles.push(alInicio ? [0, a[3], a[2]] : [a[0], a[3], L]);
+  }
+  const rect = (x0, y0, x1, y1) => { const r = new THREE.Shape(); r.moveTo(x0, y0); r.lineTo(x1, y0); r.lineTo(x1, y1); r.lineTo(x0, y1); r.closePath(); return r; };
+  const sh = rect(ini, 0, fin, alto);
+  for (const [x0, y0, x1, y1] of abs.filter(a => !alExtremo(a))) { const hole = new THREE.Path(); hole.moveTo(x0, y0); hole.lineTo(x1, y0); hole.lineTo(x1, y1); hole.lineTo(x0, y1); hole.closePath(); sh.holes.push(hole); }
   for (const pts of nichos || []) sh.holes.push(new THREE.Path(pts.map(p => new THREE.Vector2(Math.max(0.5, Math.min(L - 0.5, p[0])), Math.max(0.5, Math.min(alto - 0.5, p[1]))))));
-  const g = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false });
+  const g = new THREE.ExtrudeGeometry([sh, ...dinteles.map(([x0, y0, x1]) => rect(x0, y0, x1, alto))], { depth: t, bevelEnabled: false });
   g.translate(0, 0, -t / 2);
   g.scale(CM, CM, CM);
   return g;
@@ -2311,7 +2320,7 @@ function muroCristal(m, L, alto) {
   const n = Math.max(1, Math.round(L / 200)), paso = L / n, J = 0.4;
   const tope = m.criH > 0 ? Math.min(alto, m.criH) : alto; // altura del vidrio; por encima, faldón de fibrocemento
   if (tope < alto - 1) {
-    const f = new THREE.Mesh(new THREE.BoxGeometry(L * CM, (alto - tope) * CM, (m.t || 12) * CM), new THREE.MeshStandardMaterial({ color: 0xd8d5cf, roughness: 0.9 }));
+    const f = new THREE.Mesh(new THREE.BoxGeometry((L + (m.t || 12) - 0.2) * CM, (alto - tope) * CM, (m.t || 12) * CM), new THREE.MeshStandardMaterial({ color: 0xd8d5cf, roughness: 0.9 }));
     f.position.set(L / 2 * CM, (tope + alto) / 2 * CM, 0); f.userData = { capa: 'muros', muroId: m.id }; mesh.add(f);
   }
   const pano = (x0, x1, y0, y1) => {
@@ -2348,7 +2357,7 @@ function muro(m, h0) {
     const y0 = Math.max(0, o.sill || 0);
     const y1 = Math.min(alto - 0.5, y0 + (o.h || 210));
     if (y1 <= y0) continue;
-    abs.push([x0, y0, x1, y1]);
+    abs.push([x0, y0, x1, y1, cristalAHueso(o)]);
   }
   const t = m.t || 12;
   const mesh = m.cristal ? muroCristal(m, L, alto) : new THREE.Mesh(muroGeo(L, alto, t, abs, []), new THREE.MeshStandardMaterial({ color: m.estado === 'new' ? 0xf1ece6 : 0xe4e0db, roughness: 0.95 }));
@@ -6850,6 +6859,13 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const t = setTimeout(() => { api.put('/medicion/' + id + '/ligera-ocultas-editor', { anade, quita }).catch(() => {}); }, 800); return () => clearTimeout(t);
   }, [ocultas, estado]); // eslint-disable-line react-hooks/exhaustive-deps
   // Maqueta ligera (distribución por plantas, ligera para cualquier móvil): enlace en vivo para el cliente y modo edición para ocultar máquinas
+  const [portal3d, setPortal3d] = useState(null);
+  useEffect(() => { if (id && !cliente) api.get('/medicion/' + id + '/ligera-portal').then(r => setPortal3d(r.data)).catch(() => {}); }, [id]);
+  const alternaPortal = async () => {
+    try { const r = (await api.put('/medicion/' + id + '/ligera-portal', { activo: !portal3d?.activo })).data; setPortal3d(r);
+      setAviso(!r.activo ? 'El cliente ya no ve el 3D en su portal.' : r.vinculado ? 'Activado: el cliente ve el 3D al entrar en su portal.' : 'Activado, pero este plano no está vinculado a ningún proyecto de cliente: vincúlalo para que le salga.');
+    } catch { setAviso('No se pudo cambiar'); }
+  };
   const enlaceLigera = async (editar) => {
     try { const f = (await api.get('/medicion/' + id + '/tour-firma')).data.firma, u = window.location.origin + '/maqueta-ligera/' + encodeURIComponent(id) + '/' + f;
       if (editar) { window.open(u + '?editar=1', '_blank'); return; }
@@ -9255,6 +9271,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 6, background: '#3f5f4a' }} disabled={estado !== 'listo'} onClick={async () => { try { const r = await api.get('/medicion/' + id + '/tour-firma'); window.open(window.location.origin + '/maqueta/' + encodeURIComponent(id) + '/' + r.data.firma, '_blank'); setAviso('Vista previa abierta en otra pestaña: es la presentación con lo último que has guardado, tal y como la verá el cliente. Si te gusta, pulsa Publicar.'); } catch (e) { setAviso('No se pudo abrir la vista previa: ' + (e?.response?.data?.error || e.message)); } }} title="Abre en otra pestaña la presentación tal y como la verá el cliente, sin publicar nada">👁 Ver cómo la verá el cliente (vista previa)</button>
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#111' }} disabled={estado !== 'listo'} onClick={() => enlaceLigera(false)} title="Distribución por plantas con máquinas por grupo muscular y m² por zona. Ligera: va igual en cualquier móvil. Se actualiza sola con el proyecto">📐 Copiar enlace de la distribución (ligera)</button>
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8 }} disabled={estado !== 'listo'} onClick={() => enlaceLigera(true)} title="Abre la distribución en modo edición: toca una máquina y pulsa Ocultar para que el cliente no la vea">✏️ Editar la distribución (fichas, renders, ocultar)</button>
+          <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: portal3d?.activo ? '#2f7d4f' : undefined }} disabled={!portal3d} onClick={alternaPortal} title="La distribución 3D sale como primera pantalla del portal del proyecto, con portada y el botón de planos">{portal3d?.activo ? '✓ El cliente ve el 3D en su portal' : '👁 Enseñar el 3D al cliente'}</button>
           <div style={{ border: '1px solid #3a3a3a', borderRadius: 8, padding: 8, marginBottom: 8 }}>
             <div style={{ fontWeight: 600, marginBottom: 4 }}>🏠 Maqueta para el presentador</div>
             <div style={{ opacity: 0.65, fontSize: 11, lineHeight: 1.4, marginBottom: 6 }}>Saca la casa en isométrico (sin techos) y la IA la convierte en una imagen fotorrealista de maqueta.</div>
