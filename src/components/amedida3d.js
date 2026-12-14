@@ -197,8 +197,8 @@ PIEZAS.frase = (g, am, W, D, z0, H) => {
   // en una sola línea: letra fina, muy espaciada, como rótulo de interiorismo
   if (!String(am.txt || '').includes('|')) {
     const AN = 4096, al = Math.max(64, Math.round(AN * H / W)), c = document.createElement('canvas'); c.width = AN; c.height = al;
-    const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#4a3423'; x.shadowColor = 'rgba(255,206,130,.6)'; x.shadowBlur = 14;
-    let px = Math.round(al * 0.62); const fuente = () => { x.font = '300 ' + px + 'px Montserrat, "Helvetica Neue", Arial, sans-serif'; if ('letterSpacing' in x) x.letterSpacing = Math.round(px * 0.2) + 'px'; };
+    const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#2f2014'; x.shadowColor = 'rgba(255,206,130,.6)'; x.shadowBlur = 14;
+    let px = Math.round(al * 0.62); const fuente = () => { x.font = '400 ' + px + 'px Montserrat, "Helvetica Neue", Arial, sans-serif'; if ('letterSpacing' in x) x.letterSpacing = Math.round(px * 0.2) + 'px'; };
     fuente(); const ancho = x.measureText(am.txt || '').width; if (ancho > AN - 60) { px = Math.floor(px * (AN - 60) / ancho); fuente(); }
     x.fillText(am.txt || '', AN / 2, al / 2);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
