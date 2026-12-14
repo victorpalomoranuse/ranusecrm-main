@@ -1395,9 +1395,20 @@ function mmPoly(m){
 function pickMM(p){var r=null;(st.v.mm||[]).forEach(function(m){var q=mmPoly(m);if(q&&q.len>=1&&inPoly(p,q.pts))r=m});return r}
 /* recrecido: capa nueva (trasdosado, aislante, mortero…) pegada a una cara de un muro, en un tramo y con un espesor */
 function rcVis(view){return stVis('new',view)&&view!=='alz'&&view!=='demol'}
+/* dos recrecidos en el mismo sitio no pueden ocupar el mismo hueco: el trasdosado (con solución de trasdosado o, si no, el más largo) va pegado al muro y el decorativo, por delante */
+function rcSep(rc){
+  var l=(st.v&&st.v.rc)||[],i=l.findIndex(function(o){return o.id===rc.id});if(i<0)return 0;
+  var me=l[i],largo=me.s1-me.s0,sep=0;
+  l.forEach(function(o,j){
+    if(j===i||o.wall!==me.wall||(o.sd||'p')!==(me.sd||'p')||o.s==='dem'||Math.min(o.s1,me.s1)-Math.max(o.s0,me.s0)<=0.5)return;
+    var lo=o.s1-o.s0,detras=(!!o.sol!==!!me.sol)?!!o.sol:(Math.abs(lo-largo)>0.5?lo>largo:j<i);
+    if(detras)sep=Math.max(sep,rcSep(o)+(o.t||10));
+  });
+  return sep;
+}
 function rcPoly(rc){
   var w=wl(rc.wall);if(!w)return null;
-  var g=wg(w),sg=rc.sd==='m'?-1:1,nx=-g.uy*sg,ny=g.ux*sg,o=w.t/2,s0=Math.max(0,Math.min(g.l,rc.s0)),s1=Math.max(0,Math.min(g.l,rc.s1)),t=rc.t||10;
+  var g=wg(w),sg=rc.sd==='m'?-1:1,nx=-g.uy*sg,ny=g.ux*sg,o=w.t/2+(rc.off!=null?rc.off:rcSep(rc)),s0=Math.max(0,Math.min(g.l,rc.s0)),s1=Math.max(0,Math.min(g.l,rc.s1)),t=rc.t||10;
   function P(s,d){return {x:g.a.x+g.ux*s+nx*d,y:g.a.y+g.uy*s+ny*d}}
   return {pts:[P(s0,o),P(s1,o),P(s1,o+t),P(s0,o+t)],mid:P((s0+s1)/2,o+t),nx:nx,ny:ny,len:Math.max(0,s1-s0),w:w};
 }
@@ -1440,7 +1451,7 @@ function rcTrozos(rc){
   });
   return tr.filter(function(t){return t.s1-t.s0>0.5&&t.z1-t.z0>0.5});
 }
-function rcPolyR(rc,s0,s1){var q=rcPoly({wall:rc.wall,sd:rc.sd,t:rc.t,s0:s0,s1:s1});return q}
+function rcPolyR(rc,s0,s1){var q=rcPoly({wall:rc.wall,sd:rc.sd,t:rc.t,s0:s0,s1:s1,off:rcSep(rc)});return q}
 function rcArea(rc){return rcTrozos(rc).reduce(function(a,t){return a+(t.s1-t.s0)*(t.z1-t.z0)},0)}
 /* ---------- dibujo libre: líneas, formas, textos, cotas y nubes (anotaciones y trazado de bloques propios) ---------- */
 var DRK=[['zona','Zona (rectángulo)'],['zonap','Zona (polígono)'],['line','Línea'],['rect','Rectángulo'],['circ','Círculo'],['poly','Polilínea'],['arrow','Flecha'],['dim','Cota libre'],['text','Texto'],['cloud','Nube de revisión']];
@@ -4516,11 +4527,11 @@ function scene0(C,k,view,o){
       });
       /* cotas del recrecido: su largo y los huecos hasta el recrecido anterior (o el principio del muro) y hasta el final del muro */
       if(!((ocultoK(view,'w:rc:'+rc.id)&&!o.adj)||(ocultoK(view,'w:'+rc.wall)&&!o.adj)||!(o.dims&&o.dims!=='simple')||!capaEn(view,'crc')))(function(){ /* cotas de recrecidos: solo en Implantación, aunque se enseñen las de los muros en otra pestaña */ /* las cotas del recrecido siguen a las de su muro: si las cotas de los muros están ocultas (o la de ese muro), tampoco salen */
-        var gq=wg(q.w),o2=q.w.t/2+(rc.t||10);
+        var gq=wg(q.w),o1=q.w.t/2+rcSep(rc),o2=o1+(rc.t||10);
         function PP(s,d){return {x:gq.a.x+gq.ux*s+q.nx*d,y:gq.a.y+gq.uy*s+q.ny*d}}
         var a1=PP(Math.max(0,Math.min(gq.l,rc.s0)),o2+26*px),b1=PP(Math.max(0,Math.min(gq.l,rc.s1)),o2+26*px);
         h+=dimLine(C,px,a1.x,a1.y,b1.x,b1.y,fmtU(q.len)+' '+UNL(),colr,colr,'r:'+rc.id+':l');
-        var f0=PP(Math.min(gq.l,rc.s1)+10*px,q.w.t/2),f1=PP(Math.min(gq.l,rc.s1)+10*px,o2); h+=dimLine(C,px,f0.x,f0.y,f1.x,f1.y,fmtU(rc.t||10)+' '+UNL(),colr,colr,'r:'+rc.id+':e');
+        var f0=PP(Math.min(gq.l,rc.s1)+10*px,o1),f1=PP(Math.min(gq.l,rc.s1)+10*px,o2); h+=dimLine(C,px,f0.x,f0.y,f1.x,f1.y,fmtU(rc.t||10)+' '+UNL(),colr,colr,'r:'+rc.id+':e');
         var mismos=(v.rc||[]).filter(function(o){return o.id!==rc.id&&o.wall===rc.wall&&(o.sd||'p')===(rc.sd||'p')});
         var prevEnd=0,prevId=null;mismos.forEach(function(o){if(o.s1<=rc.s0+0.01&&o.s1>prevEnd){prevEnd=o.s1;prevId=o.id}});
         function tocable(lado,p0,p1,val){ /* tocar la medida: se escribe y el recrecido se mueve */
