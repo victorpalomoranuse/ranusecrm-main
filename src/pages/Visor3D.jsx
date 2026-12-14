@@ -52,6 +52,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import apiReal from '../services/api';
 import { crearModelador, geometriaExtr, dimsExtr, redondeaPl, conectadasExtr, contornoInterior } from '../components/modelar3d';
 import { planosEspejo } from '../components/espejosPlanos3d';
+import { piezaAMedida, tomaElectrica } from '../components/amedida3d';
 import { vistaDePano, pegaEnPano } from '../utils/editarPano';
 // En modo cliente (enlace público del recorrido) el visor solo lee: el plano sale del enlace firmado y cualquier escritura se rechaza
 let api = apiReal;
@@ -2348,6 +2349,13 @@ function muro(m, h0) {
   const t = m.t || 12;
   const mesh = m.cristal ? muroCristal(m, L, alto) : new THREE.Mesh(muroGeo(L, alto, t, abs, []), new THREE.MeshStandardMaterial({ color: m.estado === 'new' ? 0xf1ece6 : 0xe4e0db, roughness: 0.95 }));
   if (!m.cristal) mesh.userData = { capa: 'muros', muroId: m.id, geoBase: { L, alto, t, abs } };
+  // acabado de cada cara definido en Planos: una piel fina por delante del muro («p» mira hacia +z local, «m» hacia -z)
+  if (!m.cristal && m.cf) [['p', 1], ['m', -1]].forEach(([sd, sg]) => {
+    if (!m.cf[sd]) return;
+    const piel = new THREE.Mesh(muroGeo(L, alto, 0.4, abs, []), new THREE.MeshStandardMaterial({ color: m.cf[sd], roughness: 0.92 }));
+    piel.position.z = sg * (t / 2 + 0.25) * CM; piel.receiveShadow = true;
+    piel.userData = { capa: 'muros', muroId: m.id, overlay: true, relleno: true, parte: 'cara-' + sd }; mesh.add(piel);
+  });
   // puertas y ventanas: marco y hoja (puerta) o cristal (ventana), en el hueco del muro (el muro está en metros y centrado en su grosor)
   for (const o of m.ab || []) {
     const x0 = Math.max(0.5, Math.min(L - 1, o.p)), x1 = Math.max(x0 + 1, Math.min(L - 0.5, o.p + o.w));
@@ -2519,7 +2527,7 @@ export function planta(m, z0, hSuelo, hTecho) {
     const hCm = rc.h || m.altura || 260; // en cm y luego a metros: así las texturas (que van en cm) se pintan a su escala
     const sh = new THREE.Shape(rc.pts.map(p => new THREE.Vector2(p[0], -p[1])));
     const geo = new THREE.ExtrudeGeometry(sh, { depth: hCm, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); if (rc.z0 > 0) geo.translate(0, rc.z0, 0); geo.scale(CM, CM, CM); // z0: trozo por encima de una puerta o ventana
-    const x = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: rc.estado === 'new' ? 0xf1ece6 : 0xe4e0db, roughness: 0.95 }));
+    const x = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: rc.c || (rc.estado === 'new' ? 0xf1ece6 : 0xe4e0db), roughness: 0.95 }));
     x.castShadow = x.receiveShadow = true; x.userData = { capa: 'muros', muroId: 'rc-' + rc.id, recrecidoId: rc.id }; g.add(x); // pintable como un muro (su color se guarda con la clave rc-…)
   });
   // zonas de espejo dibujadas en un alzado de Planos: una luna fina pegada a la cara del muro (refleja como los espejos de deco)
@@ -2532,6 +2540,10 @@ export function planta(m, z0, hSuelo, hTecho) {
     x.userData = { capa: 'muros', zonaParedId: z.id, espejoDeco: true }; g.add(x);
   });
   (m.equipos || []).filter(e => !e.cesped && !e.rack).forEach(e => g.add(maquina(e, m.altura)));
+  // obra a medida y tomas eléctricas dibujadas en Planos
+  const luz = hex => matTiraLed(new THREE.Color(hex));
+  (m.a_medida || []).forEach(am => { const x = piezaAMedida(am, luz); if (x) g.add(x); });
+  (m.tomas || []).forEach(t => { const x = tomaElectrica(t); if (x) g.add(x); });
   return g;
 }
 
