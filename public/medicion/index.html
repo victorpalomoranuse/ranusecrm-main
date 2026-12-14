@@ -7914,7 +7914,7 @@ function panelSel(focus){
     if(rcw)h+='<div class="seg3">'+['p','m'].map(function(sd){return '<button data-a="rcside" data-s="'+sd+'" aria-pressed="'+(rcs.sd===sd)+'">'+faceName(rcw,sd)+'</button>'}).join('')+'</div>';
     h+=fld('rc_ancho','Ancho, a lo largo del muro ('+UNL()+')',f2(rcs.s1-rcs.s0))+fld('rc_t','Fondo, hacia dentro de la sala ('+UNL()+')',rcs.t)+fld('rc_h','Alto desde el suelo ('+UNL()+')',rcAlto(rcs))+fld('rc_s0','Posición: desde el inicio del muro ('+UNL()+')',rcs.s0)+fld('rc_s1','Posición: hasta ('+UNL()+')',rcs.s1);
     h+='<p class="note" style="margin:0 0 6px">Las puertas y ventanas de este muro lo cortan solas: por debajo y por encima del hueco sigue el panel si llega.</p>';
-    h+='<label class="fld"><span>Solución de trasdosado</span><select data-t="rc_sol"><option value="">Otra / a mano</option>'+TRDS.map(function(k){return '<option value="'+k+'"'+(rcs.sol===k?' selected':'')+'>'+esc(DLIB[k].n)+'</option>'}).join('')+'</select></label>'+cuandoHtml(rcs.sol);
+    h+='<label class="fld"><span>Solución de trasdosado o cerramiento</span><select data-t="rc_sol"><option value="">Otra / a mano</option>'+TRDS.map(function(k){return '<option value="'+k+'"'+(rcs.sol===k?' selected':'')+'>'+esc(DLIB[k].n)+'</option>'}).join('')+'</select></label>'+cuandoHtml(rcs.sol);
     h+='<label class="fld"><span>Acabado visible (alzado)</span><select data-t="rc_ac">'+acVisOpts(rcs.ac||'')+'</select></label>';
     h+='<label class="fld"><span>Material (opcional)</span><input data-t="rc_mat" value="'+esc(rcs.mat||'')+'" placeholder="Placa de yeso laminado, aislante…" autocomplete="off"></label>';
     h+='<div class="btns"><button class="danger" data-a="del">Borrar recrecido</button></div>';
@@ -10023,6 +10023,8 @@ var DLIB=(function(){
    ['TAB-ac','Paredes','Tabique acústico de doble estructura',[['Placa de yeso laminado',15,'board'],['Placa de yeso laminado',15,'board'],['Montante con lana mineral',48,'ins'],['Cámara de aire',10,'air'],['Montante con lana mineral',48,'ins'],['Placa de yeso laminado',15,'board'],['Placa de yeso laminado',15,'board']],'Dos estructuras independientes: sala de música, despachos y separaciones entre locales. Sellar los perímetros con banda acústica.',W],
    ['TRD-dir','Paredes','Trasdosado directo · placa sin cámara',[['Muro existente',150,'conc'],['Adhesivo de yeso (sin cámara)',15,'mort'],['Placa de yeso laminado',15,'board']],'La placa se pega directamente al muro con pelladas. El soporte debe estar plano, seco y limpio. No admite instalaciones empotradas ni cargas pesadas, y aísla poco.',W],
    ['TRD-sem','Paredes','Trasdosado semidirecto (maestra)',[['Muro existente',150,'conc'],['Maestra con lana mineral',30,'ins'],['Placa de yeso laminado',15,'board']],'Maestras fijadas al muro con piezas de unión: corrige desplomes pequeños y deja una cámara para el aislante.',W],
+   ['EXT-fib','Paredes','Placa de fibrocemento para exterior (tipo Plycem)',[['Placa de fibrocemento',10,'board']],'Cara exterior de un cerramiento ligero. Juntas tratadas y apta para intemperie.'],
+   ['EXT-cer','Paredes','Cerramiento exterior: fibrocemento, lana mineral y yeso laminado',[['Placa de fibrocemento',10,'board'],['Lámina impermeable transpirable',1,'air'],['Montante con lana mineral',70,'ins'],['Placa de yeso laminado',15,'board']],'Cerramiento completo sobre perfilería de acero galvanizado. El grosor del aislamiento y la lámina de vapor los confirma el técnico.'],
    ['TRD-aut','Paredes','Trasdosado autoportante con lana',[['Muro existente',150,'conc'],['Cámara de aire',10,'air'],['Montante con lana mineral',48,'ins'],['Placa de yeso laminado',15,'board']],'Perfilería propia, separada del muro. Admite instalaciones y mejora el aislamiento térmico y acústico.',W],
    ['LAD-hs','Paredes','Tabique de ladrillo hueco sencillo (4 cm)',[['Enlucido de yeso',15,'plast'],['Ladrillo hueco sencillo',40,'brick'],['Enlucido de yeso',15,'plast']],'Tabiquería interior ligera, no portante. Atar al forjado con junta flexible.',W],
    ['LAD-hd','Paredes','Tabique de ladrillo hueco doble (7 cm)',[['Enlucido de yeso',15,'plast'],['Ladrillo hueco doble',70,'brick'],['Enlucido de yeso',15,'plast']],'Divisiones interiores con algo más de aislamiento y resistencia que el hueco sencillo.',W],
@@ -10046,7 +10048,7 @@ var DLIB=(function(){
 })();
 
 /* cuándo se elige cada solución: criterio orientativo de proyecto, no sustituye al cálculo ni a la ficha del fabricante */
-var TRDS=['TRD-dir','TRD-sem','TRD-aut','A-tras'];
+var TRDS=['TRD-dir','TRD-sem','TRD-aut','A-tras','EXT-fib','EXT-cer'];
 function capasTrasdosado(id){var d=DLIB[id];if(!d)return null;var l=d.layers.filter(function(x){return x.k!=='conc'||x.n.indexOf('Muro')<0});return {t:l.reduce(function(a,x){return a+x.e},0)/10,mat:d.n}} /* en la leyenda, el nombre de la solución (no la lista de capas) */
 var CUANDO={
  'TAB-11-48':{c:'Divisiones interiores sin exigencias de ruido, fuego ni golpes: despachos, vestuarios sin uso intensivo, trasteros.',n:'Es la solución más económica. En un gimnasio con impactos de balón o de peso suele quedarse corta.'},
