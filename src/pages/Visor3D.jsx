@@ -6316,6 +6316,27 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       setAlinMsg('Alineado: giro ' + r.rot + '° (parecido ' + Math.round(r.parecido * 100) + '%)' + (todas ? ' en ' + (ids.length || 1) + ' máquinas' : '') + (r.claro ? '' : '. La planta es casi simétrica: el frente puede quedar al revés, si es así usa «Giro del modelo» 180°'));
     } catch (e) { setAlinMsg('No se pudo alinear: ' + (e.message || 'error')); }
   };
+  // Todas las máquinas de golpe: cada modelo se gira hasta que su silueta en planta coincide con el bloque 2D de Planos
+  const alinearTodas = async () => {
+    const eqs = (api3d.current.modelo?.plantas || [api3d.current.modelo]).flatMap(pl => pl?.equipos || []).filter(e => e.cid);
+    const cambios = {}, informe = [];
+    for (const cid of [...new Set(eqs.map(e => e.cid))]) {
+      const prod = biblioteca?.find(m => m.id === cid), mod = prod?.modelo3d, bq = prod?.bloque;
+      if (!mod || !bq?.planta) { informe.push({ nombre: prod?.nombre || cid, motivo: !mod ? 'sin modelo 3D' : 'sin bloque 2D' }); continue; }
+      setGuardado('Alineando ' + (prod.nombre || cid).slice(0, 30) + '…');
+      try {
+        const r = await alinearConBloque(await cargarModelo(mod), bq.planta, bq.largo || prod.w, bq.fondo || prod.d);
+        if (!r || r.parecido < 0.3) { informe.push({ nombre: prod.nombre, motivo: 'silueta poco parecida', r }); continue; }
+        const rotM = ((r.rot - (mod.rot || 0)) % 360 + 360) % 360;
+        eqs.filter(e => e.cid === cid).forEach(e => { cambios[e.id] = rotM; });
+        informe.push({ nombre: prod.nombre, rot: r.rot, modRot: mod.rot || 0, parecido: Math.round(r.parecido * 100), claro: r.claro });
+      } catch (e) { informe.push({ nombre: prod?.nombre || cid, motivo: e.message }); }
+    }
+    window.__alineado = informe;
+    refrescarModelosEq();
+    setModosEq(m => { const n = { ...m }; Object.entries(cambios).forEach(([i, rotM]) => { n[i] = { modo: 'estirar', ...n[i], rotM, alin: true }; }); return n; });
+    setGuardado('Máquinas alineadas con el plano ✓');
+  };
   const refrescarModelosEq = () => {
     api3d.current.raiz?.traverse(g => {
       if (!g.userData.equipo) return;
@@ -8593,6 +8614,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         {menuTop2('Vista', 'vista', [
           ['Mostrar aristas', () => setAristas(v => !v), aristas],
           ['Acabados de las máquinas', () => setSerieAbierto(v => !v), serieAbierto],
+          ['Alinear máquinas con el plano', () => alinearTodas()],
           ...['baja', 'media', 'alta'].map(n => ['Calidad ' + n, () => setCalidad(n), calidad === n]),
           ['Perspectiva', () => vista('persp'), false, false, 'Vista en perspectiva de todo el plano', '0'],
           ['Planta', () => vista('planta'), false, false, 'Vista desde arriba', '9'],
