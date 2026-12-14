@@ -3494,14 +3494,16 @@ function elevSvg(C,px,el,codes,flat){
   llamZ=llamZ.filter(function(q){return porMat[(q.code||'')+'|'+((q.m&&q.m.n)||'')]===q});
   if(flat){ /* en lámina no se cruzan llamadas por encima del alzado: los trasdosados van en la leyenda y en el detalle; las lamas, en una línea bajo el alzado */
     var lamas=llamZ.filter(function(q){return /^r:/.test(q.k||'')&&/lama/i.test((q.m&&q.m.n)||'')})[0];
-    llamZ=llamZ.filter(function(q){return !/^r:/.test(q.k||'')&&!(/^m:/.test(q.k||'')&&/espejo/i.test((q.m&&q.m.n)||''))});
+    llamZ=[];
   }
   llamZ.forEach(function(q){var pq=llPos(q.k||'z',c1+26*px,yLl,q.ax,q.ay);h+=acabLlamada(C,px,pq.ax,pq.ay,pq.bx,q.code,q.m,pq.by);yLl+=62*px});
   Object.keys(ledLl).forEach(function(k){var pl=llPos('l:'+k,c1+26*px,yLl);h+=ledLlamada(C,px,ledLl[k],pl.bx,pl.by);yLl+=70*px});
   var kEl=alzClave(el);
   ((st&&st.v&&st.v.acz)||[]).forEach(function(z){if(z.k!==kEl)return;var Lz=Math.hypot(z.b.x-z.a.x,z.b.y-z.a.y);if(Lz<1)return;mecH+=dimLine(C,px,z.a.x,z.a.y,z.b.x,z.b.y,fmtU(Lz),'#5c544c','#3d3833','za:'+z.id)});
   if(!flat&&st.aczFrom&&st.aczFrom.k===kEl)mecH+='<circle cx="'+f2(st.aczFrom.x)+'" cy="'+f2(st.aczFrom.y)+'" r="'+f2(4*px)+'" style="fill:'+C.accent+'"/>';
-  return h+eqaSvg(C,px,el)+mecH;
+  var salida=h+eqaSvg(C,px,el)+mecH;
+  if(flat)salida=salida.replace(/(<text[^>]*>)(Cristal · h |Faldón |Hojas de vidrio )[^<]*(<\/text>)/g,'').replace(/(<text[^>]*>)(M\d+) [^<]*(<\/text>)/g,'$1$2$3');
+  return salida;
 }
 /* nombre del acabado sin el código de color (el NCS o RAL va en la leyenda) */
 /* la llamada de una pieza usa el material escrito a mano (si lo hay) en vez del nombre de la textura */
@@ -11488,6 +11490,18 @@ function sheetPage(doc,view,idx,total,o){
         (v.mm||[]).forEach(function(m){if(m.wall===el.w.id&&/lama/i.test(m.nm||'')&&!lamas3)lamas3=m.nm});
       });
       if(lamas3&&room(rh)){var ex7=largo(xL,3.6*f,'Paños verticales: '+lamas3,pw,body);y+=rh+ex7+3*f}
+      var elem=[],notas=[],visto={};
+      o.alz.els.forEach(function(it){
+        var el=it.el,w=el.w;
+        (v.mm||[]).forEach(function(m){if(m.wall!==w.id||visto[m.id]||/^(lam|cort)$/.test(m.k))return;visto[m.id]=1;elem.push([mmCod(m),m.nm||''])});
+        (w.vidrios||[]).filter(function(t){return !t.dem}).forEach(function(t){var hv=Math.min(wh(w),t.h||300),tx='Cristal h '+fmtU(hv)+' '+UNL()+(hv<wh(w)?' con faldón de pladur pintado h '+fmtU(wh(w)-hv)+' '+UNL()+' (fibrocemento por fuera)':'');if(notas.indexOf(tx)<0)notas.push(tx)});
+        v.ops.forEach(function(op){if(op.wall===w.id&&/vidrio/i.test(op.nm||'')){var tx='Puertas de dos hojas de vidrio '+fmtU(op.w)+' × '+fmtU(op.h)+' '+UNL();if(notas.indexOf(tx)<0)notas.push(tx)}});
+      });
+      if(notas.length&&sect('Cerramiento')){notas.forEach(function(t){if(!room(rh))return;var ex9=largo(xL,3.6*f,t,pw,body);y+=rh+ex9});y+=3*f}
+      if(elem.length&&sect('Elementos')){
+        elem.sort(function(a,b){return +a[0].slice(1)- +b[0].slice(1)}).forEach(function(e){if(!room(rh))return;p.text(xL,y+3.6*f,e[0],body,{bold:true,col:INK});var exa=largo(xL+9,3.6*f,e[1],pw-9,body);y+=rh+exa});
+        y+=3*f;
+      }
       if(orden.length&&sect('Tomas y mandos')){
         orden.sort().forEach(function(k){
           var t=tomas[k];if(!room(rh*1.6))return;
