@@ -5,7 +5,7 @@ import * as THREE from 'three';
 const CM = 0.01;
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...extra });
 
-// veta de madera o manchas de acero corten dibujadas en un lienzo (siempre iguales)
+// veta de madera dibujada en un lienzo (siempre igual)
 function lienzo(tipo, baseColor) {
   const cv = document.createElement('canvas'); cv.width = cv.height = 512;
   const cx = cv.getContext('2d'), az = i => { const v = Math.sin(i * 91.7) * 43758.5453; return v - Math.floor(v); };
@@ -15,11 +15,6 @@ function lienzo(tipo, baseColor) {
     cx.strokeStyle = i % 3 ? 'rgba(45,22,8,' + (0.05 + az(i + 3) * 0.2) + ')' : 'rgba(255,220,175,' + (0.05 + az(i + 5) * 0.12) + ')';
     cx.lineWidth = 0.6 + az(i + 1) * 3.5; cx.beginPath(); cx.moveTo(x, -10);
     cx.bezierCurveTo(x + (az(i + 2) - 0.5) * 30, 170, x + (az(i + 4) - 0.5) * 30, 340, x + (az(i + 6) - 0.5) * 18, 522); cx.stroke();
-  } else for (let i = 0; i < 900; i++) {
-    const r = 3 + az(i + 2) * az(i + 9) * 46, x = az(i) * 512, y = az(i + 1) * 512, g = cx.createRadialGradient(x, y, 0, x, y, r);
-    const c = ['60,24,10', '190,100,45', '120,55,25', '215,135,70'][i % 4];
-    g.addColorStop(0, 'rgba(' + c + ',' + (0.12 + az(i + 4) * 0.25) + ')'); g.addColorStop(1, 'rgba(' + c + ',0)');
-    cx.fillStyle = g; cx.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
   return t;
@@ -27,6 +22,48 @@ function lienzo(tipo, baseColor) {
 const madera = (color, extra = {}) => mat(0xffffff, { map: lienzo('madera', color), roughness: 0.55, ...extra });
 // tira LED a lo largo del pie de una pieza, por delante de su cara
 const tira = (g, W, y, z, luz) => { if (luz) caja(g, W - 8, 2, 1.5, 0, y, z, luz('#ffd48a')); };
+
+// Chapa de acero corten: óxido moteado, chorretones suaves, grano y dos planchas con junta y tornillos (la textura cubre 240 cm de ancho)
+function corten() {
+  const S = 1024, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const x = cv.getContext('2d'), az = i => { const v = Math.sin(i * 91.7) * 43758.5453; return v - Math.floor(v); };
+  x.fillStyle = '#8c4a28'; x.fillRect(0, 0, S, S);
+  const mancha = (n, sem, rMin, rMax, cols, a) => {
+    for (let i = 0; i < n; i++) {
+      const k = sem + i * 7, r = rMin + az(k + 2) * az(k + 3) * (rMax - rMin), px = az(k) * S, py = az(k + 1) * S, c = cols[i % cols.length];
+      for (const dx of [-S, 0, S]) {
+        const g = x.createRadialGradient(px + dx, py, 0, px + dx, py, r);
+        g.addColorStop(0, 'rgba(' + c + ',' + a + ')'); g.addColorStop(1, 'rgba(' + c + ',0)');
+        x.fillStyle = g; x.fillRect(px + dx - r, py - r, 2 * r, 2 * r);
+      }
+    }
+  };
+  mancha(90, 1, 80, 320, ['172,90,40', '98,50,30', '150,72,32', '118,66,46'], 0.42);
+  mancha(1100, 500, 6, 55, ['190,106,48', '82,40,24', '164,82,34', '130,80,60'], 0.28);
+  for (let i = 0; i < 70; i++) {
+    const px = az(i + 9000) * S, w = 3 + az(i + 9001) * az(i + 9002) * 22, y0 = az(i + 9003) < 0.55 ? 0 : az(i + 9004) * S * 0.6, l = S * (0.2 + az(i + 9005) * 0.6);
+    const c = i % 3 ? '66,30,18' : '196,116,58', g = x.createLinearGradient(0, y0, 0, y0 + l);
+    g.addColorStop(0, 'rgba(' + c + ',' + (0.07 + az(i + 9006) * 0.1) + ')'); g.addColorStop(1, 'rgba(' + c + ',0)');
+    x.fillStyle = g; x.fillRect(px, y0, w, l);
+  }
+  const d = x.getImageData(0, 0, S, S), p = d.data; let sem = 7;
+  for (let i = 0; i < p.length; i += 4) {
+    sem = (sem * 16807) % 2147483647;
+    const r = sem / 2147483647, n = (r - 0.5) * 28 + (r > 0.985 ? 34 : r < 0.015 ? -38 : 0);
+    p[i] += n; p[i + 1] += n * 0.7; p[i + 2] += n * 0.5;
+  }
+  x.putImageData(d, 0, 0);
+  for (const j of [0, S / 2]) {
+    x.fillStyle = 'rgba(30,14,8,.75)'; x.fillRect(j, 0, 4, S);
+    x.fillStyle = 'rgba(232,160,100,.35)'; x.fillRect(j + 4, 0, 2, S);
+    for (const yy of [40, S / 2, S - 44]) for (const dx of [22, S / 2 - 22]) {
+      x.fillStyle = 'rgba(40,18,10,.7)'; x.beginPath(); x.arc(j + dx, yy, 5, 0, 7); x.fill();
+      x.fillStyle = 'rgba(225,150,95,.4)'; x.beginPath(); x.arc(j + dx - 1, yy - 1, 2, 0, 7); x.fill();
+    }
+  }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
 
 // Coloca un grupo en la trasera de la pieza: x a lo largo (centrado), y hacia arriba, z hacia fuera de la pared
 function marco(pts) {
@@ -142,8 +179,8 @@ const PIEZAS = {
     tira(g, W, z0 + 1, D + 0.4, luz);
   },
   cort(g, am, W, D, z0, H, luz) {
-    const oxido = lienzo('corten', '#8a4726'); oxido.repeat.set(Math.max(1, W / 220), Math.max(1, H / 220));
-    caja(g, W, H, D, 0, z0, 0, mat(0xffffff, { map: oxido, roughness: 0.85, metalness: 0.2 }));
+    const oxido = corten(); oxido.repeat.set(W / 240, 1);
+    caja(g, W, H, D, 0, z0, 0, mat(0xffffff, { map: oxido, roughness: 0.9, metalness: 0.1 }));
     tira(g, W, z0 + 1, D + 0.4, luz);
     if (!am.txt) return;
     const t = letrero(am.txt, Math.min(H * 0.34, W * 0.3));
