@@ -3434,7 +3434,7 @@ function elevSvg(C,px,el,codes,flat){
     });
     /* faldón que sobresale de la fachada (w.vuelo en cm): se ve más ancho que el muro y deja sombra debajo */
     var vu=el.w.vuelo||0,fh=Math.max(0,H-(el.w.vueloH||300));
-    if(vu>0&&fh>0){h+='<rect x="'+f2(-vu)+'" y="'+f2(fh)+'" width="'+f2(el.L+2*vu)+'" height="16" style="fill:#000000;fill-opacity:.22;stroke:none"/>';
+    if(vu>0&&fh>0){h+='<rect x="'+f2(-vu)+'" y="'+f2(fh)+'" width="'+f2(el.L+2*vu)+'" height="12" style="fill:#8d8070;stroke:none"/>';
       h+='<g transform="translate('+f2(-vu)+' 0)"><rect x="0" y="0" width="'+f2(el.L+2*vu)+'" height="'+f2(fh)+'" style="fill:'+(m?m.c:'#e4d8c4')+';stroke:none"/>'+(m&&m.tx?txTiles(m.tx,el.L+2*vu,fh,flat,px):'')+'</g>';
       h+='<rect x="'+f2(-vu)+'" y="0" width="'+f2(el.L+2*vu)+'" height="'+f2(fh)+'" style="fill:none;stroke:'+col+';stroke-width:'+f2(1.8*px)+'"/>'+txt(C,px,el.L/2,fh/2+4*px,'Faldón saliente '+vu+' cm · h '+fmtU(fh),C.label,10,600)}
   }
