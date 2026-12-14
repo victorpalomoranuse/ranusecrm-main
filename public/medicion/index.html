@@ -3439,10 +3439,14 @@ function elevSvg(C,px,el,codes,flat){
     return p;
   }
   if(m){var pw=llPos('pared',c1+26*px,yLl,c1-Math.min(Lv*0.12,60),yLl);h+=acabLlamada(C,px,pw.ax,pw.ay,pw.bx,code,m,pw.by);yLl+=62*px}
+  /* puertas de vidrio: hojas enteras de cristal sin marco, con herrajes y tiradores; el muro hace de marco alrededor */
+  el.ops.forEach(function(o){var q=by(st.v.ops,o.id);if(!q||o.t!=='door'||!/vidrio/i.test(q.nm||''))return;var y0=H-Math.min(H,o.h),cx0=o.x0+o.w/2,j;
+    h+='<rect x="'+f2(o.x0)+'" y="'+f2(y0)+'" width="'+f2(o.w)+'" height="'+f2(H-y0)+'" style="fill:#d4e9f2;stroke:#6d9fb8;stroke-width:'+f2(px)+'"/>'+ln(cx0,y0,cx0,H,'#6d9fb8',px);
+    h+=ln(o.x0+o.w*0.12,H-40,o.x0+o.w*0.3,y0+40,'#ffffff',3*px)+ln(o.x0+o.w*0.62,H-40,o.x0+o.w*0.8,y0+40,'#ffffff',3*px);
+    for(j=0;j<2;j++){var bx=j?o.x0+o.w-16:o.x0+2;h+='<rect x="'+f2(bx)+'" y="'+f2(y0+2)+'" width="14" height="7" style="fill:#1c1c1e;stroke:none"/><rect x="'+f2(bx)+'" y="'+f2(H-9)+'" width="14" height="7" style="fill:#1c1c1e;stroke:none"/>'}
+    h+=ln(cx0-10,H-170,cx0-10,H-55,'#1c1c1e',4*px)+ln(cx0+10,H-170,cx0+10,H-55,'#1c1c1e',4*px)+txt(C,px,cx0,y0-8*px,'Hojas de vidrio '+fmtU(o.w)+' × '+fmtU(o.h),C.label,9.5,600);
+  });
   if(el.fach){llamZ=[];
-    el.ops.forEach(function(o){var q=by(st.v.ops,o.id);if(!q||o.t!=='door'||!/vidrio/i.test(q.nm||''))return;var y0=H-Math.min(H,o.h),cx0=o.x0+o.w/2;
-      h+='<rect x="'+f2(o.x0)+'" y="'+f2(y0)+'" width="'+f2(o.w)+'" height="'+f2(H-y0)+'" style="fill:#cfe6f0;stroke:#2b2b2e;stroke-width:'+f2(2*px)+'"/>'+ln(cx0,y0,cx0,H,'#2b2b2e',1.6*px)+ln(cx0-12,H-165,cx0-12,H-65,'#1c1c1e',4*px)+ln(cx0+12,H-165,cx0+12,H-65,'#1c1c1e',4*px)+txt(C,px,cx0,y0+24*px,'Puerta de vidrio',C.label,10,600);
-    });
     /* faldón que sobresale de la fachada (w.vuelo en cm): se ve más ancho que el muro y deja sombra debajo */
     var vu=el.w.vuelo||0,fh=Math.max(0,H-(el.w.vueloH||300));
     (el.w.pilastras||[]).forEach(function(q){var pw2=q[1]-q[0];h+='<g transform="translate('+f2(q[0])+' '+f2(fh)+')"><rect x="0" y="0" width="'+f2(pw2)+'" height="'+f2(H-fh)+'" style="fill:'+(m?m.c:'#e4d8c4')+';stroke:none"/>'+(m&&m.tx?txTiles(m.tx,pw2,H-fh,flat,px):'')+'</g><rect x="'+f2(q[0])+'" y="'+f2(fh)+'" width="'+f2(pw2)+'" height="'+f2(H-fh)+'" style="fill:none;stroke:'+col+';stroke-width:'+f2(1.8*px)+'"/>'});
