@@ -5745,6 +5745,13 @@ svg.addEventListener('pointerdown',function(e){
     gesture={type:'drdraw',id:e.pointerId,k:st.drK||'line',p0:wd0,p1:wd0,moved:false};
     return;
   }
+  if(!pan&&!st.cotasAdj&&st.sel&&st.sel.t==='rc'&&rcVis(st.view)){ /* los puntos de los extremos del recrecido seleccionado mandan sobre todo lo demás (cotas, muros, herramienta) */
+    var rh=by(st.v.rc||[],st.sel.id),qh=rh&&rcPoly(rh);
+    if(qh){
+      var wh0=toW(p),lim=18/st.k,dEx=function(i,j){return Math.hypot((qh.pts[i].x+qh.pts[j].x)/2-wh0.x,(qh.pts[i].y+qh.pts[j].y)/2-wh0.y)},d0=dEx(0,3),d1=dEx(1,2);
+      if(Math.min(d0,d1)<lim){snap();gesture={type:'dragRc',id:e.pointerId,rc:rh,modo:d0<d1?'s0':'s1',off:0,moved:false,sx:p.x,sy:p.y};return}
+    }
+  }
   if((st.tool==='select'||st.tool==='paint')&&!pan&&!st.cotasAdj&&!(st.spPoly&&st.spPoly.length)){ /* los nombres de las zonas (S1, S2, m²…) se arrastran directamente */
     var wlz=toW(p),lz=null;adjHits.forEach(function(hh){if(hh.k.indexOf('zl:')===0&&Math.abs(wlz.x-hh.x)*st.k<60&&Math.abs(wlz.y-hh.y)*st.k<24)lz=hh});
     if(lz){var ml=mvVista(st.view)[lz.k];snap();gesture={type:'dragCota',id:e.pointerId,k:lz.k,w0:wlz,dx0:ml?ml.dx:0,dy0:ml?ml.dy:0,moved:false,sx:p.x,sy:p.y,lab:true};return}
