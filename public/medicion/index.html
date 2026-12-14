@@ -2863,7 +2863,7 @@ function lumGroups(){
     if(q.v!=='ilum'||q.s==='dem')return;
     var d=ptDef(q.k);if(!d)return;
     var mq=ptMontAny(q),key=lumKey(q,d,mq);
-    if(ix[key]==null){ix[key]=gs.length;gs.push({key:key,nm:q.nm||'',lid:q.lid||null,k:q.k,mo:mq,pf:d.lin?ptPerfil(q):'',lm:q.lm>0?q.lm:0,ap:q.ap>0?q.ap:0,n:0,len:0,lenR:0,tr:[],ids:[]})}
+    if(ix[key]==null){ix[key]=gs.length;gs.push({key:key,nm:q.nm||'',lid:q.lid||null,k:q.k,mo:mq,pf:d.lin?ptPerfil(q):'',lm:q.lm>0?q.lm:0,ap:q.ap>0?q.ap:0,kv:q.kv>0?q.kv:0,pot:q.pot>0?q.pot:0,cri:q.cri>0?q.cri:0,extra:q.extra||'',n:0,len:0,lenR:0,tr:[],ids:[]})}
     var g=gs[ix[key]];g.n++;g.ids.push(q.id);
     if(q.ft&&q.ft.uri&&!g.ft)g.ft={id:'pt:'+q.id,uri:q.ft.uri,pw:q.ft.pw,ph:q.ft.ph}; /* foto propia pegada en la luminaria: manda sobre la del catálogo */
     if(d.lin){var Lq=ptLen(q),mg=q.k==='carril'?0:lumMarg(); /* los carriles se miden tal cual, sin sobrante; las tiras LED y perfiles sí */g.lenR+=Lq;g.len+=Lq+mg;g.tr.push(Lq+mg)} /* cada tramo suma un pequeño sobrante (cortes, empalmes…) */
@@ -11555,7 +11555,7 @@ function sheetPage(doc,view,idx,total,o){
         else l2=cat?'Lúmenes sin indicar':''; /* sin luminaria del catálogo no se escribe nada */
         if(g.ap)l2+=(l2?'  ·  ':'')+'apertura '+fmt(g.ap)+'°';
         if(l2)p.text(tx0,y+10.8*f+ex+ex2,fitTxt(l2,pw-(tx0-xL),false,(body-1)*25.4/72),body-1,{col:INK});
-        var l3=cat?[cat.hole?'Ø agujero '+fmt(cat.hole)+' mm':'',cat.w?cat.w+' W':'',cat.k?cat.k+' K':'',cat.gen?'producto a definir':(cat.ref||'')].filter(Boolean).join('  ·  '):'';
+        var l3=cat?[cat.hole?'Ø agujero '+fmt(cat.hole)+' mm':'',cat.w?cat.w+' W':'',cat.k?cat.k+' K':'',cat.gen?'producto a definir':(cat.ref||'')].filter(Boolean).join('  ·  '):[g.kv?g.kv+' K':'',g.pot?String(g.pot).replace('.',',')+' W'+(d.lin?'/m':''):'',g.cri?'CRI '+g.cri:'',g.extra].filter(Boolean).join('  ·  ');
         if(l3)p.text(tx0,y+14.3*f+ex+ex2,fitTxt(l3,pw-(tx0-xL),false,(body-1.4)*25.4/72),body-1.4,{col:MUTED});
         compL.forEach(function(t,ci){p.text(tx0,y+17.9*f+ex+ex2+ci*3.5*f,fitTxt('+ '+t,pw-(tx0-xL),false,(body-1.6)*25.4/72),body-1.6,{col:MUTED})});
         y+=rh2;
@@ -11568,6 +11568,10 @@ function sheetPage(doc,view,idx,total,o){
         if(arA>0)rowTxt('Por m² de sala ('+m2(arA/10000)+' m2)',fmt(totLm/(arA/10000))+' lm/m2');
       }
       y+=3*f;
+    }
+    if((v.notaLuz||[]).length&&sect('Leyenda')){
+      v.notaLuz.forEach(function(t){var ls=wrapTxt(t,pw-2,(body-0.8)*25.4/72,4);if(!room(ls.length*3.1*f+2))return;ls.forEach(function(l,j){p.text(xL,y+2.6*f+j*3.1*f,l,body-0.8,{col:INK})});y+=ls.length*3.1*f+2*f});
+      y+=2*f;
     }
     if((v.enc||[]).length&&sect('Encendidos')){
       v.enc.forEach(function(e){
