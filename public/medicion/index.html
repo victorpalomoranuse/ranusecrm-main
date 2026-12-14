@@ -12374,7 +12374,7 @@ function buildModelo3d1(){
   function colorCara(w,sd){var m=w&&w.f&&w.f[sd]?matOf('acab',w.f[sd]):null;return m?m.c:null}
   /* la imagen de cada acabado viaja una sola vez y muros y suelos la citan por su id */
   out.tx={};
-  function texDe(vista,id){var m=id?matOf(vista,id):null;if(!m||!m.uri)return null;out.tx[m.id]={n:m.n||'',uri:m.uri,w:m.w||100};return m.id}
+  function texDe(vista,id){var m=id?matOf(vista,id):null,t=m&&m.tx;if(!t||!t.uri)return null;var tw=Math.max(5,t.tw||60);out.tx[t.id]={n:m.n||'',uri:t.uri,w:tw,h:f2(tw*t.h/t.w)};return t.id}
   out.muros.forEach(function(om){var w=wl(om.id),p=colorCara(w,'p'),n=colorCara(w,'m');if(p||n)om.cf={p:p,m:n};
     var tp=texDe('acab',w&&w.f&&w.f.p),tn=texDe('acab',w&&w.f&&w.f.m);if(tp||tn)om.ct={p:tp,m:tn}});
   (out.salas||[]).forEach(function(s){var z=(v.zn||[]).filter(function(q){return q.k==='s'&&q.id===s.idS})[0];if(z&&s.suelo){var t=texDe('suelos',z.m);if(t)s.suelo.tx=t}});
