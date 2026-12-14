@@ -1127,7 +1127,7 @@ function pickEq(p){
 var MATS={
   suelos:[{id:'porc',n:'Porcelánico',c:'#cfc8bf'},{id:'tarima',n:'Tarima de madera',c:'#d9b98d'},{id:'micro',n:'Microcemento',c:'#bdb7b0'},{id:'caucho',n:'Suelo de caucho',c:'#8a8a92'},{id:'cesped',n:'Césped artificial',c:'#a9cf92'},{id:'cer',n:'Cerámica',c:'#e3c9b3'},{id:'hor',n:'Hormigón pulido',c:'#a8a8a8'},{id:'mold',n:'Moqueta',c:'#b6a7c9'},{id:'sol',n:'Solera de hormigón',c:'#c9c9c9',g:'sis'},{id:'auto',n:'Mortero autonivelante',c:'#d8d4cc',g:'sis'},{id:'tec',n:'Suelo técnico elevado',c:'#c7cdd1',g:'sis'},{id:'rast',n:'Rastreles y tablero',c:'#d2b48c',g:'sis'},{id:'aisl',n:'Lámina aislante anti-impacto',c:'#bfc5b8',g:'sis'}],
   techos:[{id:'pint',n:'Pintura lisa',c:'#efe9e0'},{id:'pyl',n:'Falso techo de pladur',c:'#cfdde9',g:'sis'},{id:'reg',n:'Techo registrable',c:'#e0e0c8',g:'sis'},{id:'mad',n:'Lamas de madera',c:'#d9b98d'},{id:'acu',n:'Panel acústico',c:'#c9c2d6'},{id:'visto',n:'Instalaciones vistas',c:'#b9b9b9',g:'sis'},{id:'yes',n:'Yeso (guarnecido y enlucido)',c:'#f3eee3',g:'sis'},{id:'esc',n:'Escayola',c:'#f1ede4',g:'sis'},{id:'pyd',n:'Pladur de doble placa',c:'#c5d4e2',g:'sis'},{id:'pyp',n:'Pladur pegado al forjado',c:'#d6e0ea',g:'sis'},{id:'pyh',n:'Pladur hidrófugo',c:'#bfd6de',g:'sis'}],
-  acab:[{id:'pint',n:'Pintura',c:'#ece6dc'},{id:'micro',n:'Microcemento',c:'#bdb7b0'},{id:'esp',n:'Espejo',c:'#c6c9cb'},{id:'mad',n:'Panel de madera',c:'#d4a876'},{id:'pap',n:'Papel pintado',c:'#e6c9d0'},{id:'ali',n:'Alicatado',c:'#c8d9d2'},{id:'hor',n:'Hormigón visto',c:'#a3a3a3'},{id:'acu',n:'Panel acústico',c:'#c9c2d6'},{id:'cau',n:'Revestimiento de caucho',c:'#8a8a92'},{id:'tras',n:'Trasdosado directo de pladur',c:'#cfdde9',g:'sis'},{id:'trasa',n:'Trasdosado autoportante',c:'#c5d4e2',g:'sis'},{id:'tabq',n:'Tabique de pladur',c:'#d6e0ea',g:'sis'},{id:'enl',n:'Enlucido / regularizado',c:'#e6e1d6',g:'sis'},{id:'apl',n:'Aplacado',c:'#bcb8b0',g:'sis'}]
+  acab:[{id:'pint',n:'Pintura',c:'#ece6dc'},{id:'micro',n:'Microcemento',c:'#bdb7b0'},{id:'esp',n:'Espejo',c:'#c6c9cb'},{id:'mad',n:'Panel de madera',c:'#d4a876'},{id:'mado',n:'Lamas de madera oscura',c:'#8d6a45'},{id:'pap',n:'Papel pintado',c:'#e6c9d0'},{id:'ali',n:'Alicatado',c:'#c8d9d2'},{id:'hor',n:'Hormigón visto',c:'#a3a3a3'},{id:'acu',n:'Panel acústico',c:'#c9c2d6'},{id:'cau',n:'Revestimiento de caucho',c:'#8a8a92'},{id:'tras',n:'Trasdosado directo de pladur',c:'#cfdde9',g:'sis'},{id:'trasa',n:'Trasdosado autoportante',c:'#c5d4e2',g:'sis'},{id:'tabq',n:'Tabique de pladur',c:'#d6e0ea',g:'sis'},{id:'enl',n:'Enlucido / regularizado',c:'#e6e1d6',g:'sis'},{id:'apl',n:'Aplacado',c:'#bcb8b0',g:'sis'}]
 };
 var MCODE={suelos:'S',techos:'T',acab:'A'};
 /* Tipos de carpintería: tamaño y apertura por defecto; el símbolo sale de la apertura (tip) */
@@ -3161,7 +3161,7 @@ function acVisSvg(id,x,y,w,hh,flat,px){
 function texLines(id,L,H,px,col){
   var h='',lw=0.7*px,i,x,y;
   function ln2(x1,y1,x2,y2,w){return '<line x1="'+f2(x1)+'" y1="'+f2(y1)+'" x2="'+f2(x2)+'" y2="'+f2(y2)+'" style="fill:none;stroke:'+col+';stroke-width:'+f2(w||lw)+'"/>'}
-  if(id==='mad'){for(x=12;x<L;x+=12)h+=ln2(x,0,x,H)}
+  if(id==='mad'||id==='mado'){for(x=12;x<L;x+=12)h+=ln2(x,0,x,H)}
   else if(id==='ali'){for(x=30;x<L;x+=30)h+=ln2(x,0,x,H);for(y=60;y<H;y+=60)h+=ln2(0,y,L,y)}
   else if(id==='cau'){for(x=100;x<L;x+=100)h+=ln2(x,0,x,H);for(y=100;y<H;y+=100)h+=ln2(0,y,L,y)}
   else if(id==='acu'){for(x=6;x<L;x+=6)h+=ln2(x,0,x,H,0.45*px)}
@@ -3190,12 +3190,12 @@ function elevSvg(C,px,el,codes,flat){
     h+='<rect x="'+f2(gx)+'" y="'+f2(H-gh)+'" width="'+f2(gw2)+'" height="'+f2(gh)+'" style="fill:#dbeef7;stroke:#5a9dbd;stroke-width:'+f2(1.4*px)+'"/>';
     for(var mi=1;mi<Math.round(gw2/200);mi++)h+=ln(gx+gw2*mi/Math.round(gw2/200),H-gh,gx+gw2*mi/Math.round(gw2/200),H,'#5a9dbd',px);
     h+=txt(C,px,gx+gw2/2,H-gh/2,'Cristal · h '+fmtU(gh),C.label,10,600);
-    if(gh<H)h+='<rect x="'+f2(gx)+'" y="0" width="'+f2(gw2)+'" height="'+f2(H-gh)+'" style="fill:#d8d5cf;stroke:'+col+';stroke-width:'+f2(px)+'"/>'+txt(C,px,gx+gw2/2,(H-gh)/2+4*px,'Faldón fibrocemento · h '+fmtU(H-gh),col,10,600);
+    if(gh<H)h+='<rect x="'+f2(gx)+'" y="0" width="'+f2(gw2)+'" height="'+f2(H-gh)+'" style="fill:'+(m?'none':'#eee8de')+';stroke:'+col+';stroke-width:'+f2(px)+'"/>'+txt(C,px,gx+gw2/2,(H-gh)/2+4*px,'Faldón pladur pintado · h '+fmtU(H-gh),col,10,600);
   });
   if(el.w.cri&&!el.w.criDem){ /* muro de cristal: vidrio hasta su altura y, por encima, faldón de fibrocemento */
     var hc=el.w.criH>0?Math.min(H,el.w.criH):H;
     h+='<rect x="'+f2(c0)+'" y="'+f2(H-hc)+'" width="'+f2(Lv)+'" height="'+f2(hc)+'" style="fill:#8fc3dc;fill-opacity:.28;stroke:#5a9dbd;stroke-width:'+f2(px)+'"/>';
-    if(hc<H)h+='<rect x="'+f2(c0)+'" y="0" width="'+f2(Lv)+'" height="'+f2(H-hc)+'" style="fill:#d8d5cf;stroke:'+col+';stroke-width:'+f2(px)+'"/>'+txt(C,px,c0+Lv/2,(H-hc)/2+4*px,'Faldón de fibrocemento (tipo Plycem) · h '+fmtU(H-hc),col,10,600);
+    if(hc<H)h+='<rect x="'+f2(c0)+'" y="0" width="'+f2(Lv)+'" height="'+f2(H-hc)+'" style="fill:'+(m?'none':'#eee8de')+';stroke:'+col+';stroke-width:'+f2(px)+'"/>'+txt(C,px,c0+Lv/2,(H-hc)/2+4*px,'Faldón de pladur pintado (fibrocemento por fuera) · h '+fmtU(H-hc),col,10,600);
   }
   var llamZ=[]; /* llamadas de la derecha: trozos de acabado, recrecidos y piezas con acabado */
   (st&&st.v&&st.v.fz||[]).forEach(function(z){
@@ -3244,10 +3244,10 @@ function elevSvg(C,px,el,codes,flat){
     }
     if(m.k==='est'){ /* mueble estantería a medida: hornacinas arriba, puertas abajo */
       var cols=Math.max(1,Math.round(mw/60)),cw=mw/cols,hp=Math.min(85,m.h*0.4),ci,cj2;
-      h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" style="fill:#c39a6b;stroke:'+(slx?C.accent:'#4a3420')+';stroke-width:'+f2(1.4*px)+'"/>';
+      h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" style="fill:#7d5a3a;stroke:'+(slx?C.accent:'#4a3420')+';stroke-width:'+f2(1.4*px)+'"/>';
       for(ci=0;ci<cols;ci++){var xx=mx0+ci*cw,hu=(m.h-hp-8)/3;
-        for(cj2=0;cj2<3;cj2++)h+='<rect x="'+f2(xx+3)+'" y="'+f2(my+3+cj2*hu)+'" width="'+f2(cw-6)+'" height="'+f2(hu-4)+'" style="fill:#8d6a45;stroke:#4a3420;stroke-width:'+f2(px)+'"/>';
-        h+='<rect x="'+f2(xx+2)+'" y="'+f2(my+m.h-hp-8)+'" width="'+f2(cw-4)+'" height="'+f2(hp)+'" style="fill:#cfa878;stroke:#4a3420;stroke-width:'+f2(px)+'"/>'+ln(xx+(ci%2?8:cw-8),my+m.h-hp/2-18,xx+(ci%2?8:cw-8),my+m.h-hp/2+2,'#1d130d',2.2*px);
+        for(cj2=0;cj2<3;cj2++)h+='<rect x="'+f2(xx+3)+'" y="'+f2(my+3+cj2*hu)+'" width="'+f2(cw-6)+'" height="'+f2(hu-4)+'" style="fill:#6b4c31;stroke:#3a2816;stroke-width:'+f2(px)+'"/>';
+        h+='<rect x="'+f2(xx+2)+'" y="'+f2(my+m.h-hp-8)+'" width="'+f2(cw-4)+'" height="'+f2(hp)+'" style="fill:#8d6a45;stroke:#3a2816;stroke-width:'+f2(px)+'"/>'+ln(xx+(ci%2?8:cw-8),my+m.h-hp/2-18,xx+(ci%2?8:cw-8),my+m.h-hp/2+2,'#1d130d',2.2*px);
       }
       h+=txt(C,px,mx0+mw/2,my+m.h+14*px,mmCod(m)+' Mueble '+fmtU(mw)+' × '+fmtU(m.h),C.label,9.5,600);if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
     }
@@ -5714,7 +5714,7 @@ function faldonRotulo(w,g){
   var H=wh(w);if(!(w.criH>0&&w.criH<H))return '';
   var k=kRotulos(),d=(w.t||12)/2+12/k,mx=(g.a.x+g.b.x)/2-g.uy*d,my=(g.a.y+g.b.y)/2+g.ux*d,an=Math.atan2(g.uy,g.ux)*180/Math.PI;
   if(an>90)an-=180;if(an<-90)an+=180;
-  return '<text x="'+f2(mx)+'" y="'+f2(my)+'" transform="rotate('+f2(an)+' '+f2(mx)+' '+f2(my)+')" text-anchor="middle" dominant-baseline="middle" style="font:600 '+f2(10/k)+'px Montserrat,sans-serif;fill:#2f7fa3;pointer-events:none">Cristal h '+fmtU(w.criH)+' + faldón Plycem h '+fmtU(H-w.criH)+'</text>';
+  return '<text x="'+f2(mx)+'" y="'+f2(my)+'" transform="rotate('+f2(an)+' '+f2(mx)+' '+f2(my)+')" text-anchor="middle" dominant-baseline="middle" style="font:600 '+f2(10/k)+'px Montserrat,sans-serif;fill:#2f7fa3;pointer-events:none">Cristal h '+fmtU(w.criH)+' + faldón h '+fmtU(H-w.criH)+'</text>';
 }
 function cristalSvg(view){
   if(view==='alz')return ''; /* en los alzados el cristal se dibuja dentro de cada alzado */
@@ -10607,6 +10607,7 @@ var GEO2={
   [['E-mostr','Mostrador de recepción a medida',secMostr,'Medidas 150 × 60 × 90 cm. Frente de lamas de madera, encimera blanca, lado de trabajo con 3 cajones y 2 puertas. Propuesta a confirmar con el carpintero.'],
    ['E-mueb','Mueble estantería a medida',secMueble,'Medidas 180 × 45 × 220 cm. Madera (tono como las lamas). Arriba 9 hornacinas abiertas y abajo 3 puertas. Fijar a la pared. Propuesta a confirmar.']
   ].forEach(function(d){GEO2[d[0]]={views:[['Frente',d[2]]],ps:[]};DLIB[d[0]]={id:d[0],grp:'Carpintería',n:d[1],geo:d[0],layers:[],note:d[3]}});
+  DLIB['A-cerr']={id:'A-cerr',grp:'Paredes',n:'Cerramiento y faldón: fibrocemento fuera, pladur dentro',layers:[{n:'Placa de fibrocemento (exterior)',e:10,k:'board'},{n:'Perfilería metálica con lana mineral',e:70,k:'ins'},{n:'Placa de yeso laminado 15 mm (interior)',e:15,k:'board'},{n:'Revestimiento color lino, igual que el resto',e:3,k:'plast'}],note:'El fibrocemento va solo por el exterior. Por dentro, pladur con el mismo acabado que las demás paredes, también en el faldón sobre el vidrio.'};
   DLIB['A-tras']={id:'A-tras',grp:'Paredes',n:'Trasdosado acústico (masa-muelle-masa)',layers:[{n:'Muro existente',e:150,k:'conc'},{n:'Banda acústica y perfil autoportante con lana mineral',e:70,k:'ins'},{n:'Placa de yeso laminado',e:15,k:'board'},{n:'Placa de yeso laminado',e:15,k:'board'},{n:'Pintura plástica',e:1,k:'fin'}],note:'Banda elástica en el perímetro. Evitar pasar cables o cajas que hagan puente acústico.'};
 })();
 function geoDef(id){
