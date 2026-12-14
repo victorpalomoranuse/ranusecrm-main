@@ -9689,6 +9689,7 @@ function lamExtras(){
   try{if(lumPlan(o).length)out.push(['lum','Memoria de luminarias'])}catch(e){}
   try{if(carpPlan(o).length)out.push(['carp','Memoria de carpinterías'])}catch(e){}
   try{if(detPlan(o).length)out.push(['det','Detalles constructivos'])}catch(e){}
+  try{if(presuPlan(o).length)out.push(['presu','Mediciones para presupuesto'])}catch(e){}
   return out;
 }
 /* filas del selector, en el orden de los códigos: A (estado, cotas, demoliciones, implantación, distribución), IE, I y M */
@@ -9996,7 +9997,7 @@ function carpFrame(doc,idx,total,o,title,note){
   p.line(mg,fy,PW-mg,fy,MARCA,0.3);
   var fr=[0.12,0.22,0.15,0.12,0.25,0.08],xs=[mg],c0=0;
   fr.forEach(function(q){c0+=q;xs.push(mg+W0*c0)});
-  var codLam=codigoLamina(doc,/carpinter/i.test(title)?'carp':/calidades/i.test(title)?'cal':/luminarias/i.test(title)?'lum':'det'),tpt=6.8*f;
+  var codLam=codigoLamina(doc,/presupuesto/i.test(title)?'presu':/carpinter/i.test(title)?'carp':/calidades/i.test(title)?'cal':/luminarias/i.test(title)?'lum':'det'),tpt=6.8*f;
   for(var qx=1;qx<=5;qx++)p.line(xs[qx],fy+3.5*f,xs[qx],PH-mg-3.5*f,LINEC,0.25);
   function campo(x,y,lab,val,w,bold){
     p.text(x,y,lab.toUpperCase(),4.4*f+0.4,{bold:true,col:MUTED,sp:0.35});
@@ -10054,6 +10055,48 @@ function carpPlanSym(p,x,y,bw,bh,c,f){
     p.svg('<path d="M '+f2(hx)+' '+f2(cy0-W)+' A '+f2(W)+' '+f2(W)+' 0 0 '+(c.flip?0:1)+' '+f2(hx+dir*W)+' '+f2(cy0)+'" style="fill:none;stroke:'+MUTED+';stroke-width:0.18;stroke-dasharray:1 0.8"/>');
   }
   p.text(cx0+ex+W/2,cy0+T+4*f,'esp. '+fmt(c.th)+' cm',4.4*f,{col:MUTED,anchor:'middle'});
+}
+/* ---------- estado de mediciones para pedir precio ----------
+   v.presu=[{t:'capítulo',f:[[descripción,ud,cantidad]]}] escrito a mano; si no lo hay, sale de las mediciones del plano */
+function presuCaps(){
+  if(st.v.presu&&st.v.presu.length)return st.v.presu;
+  var out=[];
+  try{medDatos1().forEach(function(sc){var f=[];sc.f.forEach(function(r){if(r.sub)return;var u=r.m2!=null?'m²':r.ml!=null?'ml':'ud',q=r.m2!=null?r.m2:r.ml!=null?r.ml:r.ud;if(q)f.push([r.c+(r.nota?' · '+r.nota:''),u,q])});if(f.length)out.push({t:sc.t,f:f})})}catch(e){}
+  return out;
+}
+function presuPlan(o){
+  var caps=presuCaps();if(!caps.length)return [];
+  var A3=o.paper!=='A4',f=A3?1:0.76,PW=A3?420:297,PH=A3?297:210,alto=PH-10-(A3?24:19)-8-44,W=PW-20-18,desc=W*0.56,sz=6.6*f*25.4/72,pages=[],cur=[],h=0;
+  function mete(it,hh){if(h+hh>alto&&cur.length){pages.push(cur);cur=[];h=0}cur.push(it);h+=hh}
+  caps.forEach(function(c,i){
+    mete({cap:(i+1)+' · '+c.t},8.5*f);
+    c.f.forEach(function(r,j){var ls=wrapTxt(r[0],desc-6,sz,4);mete({n:(i+1)+'.'+(j+1),ls:ls,ud:r[1],q:r[2]},Math.max(7*f,ls.length*3.4*f+3.2*f))});
+    mete({sub:'Total capítulo '+(i+1)},7*f);
+  });
+  mete({fin:true},24*f);
+  if(cur.length)pages.push(cur);
+  return pages.map(function(it){return {view:'carp',kind:'presu',items:it}});
+}
+function presuPage(doc,idx,total,o,pg){
+  var F=carpFrame(doc,idx,total,o,'Estado de mediciones para presupuesto','Mediciones orientativas sacadas del plano: cada industrial las comprueba en obra antes de ofertar. Precios sin IVA.'),p=F.p,f=F.f,mg=F.mg,PW=F.PW,fy=F.fy;
+  var x0=mg+9,W=PW-2*mg-18,cw=[0.06,0.56,0.06,0.1,0.11,0.11],xs=[x0],ac=0,y=mg+26,t=6.6*f+0.3;
+  cw.forEach(function(q){ac+=q;xs.push(x0+W*ac)});
+  p.rect(x0,y,W,7*f,MARCA,null,0);
+  ['Partida','Descripción','Ud','Medición','Precio unit. €','Importe €'].forEach(function(n,i){p.text(i>=3?xs[i+1]-2:xs[i]+2,y+4.8*f,n,t,{bold:true,col:'#ffffff',anchor:i>=3?'end':'start'})});
+  y+=8*f;
+  pg.items.forEach(function(it){
+    if(it.cap){p.rect(x0,y,W,7.5*f,'#efe9e0',null,0);p.text(x0+2,y+5.1*f,it.cap.toUpperCase(),t+0.4,{bold:true,col:INK,sp:0.25});y+=8.5*f;return}
+    if(it.sub){p.text(xs[5]-2,y+4.6*f,it.sub,t,{bold:true,col:MUTED,anchor:'end'});p.line(xs[5]+2,y+5.4*f,xs[6]-2,y+5.4*f,INK,0.25);y+=7*f;return}
+    if(it.fin){y+=3*f;[['TOTAL SIN IVA',0],['IVA',1],['TOTAL',2]].forEach(function(r){p.text(xs[5]-2,y+4.6*f,r[0],t+(r[1]===2?1.4:0.4),{bold:true,col:INK,anchor:'end'});p.line(xs[5]+2,y+5.6*f,xs[6]-2,y+5.6*f,INK,r[1]===2?0.5:0.25);y+=7*f});return}
+    var hh=Math.max(7*f,it.ls.length*3.4*f+3.2*f);
+    p.text(xs[0]+2,y+4.3*f,it.n,t,{col:MUTED});
+    it.ls.forEach(function(l,i){p.text(xs[1]+2,y+4.3*f+i*3.4*f,l,t,{col:INK})});
+    p.text(xs[2]+2,y+4.3*f,it.ud,t,{col:INK});
+    p.text(xs[4]-2,y+4.3*f,it.ud==='ud'||it.ud==='PA'?String(it.q):medNum(it.q),t,{bold:true,col:INK,anchor:'end'});
+    p.line(x0,y+hh,x0+W,y+hh,LINEC,0.15);
+    y+=hh;
+  });
+  [2,3,4,5].forEach(function(i){p.line(xs[i],mg+34,xs[i],Math.min(y,fy-6),LINEC,0.12)});
 }
 function carpPage(doc,idx,total,o,pg){
   var F=carpFrame(doc,idx,total,o,'Memoria de carpinterías'),p=F.p,f=F.f,mg=F.mg,PW=F.PW,fy=F.fy,sm=5.6*f,body=7*f+(F.A3?0:0.4);
@@ -10814,8 +10857,8 @@ function drawDet(){
 /* código de cada lámina, por orden de obra: A arquitectura · IE instalaciones · I interiorismo · M maquinaria · D documentación de apoyo */
 /* grupos: A anteproyecto, IE instalaciones, I interiorismo, M mobiliario y equipamiento, D documentación.
    Dentro de cada grupo las láminas se numeran en orden según las que realmente salen en el PDF (A.01, A.02…), no con un número fijo */
-var CAT_LAM={actual:'A',cotas:'A',demol:'A',interv:'A',ante:'A',elec:'IE',ilum:'IE',techos:'I',acab:'I',alz:'I',suelos:'I',distrib:'M',carp:'D',cal:'D',lum:'D',det:'D'};
-var ORDEN_COD=['actual','ante','demol','interv','elec','ilum','techos','acab','alz','suelos','distrib','cal','lum','carp','det'];
+var CAT_LAM={presu:'P',actual:'A',cotas:'A',demol:'A',interv:'A',ante:'A',elec:'IE',ilum:'IE',techos:'I',acab:'I',alz:'I',suelos:'I',distrib:'M',carp:'D',cal:'D',lum:'D',det:'D'};
+var ORDEN_COD=['actual','ante','demol','interv','elec','ilum','techos','acab','alz','suelos','distrib','cal','lum','carp','det','presu'];
 function codigoLamina(doc,clave,ante){
   var k=(clave==='distrib'&&ante)?'ante':clave,cat=CAT_LAM[k]||'A';
   doc._vc=doc._vc||{};doc._cn=doc._cn||{};
@@ -10830,7 +10873,7 @@ function lamCodPrevistos(){
   var cn={},out={},ex=lamExtras().map(function(x){return x[0]});
   ORDEN_COD.forEach(function(k){
     var inc;
-    if(k==='ante'||k==='cal'||k==='lum'||k==='carp'||k==='det')inc=lamOn(k)&&ex.indexOf(k)>=0;
+    if(k==='ante'||k==='cal'||k==='lum'||k==='carp'||k==='det'||k==='presu')inc=lamOn(k)&&ex.indexOf(k)>=0;
     else inc=viewHas(k)?lamOn(k):!!(st.lamForce&&st.lamForce[k]);
     if(inc){var c=CAT_LAM[k];cn[c]=(cn[c]||0)+1;out[k]=c+'.'+('0'+cn[c]).slice(-2)}
   });
@@ -11381,7 +11424,7 @@ function buildPDF0(mode,opt,lista,Doc){
   (st.v.cal||[]).forEach(function(c){var mn=c.pid&&calMin[c.pid];if(mn&&mn.rgb&&calIdx[c.pid]==null)calIdx[c.pid]=doc.image(mn.w,mn.h,mn.rgb)});
   lumPicsUsed().forEach(function(l){var r=LUMRGB[l.id];if(r&&r.rgb&&!lumIdx[l.id])lumIdx[l.id]=doc.image(r.w,r.h,r.rgb)});
   lumUsedList().forEach(function(l){var re=LUMESQ[l.id];if(re&&re.rgb&&!esqIdx[l.id])esqIdx[l.id]=doc.image(re.w,re.h,re.rgb)});
-  var v0=st.v,antes=plan.length,views=mode==='all'?dossierViews():(mode==='carp'||mode==='det'||mode==='cal'||mode==='lum'||mode==='ante')?[]:[st.view];
+  var v0=st.v,antes=plan.length,views=mode==='all'?dossierViews():(mode==='carp'||mode==='det'||mode==='presu'||mode==='cal'||mode==='lum'||mode==='ante')?[]:[st.view];
   if(mode==='all')views=lamViews();
   views.forEach(function(vw){
     if(vw==='alz'){var ap=alzPages(opt);ap.pages.forEach(function(pg){plan.push({view:'alz',alz:{S:ap.S,els:pg}})});if(!ap.pages.length)plan.push({view:'alz',alz:null})}
@@ -11398,11 +11441,12 @@ function buildPDF0(mode,opt,lista,Doc){
   if((mode==='all'&&lamOn('lum'))||mode==='lum')lumPlan(opt).forEach(function(c){plan.push(c)});
   if((mode==='all'&&lamOn('carp'))||mode==='carp')carpPlan(opt).forEach(function(c){plan.push(c)});
   if((mode==='all'&&lamOn('det'))||mode==='det')detPlan(opt).forEach(function(c){plan.push(c)});
+  if((mode==='all'&&lamOn('presu'))||mode==='presu')presuPlan(opt).forEach(function(c){plan.push(c)});
   for(var kk=antes;kk<plan.length;kk++)plan[kk].v=vv;
   });
   st.v=orig;
   if(!plan.length)throw new Error('vacío');
-  try{plan.forEach(function(pp,i){st.v=pp.v||orig;if(pp.view==='carp'){var oo={paper:opt.paper,logo:LOGO,logoIdx:li,calIdx:calIdx,lumIdx:lumIdx,esqIdx:esqIdx};if(pp.kind==='lum')lumPage(doc,i+1,plan.length,oo,pp);else if(pp.kind==='det2')detPage(doc,i+1,plan.length,oo,pp);else if(pp.kind==='cal')calPage(doc,i+1,plan.length,oo,pp);else carpPage(doc,i+1,plan.length,oo,pp);return}sheetPage(doc,pp.view,i+1,plan.length,{orient:opt.orient,ante:pp.ante,capa:pp.capa,capaN:pp.capaN,paper:opt.paper,scale:opt.scale,dims:opt.dims,alz:pp.alz,logo:LOGO,logoIdx:li,txIdx:txIdx,marks:opt.marks,lumIdx:lumIdx,ldim:opt.ldim,eqloc:opt.eqloc,eqgap:opt.eqgap,eqsuelo:opt.eqsuelo})});}finally{st.v=orig}
+  try{plan.forEach(function(pp,i){st.v=pp.v||orig;if(pp.view==='carp'){var oo={paper:opt.paper,logo:LOGO,logoIdx:li,calIdx:calIdx,lumIdx:lumIdx,esqIdx:esqIdx};if(pp.kind==='lum')lumPage(doc,i+1,plan.length,oo,pp);else if(pp.kind==='presu')presuPage(doc,i+1,plan.length,oo,pp);else if(pp.kind==='det2')detPage(doc,i+1,plan.length,oo,pp);else if(pp.kind==='cal')calPage(doc,i+1,plan.length,oo,pp);else carpPage(doc,i+1,plan.length,oo,pp);return}sheetPage(doc,pp.view,i+1,plan.length,{orient:opt.orient,ante:pp.ante,capa:pp.capa,capaN:pp.capaN,paper:opt.paper,scale:opt.scale,dims:opt.dims,alz:pp.alz,logo:LOGO,logoIdx:li,txIdx:txIdx,marks:opt.marks,lumIdx:lumIdx,ldim:opt.ldim,eqloc:opt.eqloc,eqgap:opt.eqgap,eqsuelo:opt.eqsuelo})});}finally{st.v=orig}
   return doc.bytes();
 }
 /* orden de las plantas en el dossier: sótano, baja, entreplanta, 1, 2…, cubierta */
