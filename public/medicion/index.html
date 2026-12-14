@@ -7830,6 +7830,7 @@ function panelSel(focus){
       });
     }
     h+='<div class="btns"><button data-a="rcadd">Añadir recrecido en este muro</button></div>';
+    h+='<div class="btns"><button data-a="cerrar">Poner cerramiento exterior en este muro</button></div><p class="note" style="margin:0 0 6px">Fibrocemento por fuera y lana mineral con yeso laminado por dentro, en todo el muro. Sus cristales (ventanas) quedan como «Demoler».</p>';
     h+='<div class="btns"><button class="danger" data-a="del">Borrar muro</button></div>';
   }else if(s.t==='op'){
     var o=opn(s.id),q=og(o);
@@ -8665,6 +8666,26 @@ function doAction(a,el){
   if(a==='prodsubir'&&s.t==='eq'){var pe2=by(st.v.eq,s.id);if(!pe2)return;subirProd=catById(pe2.cid);if(!subirProd)return;$('prod-dxf').click();return}
   if(a==='eqnmrest'){var qr=by(st.v.eq,s.id),cr=qr&&catById(qr.cid);if(qr&&cr){snap();qr.nm=cr.nombre;delete qr.nml;commit(false);panelSel()}return}
   if(a==='eqcat'){var q3=by(st.v.eq,s.id);saveCat({id:q3.cid||('c'+Date.now().toString(36)),nombre:q3.nm,tipo:q3.ty,w:q3.w,d:q3.d,ref:q3.ref||''});toast('Medidas guardadas en el catálogo');return}
+  if(a==='cerrar'&&s.t==='wall'){ /* cerramiento de un toque: fibrocemento por fuera y trasdosado por dentro en todo el muro */
+    var cw=wl(s.id),cg=cw&&wg(cw);if(!cg)return;
+    var mx=(cg.a.x+cg.b.x)/2,my=(cg.a.y+cg.b.y)/2,dd=cw.t/2+25;
+    var salaP=!!faceAt({x:mx-cg.uy*dd,y:my+cg.ux*dd},'distrib'),salaM=!!faceAt({x:mx+cg.uy*dd,y:my-cg.ux*dd},'distrib');
+    var fuera=(salaP&&!salaM)?'m':'p';
+    snap();
+    st.v.rc=st.v.rc||[];
+    [[fuera,'EXT-fib'],[fuera==='p'?'m':'p','TRD-aut']].forEach(function(c){
+      var cs=capasTrasdosado(c[1]),rc=st.v.rc.filter(function(o){return o.wall===cw.id&&(o.sd||'p')===c[0]&&o.s1-o.s0>=cg.l-1})[0];
+      if(!rc){rc={id:uid('c'),wall:cw.id,sd:c[0],s0:0,s1:f2(cg.l),s:'new'};st.v.rc.push(rc)}
+      rc.sol=c[1];rc.t=Math.round(cs.t*10)/10;rc.mat=cs.mat;
+    });
+    var nv=0;st.v.ops.forEach(function(o){if(o.wall===cw.id&&o.t!=='door'&&o.s==='ex'){o.s='dem';nv++}});
+    delete cw.cri;
+    cw.tnm=DLIB['EXT-cer'].n.slice(0,80);
+    if(!rcVis(st.view)){st.view='interv';toolbar()}
+    commit();panelSel();
+    toast('Cerramiento exterior puesto'+(nv?' · '+nv+' cristal'+(nv>1?'es':'')+' a demoler':'')+(salaP===salaM?' · revisa qué cara es la de fuera':''));
+    return;
+  }
   if(a==='rcadd'&&s.t==='wall'){
     var rw0=wl(s.id),rg0=rw0&&wg(rw0);if(!rg0)return;
     snap();
@@ -8766,7 +8787,7 @@ $('side').addEventListener('change',function(e){
   if(t==='eq_lock'&&st.sel&&st.sel.t==='eq'){var ql=by(st.v.eq,st.sel.id);if(ql){snap();ql.lock=!!e.target.checked;commit(false)}return}
   if(t==='pil_dir'&&st.sel&&st.sel.t==='pil'){var pd=pl(st.sel.id);if(pd){snap();pd.dir=e.target.value==='v'?'v':'h';commit(false);panelSel()}return}
   if(t==='w_cri'&&st.sel&&st.sel.t==='wall'){var wcr=wl(st.sel.id);if(wcr){snap();if(e.target.checked)wcr.cri=true;else delete wcr.cri;commit(false);render();panelSel()}return}
-  if(t==='w_tnm'&&st.sel&&st.sel.t==='wall'){var wn=wl(st.sel.id);if(wn){snap();var tv=e.target.value.trim().slice(0,60);if(tv)wn.tnm=tv;else delete wn.tnm;commit(false);panelSel()}return}
+  if(t==='w_tnm'&&st.sel&&st.sel.t==='wall'){var wn=wl(st.sel.id);if(wn){snap();var tv=e.target.value.trim().slice(0,80);if(tv)wn.tnm=tv;else delete wn.tnm;commit(false);panelSel()}return}
   if(t==='w_tipo'&&st.sel&&st.sel.t==='wall'){var wq=wl(st.sel.id);if(wq){snap();if(e.target.value)wq.tipo=e.target.value;else delete wq.tipo;delete wq.tm;aplicarTipo(wq);commit(false);panelSel();drawDet();if(wq.tipo&&espesorTipo(wq.tipo))toast('Grosor del muro: '+fmt(espesorTipo(wq.tipo)*10)+' mm, según las capas del tipo elegido')}return}
   if(t==='alt_g'){var ng=num(e.target.value);if(!(ng>=100&&ng<=1000)){toast('Escribe una altura entre 100 y 1000 cm');return}snap();st.v.altura=ng;try{$('v-altura').value=ng}catch(_){}commit(false);panelSel();toast('Altura de las paredes: '+fmt(ng)+' cm');return}
   if(t&&/^dr_/.test(t)&&st.sel&&st.sel.t==='dr'){
