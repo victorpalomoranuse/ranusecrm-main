@@ -1383,6 +1383,8 @@ var MMK=[
   {k:'jar',n:'Jardinera mural con planta',d:22,h:95,y0:230,len:110,of:'carp'},
   {k:'est',n:'Mueble estantería a medida',d:45,h:220,y0:0,len:180,of:'carp'},
   {k:'jard',n:'Jardinera de obra con plantas',d:60,h:70,y0:0,len:200,of:'obra'},
+  {k:'lam',n:'Paño de lamas verticales',d:8,h:300,y0:0,len:300,of:'carp'},
+  {k:'cort',n:'Panel de acero corten con letras iluminadas',d:6,h:300,y0:0,len:600,of:'carp'},
   {k:'rot',n:'Rótulo de fachada',d:3,h:160,y0:110,len:260,of:'carp'},
   {k:'logo',n:'Logo retroiluminado',d:6,h:220,y0:110,len:220,luz:true,of:'carp'}
 ];
@@ -2722,6 +2724,7 @@ function faceH(w,sd){var n=num(w&&w.hc&&sd?w.hc[sd]:0);return n>0&&n<=5000?n:wh(
 function wallArea(w,sd){
   var H=sd?faceH(w,sd):wh(w),a=wg(w).l*H;
   st.v.ops.forEach(function(o){if(o.wall===w.id)a-=o.w*Math.min(o.h,H)});
+  if(w.cri&&!w.criDem)a-=wg(w).l*Math.min(H,w.criH>0?w.criH:H);else (w.vidrios||[]).forEach(function(t){if(!t.dem)a-=(t.s1-t.s0)*Math.min(H,t.h||300)});
   return Math.max(0,a);
 }
 function faceName(w,sd){
@@ -3255,6 +3258,17 @@ function elevSvg(C,px,el,codes,flat){
       }
       h+=txt(C,px,mx0+mw/2,my+m.h+14*px,mmCod(m)+' Mueble '+fmtU(mw)+' × '+fmtU(m.h),C.label,9.5,600);if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
     }
+    if(m.k==='lam'){ /* lamas verticales con luz rasante abajo */
+      h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" style="fill:#b07c46;stroke:'+(slx?C.accent:'#5a3a1e')+';stroke-width:'+f2(1.2*px)+'"/>';
+      for(var lx=mx0+7;lx<mx0+mw-4;lx+=14)h+='<rect x="'+f2(lx)+'" y="'+f2(my)+'" width="6" height="'+f2(m.h)+'" style="fill:#d9a66a;stroke:none"/>';
+      h+=ln(mx0,my+m.h-3,mx0+mw,my+m.h-3,'#ffcf6b',4*px)+txt(C,px,mx0+mw/2,my+22*px,'Lamas de madera',C.label,10,600);if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
+    }
+    if(m.k==='cort'){ /* panel corten con las letras recortadas y luz detrás */
+      var tx0=mx0+mw/2,ty0=my+m.h*0.5,fs0=Math.min(m.h*0.3,mw*0.2);
+      h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" style="fill:#8f4a22;stroke:'+(slx?C.accent:'#4d2610')+';stroke-width:'+f2(1.4*px)+'"/>';
+      h+='<text x="'+f2(tx0)+'" y="'+f2(ty0+fs0*0.36)+'" text-anchor="middle" style="font:500 '+f2(fs0)+'px Montserrat,sans-serif;fill:#ffd98a;letter-spacing:'+f2(fs0*0.08)+'px">'+esc(m.txt1||'GYM')+'</text>';
+      h+=ln(mx0,my+m.h-3,mx0+mw,my+m.h-3,'#ffcf6b',4*px)+txt(C,px,tx0,my+22*px,'Acero corten · letras retroiluminadas','#ffe9c7',10,600);if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
+    }
     if(m.k==='jard'){ /* jardinera de obra en el suelo, con plantas y luz por debajo */
       var hoja=function(cx,cy,largo,ang,col2){var a=ang*Math.PI/180,ex=cx+Math.sin(a)*largo,ey=cy-Math.cos(a)*largo,nx=Math.cos(a)*largo*0.16,ny=Math.sin(a)*largo*0.16,mx2=(cx+ex)/2,my2=(cy+ey)/2;return '<polygon points="'+f2(cx)+','+f2(cy)+' '+f2(mx2+nx)+','+f2(my2+ny)+' '+f2(ex)+','+f2(ey)+' '+f2(mx2-nx)+','+f2(my2-ny)+'" style="fill:'+col2+';stroke:none"/>'};
       var nm2=Math.max(2,Math.round(mw/45));
@@ -3414,6 +3428,12 @@ function elevSvg(C,px,el,codes,flat){
     return p;
   }
   if(m){var pw=llPos('pared',c1+26*px,yLl,c1-Math.min(Lv*0.12,60),yLl);h+=acabLlamada(C,px,pw.ax,pw.ay,pw.bx,code,m,pw.by);yLl+=62*px}
+  if(el.fach){llamZ=[];
+    el.ops.forEach(function(o){var q=by(st.v.ops,o.id);if(!q||o.t!=='door'||!/vidrio/i.test(q.nm||''))return;var y0=H-Math.min(H,o.h),cx0=o.x0+o.w/2;
+      h+='<rect x="'+f2(o.x0)+'" y="'+f2(y0)+'" width="'+f2(o.w)+'" height="'+f2(H-y0)+'" style="fill:#cfe6f0;stroke:#2b2b2e;stroke-width:'+f2(2*px)+'"/>'+ln(cx0,y0,cx0,H,'#2b2b2e',1.6*px)+ln(cx0-12,H-165,cx0-12,H-65,'#1c1c1e',4*px)+ln(cx0+12,H-165,cx0+12,H-65,'#1c1c1e',4*px)+txt(C,px,cx0,y0+24*px,'Puerta de vidrio',C.label,10,600);
+    });
+    if(H>300)h+=ln(0,H-300,el.L,H-300,col,1.2*px);
+  }
   /* el mismo material, una sola llamada (la más cercana a la leyenda) */
   var porMat={};llamZ.forEach(function(q){var k=(q.code||'')+'|'+((q.m&&q.m.n)||'');if(!porMat[k]||q.ax>porMat[k].ax)porMat[k]=q});
   llamZ=llamZ.filter(function(q){return porMat[(q.code||'')+'|'+((q.m&&q.m.n)||'')]===q});
