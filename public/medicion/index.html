@@ -5677,6 +5677,8 @@ function faldonRotulo(w,g){
 function cristalSvg(view){
   if(view==='alz')return ''; /* en los alzados el cristal se dibuja dentro de cada alzado */
   return st.v.walls.map(function(w){
+    /* tramos de cristal que se quitan en un muro que se queda entero (w.vidrioDem=[[desde,hasta]]): solo se ven en lo que hay hoy */
+    if(w.vidrioDem&&(view==='actual'||view==='demol')&&wallVis(w,view)){var gv=wg(w);return w.vidrioDem.map(function(t){return '<line x1="'+f2(gv.a.x+gv.ux*t[0])+'" y1="'+f2(gv.a.y+gv.uy*t[0])+'" x2="'+f2(gv.a.x+gv.ux*t[1])+'" y2="'+f2(gv.a.y+gv.uy*t[1])+'" style="stroke:'+(view==='demol'?'#d9534f;stroke-dasharray:14 8':'#8fc3dc')+';stroke-width:'+f2((w.t||12)*0.6)+';pointer-events:none"/>'}).join('')}
     if(!w.cri||!wallVis(w,view)||(w.criDem&&view!=='actual'&&view!=='demol'))return '';var g=wg(w);
     return '<line x1="'+f2(g.a.x)+'" y1="'+f2(g.a.y)+'" x2="'+f2(g.b.x)+'" y2="'+f2(g.b.y)+'" style="stroke:#8fc3dc;stroke-width:'+f2((w.t||12)*0.6)+(w.criDem&&view==='demol'?';stroke:#d9534f;stroke-dasharray:14 8':'')+';pointer-events:none"/>'+(w.criDem||view==='actual'||view==='demol'?'':faldonRotulo(w,g));
   }).join('');
