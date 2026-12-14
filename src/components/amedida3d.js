@@ -154,7 +154,13 @@ const PIEZAS = {
   },
   pan(g, am, W, D, z0, H, luz) {
     if (!am.esp) { caja(g, W, H, D, 0, z0, 0, mat(am.c || 0xb9a58c)); return; }
-    plano(g, new THREE.PlaneGeometry((W + 14) * CM, (H + 14) * CM), 0, z0 + H / 2, 0.6, luz('#ffd9a0'));
+    // retroiluminado: resplandor cálido que se derrama por la pared alrededor del espejo, y el filo encendido
+    const M = 34, k = 3, cv = document.createElement('canvas'); cv.width = Math.round((W + 2 * M) * k); cv.height = Math.round((H + 2 * M) * k);
+    const x = cv.getContext('2d'); x.fillStyle = '#ffc877'; x.shadowColor = '#ffb95c'; x.shadowBlur = M * k * 0.75;
+    for (let i = 0; i < 3; i++) x.fillRect((M - 3) * k, (M - 3) * k, (W + 6) * k, (H + 6) * k);
+    const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+    plano(g, new THREE.PlaneGeometry((W + 2 * M) * CM, (H + 2 * M) * CM), 0, z0 + H / 2, 0.7, new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false }));
+    plano(g, new THREE.PlaneGeometry((W + 5) * CM, (H + 5) * CM), 0, z0 + H / 2, 1, luz('#fff0d0'));
     const m = caja(g, W, H, 2, 0, z0, D - 2, mat(0xdfe6ea, { roughness: 0.04, metalness: 1, envMapIntensity: 1.6 }));
     m.userData.espejoDeco = true;
   },
