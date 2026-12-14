@@ -11488,7 +11488,7 @@ function sheetPage(doc,view,idx,total,o){
         (v.mm||[]).forEach(function(m){if(m.wall===el.w.id&&/lama/i.test(m.nm||'')&&!lamas3)lamas3=m.nm});
       });
       if(lamas3&&room(rh)){var ex7=largo(xL,3.6*f,'Paños verticales: '+lamas3,pw,body);y+=rh+ex7+3*f}
-      if(orden.length&&sect('Simbología')){
+      if(orden.length&&sect('Tomas y mandos')){
         orden.sort().forEach(function(k){
           var t=tomas[k];if(!room(rh*1.6))return;
           p.svg('<g transform="translate('+f2(xL+4)+' '+f2(y+2.6*f)+')">'+ptSym(t.k,elecColor(t.k)||INK,0.46)+'</g>');
