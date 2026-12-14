@@ -23,11 +23,11 @@ const madera = (color, extra = {}) => mat(0xffffff, { map: lienzo('madera', colo
 // tira LED a lo largo del pie de una pieza, por delante de su cara
 const tira = (g, W, y, z, luz) => { if (luz) caja(g, W - 8, 2, 1.5, 0, y, z, luz('#ffd48a')); };
 
-// Chapa de acero corten: óxido moteado, chorretones suaves, grano y dos planchas con junta y tornillos (la textura cubre 240 cm de ancho)
+// Chapa de acero corten: marrón óxido apagado, manchas suaves, picaduras y grano, en planchas con junta (la textura cubre 240 cm de ancho)
 function corten() {
   const S = 1024, cv = document.createElement('canvas'); cv.width = cv.height = S;
   const x = cv.getContext('2d'), az = i => { const v = Math.sin(i * 91.7) * 43758.5453; return v - Math.floor(v); };
-  x.fillStyle = '#8c4a28'; x.fillRect(0, 0, S, S);
+  x.fillStyle = '#5f3022'; x.fillRect(0, 0, S, S);
   const mancha = (n, sem, rMin, rMax, cols, a) => {
     for (let i = 0; i < n; i++) {
       const k = sem + i * 7, r = rMin + az(k + 2) * az(k + 3) * (rMax - rMin), px = az(k) * S, py = az(k + 1) * S, c = cols[i % cols.length];
@@ -38,29 +38,27 @@ function corten() {
       }
     }
   };
-  mancha(90, 1, 80, 320, ['172,90,40', '98,50,30', '150,72,32', '118,66,46'], 0.42);
-  mancha(1100, 500, 6, 55, ['190,106,48', '82,40,24', '164,82,34', '130,80,60'], 0.28);
-  for (let i = 0; i < 70; i++) {
-    const px = az(i + 9000) * S, w = 3 + az(i + 9001) * az(i + 9002) * 22, y0 = az(i + 9003) < 0.55 ? 0 : az(i + 9004) * S * 0.6, l = S * (0.2 + az(i + 9005) * 0.6);
-    const c = i % 3 ? '66,30,18' : '196,116,58', g = x.createLinearGradient(0, y0, 0, y0 + l);
-    g.addColorStop(0, 'rgba(' + c + ',' + (0.07 + az(i + 9006) * 0.1) + ')'); g.addColorStop(1, 'rgba(' + c + ',0)');
+  mancha(80, 1, 90, 340, ['120,60,38', '60,34,28', '104,48,30', '98,68,66'], 0.34);
+  mancha(900, 500, 5, 50, ['132,70,42', '46,26,20', '112,56,34', '112,80,76'], 0.24);
+  for (let i = 0; i < 110; i++) { // velos verticales muy suaves
+    const px = az(i + 9000) * S, w = 6 + az(i + 9001) * az(i + 9002) * 44, y0 = az(i + 9004) * S * 0.9 - S * 0.1, l = S * (0.15 + az(i + 9005) * 0.5);
+    const c = i % 3 ? '48,24,18' : '128,92,88', g = x.createLinearGradient(0, y0, 0, y0 + l);
+    g.addColorStop(0, 'rgba(' + c + ',0)'); g.addColorStop(0.5, 'rgba(' + c + ',' + (0.05 + az(i + 9006) * 0.07) + ')'); g.addColorStop(1, 'rgba(' + c + ',0)');
     x.fillStyle = g; x.fillRect(px, y0, w, l);
+  }
+  for (let i = 0; i < 2600; i++) { // picaduras en racimos
+    const k = 20000 + i * 3, gr = Math.floor(i / 60);
+    const px = az(gr * 11 + 5) * S + (az(k) - 0.5) * 170, py = az(gr * 13 + 7) * S + (az(k + 1) - 0.5) * 170;
+    x.fillStyle = 'rgba(28,14,10,' + (0.2 + az(k + 2) * 0.45) + ')'; x.beginPath(); x.arc(px, py, 0.6 + az(k + 2) * az(k) * 2.6, 0, 7); x.fill();
   }
   const d = x.getImageData(0, 0, S, S), p = d.data; let sem = 7;
   for (let i = 0; i < p.length; i += 4) {
     sem = (sem * 16807) % 2147483647;
-    const r = sem / 2147483647, n = (r - 0.5) * 28 + (r > 0.985 ? 34 : r < 0.015 ? -38 : 0);
-    p[i] += n; p[i + 1] += n * 0.7; p[i + 2] += n * 0.5;
+    const n = (sem / 2147483647 - 0.5) * 24;
+    p[i] += n; p[i + 1] += n * 0.75; p[i + 2] += n * 0.6;
   }
   x.putImageData(d, 0, 0);
-  for (const j of [0, S / 2]) {
-    x.fillStyle = 'rgba(30,14,8,.75)'; x.fillRect(j, 0, 4, S);
-    x.fillStyle = 'rgba(232,160,100,.35)'; x.fillRect(j + 4, 0, 2, S);
-    for (const yy of [40, S / 2, S - 44]) for (const dx of [22, S / 2 - 22]) {
-      x.fillStyle = 'rgba(40,18,10,.7)'; x.beginPath(); x.arc(j + dx, yy, 5, 0, 7); x.fill();
-      x.fillStyle = 'rgba(225,150,95,.4)'; x.beginPath(); x.arc(j + dx - 1, yy - 1, 2, 0, 7); x.fill();
-    }
-  }
+  for (const j of [0, S / 2]) { x.fillStyle = 'rgba(18,8,5,.7)'; x.fillRect(j, 0, 4, S); x.fillStyle = 'rgba(190,130,100,.22)'; x.fillRect(j + 4, 0, 2, S); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   return t;
 }
