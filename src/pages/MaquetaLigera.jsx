@@ -205,7 +205,9 @@ export default function MaquetaLigera() {
       if (!hit) { setSel(null); return; } let o = hit.object; while (o && !o.userData.eq) o = o.parent; if (o && !o.userData.eq.cesped) setSel(o.userData.eq);
     };
     renderer.domElement.addEventListener('pointerdown', dn); renderer.domElement.addEventListener('pointerup', up);
-    setTimeout(() => setVer(v => v + 1), 0); A.gr = gr; A.scene = scene; A.grupos = grupos; A.pines = pines; A.rpos = (datos.renders || []).map(r => ({ ip: r.ip, pos: new THREE.Vector3(r.px, r.py + 0.25, r.pz) }));
+    setTimeout(() => setVer(v => v + 1), 0); A.gr = gr; A.scene = scene; A.grupos = grupos; A.pines = pines; // los renders hechos desde lejos (fachada) se señalan pegados al edificio, para que el punto no quede fuera de la pantalla
+    const cerca = (n, a, b) => Math.max(a * CM - 1.2, Math.min(b * CM + 1.2, n));
+    A.rpos = (datos.renders || []).map(r => ({ ip: r.ip, pos: new THREE.Vector3(cerca(r.px, x0, x1), r.py + 0.25, cerca(r.pz, z0, z1)) }));
     // cámara: tres cuartos desde arriba, inclinación fija y poco recorrido de zoom
     const coloca = () => { ctrl.enabled = true; setTimeout(() => { if (A.vista) { cam.position.copy(A.vista.p); ctrl.target.copy(A.vista.t); ctrl.update(); } }, 0);
       const asp = cam.aspect || 1, fov = asp < 1 ? 50 : 34, el = 58 * Math.PI / 180, az = asp >= 1 ? Math.PI / 4 : (x1 - x0) > (z1 - z0) ? Math.PI / 2 : 0, d = R / Math.sin(fov * Math.PI / 360 * Math.min(1, asp)) * (asp < 1 ? 0.7 : 0.82);
@@ -235,7 +237,14 @@ export default function MaquetaLigera() {
       if (cambio || ahora - sombra > 3000) { renderer.shadowMap.needsUpdate = true; sombra = ahora; }
       renderer.render(scene, cam);
       const w = cont.clientWidth, h = cont.clientHeight;
-      const rk = rBox.current ? rBox.current.children : []; for (let i = 0; i < rk.length; i++) { const el = rk[i], p = A.rpos[i]; if (!el || !p) continue; const on = p.ip === A.ipAct; v.copy(p.pos).project(cam); const ok = on && v.z < 1; el.style.display = ok ? '' : 'none'; if (ok) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-100%)`; }
+      // puntos de render: si dos nombres se pisan, el segundo sube hasta que se lee
+      const rk = rBox.current ? rBox.current.children : [], puestos = [];
+      for (let i = 0; i < rk.length; i++) {
+        const el = rk[i], p = A.rpos[i]; if (!el || !p) continue; v.copy(p.pos).project(cam); const ok = p.ip === A.ipAct && v.z < 1; el.style.display = ok ? 'flex' : 'none'; if (!ok) continue;
+        const an = el.offsetWidth || 90, al = (el.offsetHeight || 50) + 4, x = Math.max(an / 2 + 4, Math.min(w - an / 2 - 4, (v.x * 0.5 + 0.5) * w)); let y = (-v.y * 0.5 + 0.5) * h, choca;
+        do { choca = puestos.find(q => Math.abs(q.x - x) < (q.an + an) / 2 + 4 && Math.abs(q.y - y) < al); if (choca) y = choca.y - al; } while (choca);
+        puestos.push({ x, y, an }); el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+      }
       const kids = pinBox.current ? pinBox.current.children : []; for (let i = 0; i < kids.length; i++) { const el = kids[i], p = pines[i]; if (!el || !p) continue; const on = p.ip === A.ipAct && (!A.filtro || A.filtro === A.gr(p.e)); v.copy(p.pos).project(cam); const ok = on && v.z < 1; el.style.display = ok ? '' : 'none'; if (ok) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-50%)`; }
       const zk = zBox.current ? zBox.current.children : []; for (let i = 0; i < zk.length; i++) { const el = zk[i]; v.set(Number(el.dataset.x), 0.35, Number(el.dataset.z)); const on = Number(el.dataset.ip) === A.ipAct; v.project(cam); const ok = on && v.z < 1; el.style.display = ok ? '' : 'none'; if (ok) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-50%)`; }
       const et = etBox.current ? etBox.current.children : []; for (let i = 0; i < et.length; i++) { const el = et[i], p = A.etq?.[i]; if (!p) continue; v.copy(p.pos).project(cam); el.style.display = v.z < 1 ? '' : 'none'; el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-50%)`; }
