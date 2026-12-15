@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { useEffect, lazy, Suspense } from 'react';
+import { useEffect, lazy, Suspense, Component } from 'react';
 import { AdminAuthProvider, useAdminAuth } from './auth/AdminAuthContext';
 import { EquipoAuthProvider, useEquipoAuth } from './auth/EquipoAuthContext';
 import { ClienteAuthProvider, useClienteAuth } from './auth/ClienteAuthContext';
@@ -24,6 +24,28 @@ const TourPublico = lazy(() => import('./pages/TourPublico').then(m => ({ defaul
 const Presentador = lazy(() => import('./pages/Presentador').then(m => ({ default: m.Presentador })));
 const HomeGym = lazy(() => import('./pages/HomeGym').then(m => ({ default: m.HomeGym })));
 import './App.css';
+
+// Si algo falla al pintar, en vez de dejar la pantalla en blanco se muestra el fallo y un botón para seguir
+class PantallaSegura extends Component {
+  constructor(p) { super(p); this.state = { err: null }; }
+  static getDerivedStateFromError(err) { return { err }; }
+  componentDidCatch(err, info) { console.error('Fallo de pantalla:', err, info && info.componentStack); }
+  render() {
+    if (!this.state.err) return this.props.children;
+    const msg = String(this.state.err && (this.state.err.stack || this.state.err.message || this.state.err)).slice(0, 900);
+    return (
+      <div style={{ position: 'fixed', inset: 0, background: '#141210', color: '#eee', display: 'grid', placeItems: 'center', fontFamily: 'system-ui, sans-serif', padding: 20, zIndex: 99999 }}>
+        <div style={{ maxWidth: 620 }}>
+          <div style={{ fontSize: 18, marginBottom: 8, color: '#c9a46c' }}>Algo ha fallado al mostrar esta pantalla</div>
+          <div style={{ fontSize: 13, opacity: 0.8, marginBottom: 14 }}>Tu trabajo está guardado. Pulsa «Seguir» y vuelve a lo que hacías. Si se repite, copia el texto de abajo y pásamelo.</div>
+          <button onClick={() => this.setState({ err: null })} style={{ background: '#c9a46c', color: '#111', border: 0, borderRadius: 6, padding: '8px 18px', fontSize: 14, cursor: 'pointer', marginRight: 8 }}>Seguir</button>
+          <button onClick={() => location.reload()} style={{ background: '#333', color: '#eee', border: 0, borderRadius: 6, padding: '8px 18px', fontSize: 14, cursor: 'pointer' }}>Recargar</button>
+          <pre style={{ marginTop: 16, fontSize: 11, opacity: 0.7, whiteSpace: 'pre-wrap', maxHeight: 240, overflow: 'auto', userSelect: 'text' }}>{msg}</pre>
+        </div>
+      </div>
+    );
+  }
+}
 
 function AdminGuard({ children }) {
   const { user, loading } = useAdminAuth();
@@ -70,6 +92,7 @@ function App() {
         <EquipoAuthProvider>
           <ClienteAuthProvider>
             <Suspense fallback={<div style={{ position: 'fixed', inset: 0, background: '#141210', color: '#c9a46c', display: 'grid', placeItems: 'center', fontFamily: 'system-ui, sans-serif', fontSize: 14 }}>Cargando…</div>}>
+            <PantallaSegura>
             <Routes>
               {/* Web pública */}
               <Route path="/" element={<Home />} />
@@ -124,6 +147,7 @@ function App() {
 
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </PantallaSegura>
             </Suspense>
           </ClienteAuthProvider>
         </EquipoAuthProvider>
