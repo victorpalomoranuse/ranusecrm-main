@@ -341,39 +341,54 @@ router.get('/ritmo', authenticateToken, requireVentasOFinanzas, async (req, res)
 // ── Plan anual: metas mes a mes, lo que lleva el equipo y los incentivos de cada nivel ──
 // Las reglas de incentivos se guardan como JSON en sync_estado (clave 'incentivos:AÑO'), sin tabla nueva.
 const NIVELES = ['pesimista', 'realista', 'optimista'];
-const reglasPorDefecto = () => ({
-  mes: Object.fromEntries(NIVELES.map(n => [n, { bonus: 0, extra: 0 }])),
-  trimestre: Object.fromEntries(NIVELES.map(n => [n, { premio: '' }])),
-  año: Object.fromEntries(NIVELES.map(n => [n, { premio: '' }])),
-});
+const GRUPOS = ['mes', 'trimestre', 'año'];
+// Qué niveles dan premio en cada capa. El mínimo (pesimista) no da nunca nada; mes y trimestre solo con el excelente; el año con objetivo o excelente.
+const PREMIA = { mes: ['optimista'], trimestre: ['optimista'], 'año': ['realista', 'optimista'] };
+const capaVacia = () => ({ bonus: 0, extra: 0, premio: '' });
+const reglasPorDefecto = () => Object.fromEntries(GRUPOS.map(g => [g, Object.fromEntries(NIVELES.map(n => [n, capaVacia()]))]));
+// Tres capas que se suman: lo del mes, lo del trimestre y lo del año (cada una se cobra si se cumple su meta, aunque las otras no)
 const limpiaReglas = (r = {}) => {
   const base = reglasPorDefecto();
-  NIVELES.forEach(n => {
-    base.mes[n] = { bonus: Math.max(0, Number(r.mes?.[n]?.bonus) || 0), extra: Math.max(0, Number(r.mes?.[n]?.extra) || 0) };
-    base.trimestre[n] = { premio: String(r.trimestre?.[n]?.premio || '').slice(0, 200) };
-    base.año[n] = { premio: String(r.año?.[n]?.premio || '').slice(0, 200) };
-  });
+  GRUPOS.forEach(g => NIVELES.forEach(n => {
+    const x = PREMIA[g].includes(n) ? (r[g]?.[n] || {}) : {};
+    base[g][n] = { bonus: Math.max(0, Number(x.bonus) || 0), extra: Math.max(0, Number(x.extra) || 0), premio: String(x.premio || '').slice(0, 200) };
+  }));
   return base;
 };
 const nivelDe = (valor, objetivos) => NIVELES.filter(n => objetivos[n] > 0 && valor >= objetivos[n]).pop() || null;
 const siguienteDe = (valor, objetivos) => { const n = NIVELES.find(x => objetivos[x] > 0 && valor < objetivos[x]); return n ? { nivel: n, falta: objetivos[n] - valor } : null; };
 
+// Servicios que hay que vender para llegar a las metas (precio medio, margen y unidades al año). Propuesta inicial con los márgenes reales de 2026.
+const mezclaPorDefecto = () => [
+  { id: 'fase1', nombre: 'Diseño fase 1', precio: 450, margen: 95, unidades: 40 },
+  { id: 'completo', nombre: 'Diseño completo', precio: 2700, margen: 90, unidades: 12 },
+  { id: 'reforma', nombre: 'Reforma y montaje', precio: 20000, margen: 16, unidades: 8 },
+  { id: 'maquinas', nombre: 'Venta de máquinas', precio: 12000, margen: 19, unidades: 8 },
+  { id: 'formacion', nombre: 'Formación', precio: 0, margen: 80, unidades: 0 },
+];
+const limpiaMezcla = (l) => (Array.isArray(l) ? l : []).slice(0, 12).map((s, i) => ({ id: String(s?.id || 's' + i).slice(0, 20), nombre: String(s?.nombre || 'Servicio').slice(0, 60), precio: Math.max(0, Number(s?.precio) || 0), margen: Math.max(0, Math.min(100, Number(s?.margen) || 0)), unidades: Math.max(0, Number(s?.unidades) || 0) }));
+
 router.get('/plan', authenticateToken, requireVentasOFinanzas, async (req, res) => {
   try {
     const año = String(req.query.año || new Date().getFullYear());
-    const [{ data: objs, error: e1 }, { data: ventas, error: e2 }, { data: regla }] = await Promise.all([
+    const [{ data: objs, error: e1 }, { data: ventas, error: e2 }, { data: regla }, { data: metasV }, { data: mz }] = await Promise.all([
       supabase.from('objetivos_financieros').select('periodo, escenario, importe').eq('periodo_tipo', 'mes').eq('alcance', 'equipo').like('periodo', `${año}-%`),
       supabase.from('ventas').select('id, valor, fecha, tipo_proyecto, prevision_gastos, cerrada').gte('fecha', `${año}-01-01`).lte('fecha', `${año}-12-31`),
       supabase.from('sync_estado').select('valor').eq('clave', 'incentivos:' + año).maybeSingle(),
+      supabase.from('sync_estado').select('valor').eq('clave', 'metas_ventas:' + año).maybeSingle(),
+      supabase.from('sync_estado').select('valor').eq('clave', 'mezcla:' + año).maybeSingle(),
     ]);
+    let mezcla = { servicios: mezclaPorDefecto(), guardada: false }; try { if (mz?.valor) mezcla = { servicios: limpiaMezcla(JSON.parse(mz.valor)), guardada: true }; } catch { /* propuesta por defecto */ }
+    let ventasObj = {}; try { ventasObj = metasV?.valor ? JSON.parse(metasV.valor) : {}; } catch { /* sin metas de ventas */ }
     if (e1) throw e1; if (e2) throw e2;
     const ids = ventas.map(v => v.id);
     const { data: mov } = ids.length ? await supabase.from('finanzas_movimientos').select('venta_id, tipo, monto').in('venta_id', ids) : { data: [] };
     const cobrado = {}, gastos = {};
     (mov || []).forEach(m => { if (m.tipo === 'ingreso') cobrado[m.venta_id] = (cobrado[m.venta_id] || 0) + Number(m.monto); else gastos[m.venta_id] = (gastos[m.venta_id] || 0) + Number(m.monto); });
-    const previsto = Array(12).fill(0), cobradoBen = Array(12).fill(0);
+    const previsto = Array(12).fill(0), cobradoBen = Array(12).fill(0), vendido = Array(12).fill(0);
     ventas.forEach(v => {
       const i = Number(v.fecha.slice(5, 7)) - 1, valor = Number(v.valor || 0), costes = costesEfectivosDe(v, gastos[v.id] || 0);
+      vendido[i] += valor;
       if (costes != null) previsto[i] += valor - costes;
       cobradoBen[i] += (cobrado[v.id] || 0) * (valor > 0 && costes != null ? (valor - costes) / valor : 0);
     });
@@ -381,13 +396,17 @@ router.get('/plan', authenticateToken, requireVentasOFinanzas, async (req, res) 
     const meses = Array.from({ length: 12 }, (_, i) => {
       const periodo = `${año}-${String(i + 1).padStart(2, '0')}`;
       const objetivos = Object.fromEntries(NIVELES.map(n => [n, Number((objs || []).find(o => o.periodo === periodo && o.escenario === n)?.importe) || 0]));
-      return { periodo, estado: periodo < hoy ? 'pasado' : periodo === hoy ? 'actual' : 'futuro', objetivos, previsto: previsto[i], cobrado: cobradoBen[i], nivel: nivelDe(previsto[i], objetivos), siguiente: siguienteDe(previsto[i], objetivos) };
+      const objV = Object.fromEntries(NIVELES.map(n => [n, Number(ventasObj[periodo]?.[n]) || 0]));
+      return { periodo, estado: periodo < hoy ? 'pasado' : periodo === hoy ? 'actual' : 'futuro', objetivos, previsto: previsto[i], cobrado: cobradoBen[i], nivel: nivelDe(previsto[i], objetivos), siguiente: siguienteDe(previsto[i], objetivos),
+        ventas: { objetivos: objV, valor: vendido[i], nivel: nivelDe(vendido[i], objV), siguiente: siguienteDe(vendido[i], objV) } };
     });
     const suma = (lista, campo) => Object.fromEntries(NIVELES.map(n => [n, lista.reduce((a, m) => a + m.objetivos[n], 0)]));
-    const agrupa = (lista, periodo) => { const objetivos = suma(lista), p = lista.reduce((a, m) => a + m.previsto, 0); return { periodo, objetivos, previsto: p, cobrado: lista.reduce((a, m) => a + m.cobrado, 0), nivel: nivelDe(p, objetivos), siguiente: siguienteDe(p, objetivos) }; };
+    const agrupa = (lista, periodo) => { const objetivos = suma(lista), p = lista.reduce((a, m) => a + m.previsto, 0);
+      const objV = Object.fromEntries(NIVELES.map(n => [n, lista.reduce((a, m) => a + m.ventas.objetivos[n], 0)])), vv = lista.reduce((a, m) => a + m.ventas.valor, 0);
+      return { periodo, objetivos, previsto: p, cobrado: lista.reduce((a, m) => a + m.cobrado, 0), nivel: nivelDe(p, objetivos), siguiente: siguienteDe(p, objetivos), ventas: { objetivos: objV, valor: vv, nivel: nivelDe(vv, objV), siguiente: siguienteDe(vv, objV) } }; };
     const trimestres = [0, 1, 2, 3].map(q => agrupa(meses.slice(q * 3, q * 3 + 3), `${año}-Q${q + 1}`));
     let reglas = reglasPorDefecto(); try { if (regla?.valor) reglas = limpiaReglas(JSON.parse(regla.valor)); } catch { /* reglas por defecto */ }
-    res.json({ año, meses, trimestres, anual: agrupa(meses, año), reglas, hoy });
+    res.json({ año, meses, trimestres, anual: agrupa(meses, año), reglas, mezcla, hoy });
   } catch (error) {
     console.error('Error al calcular el plan anual:', error);
     res.status(500).json({ error: 'Error al calcular el plan anual' });
@@ -417,6 +436,16 @@ router.put('/plan', authenticateToken, requireFinanzas, async (req, res) => {
     añade('año', año, sumaDe(claves));
     const { error } = await supabase.from('objetivos_financieros').upsert(filas, { onConflict: 'periodo_tipo,periodo,escenario,alcance' });
     if (error) throw error;
+    if (req.body?.mezcla) {
+      const { error: e4 } = await supabase.from('sync_estado').upsert({ clave: 'mezcla:' + año, valor: JSON.stringify(limpiaMezcla(req.body.mezcla)), updated_at: new Date().toISOString() }, { onConflict: 'clave' });
+      if (e4) throw e4;
+    }
+    if (req.body?.ventas) {
+      const v = {};
+      for (let i = 1; i <= 12; i++) { const p = `${año}-${String(i).padStart(2, '0')}`; v[p] = Object.fromEntries(NIVELES.map(n => [n, Math.max(0, Number(req.body.ventas[p]?.[n]) || 0)])); }
+      const { error: e3 } = await supabase.from('sync_estado').upsert({ clave: 'metas_ventas:' + año, valor: JSON.stringify(v), updated_at: new Date().toISOString() }, { onConflict: 'clave' });
+      if (e3) throw e3;
+    }
     if (req.body?.reglas) {
       const { error: e2 } = await supabase.from('sync_estado').upsert({ clave: 'incentivos:' + año, valor: JSON.stringify(limpiaReglas(req.body.reglas)), updated_at: new Date().toISOString() }, { onConflict: 'clave' });
       if (e2) throw e2;
