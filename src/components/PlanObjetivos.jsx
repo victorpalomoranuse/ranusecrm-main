@@ -116,18 +116,16 @@ export function PlanEquipo() {
             ))}
           </div>
 
-          {plan.mezcla.guardada && plan.mezcla.servicios.some(s => s.unidades > 0) && (
-            <div style={{ ...caja, marginBottom: 14 }}>
+          {plan.mezcla.guardada && plan.mezcla.servicios.some(s => NIVELES.some(n => s.unidades[n] > 0)) && (
+            <div style={{ ...caja, marginBottom: 14, overflowX: 'auto' }}>
               <strong style={{ fontSize: 14 }}>Qué hay que vender en {año}</strong>
-              <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {plan.mezcla.servicios.filter(s => s.unidades > 0).map(s => (
-                  <div key={s.id} style={{ display: 'flex', gap: 10, fontSize: 12.5, alignItems: 'baseline' }}>
-                    <span style={{ flex: 1 }}>{s.nombre}{s.precio > 0 && <span style={tenue}> · {eur(s.precio)}</span>}</span>
-                    <span style={tenue}>{s.unidades} al año</span>
-                    <strong style={{ width: 70, textAlign: 'right' }}>≈ {Math.round((s.unidades / 12) * 10) / 10} / mes</strong>
-                  </div>
-                ))}
-              </div>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, marginTop: 8 }}>
+                <thead><tr style={{ ...tenue, textAlign: 'left', textTransform: 'uppercase', fontSize: 10.5 }}><th style={{ padding: '3px 4px' }}>Servicio</th>{NIVELES.map(n => <th key={n} style={{ padding: '3px 4px', color: COLOR[n] }}>{NOMBRE[n]}</th>)}</tr></thead>
+                <tbody>{plan.mezcla.servicios.filter(s => NIVELES.some(n => s.unidades[n] > 0)).map(s => (
+                  <tr key={s.id}><td style={{ padding: '4px' }}>{s.nombre}{s.precio > 0 && <span style={tenue}> · {eur(s.precio)}</span>}</td>
+                    {NIVELES.map(n => <td key={n} style={{ padding: '4px' }}><strong>{s.unidades[n]}</strong> <span style={tenue}>al año · ≈ {Math.round((s.unidades[n] / 12) * 10) / 10}/mes</span></td>)}</tr>
+                ))}</tbody>
+              </table>
             </div>
           )}
 
@@ -156,6 +154,25 @@ export function PlanEquipo() {
 const GRUPOS_TODOS = ['mes', 'trimestre', 'año'];
 
 // ───────────── Editor (Finanzas) ─────────────
+// Reparte lo que hay que vender para llegar a una meta de ventas S y de beneficio B con los precios y márgenes dados.
+// Dos grupos: servicios de margen alto (diseño, formación) y de margen bajo (reforma, máquinas). Dentro de cada grupo se mantiene el reparto actual.
+function proponeUnidades(servicios, S, B, nivelRef) {
+  const util = servicios.filter(s => Number(s.precio) > 0);
+  const peso = s => { const v = Number(s.precio) * (Number(s.unidades?.[nivelRef]) || 0); return v > 0 ? v : 1; };
+  const grupo = (alto) => { const l = util.filter(s => (Number(s.margen) >= 50) === alto), tot = l.reduce((a, s) => a + peso(s), 0); return { l, w: l.map(s => peso(s) / (tot || 1)), m: l.reduce((a, s) => a + (peso(s) / (tot || 1)) * (Number(s.margen) / 100), 0) }; };
+  const H = grupo(true), L = grupo(false), res = Object.fromEntries(servicios.map(s => [s.id, 0]));
+  if (!H.l.length && !L.l.length) return res;
+  let d = H.l.length && L.l.length && H.m > L.m ? (B - L.m * S) / (H.m - L.m) : (H.l.length ? S : 0);
+  d = Math.max(0, Math.min(S, d)); if (!H.l.length) d = 0; if (!L.l.length) d = S;
+  const e = S - d;
+  H.l.forEach((s, i) => { res[s.id] = Math.round((d * H.w[i]) / Number(s.precio)); });
+  L.l.forEach((s, i) => { res[s.id] = Math.round((e * L.w[i]) / Number(s.precio)); });
+  return res;
+}
+const proponeTodo = (servicios, a) => {
+  const por = Object.fromEntries(NIVELES.map(n => [n, proponeUnidades(servicios, Number(a.ventas[n]) || 0, Number(a.beneficio[n]) || 0, 'realista')]));
+  return servicios.map(s => ({ ...s, unidades: Object.fromEntries(NIVELES.map(n => [n, por[n][s.id] || 0])) }));
+};
 const METRICAS = { beneficio: 'Beneficio (venta − costes)', ventas: 'Ventas (lo vendido)' };
 const vacio = () => Object.fromEntries(Object.keys(METRICAS).map(k => [k, {}]));
 export function PlanEditor() {
@@ -167,7 +184,7 @@ export function PlanEditor() {
       const d = vacio(), a = vacio();
       r.data.meses.forEach(m => { d.beneficio[m.periodo] = Object.fromEntries(NIVELES.map(n => [n, m.objetivos[n] || ''])); d.ventas[m.periodo] = Object.fromEntries(NIVELES.map(n => [n, m.ventas.objetivos[n] || ''])); });
       NIVELES.forEach(n => { a.beneficio[n] = r.data.anual.objetivos[n] || ''; a.ventas[n] = r.data.anual.ventas.objetivos[n] || ''; });
-      setDatos(d); setAnual(a); setReglas(r.data.reglas); setMezcla(r.data.mezcla.servicios);
+      setDatos(d); setAnual(a); setReglas(r.data.reglas); setMezcla(r.data.mezcla.guardada ? r.data.mezcla.servicios : proponeTodo(r.data.mezcla.servicios, a));
     }).catch(() => setMsg('No se pudo cargar el plan.'));
   }, [año]);
   if (!reglas) return null;
@@ -212,31 +229,37 @@ export function PlanEditor() {
         </table>
       </div>
 
-      <p className="fz-chart-title" style={{ marginTop: 18 }}><Target size={15} /> Qué hay que vender</p>
-      <p style={{ ...tenue, margin: '0 0 8px' }}>Precio medio, margen y cuántos al año de cada servicio. Abajo ves a qué nivel llegas con esa mezcla. (Propuesta de partida con los márgenes de 2026: ajústala.)</p>
+      <p className="fz-chart-title" style={{ marginTop: 18 }}><Target size={15} /> Qué hay que vender en cada escenario</p>
+      <p style={{ ...tenue, margin: '0 0 8px' }}>Cuántos servicios de cada tipo hacen falta al año para llegar a la meta de ventas y a la de beneficio de cada nivel. Cambia precios y márgenes y pulsa «Recalcular», o escribe tú las unidades.</p>
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-          <thead><tr style={{ ...tenue, textAlign: 'left', textTransform: 'uppercase', fontSize: 10.5 }}><th style={celda}>Servicio</th><th style={celda}>Precio medio (€)</th><th style={celda}>Margen %</th><th style={celda}>Al año</th><th style={celda}>Al mes</th><th style={celda}>Ventas</th><th style={celda}>Beneficio</th><th /></tr></thead>
+          <thead><tr style={{ ...tenue, textAlign: 'left', textTransform: 'uppercase', fontSize: 10.5 }}><th style={celda}>Servicio</th><th style={celda}>Precio (€)</th><th style={celda}>Margen %</th>{NIVELES.map(n => <th key={n} style={{ ...celda, color: COLOR[n] }}>{NOMBRE[n]} · al año</th>)}<th /></tr></thead>
           <tbody>
-            {mezcla.map((s, i) => { const ponS = (c, v) => setMezcla(l => l.map((x, j) => (j === i ? { ...x, [c]: v } : x))); return (
+            {mezcla.map((s, i) => { const ponS = (c, v) => setMezcla(l => l.map((x, j) => (j === i ? { ...x, [c]: v } : x))); const ponU = (n, v) => setMezcla(l => l.map((x, j) => (j === i ? { ...x, unidades: { ...x.unidades, [n]: v } } : x))); return (
               <tr key={s.id}>
                 <td style={celda}><input type="text" className="ap-select" style={{ ...entrada, minWidth: 130 }} value={s.nombre} onChange={e => ponS('nombre', e.target.value)} /></td>
                 <td style={celda}><input type="number" min="0" className="ap-select" style={entrada} value={s.precio || ''} onChange={e => ponS('precio', e.target.value)} placeholder="€" /></td>
                 <td style={celda}><input type="number" min="0" max="100" className="ap-select" style={{ ...entrada, minWidth: 60 }} value={s.margen || ''} onChange={e => ponS('margen', e.target.value)} /></td>
-                <td style={celda}><input type="number" min="0" className="ap-select" style={{ ...entrada, minWidth: 60 }} value={s.unidades || ''} onChange={e => ponS('unidades', e.target.value)} /></td>
-                <td style={{ ...celda, ...tenue }}>{Math.round((Number(s.unidades) / 12) * 10) / 10 || 0}</td>
-                <td style={celda}>{eur(Number(s.precio) * Number(s.unidades))}</td>
-                <td style={celda}>{eur(Number(s.precio) * Number(s.unidades) * (Number(s.margen) / 100))}</td>
+                {NIVELES.map(n => <td key={n} style={celda}><input type="number" min="0" className="ap-select" style={{ ...entrada, minWidth: 60 }} value={s.unidades?.[n] || ''} onChange={e => ponU(n, e.target.value)} /><div style={tenue}>≈ {Math.round(((Number(s.unidades?.[n]) || 0) / 12) * 10) / 10} al mes</div></td>)}
                 <td style={celda}><button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" onClick={() => setMezcla(l => l.filter((_, j) => j !== i))} title="Quitar">✕</button></td>
               </tr>); })}
-            {(() => { const v = mezcla.reduce((a, s) => a + Number(s.precio) * Number(s.unidades), 0), b = mezcla.reduce((a, s) => a + Number(s.precio) * Number(s.unidades) * (Number(s.margen) / 100), 0), ov = Object.fromEntries(NIVELES.map(n => [n, Number(anual.ventas[n]) || 0])), ob = Object.fromEntries(NIVELES.map(n => [n, Number(anual.beneficio[n]) || 0])); return (
-              <tr style={{ fontWeight: 700 }}><td style={celda} colSpan={5}>Con esta mezcla</td>
-                <td style={celda}>{eur(v)}<div style={{ ...tenue, fontWeight: 400 }}>margen medio {pct(b, v)}</div><div style={{ ...tenue, fontWeight: 400 }}>{nivelDe(v, ov) ? `nivel «${NOMBRE[nivelDe(v, ov)]}»` : 'por debajo del mínimo'}</div></td>
-                <td style={celda}>{eur(b)}<div style={{ ...tenue, fontWeight: 400 }}>{nivelDe(b, ob) ? `nivel «${NOMBRE[nivelDe(b, ob)]}»` : 'por debajo del mínimo'}</div></td><td /></tr>); })()}
+            {(() => {
+              const tot = n => ({ v: mezcla.reduce((a, s) => a + Number(s.precio) * (Number(s.unidades?.[n]) || 0), 0), b: mezcla.reduce((a, s) => a + Number(s.precio) * (Number(s.unidades?.[n]) || 0) * (Number(s.margen) / 100), 0) });
+              const meta = (valor, objetivo) => { const ob = Number(objetivo) || 0, ok = valor >= ob; return <div style={{ ...tenue, color: ok ? '#22c55e' : '#f59e0b' }}>meta {eur(ob)}{ok ? ' ✓' : ' · faltan ' + eur(ob - valor)}</div>; };
+              const fila = (etq, pinta) => <tr style={{ fontSize: 12 }}><td style={{ ...celda, fontWeight: 600 }} colSpan={3}>{etq}</td>{NIVELES.map(n => <td key={n} style={celda}>{pinta(n, tot(n))}</td>)}<td /></tr>;
+              return (<>
+                {fila('Ventas con esta mezcla', (n, t) => <><strong>{eur(t.v)}</strong>{meta(t.v, anual.ventas[n])}</>)}
+                {fila('Beneficio con esta mezcla', (n, t) => <><strong>{eur(t.b)}</strong>{meta(t.b, anual.beneficio[n])}</>)}
+                {fila('Margen medio', (n, t) => <strong>{pct(t.b, t.v)}</strong>)}
+              </>);
+            })()}
           </tbody>
         </table>
       </div>
-      <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" style={{ marginTop: 8 }} onClick={() => setMezcla(l => [...l, { id: 's' + Date.now().toString(36), nombre: 'Nuevo servicio', precio: 0, margen: 50, unidades: 0 }])}>+ Añadir servicio</button>
+      <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+        <button type="button" className="ap-btn ap-btn-primary ap-btn-sm" onClick={() => setMezcla(l => proponeTodo(l, anual))}>Recalcular las 3 columnas con estas metas</button>
+        <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" onClick={() => setMezcla(l => [...l, { id: 's' + Date.now().toString(36), nombre: 'Nuevo servicio', precio: 0, margen: 50, unidades: { pesimista: 0, realista: 0, optimista: 0 } }])}>+ Añadir servicio</button>
+      </div>
 
       <p className="fz-chart-title" style={{ marginTop: 18 }}><Gift size={15} /> Incentivos (se suman)</p>
       <p style={{ ...tenue, margin: '0 0 8px' }}>Cada capa se gana por separado: si se cumple el mes, el premio del mes; si se cumple el trimestre, además el del trimestre; si se cumple el año, además el del año. Mes y trimestre solo dan premio con «Excelente»; el año, con «Objetivo» o «Excelente». El «Mínimo» no da nada. Son informativos: el bonus y la comisión extra los aplicas tú al pagar.</p>

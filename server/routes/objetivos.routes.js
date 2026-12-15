@@ -359,14 +359,17 @@ const nivelDe = (valor, objetivos) => NIVELES.filter(n => objetivos[n] > 0 && va
 const siguienteDe = (valor, objetivos) => { const n = NIVELES.find(x => objetivos[x] > 0 && valor < objetivos[x]); return n ? { nivel: n, falta: objetivos[n] - valor } : null; };
 
 // Servicios que hay que vender para llegar a las metas (precio medio, margen y unidades al año). Propuesta inicial con los márgenes reales de 2026.
+const unidadesVacias = () => ({ pesimista: 0, realista: 0, optimista: 0 });
 const mezclaPorDefecto = () => [
-  { id: 'fase1', nombre: 'Diseño fase 1', precio: 450, margen: 95, unidades: 40 },
-  { id: 'completo', nombre: 'Diseño completo', precio: 2700, margen: 90, unidades: 12 },
-  { id: 'reforma', nombre: 'Reforma y montaje', precio: 20000, margen: 16, unidades: 8 },
-  { id: 'maquinas', nombre: 'Venta de máquinas', precio: 12000, margen: 10, unidades: 8 },
-  { id: 'formacion', nombre: 'Formación', precio: 0, margen: 80, unidades: 0 },
+  { id: 'fase1', nombre: 'Diseño fase 1', precio: 450, margen: 95, unidades: unidadesVacias() },
+  { id: 'completo', nombre: 'Diseño completo', precio: 2700, margen: 90, unidades: unidadesVacias() },
+  { id: 'reforma', nombre: 'Reforma y montaje', precio: 20000, margen: 16, unidades: unidadesVacias() },
+  { id: 'maquinas', nombre: 'Venta de máquinas', precio: 12000, margen: 10, unidades: unidadesVacias() },
+  { id: 'formacion', nombre: 'Formación', precio: 0, margen: 80, unidades: unidadesVacias() },
 ];
-const limpiaMezcla = (l) => (Array.isArray(l) ? l : []).slice(0, 12).map((s, i) => ({ id: String(s?.id || 's' + i).slice(0, 20), nombre: String(s?.nombre || 'Servicio').slice(0, 60), precio: Math.max(0, Number(s?.precio) || 0), margen: Math.max(0, Math.min(100, Number(s?.margen) || 0)), unidades: Math.max(0, Number(s?.unidades) || 0) }));
+// unidades al año de cada servicio en cada escenario (acepta el formato antiguo: un solo número)
+const limpiaUnidades = u => Object.fromEntries(NIVELES.map(n => [n, Math.max(0, Math.round(Number(typeof u === 'object' && u ? u[n] : u) || 0))]));
+const limpiaMezcla = (l) => (Array.isArray(l) ? l : []).slice(0, 12).map((s, i) => ({ id: String(s?.id || 's' + i).slice(0, 20), nombre: String(s?.nombre || 'Servicio').slice(0, 60), precio: Math.max(0, Number(s?.precio) || 0), margen: Math.max(0, Math.min(100, Number(s?.margen) || 0)), unidades: limpiaUnidades(s?.unidades) }));
 
 const soloEquipo = (req, res, next) => ((req.user?.role === 'admin_superior' || req.user?.role === 'trabajador') ? next() : res.status(403).json({ error: 'Acceso denegado.' }));
 router.get('/plan', authenticateToken, soloEquipo, async (req, res) => {
