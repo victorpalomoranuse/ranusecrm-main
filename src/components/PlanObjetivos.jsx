@@ -263,3 +263,41 @@ export function PlanEditor() {
     </div>
   );
 }
+
+// ───────────── Resumen para el dashboard de cada persona ─────────────
+export function PlanResumen({ ir }) {
+  const [plan, setPlan] = useState(null);
+  useEffect(() => {
+    const a = new Date().getFullYear();
+    const pide = año => api.get('/objetivos/plan', { params: { año } }).then(r => r.data);
+    pide(a).then(p => (p.meses.some(m => m.objetivos.realista > 0) ? p : pide(a + 1))).then(p => setPlan(p.meses.some(m => m.objetivos.realista > 0) ? p : null)).catch(() => setPlan(null));
+  }, []);
+  if (!plan) return null;
+  const m = plan.meses.find(x => x.estado === 'actual') || plan.meses.find(x => x.estado === 'futuro') || plan.meses[11];
+  const idx = plan.meses.indexOf(m), q = plan.trimestres[Math.floor(idx / 3)], R = plan.reglas;
+  const gan = [...plan.meses.map(x => (x.nivel ? R.mes[x.nivel] : null)), ...plan.trimestres.map(x => (x.nivel ? R.trimestre[x.nivel] : null)), plan.anual.nivel ? R.año[plan.anual.nivel] : null].filter(Boolean)
+    .reduce((a, c) => ({ bonus: a.bonus + c.bonus, extra: a.extra + c.extra }), { bonus: 0, extra: 0 });
+  const hayPremios = ['mes', 'trimestre', 'año'].some(g => NIVELES.some(n => R[g][n].bonus > 0 || R[g][n].extra > 0 || R[g][n].premio));
+  const fila = (titulo, d) => (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 12.5, marginBottom: 5, flexWrap: 'wrap' }}>
+        <span>{titulo}</span>
+        <span style={tenue}>{eur(d.previsto ?? d.valor)} de {eur(d.objetivos.realista)}{d.siguiente ? ` · faltan ${eur(d.siguiente.falta)} para «${NOMBRE[d.siguiente.nivel]}»` : ' · ¡Excelente!'}</span>
+      </div>
+      <Barra valor={d.previsto ?? d.valor} objetivos={d.objetivos} />
+    </div>
+  );
+  return (
+    <div style={{ ...caja, marginBottom: 18 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
+        <strong style={{ fontSize: 15 }}><Target size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Tu {plan.año} · {MESES[idx]}</strong>
+        {hayPremios && <span style={{ fontSize: 13 }}><Gift size={13} style={{ verticalAlign: -2 }} /> Ganado: <strong>{eur(gan.bonus)}{gan.extra > 0 && ` + ${gan.extra} pts`}</strong></span>}
+      </div>
+      {fila('Beneficio del mes', m)}
+      {m.ventas.objetivos.realista > 0 && fila('Ventas del mes', m.ventas)}
+      {fila(`Beneficio del trimestre T${Math.floor(idx / 3) + 1}`, q)}
+      {fila('Beneficio del año', plan.anual)}
+      {ir && <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" style={{ marginTop: 12 }} onClick={() => ir('ventas')}>Ver el plan completo →</button>}
+    </div>
+  );
+}

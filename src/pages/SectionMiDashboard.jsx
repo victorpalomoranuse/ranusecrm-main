@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { CalendarDays, Phone, Instagram, Target, TrendingUp, Wallet, AlertCircle } from 'lucide-react';
 import api from '../services/api';
+import { PlanResumen } from '../components/PlanObjetivos';
 import { useAdminAuth } from '../auth/AdminAuthContext';
 
 // "Mi día": mini dashboard personal de cada empleado. Solo ve SUS llamadas,
@@ -62,6 +63,8 @@ export function SectionMiDashboard({ ir }) {
       <div className="ap-section-head">
         <div><h1><CalendarDays size={20} style={{ verticalAlign: -3, marginRight: 8 }} />Hola, {saludo}</h1><p>Tu resumen de hoy: tus llamadas, tus leads y tus comisiones.</p></div>
       </div>
+
+      <PlanResumen ir={ir} />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem' }}>
         <div style={card}>

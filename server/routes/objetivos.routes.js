@@ -368,7 +368,8 @@ const mezclaPorDefecto = () => [
 ];
 const limpiaMezcla = (l) => (Array.isArray(l) ? l : []).slice(0, 12).map((s, i) => ({ id: String(s?.id || 's' + i).slice(0, 20), nombre: String(s?.nombre || 'Servicio').slice(0, 60), precio: Math.max(0, Number(s?.precio) || 0), margen: Math.max(0, Math.min(100, Number(s?.margen) || 0)), unidades: Math.max(0, Number(s?.unidades) || 0) }));
 
-router.get('/plan', authenticateToken, requireVentasOFinanzas, async (req, res) => {
+const soloEquipo = (req, res, next) => ((req.user?.role === 'admin_superior' || req.user?.role === 'trabajador') ? next() : res.status(403).json({ error: 'Acceso denegado.' }));
+router.get('/plan', authenticateToken, soloEquipo, async (req, res) => {
   try {
     const año = String(req.query.año || new Date().getFullYear());
     const [{ data: objs, error: e1 }, { data: ventas, error: e2 }, { data: regla }, { data: metasV }, { data: mz }] = await Promise.all([
