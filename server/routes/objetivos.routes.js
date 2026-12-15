@@ -338,4 +338,94 @@ router.get('/ritmo', authenticateToken, requireVentasOFinanzas, async (req, res)
   }
 });
 
+// ── Plan anual: metas mes a mes, lo que lleva el equipo y los incentivos de cada nivel ──
+// Las reglas de incentivos se guardan como JSON en sync_estado (clave 'incentivos:AÑO'), sin tabla nueva.
+const NIVELES = ['pesimista', 'realista', 'optimista'];
+const reglasPorDefecto = () => ({
+  mes: Object.fromEntries(NIVELES.map(n => [n, { bonus: 0, extra: 0 }])),
+  trimestre: Object.fromEntries(NIVELES.map(n => [n, { premio: '' }])),
+  año: Object.fromEntries(NIVELES.map(n => [n, { premio: '' }])),
+});
+const limpiaReglas = (r = {}) => {
+  const base = reglasPorDefecto();
+  NIVELES.forEach(n => {
+    base.mes[n] = { bonus: Math.max(0, Number(r.mes?.[n]?.bonus) || 0), extra: Math.max(0, Number(r.mes?.[n]?.extra) || 0) };
+    base.trimestre[n] = { premio: String(r.trimestre?.[n]?.premio || '').slice(0, 200) };
+    base.año[n] = { premio: String(r.año?.[n]?.premio || '').slice(0, 200) };
+  });
+  return base;
+};
+const nivelDe = (valor, objetivos) => NIVELES.filter(n => objetivos[n] > 0 && valor >= objetivos[n]).pop() || null;
+const siguienteDe = (valor, objetivos) => { const n = NIVELES.find(x => objetivos[x] > 0 && valor < objetivos[x]); return n ? { nivel: n, falta: objetivos[n] - valor } : null; };
+
+router.get('/plan', authenticateToken, requireVentasOFinanzas, async (req, res) => {
+  try {
+    const año = String(req.query.año || new Date().getFullYear());
+    const [{ data: objs, error: e1 }, { data: ventas, error: e2 }, { data: regla }] = await Promise.all([
+      supabase.from('objetivos_financieros').select('periodo, escenario, importe').eq('periodo_tipo', 'mes').eq('alcance', 'equipo').like('periodo', `${año}-%`),
+      supabase.from('ventas').select('id, valor, fecha, tipo_proyecto, prevision_gastos, cerrada').gte('fecha', `${año}-01-01`).lte('fecha', `${año}-12-31`),
+      supabase.from('sync_estado').select('valor').eq('clave', 'incentivos:' + año).maybeSingle(),
+    ]);
+    if (e1) throw e1; if (e2) throw e2;
+    const ids = ventas.map(v => v.id);
+    const { data: mov } = ids.length ? await supabase.from('finanzas_movimientos').select('venta_id, tipo, monto').in('venta_id', ids) : { data: [] };
+    const cobrado = {}, gastos = {};
+    (mov || []).forEach(m => { if (m.tipo === 'ingreso') cobrado[m.venta_id] = (cobrado[m.venta_id] || 0) + Number(m.monto); else gastos[m.venta_id] = (gastos[m.venta_id] || 0) + Number(m.monto); });
+    const previsto = Array(12).fill(0), cobradoBen = Array(12).fill(0);
+    ventas.forEach(v => {
+      const i = Number(v.fecha.slice(5, 7)) - 1, valor = Number(v.valor || 0), costes = costesEfectivosDe(v, gastos[v.id] || 0);
+      if (costes != null) previsto[i] += valor - costes;
+      cobradoBen[i] += (cobrado[v.id] || 0) * (valor > 0 && costes != null ? (valor - costes) / valor : 0);
+    });
+    const hoy = new Date().toISOString().slice(0, 7);
+    const meses = Array.from({ length: 12 }, (_, i) => {
+      const periodo = `${año}-${String(i + 1).padStart(2, '0')}`;
+      const objetivos = Object.fromEntries(NIVELES.map(n => [n, Number((objs || []).find(o => o.periodo === periodo && o.escenario === n)?.importe) || 0]));
+      return { periodo, estado: periodo < hoy ? 'pasado' : periodo === hoy ? 'actual' : 'futuro', objetivos, previsto: previsto[i], cobrado: cobradoBen[i], nivel: nivelDe(previsto[i], objetivos), siguiente: siguienteDe(previsto[i], objetivos) };
+    });
+    const suma = (lista, campo) => Object.fromEntries(NIVELES.map(n => [n, lista.reduce((a, m) => a + m.objetivos[n], 0)]));
+    const agrupa = (lista, periodo) => { const objetivos = suma(lista), p = lista.reduce((a, m) => a + m.previsto, 0); return { periodo, objetivos, previsto: p, cobrado: lista.reduce((a, m) => a + m.cobrado, 0), nivel: nivelDe(p, objetivos), siguiente: siguienteDe(p, objetivos) }; };
+    const trimestres = [0, 1, 2, 3].map(q => agrupa(meses.slice(q * 3, q * 3 + 3), `${año}-Q${q + 1}`));
+    let reglas = reglasPorDefecto(); try { if (regla?.valor) reglas = limpiaReglas(JSON.parse(regla.valor)); } catch { /* reglas por defecto */ }
+    res.json({ año, meses, trimestres, anual: agrupa(meses, año), reglas, hoy });
+  } catch (error) {
+    console.error('Error al calcular el plan anual:', error);
+    res.status(500).json({ error: 'Error al calcular el plan anual' });
+  }
+});
+
+/**
+ * PUT /api/objetivos/plan  { año, meses: { 'AAAA-MM': { pesimista, realista, optimista } }, reglas }
+ * Guarda las metas de cada mes y deja también al día las del trimestre y el año (suma de sus meses), que es lo que lee el panel de ritmo.
+ */
+router.put('/plan', authenticateToken, requireFinanzas, async (req, res) => {
+  try {
+    const año = String(req.body?.año || '');
+    if (!/^\d{4}$/.test(año)) return res.status(400).json({ error: 'año inválido' });
+    const entrada = req.body?.meses || {};
+    const mes = {};
+    for (let i = 1; i <= 12; i++) {
+      const p = `${año}-${String(i).padStart(2, '0')}`;
+      mes[p] = Object.fromEntries(NIVELES.map(n => [n, Math.max(0, Number(entrada[p]?.[n]) || 0)]));
+    }
+    const filas = [];
+    const añade = (periodo_tipo, periodo, valores) => NIVELES.forEach(escenario => filas.push({ periodo_tipo, periodo, escenario, alcance: 'equipo', importe: valores[escenario], created_by: req.user.id, updated_at: new Date().toISOString() }));
+    Object.entries(mes).forEach(([p, v]) => añade('mes', p, v));
+    const sumaDe = ps => Object.fromEntries(NIVELES.map(n => [n, ps.reduce((a, p) => a + mes[p][n], 0)]));
+    const claves = Object.keys(mes);
+    [0, 1, 2, 3].forEach(q => añade('trimestre', `${año}-Q${q + 1}`, sumaDe(claves.slice(q * 3, q * 3 + 3))));
+    añade('año', año, sumaDe(claves));
+    const { error } = await supabase.from('objetivos_financieros').upsert(filas, { onConflict: 'periodo_tipo,periodo,escenario,alcance' });
+    if (error) throw error;
+    if (req.body?.reglas) {
+      const { error: e2 } = await supabase.from('sync_estado').upsert({ clave: 'incentivos:' + año, valor: JSON.stringify(limpiaReglas(req.body.reglas)), updated_at: new Date().toISOString() }, { onConflict: 'clave' });
+      if (e2) throw e2;
+    }
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('Error al guardar el plan anual:', error);
+    res.status(500).json({ error: 'Error al guardar el plan anual', detalle: error.message || String(error) });
+  }
+});
+
 export default router;

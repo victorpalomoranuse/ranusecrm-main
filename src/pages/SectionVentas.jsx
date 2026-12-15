@@ -3,6 +3,7 @@ import api from '../services/api';
 import { TrendingUp, Euro, Hash, ChevronDown, ChevronUp, Target, Plus, X, Users, Pencil, Trash2 } from 'lucide-react';
 import { ProyectoCompletoModal } from './ProyectoCompleto';
 import './SectionVentas.css';
+import { PlanEquipo } from '../components/PlanObjetivos';
 
 // Líneas de negocio: cada una se mide por separado en el Resumen del año.
 const CATEGORIAS_VENTA = [['fase_1', 'Fase 1 · diseño low ticket'], ['proyecto_completo', 'Proyecto completo · interiorismo sin obra'], ['reforma_montaje', 'Reforma y montaje'], ['maquinaria', 'Venta de máquinas'], ['extra', 'Extra (algo más a un cliente)']];
@@ -470,6 +471,7 @@ export function SectionVentas() {
         </div>
       </div>
 
+      <PlanEquipo />
       <PanelObjetivos />
 
       <PanelRitmo />

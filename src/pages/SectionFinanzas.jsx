@@ -4,6 +4,7 @@ import { Wallet, TrendingUp, TrendingDown, Plus, X, Trash2, BarChart2, PieChart,
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { SearchableSelect } from '../components/SearchableSelect';
 import { SectionMisComisiones } from './SectionMisComisiones';
+import { PlanEditor } from '../components/PlanObjetivos';
 import './SectionFinanzas.css';
 
 function fmt(n) {
@@ -245,6 +246,7 @@ function PanelCobrosCliente() {
 function añoActual() { return new Date().getFullYear(); }
 
 function PanelObjetivosFinanzas() {
+  // el plan del año (metas mes a mes e incentivos) va delante del editor de siempre
   const [periodoTipo, setPeriodoTipo] = useState('mes');
   const [mes, setMes] = useState(new Date().toISOString().slice(0, 7)); // YYYY-MM
   const [año, setAño] = useState(añoActual());
@@ -835,6 +837,7 @@ export function SectionFinanzas() {
 
       <PanelCobrosCliente />
 
+      <PlanEditor />
       <PanelObjetivosFinanzas />
 
       <PanelComisiones />
