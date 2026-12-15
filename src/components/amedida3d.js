@@ -205,7 +205,7 @@ const PIEZAS = {
     plano(g, new THREE.CircleGeometry(R * CM, 64), 0, y, D + 0.3, mat(0x6e5f4e));
     plano(g, new THREE.RingGeometry((R - 8) * CM, (R - 3) * CM, 64), 0, y, D + 0.6, luz('#ffd27a'));
     plano(g, new THREE.CircleGeometry((R - 8) * CM, 64), 0, y, D + 0.6, mat(0xe9dfcd));
-    logoReal(g, (R - 8) * 1.5, 0, y, D + 1, c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.55, roughness: 0.6 }));
+    if (!am.sg) logoReal(g, (R - 8) * 1.5, 0, y, D + 1, c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.55, roughness: 0.6 }));
   },
   logoc(g, am, W, D, z0, H, luz) {
     const R = Math.min(W, H) / 2, y = z0 + H / 2;
