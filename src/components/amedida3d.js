@@ -142,16 +142,21 @@ function letrero(texto, alto) {
 }
 
 const PIEZAS = {
-  est(g, am, W, D, z0, H) {
+  est(g, am, W, D, z0, H, luz) {
     const roble = madera('#86603d'), fondo = madera('#6d4b2e'), cols = Math.max(1, Math.round(W / 60)), cw = W / cols, puerta = Math.min(80, H * 0.36);
     caja(g, W - 4, 8, D - 6, 0, z0, 0, mat(0x55555a));
     caja(g, W, H - 8, 2, 0, z0 + 8, 0, fondo);
+    // como en la ficha de Planos: hornacinas de 26 cm de fondo con una tira LED bajo cada balda
+    const prof = Math.min(26, D - 8), baldas = [puerta + (H - puerta) / 3, puerta + (H - puerta) * 2 / 3, H - 2.5];
+    caja(g, W - 5, H - 8 - puerta, D - prof, 0, z0 + puerta, 0, fondo);
     for (let i = 0; i <= cols; i++) caja(g, 2.5, H - 8, D, -W / 2 + i * cw + (i === 0 ? 1.25 : i === cols ? -1.25 : 0), z0 + 8, 0, roble);
     [8, puerta, puerta + (H - puerta) / 3, puerta + (H - puerta) * 2 / 3, H - 2.5].forEach(y => caja(g, W, 2.5, D, 0, z0 + y, 0, roble));
     for (let i = 0; i < cols; i++) {
       const x = -W / 2 + cw * (i + 0.5);
       caja(g, cw - 3, puerta - 10, 2, x, z0 + 10, D - 2, roble);
-      caja(g, 1.5, 22, 2, x + cw * 0.36, z0 + puerta / 2 - 6, D, mat(0x1c1c1e));
+      // tirador negro vertical en el canto alto de la puerta (en el del medio, a la izquierda; en los demás, a la derecha), como en el alzado
+      caja(g, 1.4, 16, 2, i === 1 ? -W / 2 + cw * i + 6 : -W / 2 + cw * (i + 1) - 6, z0 + puerta - 40, D, mat(0x1c1c1e));
+      if (luz) baldas.forEach(y => caja(g, cw - 8, 1, 1.5, x, z0 + y - 3.5, D - prof + 1, luz('#ffd48a')));
     }
   },
   tv(g, am, W, D, z0, H) {
