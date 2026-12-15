@@ -87,3 +87,33 @@ export default function EntregaCliente({ id, onCerrar, onColocar }) {
     </div>
   );
 }
+
+// Resumen que se ve siempre en el panel «Presentar»: qué lleva la entrega, si está activada y un botón claro para editarla.
+export function ResumenEntrega({ id, abierta, onAbrir }) {
+  const [d, setD] = useState(null);
+  useEffect(() => { if (!abierta) api.get('/medicion/' + id + '/entrega').then(r => setD(r.data)).catch(() => setD(null)); }, [id, abierta]);
+  const puntos = d ? d.renders.filter(r => r.on).length + d.aMano : 0;
+  const fila = (ok, txt, sub) => (
+    <div onClick={onAbrir} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', cursor: 'pointer', borderTop: '1px solid #3a352f' }}>
+      <span style={{ width: 18, height: 18, borderRadius: '50%', background: ok ? '#2f7d4f' : '#4a443f', fontSize: 11, lineHeight: '18px', textAlign: 'center', flexShrink: 0 }}>{ok ? '✓' : '–'}</span>
+      <span style={{ flex: 1, fontSize: 12.5 }}>{txt}</span><span style={{ fontSize: 11.5, opacity: .6 }}>{sub}</span>
+    </div>
+  );
+  return (
+    <div style={{ border: '1px solid ' + ORO, borderRadius: 10, padding: 10, marginBottom: 10, background: 'rgba(201,164,108,0.08)' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+        <strong style={{ fontSize: 14 }}>📦 Entrega al cliente</strong>
+        {d?.proyecto && <span style={{ fontSize: 11, padding: '2px 8px', borderRadius: 10, background: d.activo ? '#2f7d4f' : '#5a4630', color: '#fff' }}>{d.activo ? 'Activada' : 'Sin activar'}</span>}
+      </div>
+      {d?.proyecto && (
+        <>
+          {fila(puntos > 0, 'Renders en el 3D', puntos + ' elegidos')}
+          {fila(d.planos.length > 0, 'Planos (PDF)', d.planos.length > 0 ? d.planos.length + ' subido' + (d.planos.length > 1 ? 's' : '') : 'falta subirlo')}
+          {fila(d.activo, 'Visible en su portal', d.activo ? 'el cliente lo ve' : 'el cliente aún no lo ve')}
+        </>
+      )}
+      {d && !d.proyecto && <p style={{ fontSize: 12, color: ORO, margin: '0 0 6px' }}>Este plano no está vinculado a un proyecto de cliente.</p>}
+      <button type="button" onClick={onAbrir} style={{ ...b, width: '100%', marginTop: 8, background: ORO, color: '#1e1b18', fontWeight: 700, fontSize: 13.5, padding: '10px 14px' }}>✏️ Editar la entrega al cliente</button>
+    </div>
+  );
+}
