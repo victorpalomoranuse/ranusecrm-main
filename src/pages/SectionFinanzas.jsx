@@ -256,7 +256,7 @@ function PanelObjetivosFinanzas() {
   const [progreso, setProgreso] = useState(null);
   const [guardando, setGuardando] = useState(false);
   const [msg, setMsg] = useState('');
-  const [alcance, setAlcance] = useState('propio');
+  const alcance = 'propio'; // los del equipo se editan en «Plan de objetivos del equipo»
 
   const periodo = periodoTipo === 'mes' ? mes : periodoTipo === 'trimestre' ? `${año}-Q${trimestre}` : String(año);
 
@@ -305,15 +305,9 @@ function PanelObjetivosFinanzas() {
 
   return (
     <div className="fz-chart-card" style={{ marginBottom: '1.5rem' }}>
-      <p className="fz-chart-title"><BarChart2 size={15} /> Objetivos de facturación</p>
+      <p className="fz-chart-title"><BarChart2 size={15} /> Mis objetivos de facturación (solo tú)</p>
 
-      <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-        <button type="button" className={`ap-btn ap-btn-sm ${alcance === 'propio' ? 'ap-btn-primary' : 'ap-btn-ghost'}`} onClick={() => setAlcance('propio')}>Mis objetivos</button>
-        <button type="button" className={`ap-btn ap-btn-sm ${alcance === 'equipo' ? 'ap-btn-primary' : 'ap-btn-ghost'}`} onClick={() => setAlcance('equipo')}>Objetivos del equipo</button>
-      </div>
-      <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: -6, marginBottom: 12 }}>
-        {alcance === 'propio' ? 'Solo tú los ves — se comparan contra tu beneficio en caja.' : 'Los que ve el equipo en Ventas — se comparan contra el beneficio previsto (venta − costes directos).'}
-      </p>
+      <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginTop: -6, marginBottom: 12 }}>Solo tú los ves — se comparan contra tu beneficio en caja. Los objetivos del equipo están arriba, en «Plan de objetivos del equipo».</p>
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
         {PERIODO_TABS.map(t => (

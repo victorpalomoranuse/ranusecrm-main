@@ -472,9 +472,11 @@ export function SectionVentas() {
       </div>
 
       <PlanEquipo />
-      <PanelObjetivos />
-
-      <PanelRitmo />
+      <details style={{ marginBottom: 16 }}>
+        <summary style={{ cursor: 'pointer', fontSize: 13, color: 'rgba(255,255,255,0.55)', padding: '6px 2px' }}>Vista anterior de objetivos (periodo actual y ritmo necesario)</summary>
+        <PanelObjetivos />
+        <PanelRitmo />
+      </details>
 
       <div className="vt-stats">
         <div className="vt-stat-card">
