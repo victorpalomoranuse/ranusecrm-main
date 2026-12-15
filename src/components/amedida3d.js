@@ -278,6 +278,7 @@ export function muebleMadera(w, d, h) {
 }
 
 export function piezaAMedida(am, luz) {
+  if (am.o3) return null; // en el 3D esta pieza es un objeto editable de la escena (mueble a medida)
   if (!Array.isArray(am.pts) || am.pts.length < 4) return null;
   const H = am.z1 - am.z0;
   if (!(H > 0)) return null;
