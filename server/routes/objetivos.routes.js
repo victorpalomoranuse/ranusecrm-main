@@ -363,8 +363,8 @@ const unidadesVacias = () => ({ pesimista: 0, realista: 0, optimista: 0 });
 const mezclaPorDefecto = () => [
   { id: 'fase1', nombre: 'Diseño fase 1', precio: 450, margen: 95, unidades: unidadesVacias() },
   { id: 'completo', nombre: 'Diseño completo', precio: 2700, margen: 90, unidades: unidadesVacias() },
-  { id: 'reforma', nombre: 'Reforma y montaje', precio: 20000, margen: 16, unidades: unidadesVacias() },
-  { id: 'maquinas', nombre: 'Venta de máquinas', precio: 12000, margen: 10, unidades: unidadesVacias() },
+  { id: 'reforma', nombre: 'Reformas y máquinas con montaje', precio: 20000, margen: 16, unidades: unidadesVacias() },
+  { id: 'maquinas', nombre: 'Venta suelta de máquinas', precio: 12000, margen: 10, unidades: unidadesVacias() },
   { id: 'formacion', nombre: 'Formación', precio: 0, margen: 80, unidades: unidadesVacias() },
 ];
 // unidades al año de cada servicio en cada escenario (acepta el formato antiguo: un solo número)

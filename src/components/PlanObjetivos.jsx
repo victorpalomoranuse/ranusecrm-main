@@ -167,7 +167,32 @@ function proponeUnidades(servicios, S, B, nivelRef) {
   const e = S - d;
   H.l.forEach((s, i) => { res[s.id] = Math.round((d * H.w[i]) / Number(s.precio)); });
   L.l.forEach((s, i) => { res[s.id] = Math.round((e * L.w[i]) / Number(s.precio)); });
-  return res;
+  return cuadraExacto(util, res, S, B);
+}
+// Busca las unidades enteras que dejan más cerca las ventas S y el beneficio B (el beneficio pesa más). Lo que sobre o falte lo absorbe la fila «Ajuste».
+function cuadraExacto(util, aprox, S, B) {
+  if (util.length < 2) return aprox;
+  const orden = [...util].sort((x, y) => Number(x.precio) - Number(y.precio));
+  const libre = orden[0], resto = orden.slice(1);
+  if (resto.length > 4) return aprox;
+  const pr = s => Number(s.precio), bn = s => Number(s.precio) * (Number(s.margen) / 100);
+  let mejor = null, mejorE = Infinity;
+  const u = new Array(resto.length).fill(0);
+  const rec = (k, ventas, ben, dist) => {
+    if (k === resto.length) {
+      const q0 = Math.round((S - ventas) / pr(libre));
+      for (const q of [q0 - 1, q0, q0 + 1]) {
+        if (q < 0) continue;
+        const err = Math.abs(S - ventas - q * pr(libre)) + 3 * Math.abs(B - ben - q * bn(libre)) + 50 * (dist + Math.abs(q - aprox[libre.id]));
+        if (err < mejorE) { mejorE = err; mejor = { ...Object.fromEntries(resto.map((r, i) => [r.id, u[i]])), [libre.id]: q }; }
+      }
+      return;
+    }
+    const c = aprox[resto[k].id], m = Math.floor(S / pr(resto[k])) + 1;
+    for (let x = Math.max(0, c - 8); x <= Math.min(m, c + 8); x++) { u[k] = x; rec(k + 1, ventas + x * pr(resto[k]), ben + x * bn(resto[k]), dist + Math.abs(x - c)); }
+  };
+  rec(0, 0, 0, 0);
+  return mejor ? { ...aprox, ...mejor } : aprox;
 }
 const proponeTodo = (servicios, a) => {
   const por = Object.fromEntries(NIVELES.map(n => [n, proponeUnidades(servicios, Number(a.ventas[n]) || 0, Number(a.beneficio[n]) || 0, 'realista')]));
@@ -248,9 +273,10 @@ export function PlanEditor() {
               const meta = (valor, objetivo) => { const ob = Number(objetivo) || 0, ok = valor >= ob; return <div style={{ ...tenue, color: ok ? '#22c55e' : '#f59e0b' }}>meta {eur(ob)}{ok ? ' ✓' : ' · faltan ' + eur(ob - valor)}</div>; };
               const fila = (etq, pinta) => <tr style={{ fontSize: 12 }}><td style={{ ...celda, fontWeight: 600 }} colSpan={3}>{etq}</td>{NIVELES.map(n => <td key={n} style={celda}>{pinta(n, tot(n))}</td>)}<td /></tr>;
               return (<>
-                {fila('Ventas con esta mezcla', (n, t) => <><strong>{eur(t.v)}</strong>{meta(t.v, anual.ventas[n])}</>)}
-                {fila('Beneficio con esta mezcla', (n, t) => <><strong>{eur(t.b)}</strong>{meta(t.b, anual.beneficio[n])}</>)}
-                {fila('Margen medio', (n, t) => <strong>{pct(t.b, t.v)}</strong>)}
+                {fila('Ajuste para cuadrar (extras, descuentos, redondeo)', (n, t) => { const dv = (Number(anual.ventas[n]) || 0) - t.v, db = (Number(anual.beneficio[n]) || 0) - t.b; return <span style={tenue}>{dv >= 0 ? '+' : '−'}{eur(Math.abs(dv))} ventas · {db >= 0 ? '+' : '−'}{eur(Math.abs(db))} beneficio</span>; })}
+                {fila('Ventas totales (mezcla + ajuste)', (n) => <><strong>{eur(Number(anual.ventas[n]) || 0)}</strong><div style={{ ...tenue, color: '#22c55e' }}>meta {eur(anual.ventas[n])} ✓</div></>)}
+                {fila('Beneficio total (mezcla + ajuste)', (n) => <><strong>{eur(Number(anual.beneficio[n]) || 0)}</strong><div style={{ ...tenue, color: '#22c55e' }}>meta {eur(anual.beneficio[n])} ✓</div></>)}
+                {fila('Margen medio', (n) => <strong>{pct(Number(anual.beneficio[n]) || 0, Number(anual.ventas[n]) || 0)}</strong>)}
               </>);
             })()}
           </tbody>
