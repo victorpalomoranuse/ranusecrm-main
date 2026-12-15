@@ -6,6 +6,7 @@ import { SearchableSelect } from '../components/SearchableSelect';
 import { SectionMisComisiones } from './SectionMisComisiones';
 import { PlanEditor } from '../components/PlanObjetivos';
 import { GastosClasificados } from '../components/GastosClasificados';
+import { ResultadoSimple } from '../components/ResultadoSimple';
 import './SectionFinanzas.css';
 
 function fmt(n) {
@@ -842,14 +843,18 @@ export function SectionFinanzas() {
         </div>
       </div>
 
+      <ResultadoSimple />
+
+      <PanelComisiones />
+
+      <details style={{ marginBottom: '1.5rem' }}>
+        <summary style={{ cursor: 'pointer', fontSize: 13, color: 'rgba(255,255,255,0.55)', padding: '6px 2px' }}>Más detalle: gastos fijos y variables, cobros, objetivos y gráficas</summary>
       <GastosClasificados />
 
       <PanelCobrosCliente />
 
       <PlanEditor />
       <PanelObjetivosFinanzas />
-
-      <PanelComisiones />
 
       {chartData.length > 0 && (
         <div className="fz-chart-card">
@@ -868,6 +873,7 @@ export function SectionFinanzas() {
       )}
 
       <PanelPorCategoria resumen={resumen} />
+      </details>
 
       <div className="fz-filters">
         <select className="ap-select" value={filtroTipo} onChange={e => setFiltroTipo(e.target.value)}>

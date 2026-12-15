@@ -46,6 +46,41 @@ function clasificaGasto(m, reglas) {
   return { categoria: cat, naturaleza: reglas.categorias[cat] || NATURALEZA_CAT[cat] || 'variable', porRegla: false };
 }
 
+
+// ───────────── Cuenta de resultados sencilla: lo que me queda antes de impuestos ─────────────
+// Movimientos de dinero entre cuentas (no son ingreso ni gasto real): se dejan fuera del cálculo y se muestran aparte.
+const TRASPASOS = ['liquidación tarjeta', 'liquidacion tarjeta', 'tarjeta crédito', 'tarjeta credito', 'retirada efectivo', 'cajero', 'transferencia a victor', 'coinbase', 'criptomonedas'];
+const esTraspaso = m => { const c = String(m.concepto || '').toLowerCase(); return TRASPASOS.some(t => c.includes(t)); };
+const LINEA = { Materiales: 'costes', Comisiones: 'equipo', 'Nóminas': 'equipo', Software: 'fijos', Alquiler: 'fijos', Marketing: 'ads', Fiscal: 'impuestos' };
+
+router.get('/resultado', authenticateToken, requireFinanzas, async (req, res) => {
+  try {
+    const año = Number(req.query.año) || new Date().getFullYear();
+    const { data, error } = await supabase.from('finanzas_movimientos').select('tipo, categoria, concepto, monto, fecha').gte('fecha', año + '-01-01').lte('fecha', año + '-12-31').limit(20000);
+    if (error) throw error;
+    const reglas = await cargarReglasGastos();
+    const L = { ingresos: 0, costes: 0, equipo: 0, fijos: 0, ads: 0, otros: 0, impuestos: 0 };
+    let traspasos = 0, nTraspasos = 0;
+    const porMes = Array.from({ length: 12 }, () => ({ ingresos: 0, ebitda: 0 }));
+    for (const m of data) {
+      const monto = Number(m.monto) || 0, mes = Number(m.fecha.slice(5, 7)) - 1;
+      if (esTraspaso(m)) { traspasos += m.tipo === 'gasto' ? monto : -monto; nTraspasos++; continue; }
+      if (m.tipo === 'ingreso') { L.ingresos += monto; porMes[mes].ingresos += monto; porMes[mes].ebitda += monto; continue; }
+      if (m.tipo !== 'gasto') continue;
+      const c = clasificaGasto(m, reglas);
+      const linea = LINEA[c.categoria] || 'otros';
+      L[linea] += monto;
+      if (linea !== 'impuestos') porMes[mes].ebitda -= monto;
+    }
+    const margenBruto = L.ingresos - L.costes;
+    const ebitda = margenBruto - L.equipo - L.fijos - L.ads - L.otros;
+    res.json({ año, ...L, margenBruto, ebitda, neto: ebitda - L.impuestos, traspasos, nTraspasos, porMes });
+  } catch (error) {
+    console.error('Error en la cuenta de resultados:', error);
+    res.status(500).json({ error: 'Error al calcular el resultado' });
+  }
+});
+
 /**
  * GET /api/finanzas/clasificacion?año=2026
  */
