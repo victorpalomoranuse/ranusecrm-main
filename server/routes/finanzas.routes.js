@@ -11,6 +11,99 @@ const TIPOS_VALIDOS = ['ingreso', 'gasto'];
  * GET /api/finanzas
  * Lista movimientos (opcionalmente filtrados por mes 'YYYY-MM' o tipo).
  */
+
+// ───────────── Gastos clasificados: fijos y variables ─────────────
+// Sin tabla nueva: las reglas se guardan en sync_estado ('gastos_reglas'). La clasificación se calcula al vuelo y no modifica los movimientos.
+const NATURALEZA_CAT = { 'Nóminas': 'fijo', 'Alquiler': 'fijo', 'Software': 'fijo', 'Fiscal': 'fijo', 'Materiales': 'variable', 'Marketing': 'variable', 'Comisiones': 'variable', 'Viajes': 'variable', 'Devolución': 'variable', 'Otros': 'variable' };
+// Solo se aplican a los movimientos que están en «Otros»
+const PALABRAS_DEFECTO = [
+  ['gasolina', 'Viajes', 'variable'], ['petroprix', 'Viajes', 'variable'], ['hotel', 'Viajes', 'variable'], ['hostal', 'Viajes', 'variable'], ['booking', 'Viajes', 'variable'], ['edreams', 'Viajes', 'variable'], ['iryo', 'Viajes', 'variable'], ['restaurante', 'Viajes', 'variable'], ['resturante', 'Viajes', 'variable'], ['comida', 'Viajes', 'variable'],
+  ['autónomo', 'Fiscal', 'fijo'], ['autonomo', 'Fiscal', 'fijo'], ['despacho', 'Alquiler', 'fijo'],
+  ['anthropic', 'Software', 'fijo'], ['openai', 'Software', 'fijo'], ['chatgpt', 'Software', 'fijo'], ['claude', 'Software', 'fijo'], ['ionos', 'Software', 'fijo'], ['canva', 'Software', 'fijo'], ['rayon', 'Software', 'fijo'],
+].map(([texto, categoria, naturaleza]) => ({ texto, categoria, naturaleza }));
+
+async function cargarReglasGastos() {
+  const { data } = await supabase.from('sync_estado').select('valor').eq('clave', 'gastos_reglas').maybeSingle();
+  let g = {}; try { g = data?.valor ? JSON.parse(data.valor) : {}; } catch { g = {}; }
+  const nat = x => (x === 'fijo' || x === 'variable' ? x : null);
+  const categorias = {};
+  Object.entries(g.categorias || {}).forEach(([k, v]) => { if (nat(v)) categorias[String(k).slice(0, 40)] = v; });
+  const palabras = (Array.isArray(g.palabras) ? g.palabras : []).slice(0, 300).map(p => ({ texto: String(p?.texto || '').toLowerCase().trim().slice(0, 60), categoria: String(p?.categoria || '').trim().slice(0, 40), naturaleza: nat(p?.naturaleza) })).filter(p => p.texto && p.categoria && p.naturaleza);
+  return { categorias, palabras };
+}
+// concepto sin números ni prefijos, para agrupar «compra anthropic ireland» con «anthropic ireland»
+const claveConcepto = c => String(c || '').toLowerCase().replace(/[0-9.,€/]+/g, ' ').replace(/^(compra|pago móvil|pago movil|compra internet)\s+/, '').replace(/\s+/g, ' ').trim().slice(0, 34) || '(sin concepto)';
+
+function clasificaGasto(m, reglas) {
+  const concepto = String(m.concepto || '').toLowerCase();
+  const propia = reglas.palabras.find(p => concepto.includes(p.texto));
+  if (propia) return { categoria: propia.categoria, naturaleza: propia.naturaleza, porRegla: true };
+  const cat = m.categoria || 'Otros';
+  if (cat === 'Otros') {
+    const d = PALABRAS_DEFECTO.find(p => concepto.includes(p.texto));
+    if (d) return { categoria: d.categoria, naturaleza: reglas.categorias[d.categoria] || d.naturaleza, porRegla: true };
+  }
+  return { categoria: cat, naturaleza: reglas.categorias[cat] || NATURALEZA_CAT[cat] || 'variable', porRegla: false };
+}
+
+/**
+ * GET /api/finanzas/clasificacion?año=2026
+ */
+router.get('/clasificacion', authenticateToken, requireFinanzas, async (req, res) => {
+  try {
+    const año = Number(req.query.año) || new Date().getFullYear();
+    const { data, error } = await supabase.from('finanzas_movimientos').select('tipo, categoria, concepto, monto, fecha').gte('fecha', año + '-01-01').lte('fecha', año + '-12-31').limit(20000);
+    if (error) throw error;
+    const reglas = await cargarReglasGastos();
+    const hoy = new Date(); const mesesTranscurridos = año < hoy.getFullYear() ? 12 : año > hoy.getFullYear() ? 0 : hoy.getMonth() + 1;
+    let ingresos = 0, fijo = 0, variable = 0;
+    const porCategoria = {}, mensual = Array.from({ length: 12 }, () => ({ fijo: 0, variable: 0, ingresos: 0 })), conceptosFijos = {}, conceptosVariables = {}, sinClasificar = {};
+    for (const m of data) {
+      const monto = Number(m.monto) || 0, mes = Number(m.fecha.slice(5, 7)) - 1;
+      if (m.tipo === 'ingreso') { ingresos += monto; mensual[mes].ingresos += monto; continue; }
+      if (m.tipo !== 'gasto') continue;
+      const c = clasificaGasto(m, reglas);
+      porCategoria[c.categoria] = porCategoria[c.categoria] || { categoria: c.categoria, naturaleza: reglas.categorias[c.categoria] || NATURALEZA_CAT[c.categoria] || 'variable', fijo: 0, variable: 0, n: 0 };
+      porCategoria[c.categoria][c.naturaleza] += monto; porCategoria[c.categoria].n++;
+      mensual[mes][c.naturaleza] += monto;
+      if (c.naturaleza === 'fijo') fijo += monto; else variable += monto;
+      const k = claveConcepto(m.concepto), lista = c.naturaleza === 'fijo' ? conceptosFijos : conceptosVariables;
+      lista[k] = lista[k] || { concepto: k, categoria: c.categoria, total: 0, n: 0 }; lista[k].total += monto; lista[k].n++;
+      if (!c.porRegla && c.categoria === 'Otros') { sinClasificar[k] = sinClasificar[k] || { concepto: k, total: 0, n: 0 }; sinClasificar[k].total += monto; sinClasificar[k].n++; }
+    }
+    const top = (o, n) => Object.values(o).sort((a, b) => b.total - a.total).slice(0, n).map(x => ({ ...x, total: Math.round(x.total * 100) / 100 }));
+    const ratioVariable = ingresos > 0 ? variable / ingresos : null;
+    const fijoMes = mesesTranscurridos > 0 ? fijo / mesesTranscurridos : 0;
+    res.json({
+      año, mesesTranscurridos, ingresos, fijo, variable, beneficio: ingresos - fijo - variable,
+      fijoMes, ratioVariable,
+      puntoEquilibrioMes: ratioVariable != null && ratioVariable < 1 ? fijoMes / (1 - ratioVariable) : null,
+      ingresosMes: mesesTranscurridos > 0 ? ingresos / mesesTranscurridos : 0,
+      porCategoria: Object.values(porCategoria).sort((a, b) => (b.fijo + b.variable) - (a.fijo + a.variable)),
+      mensual, topFijos: top(conceptosFijos, 10), topVariables: top(conceptosVariables, 10), sinClasificar: top(sinClasificar, 25),
+      reglas, categoriasPosibles: [...new Set([...Object.keys(NATURALEZA_CAT), ...Object.keys(porCategoria)])],
+    });
+  } catch (error) {
+    console.error('Error al clasificar los gastos:', error);
+    res.status(500).json({ error: 'Error al clasificar los gastos' });
+  }
+});
+
+/**
+ * PUT /api/finanzas/clasificacion-reglas  Body: { categorias: {cat: 'fijo'|'variable'}, palabras: [{texto, categoria, naturaleza}] }
+ */
+router.put('/clasificacion-reglas', authenticateToken, requireFinanzas, async (req, res) => {
+  try {
+    const limpio = req.body || {};
+    const guardar = JSON.stringify({ categorias: limpio.categorias || {}, palabras: limpio.palabras || [] });
+    const { error } = await supabase.from('sync_estado').upsert({ clave: 'gastos_reglas', valor: guardar, updated_at: new Date().toISOString() }, { onConflict: 'clave' });
+    if (error) throw error;
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Error al guardar las reglas' });
+  }
+});
+
 router.get('/', authenticateToken, requireFinanzas, async (req, res) => {
   try {
     let query = supabase

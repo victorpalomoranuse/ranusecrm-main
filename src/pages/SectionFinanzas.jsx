@@ -5,6 +5,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { SearchableSelect } from '../components/SearchableSelect';
 import { SectionMisComisiones } from './SectionMisComisiones';
 import { PlanEditor } from '../components/PlanObjetivos';
+import { GastosClasificados } from '../components/GastosClasificados';
 import './SectionFinanzas.css';
 
 function fmt(n) {
@@ -840,6 +841,8 @@ export function SectionFinanzas() {
           <div className="fz-stat-body"><span>Gastos totales</span><strong>{fmt(resumen?.gastosTotales)}</strong></div>
         </div>
       </div>
+
+      <GastosClasificados />
 
       <PanelCobrosCliente />
 
