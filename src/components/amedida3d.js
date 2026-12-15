@@ -1,6 +1,7 @@
 // Obra a medida dibujada en Planos (muebles, teles, jardineras, espejos, logos, fachada) y tomas eléctricas, en 3D.
 // Cada pieza llega como su huella en planta (pts: trasera A, trasera B, frente B, frente A, en cm) y su altura z0–z1.
 import * as THREE from 'three';
+import { LOGO_RANUSE } from './logoRanuse.js';
 
 const CM = 0.01;
 const mat = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...extra });
@@ -116,6 +117,21 @@ function gotas(g, R, x, y, z, material) {
     m.rotation.z = i * Math.PI / 4;
   }
 }
+// logo real de Ranuse (contornos del DXF): 8 pétalos azul / naranja / verde con su hueco; S = tamaño en cm
+const COL_LOGO = { AZUL: '#2f6fe0', NARANJA: '#f5892a', VERDE: '#3fae55' };
+function logoReal(g, S, x, y, z, hacerMat, escala = 1) {
+  const k = S * escala / 100 * CM, dentro = (p, poly) => { let d = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) d = !d; } return d; };
+  const area = p => Math.abs(p.reduce((t, q, i) => t + q[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * q[1], 0) / 2);
+  Object.keys(COL_LOGO).forEach(capa => {
+    const polis = LOGO_RANUSE.filter(o => o.l === capa).map(o => o.p).sort((a, b) => area(b) - area(a));
+    const fuera = polis.filter(p => !polis.some(o => o !== p && area(o) > area(p) && dentro(p[0], o)));
+    fuera.forEach(p => {
+      const sh = new THREE.Shape(p.map(q => new THREE.Vector2(q[0] * k, q[1] * k)));
+      polis.filter(h => h !== p && dentro(h[0], p) && area(h) < area(p)).forEach(h => sh.holes.push(new THREE.Path(h.map(q => new THREE.Vector2(q[0] * k, q[1] * k)))));
+      plano(g, new THREE.ShapeGeometry(sh), x, y, z, hacerMat(COL_LOGO[capa]));
+    });
+  });
+}
 function letrero(texto, alto) {
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 384;
   const cx = cv.getContext('2d');
@@ -170,12 +186,12 @@ const PIEZAS = {
     plano(g, new THREE.CircleGeometry(R * CM, 64), 0, y, D + 0.3, mat(0x6e5f4e));
     plano(g, new THREE.RingGeometry((R - 8) * CM, (R - 3) * CM, 64), 0, y, D + 0.6, luz('#ffd27a'));
     plano(g, new THREE.CircleGeometry((R - 8) * CM, 64), 0, y, D + 0.6, mat(0xe9dfcd));
-    gotas(g, (R - 8) * 0.72, 0, y, D + 1, mat(0x9d8d77));
+    logoReal(g, (R - 8) * 1.5, 0, y, D + 1, c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.55, roughness: 0.6 }));
   },
   logoc(g, am, W, D, z0, H, luz) {
     const R = Math.min(W, H) / 2, y = z0 + H / 2;
-    gotas(g, R * 1.04, 0, y, D - 1, luz('#ffb347'));
-    gotas(g, R, 0, y, D, mat(0xffd98a, { emissive: 0x8a5a20, roughness: 0.5 }));
+    logoReal(g, R * 2.06, 0, y, D - 1, () => luz('#ffb347'));
+    logoReal(g, R * 2, 0, y, D, () => mat(0xffd98a, { emissive: 0x8a5a20, roughness: 0.5 }));
   },
   lam(g, am, W, D, z0, H, luz) {
     const listón = madera('#94653e'), paso = 10, n = Math.max(1, Math.floor(W / paso));
@@ -198,7 +214,8 @@ PIEZAS.frase = (g, am, W, D, z0, H) => {
   if (!String(am.txt || '').includes('|')) {
     const AN = 4096, al = Math.max(64, Math.round(AN * H / W)), c = document.createElement('canvas'); c.width = AN; c.height = al;
     const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#2f2014'; x.shadowColor = 'rgba(255,206,130,.6)'; x.shadowBlur = 14;
-    let px = Math.round(al * 0.62); const fuente = () => { x.font = '400 ' + px + 'px Montserrat, "Helvetica Neue", Arial, sans-serif'; if ('letterSpacing' in x) x.letterSpacing = Math.round(px * 0.2) + 'px'; };
+    const corto = String(am.txt || '').length <= 8; // rótulo breve (p. ej. GYM): letra fina muy espaciada, más elegante
+    let px = Math.round(al * 0.62); const fuente = () => { x.font = (corto ? '300 ' : '400 ') + px + 'px Montserrat, "Helvetica Neue", Arial, sans-serif'; if ('letterSpacing' in x) x.letterSpacing = Math.round(px * (corto ? 0.5 : 0.2)) + 'px'; };
     fuente(); const ancho = x.measureText(am.txt || '').width; if (ancho > AN - 60) { px = Math.floor(px * (AN - 60) / ancho); fuente(); }
     x.fillText(am.txt || '', AN / 2, al / 2);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
