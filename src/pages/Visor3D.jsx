@@ -2628,7 +2628,9 @@ export function planta(m, z0, hSuelo, hTecho) {
   });
   // el espejo de la biblioteca sobra si la pared ya lleva el espejo dibujado en el alzado (si no, sale como una caja azul)
   const conEspejo = (m.a_medida || []).some(a => a.k === 'pan' && a.esp);
-  (m.equipos || []).filter(e => !e.cesped && !e.rack).forEach(e => g.add(maquina(conEspejo && /^espejo/i.test(e.nombre || '') && !e.mod3 ? { ...e, tapado: true } : e, m.altura)));
+  // y el armario alto de la biblioteca sobra donde Planos dibuja el mueble estantería a medida (se veían los dos, uno encima del otro)
+  const cajasEst = (m.a_medida || []).filter(a => a.k === 'est' && Array.isArray(a.pts) && a.pts.length).map(a => { const xs = a.pts.map(p => p[0]), ys = a.pts.map(p => p[1]); return [Math.min(...xs) - 40, Math.max(...xs) + 40, Math.min(...ys) - 40, Math.max(...ys) + 40]; });
+  (m.equipos || []).filter(e => !e.cesped && !e.rack).forEach(e => g.add(maquina((conEspejo && /^espejo/i.test(e.nombre || '') && !e.mod3) || (/^armario/i.test(e.nombre || '') && !e.mod3 && cajasEst.some(c => e.cx >= c[0] && e.cx <= c[1] && e.cy >= c[2] && e.cy <= c[3])) ? { ...e, tapado: true } : e, m.altura)));
   // obra a medida y tomas eléctricas dibujadas en Planos
   const luz = hex => matTiraLed(new THREE.Color(hex));
   (m.a_medida || []).forEach(am => { const x = piezaAMedida(am, luz); if (x) g.add(x); });
