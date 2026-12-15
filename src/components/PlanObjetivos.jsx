@@ -9,6 +9,7 @@ const COLOR = { pesimista: '#f59e0b', realista: '#baafa5', optimista: '#22c55e' 
 // debe coincidir con el servidor: solo estos niveles dan premio en cada capa
 const PREMIA = { mes: ['optimista'], trimestre: ['optimista'], 'año': ['realista', 'optimista'] };
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+const pct = (b, v) => (v > 0 ? (Math.round((b / v) * 1000) / 10).toLocaleString('es-ES') + ' %' : '—');
 const eur = n => Number(n || 0).toLocaleString('es-ES', { maximumFractionDigits: 0 }) + ' €';
 const caja = { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: 14 };
 const tenue = { fontSize: 11, color: 'rgba(255,255,255,0.45)' };
@@ -91,6 +92,9 @@ export function PlanEquipo() {
               <span style={tenue}>{plan.anual.siguiente ? `faltan ${eur(plan.anual.siguiente.falta)} para «${NOMBRE[plan.anual.siguiente.nivel]}»` : '¡Excelente conseguido!'}</span>
             </div>
             <Escalera titulo="Premio del año" datos={plan.anual} capa={R.año} />
+            {plan.anual.ventas.objetivos.realista > 0 && (
+              <div style={{ marginTop: 14, ...tenue }}>Margen que hay que sacar (beneficio ÷ ventas): {NIVELES.map(n => <span key={n} style={{ marginRight: 12 }}><span style={{ color: COLOR[n] }}>{NOMBRE[n]}</span> {pct(plan.anual.objetivos[n], plan.anual.ventas.objetivos[n])}</span>)}</div>
+            )}
             {plan.anual.ventas.objetivos.realista > 0 && (
               <div style={{ marginTop: 14 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
@@ -196,6 +200,7 @@ export function PlanEditor() {
         {NIVELES.map(n => <div key={n} className="ap-field" style={{ minWidth: 120, flex: 1 }}><label style={{ color: COLOR[n] }}>Año · {NOMBRE[n]} (€)</label><input type="number" min="0" className="ap-select" value={anual[metrica][n] ?? ''} onChange={e => ponAnual(n, e.target.value)} /></div>)}
         <button type="button" className="ap-btn ap-btn-ghost" onClick={reparte}>Repartir entre los 12 meses</button>
       </div>
+      <p style={{ margin: '0 0 12px', fontSize: 13 }}><strong>Margen que hay que sacar</strong> (beneficio ÷ ventas del año): {NIVELES.map(n => <span key={n} style={{ marginRight: 14 }}><span style={{ color: COLOR[n] }}>{NOMBRE[n]}</span> <strong>{pct(Number(anual.beneficio[n]) || 0, Number(anual.ventas[n]) || 0)}</strong></span>)}</p>
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
           <thead><tr style={{ ...tenue, textAlign: 'left', textTransform: 'uppercase', fontSize: 10.5 }}><th style={celda}>Mes</th>{NIVELES.map(n => <th key={n} style={{ ...celda, color: COLOR[n] }}>{NOMBRE[n]}</th>)}</tr></thead>
@@ -226,7 +231,7 @@ export function PlanEditor() {
               </tr>); })}
             {(() => { const v = mezcla.reduce((a, s) => a + Number(s.precio) * Number(s.unidades), 0), b = mezcla.reduce((a, s) => a + Number(s.precio) * Number(s.unidades) * (Number(s.margen) / 100), 0), ov = Object.fromEntries(NIVELES.map(n => [n, Number(anual.ventas[n]) || 0])), ob = Object.fromEntries(NIVELES.map(n => [n, Number(anual.beneficio[n]) || 0])); return (
               <tr style={{ fontWeight: 700 }}><td style={celda} colSpan={5}>Con esta mezcla</td>
-                <td style={celda}>{eur(v)}<div style={{ ...tenue, fontWeight: 400 }}>{nivelDe(v, ov) ? `nivel «${NOMBRE[nivelDe(v, ov)]}»` : 'por debajo del mínimo'}</div></td>
+                <td style={celda}>{eur(v)}<div style={{ ...tenue, fontWeight: 400 }}>margen medio {pct(b, v)}</div><div style={{ ...tenue, fontWeight: 400 }}>{nivelDe(v, ov) ? `nivel «${NOMBRE[nivelDe(v, ov)]}»` : 'por debajo del mínimo'}</div></td>
                 <td style={celda}>{eur(b)}<div style={{ ...tenue, fontWeight: 400 }}>{nivelDe(b, ob) ? `nivel «${NOMBRE[nivelDe(b, ob)]}»` : 'por debajo del mínimo'}</div></td><td /></tr>); })()}
           </tbody>
         </table>
