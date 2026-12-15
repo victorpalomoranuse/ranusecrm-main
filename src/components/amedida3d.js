@@ -132,13 +132,27 @@ function logoReal(g, S, x, y, z, hacerMat, escala = 1) {
     });
   });
 }
+// letras en relieve color piedra sobre el corten (como los rótulos de fachada de referencia): serif elegante, muy espaciada, con sombra para dar volumen
+let fuenteRotulo = null;
 function letrero(texto, alto) {
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 384;
-  const cx = cv.getContext('2d');
-  cx.font = '800 300px Montserrat, Arial, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  cx.shadowColor = '#ffb347'; cx.shadowBlur = 40; cx.fillStyle = '#ffe2a8'; cx.fillText(texto, 512, 200, 980);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.Mesh(new THREE.PlaneGeometry(alto * 2.67 * CM, alto * CM), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+  const cv = document.createElement('canvas'); cv.width = 1536; cv.height = 512;
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const pinta = () => {
+    const cx = cv.getContext('2d'); cx.clearRect(0, 0, 1536, 512);
+    cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    const px = 300; cx.font = '600 ' + px + 'px Cinzel, "Trajan Pro", "Times New Roman", serif';
+    if ('letterSpacing' in cx) cx.letterSpacing = Math.round(px * 0.28) + 'px';
+    const w = cx.measureText(texto).width, k = w > 1440 ? 1440 / w : 1;
+    cx.save(); cx.translate(768 + (('letterSpacing' in cx) ? px * 0.14 : 0), 270); cx.scale(k, k);
+    cx.shadowColor = 'rgba(0,0,0,0.55)'; cx.shadowBlur = 14; cx.shadowOffsetX = 5; cx.shadowOffsetY = 7;
+    cx.fillStyle = '#d9cdb5'; cx.fillText(texto, 0, 0);
+    cx.shadowColor = 'transparent'; cx.fillStyle = '#efe6d3'; cx.fillText(texto, -2, -2);
+    cx.restore(); t.needsUpdate = true;
+  };
+  pinta();
+  if (!fuenteRotulo && typeof FontFace !== 'undefined') fuenteRotulo = new FontFace('Cinzel', 'url(/fonts/Cinzel.ttf)').load().then(ff => { document.fonts.add(ff); return true; }).catch(() => false);
+  if (fuenteRotulo) fuenteRotulo.then(ok => { if (ok) pinta(); });
+  return new THREE.Mesh(new THREE.PlaneGeometry(alto * 3 * CM, alto * CM), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.7, metalness: 0, alphaTest: 0.02 }));
 }
 
 const PIEZAS = {
@@ -208,7 +222,7 @@ const PIEZAS = {
     caja(g, W, H, D, 0, z0, 0, mat(0xffffff, { map: oxido, roughness: 0.9, metalness: 0.1 }));
     tira(g, W, z0 + 1, D + 0.4, luz);
     if (!am.txt) return;
-    const t = letrero(am.txt, Math.min(H * 0.34, W * 0.3));
+    const t = letrero(am.txt, Math.min(H * 0.2, W * 0.12));
     t.position.set(0, (z0 + H * 0.58) * CM, (D + 0.5) * CM); g.add(t);
   },
 };
