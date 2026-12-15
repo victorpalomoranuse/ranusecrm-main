@@ -156,14 +156,16 @@ function PanelRitmo() {
               <tbody>
                 {escenarios.map(esc => {
                   const e = ritmo.porEscenario[esc];
+                  const falta = Math.max(e.objetivoAnual - (ritmo.generadoCobrado || 0), 0);
+                  const celdaNecesita = (v) => (falta <= 0 ? '¡Cumplido! 🎉' : v != null ? fmt(v) : `No se llegó · faltaron ${fmt(falta)}`);
                   const vaBien = e.ritmoActualMensualCobrado != null && e.ritmoNecesarioMensualCobrado != null && e.ritmoActualMensualCobrado >= e.ritmoNecesarioMensualCobrado;
                   return (
                     <tr key={esc} style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
                       <td style={{ padding: '8px', color: ESCENARIO_COLOR[esc], fontWeight: 600 }}>{ESCENARIO_LABEL[esc]}</td>
                       <td style={{ padding: '8px' }}>{fmt(e.objetivoAnual)}</td>
                       <td style={{ padding: '8px', color: vaBien ? '#22c55e' : '#f5b748' }}>{e.ritmoActualMensualCobrado != null ? fmt(e.ritmoActualMensualCobrado) : '—'}</td>
-                      <td style={{ padding: '8px', fontWeight: 600 }}>{e.ritmoNecesarioMensualCobrado != null ? fmt(e.ritmoNecesarioMensualCobrado) : '¡Cumplido! 🎉'}</td>
-                      <td style={{ padding: '8px', fontWeight: 600 }}>{e.ritmoNecesarioTrimestralCobrado != null ? fmt(e.ritmoNecesarioTrimestralCobrado) : '¡Cumplido! 🎉'}</td>
+                      <td style={{ padding: '8px', fontWeight: 600 }}>{celdaNecesita(e.ritmoNecesarioMensualCobrado)}</td>
+                      <td style={{ padding: '8px', fontWeight: 600 }}>{celdaNecesita(e.ritmoNecesarioTrimestralCobrado)}</td>
                     </tr>
                   );
                 })}
