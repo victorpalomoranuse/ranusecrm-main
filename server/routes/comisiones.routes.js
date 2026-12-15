@@ -59,6 +59,20 @@ function claveDePeriodo(fechaISO, tipo) {
 }
 
 // Rango de fechas [desde, hasta] que cubre un periodo, para poder filtrar en SQL
+// Alta y baja de cada persona del equipo (mes AAAA-MM). Se guarda aparte, sin tocar su historial: quien se va deja de repartirse
+// beneficio a partir de su baja, pero sus periodos y pagos anteriores siguen igual.
+async function cargarVigencia() {
+  const { data } = await supabase.from('sync_estado').select('valor').eq('clave', 'equipo_vigencia').maybeSingle();
+  try { return data?.valor ? JSON.parse(data.valor) : {}; } catch { return {}; }
+}
+const MES_RE = /^\d{4}-\d{2}$/;
+// ¿estaba en el equipo en algún momento entre estas dos fechas (AAAA-MM-DD)?
+const vigenteEntre = (vig, nombre, desde, hasta) => {
+  const v = vig?.[nombre]; if (!v) return true;
+  if (v.desde && v.desde > hasta.slice(0, 7)) return false;
+  if (v.hasta && v.hasta < desde.slice(0, 7)) return false;
+  return true;
+};
 function rangoDePeriodo(periodo_tipo, periodo) {
   if (periodo_tipo === 'año') {
     const y = Number(periodo);
@@ -87,7 +101,8 @@ function rangoDePeriodo(periodo_tipo, periodo) {
 async function calcularComisiones(periodo_tipo, periodo) {
   const { desde, hasta } = rangoDePeriodo(periodo_tipo, periodo);
 
-  const [{ data: equipo, error: errEq }, { data: movimientos, error: errMov }, { data: ventasEjecucion, error: errVentas }] = await Promise.all([
+  const vigencia = await cargarVigencia();
+  const [{ data: equipoTodos, error: errEq }, { data: movimientos, error: errMov }, { data: ventasEjecucion, error: errVentas }] = await Promise.all([
     supabase.from('equipo_comisiones').select('*').eq('activo', true).order('nombre'),
     supabase.from('finanzas_movimientos').select('tipo, monto, categoria, beneficiario, fecha, venta_id').gte('fecha', desde).lte('fecha', hasta),
     supabase.from('ventas').select('id, valor, prevision_gastos, client_project_id, cerrada').eq('tipo_proyecto', 'con_ejecucion').not('prevision_gastos', 'is', null),
@@ -95,6 +110,7 @@ async function calcularComisiones(periodo_tipo, periodo) {
   if (errEq) throw errEq;
   if (errMov) throw errMov;
   if (errVentas) throw errVentas;
+  const equipo = (equipoTodos || []).filter(m => vigenteEntre(vigencia, m.nombre, desde, hasta));
 
   const ingresos = movimientos.filter(m => m.tipo === 'ingreso').reduce((s, m) => s + Number(m.monto), 0);
   const gastosOperativos = movimientos.filter(m => m.tipo === 'gasto' && m.categoria !== 'Comisiones').reduce((s, m) => s + Number(m.monto), 0);
@@ -194,7 +210,8 @@ router.get('/config', authenticateToken, requireFinanzas, async (req, res) => {
   try {
     const { data, error } = await supabase.from('equipo_comisiones').select('*, employee:employees(id, name)').order('nombre', { ascending: true });
     if (error) throw error;
-    res.json({ equipo: data });
+    const vig = await cargarVigencia();
+    res.json({ equipo: data.map(m => ({ ...m, desde: vig[m.nombre]?.desde || '', hasta: vig[m.nombre]?.hasta || '' })) });
   } catch (error) {
     console.error('Error al listar comisiones:', error);
     res.status(500).json({ error: 'Error al listar comisiones' });
@@ -207,8 +224,18 @@ router.get('/config', authenticateToken, requireFinanzas, async (req, res) => {
  */
 router.put('/config', authenticateToken, requireFinanzas, async (req, res) => {
   try {
-    const { nombre, porcentaje, notas, activo = true, employee_id } = req.body;
+    const { nombre, porcentaje, notas, activo = true, employee_id, desde, hasta } = req.body;
     if (!nombre?.trim()) return res.status(400).json({ error: 'nombre requerido' });
+    if ((desde !== undefined || hasta !== undefined)) {
+      const vig = await cargarVigencia();
+      const act = { ...(vig[nombre.trim()] || {}) };
+      if (desde !== undefined) { if (desde && !MES_RE.test(desde)) return res.status(400).json({ error: 'alta inválida' }); act.desde = desde || undefined; }
+      if (hasta !== undefined) { if (hasta && !MES_RE.test(hasta)) return res.status(400).json({ error: 'baja inválida' }); act.hasta = hasta || undefined; }
+      if (act.desde || act.hasta) vig[nombre.trim()] = act; else delete vig[nombre.trim()];
+      const { error: ev } = await supabase.from('sync_estado').upsert({ clave: 'equipo_vigencia', valor: JSON.stringify(vig), updated_at: new Date().toISOString() }, { onConflict: 'clave' });
+      if (ev) throw ev;
+      if (porcentaje === undefined) return res.json({ ok: true });
+    }
     if (porcentaje === undefined || isNaN(parseFloat(porcentaje))) return res.status(400).json({ error: 'porcentaje inválido' });
 
     const { data, error } = await supabase
@@ -533,7 +560,12 @@ async function periodosDeComision(employeeId, nombre, tipo) {
 // Nombres del equipo, para que quien tenga permiso de Finanzas elija de quién ver el panel Mis Comisiones
 router.get('/equipo/nombres', authenticateToken, requireFinanzas, async (req, res) => {
   const { data } = await supabase.from('equipo_comisiones').select('nombre').eq('activo', true).order('nombre');
-  res.json({ nombres: (data || []).map(x => x.nombre), esAdmin: req.user?.role === 'admin_superior' });
+  const vig = await cargarVigencia();
+  const hoy = new Date().toISOString().slice(0, 10), mes = hoy.slice(0, 7);
+  const lista = (data || []).map(x => x.nombre);
+  const vigentes = lista.filter(n => vigenteEntre(vig, n, mes + '-01', hoy));
+  const todos = req.query.antiguos === '1';
+  res.json({ nombres: todos ? lista : vigentes, hayAntiguos: lista.length > vigentes.length, esAdmin: req.user?.role === 'admin_superior' });
 });
 
 router.get('/mia/periodos', authenticateToken, async (req, res) => {
@@ -625,8 +657,13 @@ router.put('/publicacion', authenticateToken, requireFinanzas, async (req, res) 
 router.get('/equipo/periodos', authenticateToken, requireFinanzas, async (req, res) => {
   try {
     const tipo = TIPOS_PERIODO.includes(req.query.tipo) ? req.query.tipo : 'mes';
-    const { data: equipo, error } = await supabase.from('equipo_comisiones').select('*').eq('activo', true).order('nombre');
+    const { data: equipoTodos, error } = await supabase.from('equipo_comisiones').select('*').eq('activo', true).order('nombre');
     if (error) throw error;
+    const vig = await cargarVigencia();
+    const hoy = new Date().toISOString().slice(0, 10);
+    const vigentes = (equipoTodos || []).filter(m => vigenteEntre(vig, m.nombre, hoy.slice(0, 7) + '-01', hoy));
+    const equipo = req.query.antiguos === '1' ? equipoTodos : vigentes;
+    const hayAntiguos = (equipoTodos || []).length > vigentes.length;
 
     const { data: asignaciones } = await supabase.from('venta_comisiones').select('employee_id');
     const conProyectos = new Set((asignaciones || []).map(a => a.employee_id));
@@ -637,7 +674,7 @@ router.get('/equipo/periodos', authenticateToken, requireFinanzas, async (req, r
       return { nombre: miembro.nombre, employeeId: miembro.employee_id || null, modelo: tieneProyectos ? 'por_proyecto' : 'global', periodos };
     }));
 
-    res.json({ tipo, equipo: resultado });
+    res.json({ tipo, equipo: resultado, hayAntiguos });
   } catch (error) {
     console.error('Error al calcular los periodos del equipo:', error);
     res.status(500).json({ error: 'Error al calcular los periodos del equipo' });

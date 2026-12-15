@@ -398,14 +398,16 @@ function EquipoPeriodos() {
   const [pagando, setPagando] = useState(null);
   const [verComo, setVerComo] = useState(null); // nombre de la persona cuyo panel se está viendo
   const [verEnVivo, setVerEnVivo] = useState(false);
+  const [antiguos, setAntiguos] = useState(false);
+  const [hayAntiguos, setHayAntiguos] = useState(false);
 
   const cargar = useCallback(() => {
     setLoading(true);
-    return api.get('/comisiones/equipo/periodos', { params: { tipo } })
-      .then(r => setEquipo(r.data.equipo || []))
+    return api.get('/comisiones/equipo/periodos', { params: { tipo, antiguos: antiguos ? 1 : undefined } })
+      .then(r => { setEquipo(r.data.equipo || []); setHayAntiguos(!!r.data.hayAntiguos); })
       .catch(() => setEquipo(null))
       .finally(() => setLoading(false));
-  }, [tipo]);
+  }, [tipo, antiguos]);
 
   useEffect(() => { cargar(); }, [cargar]);
 
@@ -437,6 +439,9 @@ function EquipoPeriodos() {
           ))}
         </div>
       </div>
+      {(hayAntiguos || antiguos) && (
+        <label style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 11, color: 'rgba(255,255,255,0.5)', marginBottom: 8, cursor: 'pointer' }}><input type="checkbox" checked={antiguos} onChange={e => setAntiguos(e.target.checked)} /> Ver también a quien ya no está en el equipo (su historial y pagos se conservan)</label>
+      )}
       {(equipo || []).length > 0 && (
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 }}>
           <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>Ver el panel de:</span>
@@ -681,6 +686,10 @@ function ComisionesConfigModal({ onClose, onSaved }) {
     try { await api.put('/comisiones/config', { nombre: miembro.nombre, porcentaje: miembro.porcentaje, employee_id: employee_id || null }); cargar(); } catch {}
   };
 
+  const guardarVigencia = async (miembro, campos) => {
+    try { await api.put('/comisiones/config', { nombre: miembro.nombre, ...campos }); cargar(); } catch {}
+  };
+
   const eliminar = async (id) => {
     try { await api.delete(`/comisiones/config/${id}`); cargar(); } catch {}
   };
@@ -714,9 +723,12 @@ function ComisionesConfigModal({ onClose, onSaved }) {
                 <option value="">Sin cuenta CRM</option>
                 {empleados.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
               </select>
+              <label style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>alta <input type="month" className="ap-select" style={{ width: 130 }} defaultValue={m.desde || ''} onBlur={e => { if ((e.target.value || '') !== (m.desde || '')) guardarVigencia(m, { desde: e.target.value }); }} /></label>
+              <label style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>último mes <input type="month" className="ap-select" style={{ width: 130 }} defaultValue={m.hasta || ''} onBlur={e => { if ((e.target.value || '') !== (m.hasta || '')) guardarVigencia(m, { hasta: e.target.value }); }} /></label>
               <button className="ap-btn-icon" onClick={() => eliminar(m.id)}><Trash2 size={13} /></button>
             </div>
           ))}
+          <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)' }}>«Último mes»: a partir del mes siguiente ya no se le reparte beneficio, pero su historial y sus pagos se quedan. «Alta»: desde qué mes cuenta.</p>
           <form onSubmit={añadir} style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 12, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 12 }}>
             <input value={nombreNuevo} onChange={e => setNombreNuevo(e.target.value)} placeholder="Nombre" className="ap-select" style={{ flex: 1 }} />
             <input type="number" step="0.5" min="0" max="100" value={pctNuevo} onChange={e => setPctNuevo(e.target.value)} placeholder="%" className="ap-select" style={{ width: 80 }} />
