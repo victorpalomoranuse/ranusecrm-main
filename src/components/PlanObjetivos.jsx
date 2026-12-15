@@ -99,9 +99,22 @@ export function PlanEquipo() {
               <div style={{ marginTop: 14 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                   <strong style={{ fontSize: 13 }}>Ventas del año</strong>
-                  <span style={tenue}>{eur(plan.anual.ventas.valor)} de {eur(plan.anual.ventas.objetivos.realista)} · {plan.anual.ventas.siguiente ? `faltan ${eur(plan.anual.ventas.siguiente.falta)} para «${NOMBRE[plan.anual.ventas.siguiente.nivel]}»` : '¡Excelente conseguido!'}</span>
+                  <span style={tenue}>{eur(plan.anual.ventas.valor)} vendidos · {plan.anual.ventas.siguiente ? `faltan ${eur(plan.anual.ventas.siguiente.falta)} para «${NOMBRE[plan.anual.ventas.siguiente.nivel]}»` : '¡Excelente conseguido!'}</span>
                 </div>
                 <Barra valor={plan.anual.ventas.valor} objetivos={plan.anual.ventas.objetivos} />
+                <div style={{ overflowX: 'auto', marginTop: 12 }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                    <thead><tr style={{ ...tenue, textAlign: 'left', textTransform: 'uppercase', fontSize: 10.5 }}><th style={{ padding: '3px 4px' }}>Qué hay que lograr</th><th style={{ padding: '3px 4px' }}>Ventas / año</th><th style={{ padding: '3px 4px' }}>Ventas / trimestre</th><th style={{ padding: '3px 4px' }}>Ventas / mes</th><th style={{ padding: '3px 4px' }}>Beneficio / año</th><th style={{ padding: '3px 4px' }}>Beneficio / mes</th></tr></thead>
+                    <tbody>{NIVELES.map(n => (
+                      <tr key={n}><td style={{ padding: '4px', color: COLOR[n], fontWeight: 600 }}>{NOMBRE[n]}</td>
+                        <td style={{ padding: '4px' }}>{eur(plan.anual.ventas.objetivos[n])}</td>
+                        <td style={{ padding: '4px' }}>{eur(Math.round(plan.anual.ventas.objetivos[n] / 4))}</td>
+                        <td style={{ padding: '4px' }}>{eur(Math.round(plan.anual.ventas.objetivos[n] / 12))}</td>
+                        <td style={{ padding: '4px' }}>{eur(plan.anual.objetivos[n])}</td>
+                        <td style={{ padding: '4px' }}>{eur(Math.round(plan.anual.objetivos[n] / 12))}</td></tr>
+                    ))}</tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>
@@ -118,12 +131,12 @@ export function PlanEquipo() {
 
           {plan.mezcla.guardada && plan.mezcla.servicios.some(s => NIVELES.some(n => s.unidades[n] > 0)) && (
             <div style={{ ...caja, marginBottom: 14, overflowX: 'auto' }}>
-              <strong style={{ fontSize: 14 }}>Qué hay que vender en {año}</strong>
+              <strong style={{ fontSize: 14 }}>Qué hay que vender cada mes en {año}</strong>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5, marginTop: 8 }}>
                 <thead><tr style={{ ...tenue, textAlign: 'left', textTransform: 'uppercase', fontSize: 10.5 }}><th style={{ padding: '3px 4px' }}>Servicio</th>{NIVELES.map(n => <th key={n} style={{ padding: '3px 4px', color: COLOR[n] }}>{NOMBRE[n]}</th>)}</tr></thead>
                 <tbody>{plan.mezcla.servicios.filter(s => NIVELES.some(n => s.unidades[n] > 0)).map(s => (
                   <tr key={s.id}><td style={{ padding: '4px' }}>{s.nombre}{s.precio > 0 && <span style={tenue}> · {eur(s.precio)}</span>}</td>
-                    {NIVELES.map(n => <td key={n} style={{ padding: '4px' }}><strong>{s.unidades[n]}</strong> <span style={tenue}>al año · ≈ {Math.round((s.unidades[n] / 12) * 10) / 10}/mes</span></td>)}</tr>
+                    {NIVELES.map(n => <td key={n} style={{ padding: '4px' }}><strong>{Math.round((s.unidades[n] / 12) * 10) / 10}</strong> <span style={tenue}>al mes · {s.unidades[n]} al año</span></td>)}</tr>
                 ))}</tbody>
               </table>
             </div>
@@ -138,6 +151,8 @@ export function PlanEquipo() {
               <div style={{ margin: '10px 0 4px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 6 }}><span>Ventas del mes</span><span style={tenue}>{eur(m.ventas.valor)} de {eur(m.ventas.objetivos.realista)}{m.ventas.siguiente ? ` · faltan ${eur(m.ventas.siguiente.falta)} para «${NOMBRE[m.ventas.siguiente.nivel]}»` : ' · ¡Excelente!'}</span></div>
                 <Barra valor={m.ventas.valor} objetivos={m.ventas.objetivos} />
+                <div style={{ ...tenue, marginTop: 6 }}>Ventas del mes: {NIVELES.map(n => <span key={n} style={{ marginRight: 12 }}><span style={{ color: COLOR[n] }}>{NOMBRE[n]}</span> {eur(m.ventas.objetivos[n])}</span>)}</div>
+                <div style={{ ...tenue, marginTop: 2 }}>Ventas del trimestre T{Math.floor(idx / 3) + 1} ({eur(q.ventas.valor)} vendidos): {NIVELES.map(n => <span key={n} style={{ marginRight: 12 }}><span style={{ color: COLOR[n] }}>{NOMBRE[n]}</span> {eur(q.ventas.objetivos[n])}</span>)}</div>
               </div>
             )}
             <p style={{ margin: '8px 0 0', fontSize: 13 }}>
