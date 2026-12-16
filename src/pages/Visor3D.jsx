@@ -2720,7 +2720,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const ocultarRef = useRef(null);
   useEffect(() => { api3d.current.despertar?.(); }); // cualquier cambio en la pantalla (estado de React) vuelve a dibujar un momento
   const [herr, setHerr] = useState('sel');
-  const irEspacio = k => { const antes = espacioRef.current; setLuzSel(null); setEspacio(k); setRenderAbierto(k === 'render'); if (k === 'render' && antes !== 'render') setPestanaRender('ambiente'); if (k === 'modelado') { setFormaDib('rect'); setHerr('dibCara'); } else if (antes === 'modelado') setHerr('sel'); };
+  const irEspacio = k => { const antes = espacioRef.current; setLuzSel(null); setEspacio(k); setRenderAbierto(k === 'render'); if (k === 'render' && antes !== 'render') setPestanaRender('ambiente'); if (antes !== k && (k === 'modelado' || antes === 'modelado')) setHerr('sel'); if (k === 'modelado' && antes !== k) setAyudaAbierta(false); };
   useEffect(() => { const m = api3d.current.modelador; if (!m) return; if (herr === 'dibCara') m.herramientaElegida(); else m.salir(); }, [herr]);         // 'sel' | 'caja'
   const herrRef = useRef('sel');
   const entrarAlzadoRef = useRef(null);
@@ -3328,7 +3328,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       }
     };
     const enCampo = e => { const t = (e.target?.tagName || '').toLowerCase(); return t === 'input' || t === 'textarea' || t === 'select' || e.target?.isContentEditable; };
-    const tDown = e => { if (enCampo(e) || e.ctrlKey || e.metaKey || e.altKey) return; const k = { arrowup: 'w', arrowdown: 's', arrowleft: 'a', arrowright: 'd' }[e.key.toLowerCase()] || e.key.toLowerCase(); if (!cliente && (k === '+' || k === '=' || k === '-' || k === '_')) { api3d.current.cambiaVel?.(k === '+' || k === '=' ? 1 : -1); e.preventDefault(); return; } if (k.length === 1 && 'wasdqe'.includes(k)) { teclas.add(k); e.preventDefault(); } else if (k === 'shift') teclas.add('shift'); };
+    const tDown = e => { if (enCampo(e) || e.ctrlKey || e.metaKey || e.altKey || (espacioRef.current === 'modelado' && !api3d.current.persona)) return; const k = { arrowup: 'w', arrowdown: 's', arrowleft: 'a', arrowright: 'd' }[e.key.toLowerCase()] || e.key.toLowerCase(); if (!cliente && (k === '+' || k === '=' || k === '-' || k === '_')) { api3d.current.cambiaVel?.(k === '+' || k === '=' ? 1 : -1); e.preventDefault(); return; } if (k.length === 1 && 'wasdqe'.includes(k)) { teclas.add(k); e.preventDefault(); } else if (k === 'shift') teclas.add('shift'); };
     const tUp = e => { teclas.delete({ arrowup: 'w', arrowdown: 's', arrowleft: 'a', arrowright: 'd' }[e.key.toLowerCase()] || e.key.toLowerCase()); };
     window.addEventListener('keydown', tDown); window.addEventListener('keyup', tUp); const alPerderFoco = () => teclas.clear();
     window.addEventListener('blur', alPerderFoco);
@@ -3890,7 +3890,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       else { setHerr('pincel'); setMatAbierto(true); setGuardado('Material copiado: haz clic en lo que quieras pintar'); }
     };
     const onDownD = e => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || ['orbita', 'mano'].includes(herrRef.current)) return;
       if (api3d.current.modelador?.down(e)) { e.stopPropagation(); return; }
       if (herrRef.current === 'pincel' || herrRef.current === 'gotero') return;
       if (esPoli(herrRef.current)) {
@@ -3977,14 +3977,16 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       }
       let sel = actuales;
       if (!actuales.includes(ob.id)) { sel = [ob.id, ...miembros(ob).filter(i => i !== ob.id)]; setSelObj(ob.id); setMulti({ base: ob.id, ids: sel.slice(1) }); }
-      if (o.userData.sinArrastre || ob.bloqueado || !puedeMoverObj(ob)) return;
+      if (espacioRef.current === 'modelado' || o.userData.sinArrastre || ob.bloqueado || !puedeMoverObj(ob)) return;
       const p = puntoSuelo(e); if (!p) return;
       const otros = sel.filter(i => i !== ob.id).map(i => objsRef.current.find(x => x.id === i)).filter(q => q && !q.pts && !q.bloqueado).map(q => ({ id: q.id, dx0: q.cx - ob.cx, dy0: q.cy - ob.cy }));
       ctrl.enabled = false; arrastre = { id: ob.id, dx: ob.cx - p.x, dy: ob.cy - p.y, mov: false, otros };
       e.stopPropagation();
     };
     const onMoveD = e => {
-      if (api3d.current.modelador?.move(e)) return;
+      if (espacioRef.current === 'modelado' && (e.target !== dom || (e.buttons & 6))) {
+        modelador.fuera();
+      } else if (api3d.current.modelador?.move(e)) return;
       if (vertDrag) {
         const ob = vertDrag.ob, esf = vertDrag.esfera, r = dom.getBoundingClientRect();
         p2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -4072,6 +4074,10 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       }
     };
     const onUpD = e => {
+      if (espacioRef.current === 'modelado') {
+        if (e.button !== 0) return;
+        if (e.target !== dom && modelador.activo()) { modelador.soltarFuera(); return; }
+      }
       if (api3d.current.modelador?.up(e)) return;
       if (vertDrag) { const vd = vertDrag; vertDrag = null; ctrl.enabled = true; if (vd.p) setObjs(prev => prev.map(x => (x.id === vd.id ? { ...x, pts: x.pts.map((q, i) => (i === vd.idx ? vd.p : q)) } : x))); return; }
       if (focoAbajo) {
@@ -4213,11 +4219,14 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         if (a.mov && a.cx != null) setObjs(prev => prev.map(x => { if (x.id === a.id) return { ...x, cx: a.cx, cy: a.cy, ...(a.rot !== undefined ? { rot: a.rot } : {}) }; const q = a.otros.find(t => t.id === x.id); return q ? { ...x, cx: a.cx + q.dx0, cy: a.cy + q.dy0 } : x; }));
       }
     };
+    const cancelaModelo = () => { if (espacioRef.current === 'modelado') modelador.salir(); };
+    window.addEventListener('blur', cancelaModelo);
+    window.addEventListener('pointercancel', cancelaModelo);
     if (!cliente) el.addEventListener('pointerdown', onDownD, true);
     if (!cliente) window.addEventListener('pointermove', onMoveD);
     if (!cliente) window.addEventListener('pointerup', onUpD);
 
-    return () => { evsD.forEach(n => window.removeEventListener(n, despertar)); window.removeEventListener('visor3d-tex', despertar); window.removeEventListener('resize', despertar); window.removeEventListener('keydown', onTecla); el.removeEventListener('pointerdown', onDownD, true); window.removeEventListener('pointermove', onMoveD); window.removeEventListener('pointerup', onUpD); vivo = false; clearTimeout(pausa); window.removeEventListener('blur', alPerderFoco); ctrl.removeEventListener('change', despertar); ctrl.dispose(); api3d.current.reflejoRT?.dispose(); clearInterval(reloj); dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointerup', onUp); dom.removeEventListener('dblclick', onDbl); dom.removeEventListener('click', onTriple); cancelAnimationFrame(raf); window.removeEventListener('resize', ajustar); window.removeEventListener('keydown', tDown); window.removeEventListener('keyup', tUp); renderer.dispose(); el.removeChild(renderer.domElement); };
+    return () => { modelador.destruir(); window.removeEventListener('blur', cancelaModelo); window.removeEventListener('pointercancel', cancelaModelo); evsD.forEach(n => window.removeEventListener(n, despertar)); window.removeEventListener('visor3d-tex', despertar); window.removeEventListener('resize', despertar); window.removeEventListener('keydown', onTecla); el.removeEventListener('pointerdown', onDownD, true); window.removeEventListener('pointermove', onMoveD); window.removeEventListener('pointerup', onUpD); vivo = false; clearTimeout(pausa); window.removeEventListener('blur', alPerderFoco); ctrl.removeEventListener('change', despertar); ctrl.dispose(); api3d.current.reflejoRT?.dispose(); clearInterval(reloj); dom.removeEventListener('pointerdown', onDown); dom.removeEventListener('pointerup', onUp); dom.removeEventListener('dblclick', onDbl); dom.removeEventListener('click', onTriple); cancelAnimationFrame(raf); window.removeEventListener('resize', ajustar); window.removeEventListener('keydown', tDown); window.removeEventListener('keyup', tUp); renderer.dispose(); el.removeChild(renderer.domElement); };
   }, [id]);
 
   // Colores de muros y suelos (cambian sin rehacer el plano)
@@ -4805,6 +4814,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   useEffect(() => {
     const a = api3d.current; if (!a.scene) return;
     ['gizmoG', 'cotasG'].forEach(k => { if (a[k]) { a.scene.remove(a[k]); a[k].traverse(x => { x.geometry?.dispose(); x.material?.map?.dispose?.(); x.material?.dispose?.(); }); a[k] = null; } });
+    if (modelado) return;
     const ob = objs.find(x => x.id === selObj);
     // una máquina de otra planta está desplazada (alineación de plantas): el gizmo y las cotas se colocan donde está de verdad, no en sus coordenadas sueltas
     let offE = [0, 0, 0]; if (!ob && seleccion) { a.raiz?.updateMatrixWorld(true); a.raiz?.traverse(g => { if (g.userData.equipo?.id === seleccion.id && g.userData.equipo?.cid !== undefined && !g.parent?.userData?.equipo) { const w = new THREE.Vector3(); g.getWorldPosition(w); offE = [w.x / CM - seleccion.cx, w.z / CM - seleccion.cy, w.y / CM - (seleccion.z0 || 0)]; } }); if (Math.abs(offE[0]) < 0.5 && Math.abs(offE[1]) < 0.5 && Math.abs(offE[2]) < 0.5) offE = [0, 0, 0]; }
@@ -6041,7 +6051,13 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       formasDeTexto(o.texto, o.fuente, o.disp || 'horizontal').then(norm => { if (norm) cambiar(o.id, { formas: norm.formas, ratio: norm.alto / 100, alto: Math.round(norm.alto * o.w / 100), tv: 2 }); }).catch(() => {});
     });
   }, [objs, estado]); // eslint-disable-line react-hooks/exhaustive-deps
-  const borrar = idObj => { setObjs(prev => prev.filter(o => o.id !== idObj)); setSelObj(null); };
+  const borrar = idObj => {
+    setObjs(prev => {
+      const corte = prev.find(o => o.id === idObj)?.corte?.id;
+      return prev.filter(o => o.id !== idObj).map(o => corte && o.corte?.id === corte ? { ...o, corte: undefined } : o);
+    });
+    setSelObj(null);
+  };
   const duplicar = idObj => {
     const o = objs.find(x => x.id === idObj); if (!o) return;
     if (o.grupo) { // si forma parte de un grupo o componente se copia el grupo entero, con un grupo nuevo
@@ -6161,6 +6177,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   };
   const moverSel = c => setObjs(prev => prev.map(o => { if (!idsSel.includes(o.id) || o.bloqueado) return o; const r = {}; for (const k of Object.keys(c)) r[k] = k === 'z0' ? Math.max(0, (o.z0 || 0) + c[k]) : (o[k] || 0) + c[k]; return { ...o, ...r }; }));
   const objSel = objs.find(o => o.id === selObj) || null;
+  const recorteSel = modelado && !selExtra.length && objSel?.corte?.id && !objSel.bloqueado
+    && objs.some(o => o.id !== objSel.id && o.corte?.id === objSel.corte.id) ? objSel : null;
   useEffect(() => { const bloq = espacio !== 'modelado'; if (objs.some(o => o.modelado && !!o.bloqueado !== bloq)) { saltoRef.current = true; setObjs(prev => prev.map(o => (o.modelado && !!o.bloqueado !== bloq ? { ...o, bloqueado: bloq } : o))); } }, [espacio, objs]); // eslint-disable-line react-hooks/exhaustive-deps
   const aplicarSnap = s => { saltoRef.current = true; setObjs(s.objs); setAcab(s.acab); setRodapie(s.rodapie); setGuias(s.guias); };
   const deshacer = () => {
@@ -6177,7 +6195,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   };
   useEffect(() => {
     const onKey = e => {
-      if (cliente) return;
+      if (cliente || (modelado && e.defaultPrevented)) return;
       const tag = (e.target?.tagName || '').toLowerCase(), tipoIn = (e.target?.type || '').toLowerCase();
       const escribiendo = (tag === 'input' && !['number', 'range', 'color', 'checkbox'].includes(tipoIn)) || tag === 'textarea' || e.target?.isContentEditable;
       if (escribiendo) return;
@@ -6190,7 +6208,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (['poli', 'zonaS', 'zonaT', 'zonaP', 'sigue', 'carril', 'led', 'muro'].includes(herr) && (k === 'enter' || k === 'escape' || k === 'backspace' || /^[0-9.,]$/.test(k))) return;
       if (['poli', 'zonaS', 'zonaT', 'sigue', 'carril', 'led'].includes(herr) && ['arrowleft', 'arrowright', 'arrowdown'].includes(k)) { e.preventDefault(); return; } // las flechas bloquean el eje al dibujar, no mueven el objeto // lo gestiona la propia herramienta
       if (modelado && !e.ctrlKey && !e.metaKey && !e.altKey) { // teclas de SketchUp en el espacio Modelar
-        const sk = { e: () => setHerr('borra'), f: () => setHerr('offset'), m: () => setHerr('mover'), q: () => setHerr('rota'), s: () => setHerr('escala'), o: () => setHerr('orbita'), a: () => { setFormaDib('arco'); setHerr('dibCara'); }, l: () => { setFormaDib('linea'); setHerr('dibCara'); } }[k];
+        if (k === 'z' && e.shiftKey) { e.preventDefault(); vista('persp'); return; }
+        const sk = { h: () => setHerr('mano'), e: () => setHerr('borra'), f: () => setHerr('offset'), m: () => setHerr('mover'), q: () => setHerr('rota'), s: () => setHerr('escala'), o: () => setHerr('orbita'), a: () => { setFormaDib('arco'); setHerr('dibCara'); }, l: () => { setFormaDib('linea'); setHerr('dibCara'); } }[k];
         if (sk) { e.preventDefault(); sk(); return; }
       }
       if (k === 'h' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); ocultarRef.current?.(); return; }
@@ -6209,7 +6228,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         const c = { arrowleft: { cx: o.cx - paso }, arrowright: { cx: o.cx + paso }, arrowup: { cy: o.cy - paso }, arrowdown: { cy: o.cy + paso }, pageup: { z0: (o.z0 || 0) + paso }, pagedown: { z0: Math.max(0, (o.z0 || 0) - paso) } }[k];
         cambiar(selObj, c); return;
       }
-      if (k === 'r' && selObj && !ctrl) { const o = objs.find(x => x.id === selObj); if (o && !o.bloqueado) cambiar(selObj, { rot: ((o.rot || 0) + 90) % 360 }); return; }
+      if (k === 'r' && selObj && !ctrl && !modelado) { const o = objs.find(x => x.id === selObj); if (o && !o.bloqueado) cambiar(selObj, { rot: ((o.rot || 0) + 90) % 360 }); return; }
       if (k === '/' || (ctrl && k === 'k')) { e.preventDefault(); setCmdPal({ q: '', i: 0 }); return; }
       if (ctrl) return;
       const cmdTecla = comandos().find(x => x.t === k);
@@ -6286,7 +6305,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const chatFin = useRef(null);
   useEffect(() => { chatFin.current?.scrollIntoView?.({ block: 'end' }); }, [chat, chatBusy]);
   useEffect(() => { if (ayudaAbierta && ayudaTab === 'peticiones' && peticiones === null) api.get('/visor-ayuda/peticiones').then(r => setPeticiones(r.data?.peticiones || [])).catch(() => setPeticiones([])); }, [ayudaAbierta, ayudaTab, peticiones]);
-  useEffect(() => { if (estado !== 'listo') return; try { if (!localStorage.getItem('visor3dTutorialVisto')) { localStorage.setItem('visor3dTutorialVisto', '1'); setAyudaAbierta(true); setAyudaTab('tutorial'); } } catch { /* sin almacenamiento */ } }, [estado]);
+  useEffect(() => { if (estado !== 'listo' || espacioRef.current === 'modelado') return; try { if (!localStorage.getItem('visor3dTutorialVisto')) { localStorage.setItem('visor3dTutorialVisto', '1'); setAyudaAbierta(true); setAyudaTab('tutorial'); } } catch { /* sin almacenamiento */ } }, [estado]);
   const preguntar = async (txt) => {
     const q = String(txt ?? chatTxt).trim(); if (!q || chatBusy) return;
     const nuevo = [...chat, { r: 'user', t: q }]; setChat(nuevo); setChatTxt(''); setChatBusy(true);
@@ -8047,7 +8066,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   }, [alz, vistaTool]); // eslint-disable-line react-hooks/exhaustive-deps
   const itemMenu = { padding: '6px 8px', cursor: 'pointer', borderRadius: 4 };
   const railBtn = (activo, icono, etiqueta, titulo, onClick, color) => (
-    <button key={etiqueta} title={titulo} onClick={onClick} style={{ width: modoRender ? 54 : '100%', padding: modoRender ? '3px 0 2px' : '6px 10px', background: activo ? (color || '#2f6fa8') : 'transparent', color: activo && color === '#c9a21a' ? '#111' : '#fff', border: 'none', borderRadius: 8, cursor: 'pointer', display: 'flex', flexDirection: modoRender ? 'column' : 'row', alignItems: 'center', gap: modoRender ? 1 : 8 }}>
+    <button key={etiqueta} title={titulo} aria-pressed={activo} onClick={onClick} style={{ width: modoRender ? 54 : '100%', padding: modoRender ? '3px 0 2px' : modelado ? '3px 10px' : '6px 10px', background: activo ? (color || '#2f6fa8') : 'transparent', color: modelado && !activo ? '#243b4c' : activo && color === '#c9a21a' ? '#111' : '#fff', border: 'none', borderRadius: 8, cursor: 'pointer', display: 'flex', flexDirection: modoRender ? 'column' : 'row', alignItems: 'center', gap: modoRender ? 1 : 8 }}>
       <span style={{ lineHeight: 0, padding: '2px 0' }}>{typeof icono === 'string' && ICONOS[icono] ? <Ic n={icono} /> : <span style={{ fontSize: 16, lineHeight: '18px' }}>{icono}</span>}</span><span style={{ fontSize: modoRender ? 8.5 : 12, opacity: 0.95, whiteSpace: 'nowrap', letterSpacing: '-0.2px' }}>{etiqueta}</span>
     </button>
   );
@@ -8107,7 +8126,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     finally { setRenderizando(false); }
   };
   const descargarRender = async () => { setRenderizando(true); try { const u = await renderHDurl(); const el = document.createElement('a'); el.href = u; el.download = (titulo || 'plano') + '-render.' + (formatoRender === 'png' ? 'png' : 'jpg'); el.click(); setGuardado('Render descargado ✓'); } catch (e) { setAviso('No se ha podido generar el render: ' + (e.message || 'error')); } setRenderizando(false); };
-  const grupoRail = (hijos, ultimo, titulo) => <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '2px 0 4px', marginBottom: ultimo ? 0 : 4, breakInside: 'avoid', borderBottom: ultimo ? 'none' : '1px solid #3a3a3a' }}>{titulo && <span style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.8, color: '#d4c9bb', padding: '2px 0', width: '100%', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>{titulo}</span>}{hijos}</div>;
+  const grupoRail = (hijos, ultimo, titulo) => <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '2px 0 4px', marginBottom: ultimo ? 0 : 4, breakInside: 'avoid', borderBottom: ultimo ? 'none' : modelado ? '1px solid #d5e0e8' : '1px solid #3a3a3a' }}>{titulo && <span style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase', opacity: 0.8, color: modelado ? '#435d70' : '#d4c9bb', padding: '2px 0', width: '100%', textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden' }}>{titulo}</span>}{hijos}</div>;
   // Un solo bloque «Materiales» (Pintura · Texturas · Mis texturas) y un solo bloque «Componentes» (Catálogo · Muebles · Mis modelos)
   const enMat = matAbierto || (b3dAbierta && (b3dTab === 'texturas' || b3dTab === 'mistex')), enComp = bibAbierta || (b3dAbierta && (b3dTab === 'modelos' || b3dTab === 'mios'));
   const irTab = (k) => {
@@ -8531,7 +8550,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         </div>
       )}
       {zon.on && fichaMaq && (() => { const F = fichaMaq, c = F.cat || {}, e = F.e || {}, inf = (zonDatos.current?.maquinas || []).find(m => m.clave === F.info?.clave) || F.info || {}, editable = !cliente && !maquetaPub && !!zonDatos.current, nom = inf.alias || c.nombre || e.nombre || e.nm || inf.nombre || 'Máquina', foto = inf.foto || c.foto || (c.fotos || [])[0], w = c.w || e.w, d = c.d || e.d, fila = (k, v) => v ? <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 12, padding: '3px 0', borderBottom: '1px solid rgba(0,0,0,.07)' }}><span style={{ opacity: 0.6 }}>{k}</span><span style={{ textAlign: 'right', fontWeight: 600 }}>{v}</span></div> : null; return <div style={{ position: 'fixed', ...(cliente || maquetaPub ? { right: 16 } : { left: 16 }), bottom: 76, width: 280, background: '#fff', color: '#2b2723', borderRadius: 14, boxShadow: '0 8px 30px rgba(0,0,0,.3)', zIndex: 60, overflow: 'hidden', fontFamily: 'Montserrat,Arial,sans-serif' }}><div style={{ height: 6, background: F.color }} />{foto && <img src={foto} alt={nom} style={{ width: '100%', height: 170, objectFit: 'contain', background: '#f6f3ee' }} />}<div style={{ padding: '10px 14px 14px' }}><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}><div style={{ fontWeight: 700, fontSize: 15 }}>{nom}</div><button onClick={() => setFichaMaq(null)} style={{ border: 0, background: 'transparent', fontSize: 18, cursor: 'pointer', lineHeight: 1 }}>×</button></div>{editable && <div style={{ display: 'flex', flexDirection: 'column', gap: 6, margin: '8px 0', padding: 8, background: '#f6f3ee', borderRadius: 8 }}><input aria-label="Nombre en la presentación" placeholder={'Nombre (ahora: ' + (c.nombre || e.nombre || e.nm || inf.nombre || 'Máquina') + ')'} maxLength={80} defaultValue={inf.alias || ''} key={'al' + inf.clave} onBlur={ev => { if (ev.target.value !== (inf.alias || '')) cambiaZon(inf.clave, 'alias', ev.target.value); }} style={{ border: '1px solid #d8d2c8', borderRadius: 6, padding: '5px 8px', fontSize: 12, fontFamily: 'inherit' }} /><div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><label style={{ cursor: 'pointer', border: '1px solid #d8d2c8', borderRadius: 6, padding: '4px 8px', fontSize: 12, background: '#fff' }}>📷 Cambiar foto<input type="file" accept="image/*" style={{ display: 'none' }} onChange={async ev => { const f = ev.target.files?.[0]; ev.target.value = ''; if (!f) return; try { const fd = new FormData(); fd.append('file', f); const r = await api.post('/lamina-zonas/' + id + '/foto', fd, { timeout: 60000 }); cambiaZon(inf.clave, 'foto', r.data.url); } catch (er) { setAviso('No se pudo subir la foto: ' + (er?.response?.data?.error || er.message)); } }} /></label>{inf.foto && <button type="button" onClick={() => cambiaZon(inf.clave, 'foto', '')} style={{ border: '1px solid #d8d2c8', borderRadius: 6, padding: '4px 8px', fontSize: 12, background: '#fff', cursor: 'pointer' }}>Quitar</button>}</div>{inf.clave && <div style={{ display: 'flex', gap: 6 }}><select aria-label="Zona" value={inf.tipo || 'otro'} onChange={ev => cambiaZon(inf.clave, 'tipo', ev.target.value)} style={{ flex: 1, minWidth: 0, border: '1px solid #d8d2c8', borderRadius: 6, padding: '4px 4px', fontSize: 12, background: '#fff' }}>{(zonDatos.current.tipos || []).map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}</select><select aria-label="Grupo muscular" value={inf.grupo} onChange={ev => cambiaZon(inf.clave, 'grupo', ev.target.value)} style={{ flex: 1, minWidth: 0, border: '1px solid #d8d2c8', borderRadius: 6, padding: '4px 4px', fontSize: 12, background: '#fff' }}>{(zonDatos.current.grupos || []).map(g2 => <option key={g2} value={g2}>{g2}</option>)}</select></div>}<span style={{ fontSize: 10.5, opacity: 0.6 }}>Solo se guarda en este proyecto; el catálogo no cambia.</span></div>}{fila('Zona', ((zonDatos.current?.tipos || []).find(t => t.id === inf.tipo) || {}).nombre || F.tipoNombre)}{fila('Grupo', inf.grupo)}{fila('Marca', c.marca)}{fila('Serie', c.serie)}{fila('Carga', c.carga)}{fila('Medidas', w && d ? Math.round(w) + ' × ' + Math.round(d) + (c.alto ? ' × ' + Math.round(c.alto) : '') + ' cm' : '')}{c.enlace && <a href={c.enlace} target="_blank" rel="noreferrer" style={{ display: 'block', marginTop: 10, textAlign: 'center', background: '#2b2723', color: '#fff', borderRadius: 8, padding: '7px 0', fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>Ver ficha completa</a>}</div></div>; })()}
-      <div ref={caja} data-vista="1" style={{ position: 'absolute', inset: 0, cursor: ['pincel', 'poli', 'dibCara', 'mover', 'caja', 'empujar', 'corta', 'borra', 'offset', 'rota', 'escala', 'orbita', 'mano', 'guia', 'luz', 'zonaS', 'zonaT', 'zonaP', 'sigue', 'muro', 'carril', 'focoC', 'gotero', 'led'].includes(herr) ? 'crosshair' : 'default' }} />
+      <div ref={caja} data-vista="1" style={{ position: 'absolute', inset: 0, cursor: ({ mover: 'move', empujar: 'ns-resize', orbita: 'grab', mano: 'grab' }[herr]) || (['pincel', 'poli', 'dibCara', 'mover', 'caja', 'empujar', 'corta', 'borra', 'offset', 'rota', 'escala', 'orbita', 'mano', 'guia', 'luz', 'zonaS', 'zonaT', 'zonaP', 'sigue', 'muro', 'carril', 'focoC', 'gotero', 'led'].includes(herr) ? 'crosshair' : 'default') }} />
       {!cliente && limitadasN > 0 && limiteTri < 1e9 && (
         <div style={{ position: 'absolute', left: '50%', bottom: 14, transform: 'translateX(-50%)', zIndex: 6, display: 'flex', alignItems: 'center', gap: 10, background: 'rgba(22,20,18,0.92)', color: '#fff', borderRadius: 12, padding: '8px 14px', fontSize: 12.5, boxShadow: '0 4px 16px rgba(0,0,0,0.4)', maxWidth: '92%' }}>
           <span>⚡ {limitadasN} máquina{limitadasN > 1 ? 's' : ''} se han dejado como caja para que la página vaya fluida (demasiados detalles a la vez). Seleccionar una máquina carga su modelo.</span>
@@ -8761,7 +8780,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
 
       {/* ── Carril de herramientas (izquierda), agrupadas por tarea ── */}
       {!cliente && <button type="button" onClick={alternaRail} title={railOculto ? 'Mostrar las herramientas' : 'Ocultar las herramientas'} style={{ position: 'absolute', top: 54, left: railOculto ? 8 : railW + 12, zIndex: 8, background: 'rgba(22,20,18,0.92)', color: '#fff', border: '1px solid #444', borderRadius: 8, padding: railOculto ? '6px 10px' : '6px 7px', fontSize: 12, cursor: 'pointer', fontWeight: 700, lineHeight: 1 }}>{railOculto ? '▶ Herramientas' : '◀'}</button>}
-      <div className={modoRender ? 'estudio-rail' : undefined} ref={railRef} style={{ display: railOculto ? 'none' : undefined, position: 'absolute', top: 54, left: 8, boxSizing: 'content-box', columnCount: 'auto', columnGap: 0, width: modoRender ? 82 : 138, maxHeight: 'calc(100% - 70px)', overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'thin', scrollbarColor: '#9a8c7a #272421', overscrollBehavior: 'contain', background: 'rgba(22,20,18,0.95)', borderRadius: 12, padding: '4px 2px', zIndex: 7, boxShadow: '0 4px 16px rgba(0,0,0,0.3)' }}>
+      <div className={modoRender ? 'estudio-rail' : undefined} ref={railRef} style={{ display: railOculto ? 'none' : undefined, position: 'absolute', top: 54, left: 8, boxSizing: 'content-box', columnCount: 'auto', columnGap: 0, width: modoRender ? 82 : 138, maxHeight: 'calc(100% - 70px)', overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'thin', scrollbarColor: '#9a8c7a #272421', overscrollBehavior: 'contain', background: modelado ? '#f5f8fa' : 'rgba(22,20,18,0.95)', borderRadius: 12, padding: '4px 2px', zIndex: 7, boxShadow: '0 4px 16px rgba(0,0,0,0.3)' }}>
         {modoRender ? <>
           {railBtn(herr === 'sel' && !renderAbierto && !camAbierta, 'sel', 'Seleccionar', 'Seleccionar una superficie o luminaria', () => { setHerr('sel'); setRenderAbierto(false); setCamAbierta(false); })}
           {railBtn(herr === 'gotero', 'pintar', 'Materiales', 'Elegir y aplicar un material', () => { setLuzSel(null); setCamAbierta(false); setRenderAbierto(false); irTab('pintura'); })}
@@ -8771,33 +8790,34 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         </> : modelado ? <>
         {grupoRail([
           railBtn(herr === 'sel', 'sel', 'Seleccionar', 'Seleccionar objetos (Espacio)', () => setHerr('sel')),
-          railBtn(false, 'ocultar', 'Ocultar', 'Oculta lo seleccionado sin borrarlo (H)', ocultarSel),
+          railBtn(false, 'ocultar', 'Ocultar', 'Oculta lo seleccionado', ocultarSel),
           nOcultos > 0 && railBtn(false, 'mostrar', 'Mostrar (' + nOcultos + ')', 'Ver la lista y recuperar elementos', () => setMostrarOcultos(v => !v)),
         ].filter(Boolean))}
         {grupoRail([
           railBtn(herr === 'dibCara' && formaDib === 'rect', 'rect', 'Rectángulo', 'Dibuja en CUALQUIER cara (suelo, techo, pared, objeto) como en SketchUp. Antes del primer clic: ↑ plano horizontal · → vertical rojo · ← vertical verde · ↓ libre. Escribe ancho;alto y Enter', () => { setFormaDib('rect'); setHerr('dibCara'); }),
           railBtn(herr === 'dibCara' && formaDib === 'oval', 'circ', 'Círculo', 'Círculo o elipse sobre cualquier cara', () => { setFormaDib('oval'); setHerr('dibCara'); }),
-          railBtn(herr === 'dibCara' && formaDib === 'arco', '◠', 'Arco', 'Dibuja un arco sobre cualquier cara: clic en el inicio, clic en el final y clic por dónde curva. Queda una cara en forma de medialuna lista para empujar', () => { setFormaDib('arco'); setHerr('dibCara'); }),
+          railBtn(herr === 'dibCara' && formaDib === 'arco', '◠', 'Arco', 'A · Marca los extremos y la curvatura. De borde a borde divide una cara modelada. Mayús en el último clic cierra el arco para pintar la zona.', () => { setFormaDib('arco'); setHerr('dibCara'); }),
           railBtn(herr === 'dibCara' && formaDib === 'linea', '╱', 'Línea', 'Líneas sueltas sin cara: clic a clic y Enter para terminar (L)', () => { setFormaDib('linea'); setHerr('dibCara'); }),
           railBtn(herr === 'dibCara' && formaDib === 'poli', 'poli', 'Polígono', 'Clic punto a punto sobre cualquier cara; Enter cierra. Flechas: bloquean el plano y la dirección', () => { setFormaDib('poli'); setHerr('dibCara'); }),
         ], false, 'Dibujar')}
         {grupoRail([
-          railBtn(herr === 'orbita', '⟳', 'Órbita', 'Gira la vista con el botón izquierdo (O). También: rueda pulsada', () => setHerr('orbita')),
-          railBtn(herr === 'mano', '✋', 'Mano', 'Desplaza la vista con el botón izquierdo. También: Mayús + rueda pulsada', () => setHerr('mano')),
+          railBtn(herr === 'empujar', 'empujar', 'Empujar/Tirar', 'P · Elige una cara y haz clic donde quieras terminar. Apunta a otra cara o a un punto para usarlo como referencia.', () => setHerr('empujar')),
+          railBtn(herr === 'mover', 'mover', 'Mover', 'Clic en un punto, mueve y clic. Flechas: ↑ azul · → rojo · ← verde · ↓ libre. Se pega a muros y objetos', () => setHerr('mover')),
+          railBtn(herr === 'borra', '⌫', 'Borrador', 'E · Pulsa la arista resaltada. Supr borra el objeto seleccionado.', () => setHerr('borra')),
+          railBtn(herr === 'offset', '▣', 'Equidistancia', 'F · Elige una cara y desplaza el contorno hacia dentro o hacia fuera. Puedes escribir la distancia y pulsar Intro.', () => setHerr('offset')),
+          railBtn(herr === 'corta', '✂', 'Cortar', 'Línea o arco dentro de una cara: clic en un borde, clic en otro borde y clic para curvarlo. La cara queda en dos y borras la que sobre', () => setHerr('corta')),
+          railBtn(herr === 'pincel', 'pintar', 'Pintar', 'Pinta la cara que toques (también la de lo que acabas de dibujar)', () => { setMatAbierto(true); setHerr('pincel'); }),
           railBtn(herr === 'rota', '↻', 'Rotar', 'Clic en una forma, mueve alrededor para girarla (saltos de 7,5°) y clic (Q)', () => setHerr('rota')),
           railBtn(herr === 'escala', '⤢', 'Escala', 'Clic en una forma, aleja o acerca el ratón del centro y clic (S)', () => setHerr('escala')),
-          railBtn(herr === 'borra', '⌫', 'Borrador', 'Clic en una forma modelada y se borra', () => setHerr('borra')),
-          railBtn(herr === 'offset', '▣', 'Equidistancia', 'Clic en una forma, mueve hacia dentro y clic: crea una cara paralela a esa distancia, ideal para marcos', () => setHerr('offset')),
-          railBtn(herr === 'corta', '✂', 'Cortar', 'Línea o arco dentro de una cara: clic en un borde, clic en otro borde y clic para curvarlo. La cara queda en dos y borras la que sobre', () => setHerr('corta')),
-          railBtn(herr === 'empujar', 'empujar', 'Empujar', 'Tira de una cara en su propia dirección y escribe la medida + Enter', () => setHerr('empujar')),
-          railBtn(herr === 'mover', 'mover', 'Mover', 'Clic en un punto, mueve y clic. Flechas: ↑ azul · → rojo · ← verde · ↓ libre. Se pega a muros y objetos', () => setHerr('mover')),
-          railBtn(herr === 'pincel', 'pintar', 'Pintar', 'Pinta la cara que toques (también la de lo que acabas de dibujar)', () => { setMatAbierto(true); setHerr('pincel'); }),
-          railBtn(estiloSk, '◐', 'Estilo SketchUp', 'Fondo blanco, superficies blancas y aristas negras, como SketchUp. Apágalo para ver los materiales reales', () => setEstiloSk(v => !v)),
-        ], false, 'Modificar')}
+          railBtn(estiloSk, '◐', 'Vista de aristas', 'Alterna entre las caras claras con aristas y la vista de materiales.', () => setEstiloSk(v => !v)),
+        ], false, 'Editar')}
         {grupoRail([
+          railBtn(herr === 'orbita', '⟳', 'Órbita', 'Gira la vista con el botón izquierdo (O). También: rueda pulsada', () => setHerr('orbita')),
+          railBtn(herr === 'mano', '✋', 'Mano', 'Desplaza la vista con el botón izquierdo. También: Mayús + rueda pulsada', () => setHerr('mano')),
+          railBtn(false, '⊞', 'Encuadrar', 'Mayús+Z · Encuadra el modelo.', () => vista('persp')),
           railBtn(herr === 'guia', 'cinta', 'Cinta', 'Cinta métrica: clic en dos puntos para crear una línea guía', () => setHerr('guia')),
           railBtn(capasAbierto, 'capas', 'Capas', 'Mostrar u ocultar muros, suelos, techos, plantas y etiquetas', () => setCapasAbierto(v => !v)),
-        ], true, 'Medir')}
+        ], true, 'Vista')}
         </> : <>
         {grupoRail([
           railBtn(herr === 'sel', 'sel', 'Seleccionar', modoRender ? 'Modo render: el modelo está bloqueado; aquí solo se eligen luces' : 'Seleccionar y mover objetos (Espacio)', () => setHerr('sel')),
@@ -8856,7 +8876,29 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       </div>
 
       {/* ── Barra de opciones de la herramienta activa ── */}
-      {AYUDA_HERR[herr] && (
+      {modelado && (
+        <div style={{ position: 'absolute', bottom: 12, left: railOculto ? 12 : railW + 12, right: 12, zIndex: 6, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '7px 10px', borderRadius: 8, background: '#f5f8fa', color: '#243b4c', font: '12px system-ui, sans-serif', pointerEvents: 'none', boxShadow: '0 2px 12px #20344325' }}>
+          <span>{recorteSel && herr === 'sel' ? 'Parte del corte seleccionada' : ({
+            sel: 'Selecciona una pieza · Mantén la rueda pulsada para orbitar',
+            dibCara: ({ rect: 'Marca dos esquinas', oval: 'Marca el centro y el radio', arco: 'Marca los extremos y la curvatura · Mayús + clic para cerrar la cara', linea: 'Marca los puntos del trazado · Intro termina' })[formaDib] || 'Marca los vértices del contorno',
+            mover: 'Marca el agarre y el destino · → rojo · ← verde · ↑ azul · ↓ libre',
+            empujar: 'Pulsa una cara y marca el destino o apunta a otra pieza',
+            offset: 'Elige una cara y marca la distancia al contorno',
+            borra: 'Pulsa la arista resaltada',
+            pincel: 'Pulsa la superficie que quieras pintar',
+          })[herr] || AYUDA_HERR[herr]?.[0]}</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
+            {recorteSel && herr === 'sel' && (
+              <button type="button" onClick={() => borrar(recorteSel.id)} style={{ ...bTop, pointerEvents: 'auto', background: '#2f6fa8', borderColor: '#2f6fa8', fontWeight: 700 }}>
+                Quitar esta parte
+              </button>
+            )}
+            <span>Medidas</span>
+            <output aria-label="Medidas de modelado" style={{ background: '#e5eef5', color: '#163a55', borderRadius: 4, padding: '3px 8px', minWidth: 105, fontVariantNumeric: 'tabular-nums', textAlign: 'right', fontWeight: 600 }}>{medidaMuro || '—'}</output>
+          </span>
+        </div>
+      )}
+      {(!modelado || ['pincel', 'guia'].includes(herr)) && AYUDA_HERR[herr] && (
         <div style={{ position: 'absolute', top: 56, left: '50%', transform: 'translateX(-50%)', background: 'rgba(22,20,18,0.95)', color: '#fff', borderRadius: 18, padding: '5px 14px', fontSize: 12, display: 'flex', gap: 10, alignItems: 'center', zIndex: 6, maxWidth: '70vw', boxShadow: '0 2px 10px rgba(0,0,0,0.25)' }}>
           <b>{AYUDA_HERR[herr][0]}</b><span style={{ opacity: 0.75 }}>{AYUDA_HERR[herr][1]}</span>
           {['poli', 'zonaS', 'zonaT', 'sigue', 'carril', 'led'].includes(herr) && <><span style={{ opacity: 0.6 }}>Mayús = recto · escribe una medida y Enter · Retroceso borra el último punto · Para girar la vista: pulsa la rueda del ratón y muévelo</span>{medidaMuro && <b style={{ color: '#d4c9bb' }}>{medidaMuro}</b>}</>}
@@ -8987,7 +9029,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       })()}
       {!chatAbierto && !cliente && (
         <button type="button" onClick={() => setChatAbierto(true)} title="Chat de imágenes con IA: adjunta la vista del 3D, fotos o el logo; guarda y envía las imágenes a un proyecto"
-          style={{ position: 'absolute', right: 16, bottom: 16, zIndex: 8, display: 'flex', alignItems: 'center', gap: 8, background: 'linear-gradient(135deg,#d4b07a,#b98f55)', color: '#1e1b18', border: 'none', borderRadius: 999, padding: '11px 18px', fontSize: 14, fontWeight: 800, cursor: 'pointer', boxShadow: '0 6px 22px rgba(0,0,0,0.45)' }}>
+          style={{ position: 'absolute', right: 16, bottom: modelado ? 64 : 16, zIndex: 8, display: 'flex', alignItems: 'center', gap: 8, background: 'linear-gradient(135deg,#d4b07a,#b98f55)', color: '#1e1b18', border: 'none', borderRadius: 999, padding: '11px 18px', fontSize: 14, fontWeight: 800, cursor: 'pointer', boxShadow: '0 6px 22px rgba(0,0,0,0.45)' }}>
           <span style={{ fontSize: 17 }}>✨</span> Chat IA
         </button>
       )}
@@ -9816,7 +9858,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         </div>
       )}
       {ayudaAbierta && (
-        <div style={{ position: 'absolute', top: 56, right: 12, bottom: 12, width: 400, display: 'flex', flexDirection: 'column', background: 'rgba(22,20,18,0.97)', color: '#fff', borderRadius: 8, fontSize: 12, zIndex: 8, lineHeight: 1.5 }}>
+        <div style={{ position: 'absolute', top: 56, right: 12, bottom: modelado ? 58 : 12, width: 400, display: 'flex', flexDirection: 'column', background: 'rgba(22,20,18,0.97)', color: '#fff', borderRadius: 8, fontSize: 12, zIndex: 8, lineHeight: 1.5 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '10px 12px 6px' }}>
             {[['tutorial', 'Tutorial'], ['preguntar', 'Preguntar'], ['comandos', 'Atajos'], ['peticiones', 'Peticiones' + (peticiones ? ' (' + peticiones.filter(x => x.estado === 'nueva').length + ')' : '')]].map(([k, n]) => <button key={k} style={{ ...btn, padding: '4px 9px', fontSize: 12, ...(ayudaTab === k ? { background: '#6b6159', borderColor: '#baafa5' } : {}) }} onClick={() => setAyudaTab(k)}>{n}</button>)}
             <span style={{ flex: 1 }} /><button style={{ ...btn, padding: '2px 8px' }} onClick={() => setAyudaAbierta(false)}>✕</button>
@@ -9824,7 +9866,13 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           <div style={{ flex: 1, overflowY: 'auto', padding: '4px 14px 12px' }}>
             {ayudaTab === 'tutorial' && <>
               <div style={{ opacity: 0.7, marginBottom: 8 }}>Los pasos básicos, en orden. El botón «Hacerlo» activa la herramienta por ti.</div>
-              {[
+              {(modelado ? [
+          ['Orbitar y desplazar', 'Mantén pulsada la rueda para orbitar. Añade Mayús para desplazar. Gira la rueda para acercarte al cursor.', 'Órbita'],
+          ['Mover de punto a punto', 'Pulsa M y marca un punto de agarre. Las flechas derecha, izquierda y arriba bloquean el eje rojo, verde o azul. Acerca el cursor a una esquina, arista o punto medio de otra pieza y confirma con un clic.', 'Mover'],
+          ['Alinear una extrusión', 'Pulsa P y elige una cara. Apunta a otra cara o punto para tomar su altura o posición. Confirma con otro clic o escribe una distancia y pulsa Intro.', 'Empujar / Tirar'],
+          ['Dibujar y pintar una esquina', 'Pulsa A. Marca los extremos del arco y la curvatura. De borde a borde, el arco divide la cara. Mayús en el último clic cierra una zona para pintarla.', null],
+          ['Editar contornos', 'Pulsa E y toca la arista resaltada. Para crear un contorno paralelo, usa F y marca la distancia o escríbela en centímetros.', 'Equidistancia (Offset)'],
+        ] : [
           ['Moverte por el espacio', 'Arrastra con el botón izquierdo para girar la vista, botón derecho para desplazarla y la rueda para acercar. W A S D para andar, Q y E para bajar y subir.', null],
           ['Dibujar una forma y darle altura', 'Pulsa R (rectángulo), C (círculo) o G (polígono) y dibuja sobre el suelo. La forma nace plana y pasa sola a «Empujar»: tira de la cara de arriba hacia arriba. Mientras dibujas puedes escribir una medida en cm y pulsar Enter.', 'Rectángulo'],
           ['Hacer muros', 'Pulsa M, haz clic en cada punto y termina con Enter. Mayús = recto. Los muros también aparecen en Planos. Haz clic en un muro, puerta o ventana para cambiar sus medidas.', 'Muro'],
@@ -9834,7 +9882,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           ['Ocultar cosas', 'Selecciona algo y pulsa H para ocultarlo sin borrarlo. «Mostrar» en la barra de la izquierda lo devuelve todo.', 'Ocultar selección'],
           ['Sacar un render', 'Abre Render: elige Realista y un preajuste (Día, Interior cálido, Noche), ajusta color y efectos, y pulsa «Renderizar y descargar». Para más calidad usa Salida → Exportar a D5 y renderiza ahí. «Render con IA» le da realismo final.', 'Render'],
           ['Buscar cualquier comando', 'Pulsa Ctrl+K o la tecla / y escribe lo que quieres hacer. Si no sabes cómo hacer algo, usa la pestaña «Preguntar» de esta ayuda.', null],
-        ].map(([t, d, cmd], i) => (
+        ]).map(([t, d, cmd], i) => (
                 <div key={t} style={{ border: '1px solid #3a342f', borderRadius: 8, padding: '8px 10px', marginBottom: 8, background: 'rgba(255,255,255,0.03)' }}>
                   <div style={{ fontWeight: 700, marginBottom: 2 }}><span style={{ color: '#baafa5' }}>{i + 1}.</span> {t}</div>
                   <div style={{ opacity: 0.8 }}>{d}</div>

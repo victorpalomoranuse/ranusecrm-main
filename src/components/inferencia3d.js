@@ -57,7 +57,7 @@ export function crearInferencia(c) {
     const pxPorM = r.height / (2 * Math.tan((c.cam.fov * Math.PI) / 360));
     const enPantalla = P => { S.copy(P).applyMatrix4(c.cam.matrixWorldInverse); if (S.z > -c.cam.near) return null; S.applyMatrix4(c.cam.projectionMatrix); return Math.hypot((S.x * 0.5 + 0.5) * r.width - mx, (-S.y * 0.5 + 0.5) * r.height - my); };
     const cand = [];
-    const prueba = (tipo, P, extraPeso = 0) => { const d = enPantalla(P); if (d !== null && d <= PX[tipo]) cand.push({ tipo, P: P.clone(), peso: { punto: 0, medio: 100, arista: 200 }[tipo] + d + extraPeso }); };
+    const prueba = (tipo, P, extraPeso = 0, objeto = null) => { const d = enPantalla(P); if (d !== null && d <= PX[tipo]) cand.push({ tipo, P: P.clone(), objeto, peso: { punto: 0, medio: 100, arista: 200 }[tipo] + d + extraPeso }); };
     extra.forEach(P => prueba('punto', P, -1));
     const mira = obj => {
       if (!obj.visible) return;
@@ -70,9 +70,9 @@ export function crearInferencia(c) {
           if (a) for (let i = 0; i < a.length; i += 6) {
             A.set(a[i], a[i + 1], a[i + 2]).applyMatrix4(obj.matrixWorld);
             B.set(a[i + 3], a[i + 4], a[i + 5]).applyMatrix4(obj.matrixWorld);
-            prueba('punto', A); prueba('punto', B);
-            prueba('medio', Q.copy(A).add(B).multiplyScalar(0.5));
-            ray.distanceSqToSegment(A, B, undefined, Q); prueba('arista', Q);
+            prueba('punto', A, 0, obj); prueba('punto', B, 0, obj);
+            prueba('medio', Q.copy(A).add(B).multiplyScalar(0.5), 0, obj);
+            ray.distanceSqToSegment(A, B, undefined, Q); prueba('arista', Q, 0, obj);
           }
         }
       }
@@ -89,11 +89,12 @@ export function crearInferencia(c) {
       const tapa = impactos()[0];
       if (tapa && tapa.distance < dist - 0.025) continue;
       c.rayo.set(ray.origin, ray.direction);
-      return { tipo: k.tipo, P: k.P, hit: bajo };
+      return { tipo: k.tipo, P: k.P, objeto: k.objeto, hit: bajo };
     }
     c.rayo.set(ray.origin, ray.direction);
     return bajo ? { tipo: 'cara', P: bajo.point.clone(), hit: bajo } : { tipo: null, P: null, hit: null };
   };
 
-  return { buscar, mostrar, ocultar };
+  const destruir = () => { chivato?.remove(); chivato = null; };
+  return { buscar, mostrar, ocultar, destruir };
 }

@@ -651,7 +651,7 @@ router.put('/:id', async (req, res) => {
 
 // Escena 3D de un plano: objetos que se colocan y modelan en el visor 3D (bloques de la biblioteca y cajas).
 // Se guarda aparte del dibujo 2D para que ninguno de los dos editores pise al otro.
-const TIPOS_OBJ3D = ['bloque', 'caja', 'luz', 'escalera', 'puerta', 'ventana', 'prisma', 'mueble', 'zona', 'falsotecho', 'barrido', 'logo', 'carril', 'led', 'imagen', 'sauna', 'revest', 'extr', 'cubierta', 'cesped', 'rack', 'deco', 'escalada', 'cortina'];
+const TIPOS_OBJ3D = ['bloque', 'caja', 'luz', 'escalera', 'puerta', 'ventana', 'prisma', 'mueble', 'zona', 'falsotecho', 'barrido', 'logo', 'carril', 'led', 'imagen', 'sauna', 'revest', 'extr', 'linea3d', 'cubierta', 'cesped', 'rack', 'deco', 'escalada', 'cortina'];
 const BUCKET_TEX = 'project-documents';
 // Las luminarias que se ponen solo en el 3D (focos y colgantes de un carril, y objetos con nombre de lámpara) también se escriben en el plano,
 // en su capa de iluminación. Llevan un id que empieza por «l3_»: cada vez que se guarda la escena 3D se vuelven a calcular.
@@ -697,6 +697,41 @@ router.put('/:id/escena3d', async (req, res) => {
     const acab = v => (hex(v) || (/^#[0-9a-fA-F]{6}!$/.test(v || '') ? v : null) || (/^tex:[\w-]{1,40}$/.test(v || '') ? v : null) || (/^tinte:#[0-9a-fA-F]{6}$/.test(v || '') ? v : null));
     // Los ángulos son periódicos: recortarlos cambia la orientación (270° no es 180°).
     const giro = v => ((num(v) % 360) + 540) % 360 - 180;
+    const coordenadas = (puntos, dimensiones, max, min) => {
+      if (!Array.isArray(puntos)) return undefined;
+      const validos = puntos.slice(0, max).filter(p => Array.isArray(p) && p.length === dimensiones && p.every(Number.isFinite));
+      return validos.length >= min ? validos.map(p => p.map(v => Math.round(v * 100) / 100)) : undefined;
+    };
+    const modeloForma = o => {
+      const v3 = a => Array.isArray(a) ? [0, 1, 2].map(i => Math.round(num(a[i]) * 1e5) / 1e5) : [0, 0, 1];
+      const pl = coordenadas(o.pl, 2, 300, 3);
+      const rebajes = Array.isArray(o.rebajes) ? o.rebajes.slice(0, 40).map(r => ({
+        c: coordenadas(r?.c, 3, 300, 3), prof: Math.max(0, Math.min(5000, num(r?.prof))),
+      })).filter(r => r.c && r.prof > 0) : undefined;
+      return {
+        pl, o3: o.o3 && typeof o.o3 === 'object' ? { y: num(o.o3.y), u: v3(o.o3.u), v: v3(o.o3.v), n: v3(o.o3.n) } : undefined,
+        dist: Math.max(-5000, Math.min(5000, num(o.dist))),
+        hueco: coordenadas(o.hueco, 2, 300, 3), plBase: coordenadas(o.plBase, 2, 300, 3),
+        marco: Number.isFinite(o.marco) ? Math.max(0, num(o.marco)) : undefined,
+        radio: Number.isFinite(o.radio) ? Math.max(0, num(o.radio)) : undefined,
+        radioArriba: o.radioArriba === true || undefined,
+        carasOmitidas: Array.isArray(o.carasOmitidas) && pl
+          ? [...new Set(o.carasOmitidas.slice(0, 302).filter(i => Number.isInteger(i) && i >= -2 && i < pl.length))] : undefined,
+        rebajes,
+      };
+    };
+    const corteForma = corte => {
+      const a = corte?.antes, p = coordenadas(corte?.p, 2, 300, 2);
+      if (!p || typeof corte.id !== 'string' || a?.tipo !== 'extr' || !a.id) return undefined;
+      const forma = modeloForma(a);
+      if (!forma.pl || !forma.o3) return undefined;
+      return { id: corte.id.slice(0, 40), p, dist: num(corte.dist), antes: {
+        ...forma, id: String(a.id).slice(0, 40), tipo: 'extr', modelado: true,
+        nombre: String(a.nombre || 'Forma').slice(0, 120), color: acab(a.color), etiqueta: a.etiqueta ? String(a.etiqueta).slice(0, 40) : undefined,
+        grupo: a.grupo ? String(a.grupo).slice(0, 30) : undefined, ip: Number.isInteger(a.ip) ? a.ip : undefined,
+        cx: num(a.cx), cy: num(a.cy), z0: num(a.z0), rot: num(a.rot), w: num(a.w), d: num(a.d), alto: num(a.alto),
+      } };
+    };
     const limpios = objs.map(o => ({
       id: String(o.id || '').slice(0, 40),
       tipo: TIPOS_OBJ3D.includes(o.tipo) ? o.tipo : 'bloque',
@@ -842,9 +877,8 @@ router.put('/:id/escena3d', async (req, res) => {
         ap: Math.max(5, Math.min(140, num(f?.ap, 36))), largo: Math.max(10, Math.min(300, num(f?.largo, 60))),
       })) : undefined,
       // formas dibujadas sobre una cara (espacio Modelar): contorno en un plano + distancia de empuje
-      pl: o.tipo === 'extr' && Array.isArray(o.pl) ? o.pl.slice(0, 300).map(p => [Math.round(num(p?.[0]) * 100) / 100, Math.round(num(p?.[1]) * 100) / 100]) : undefined,
-      o3: o.tipo === 'extr' && o.o3 && typeof o.o3 === 'object' ? (() => { const v3 = a => (Array.isArray(a) ? [0, 1, 2].map(i => Math.round(num(a[i]) * 1e5) / 1e5) : [0, 0, 1]); return { y: num(o.o3.y), u: v3(o.o3.u), v: v3(o.o3.v), n: v3(o.o3.n) }; })() : undefined,
-      dist: o.tipo === 'extr' ? Math.max(-5000, Math.min(5000, num(o.dist))) : undefined,
+      ...(o.tipo === 'extr' ? { ...modeloForma(o), corte: corteForma(o.corte) } : {}),
+      p3: o.tipo === 'linea3d' ? coordenadas(o.p3, 3, 300, 2) : undefined,
       modelado: o.modelado === true ? true : undefined,
       emis: o.tipo === 'extr' && Number.isFinite(parseFloat(o.emis)) ? Math.max(0, Math.min(20, parseFloat(o.emis))) : undefined,
       emisK: o.tipo === 'extr' && Number.isFinite(parseFloat(o.emisK)) ? Math.max(1000, Math.min(12000, Math.round(parseFloat(o.emisK)))) : undefined,
