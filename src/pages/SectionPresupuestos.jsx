@@ -700,8 +700,8 @@ function ItemRowEdit({ item, onSave, onCancel }) {
       <tr className="pres-row" style={{background:'rgba(186,175,165,0.04)'}}>
         <td colSpan={10} style={{padding:'0.4rem 0.75rem'}}>
           <div style={{display:'flex',flexDirection:'column',gap:2}}>
-            <label style={{fontSize:'0.65rem',color:'rgba(255,255,255,0.35)',textTransform:'uppercase',letterSpacing:'0.06em'}}>Descripción para el cliente <span style={{textTransform:'none',letterSpacing:0}}>(sale en el PDF del cliente; si está vacía sale el nombre)</span> <IaDescBtn d={d} setD={setD}/></label>
-            <textarea className="pres-cell-input" rows={2} value={d.descripcion_cliente||''} onChange={e=>setD(p=>({...p,descripcion_cliente:e.target.value}))} placeholder="Texto largo y bien escrito para el presupuesto del cliente" style={{width:'100%',resize:'vertical'}}/>
+            <label style={{fontSize:'0.65rem',color:'rgba(255,255,255,0.35)',textTransform:'uppercase',letterSpacing:'0.06em'}}>{d.category === 'equipamiento' ? 'Qué incluye' : 'Descripción para el cliente'} <span style={{textTransform:'none',letterSpacing:0}}>{d.category === 'equipamiento' ? '(en el PDF sale el nombre de título y debajo esto; una cosa por línea)' : '(sale en el PDF del cliente; si está vacía sale el nombre)'}</span> <IaDescBtn d={d} setD={setD}/></label>
+            <textarea className="pres-cell-input" rows={d.category === 'equipamiento' ? 4 : 2} value={d.descripcion_cliente||''} onChange={e=>setD(p=>({...p,descripcion_cliente:e.target.value}))} placeholder={d.category === 'equipamiento' ? '• Estructura de acero\n• Juego de agarres\n• Montaje' : 'Texto largo y bien escrito para el presupuesto del cliente'} style={{width:'100%',resize:'vertical'}}/>
           </div>
         </td>
       </tr>
@@ -978,8 +978,8 @@ function NewItemRow({ onAdd, onAddChapter, categories = [] }) {
       <tr className="pres-row pres-zona-nueva">
         <td colSpan={14} style={{padding:'0.4rem 0.75rem'}}>
           <div style={{display:'flex',flexDirection:'column',gap:2}}>
-            <label className="pres-zona-etiqueta" style={{alignSelf:'flex-start'}}>Descripción para el cliente <span style={{textTransform:'none',letterSpacing:0}}>(sale en el PDF del cliente; si está vacía sale el nombre)</span> <IaDescBtn d={d} setD={setD}/></label>
-            <textarea className="pres-cell-input" rows={2} value={d.descripcion_cliente||''} onChange={e=>setD(p=>({...p,descripcion_cliente:e.target.value}))} placeholder="Texto largo y bien escrito para el presupuesto del cliente" style={{width:'100%',resize:'vertical'}}/>
+            <label className="pres-zona-etiqueta" style={{alignSelf:'flex-start'}}>{d.category === 'equipamiento' ? 'Qué incluye' : 'Descripción para el cliente'} <span style={{textTransform:'none',letterSpacing:0}}>{d.category === 'equipamiento' ? '(en el PDF sale el nombre de título y debajo esto; una cosa por línea)' : '(sale en el PDF del cliente; si está vacía sale el nombre)'}</span> <IaDescBtn d={d} setD={setD}/></label>
+            <textarea className="pres-cell-input" rows={d.category === 'equipamiento' ? 4 : 2} value={d.descripcion_cliente||''} onChange={e=>setD(p=>({...p,descripcion_cliente:e.target.value}))} placeholder={d.category === 'equipamiento' ? '• Estructura de acero\n• Juego de agarres\n• Montaje' : 'Texto largo y bien escrito para el presupuesto del cliente'} style={{width:'100%',resize:'vertical'}}/>
           </div>
         </td>
       </tr>

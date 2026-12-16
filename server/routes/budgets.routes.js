@@ -61,6 +61,9 @@ async function insertaPresupuesto(req, row, select) {
   return r;
 }
 
+// En las máquinas el texto del cliente es «lo que incluye»: el nombre sale de título encima
+const esMaquina = i => i?.category === 'equipamiento' && !!String(i.descripcion_cliente || '').trim() && !!i.name;
+const conIncluye = txt => { const d = String(txt || '').trim(); return /^incluye/i.test(d) ? d : 'Incluye:\n' + d; };
 const PHASE_LABELS = { 0: 'Diseño previo', 1: 'Planos generales', 2: 'Instalaciones', 3: 'Interiorismo y materialidad', 4: 'Renders', 5: 'Maquinaria y equipamiento', 6: 'Documentación de apoyo' };
 
 // ── Formas de pago (lista editable) ─────────────────────────────────────
@@ -483,13 +486,14 @@ router.get('/:id', async (req, res) => {
 });
 
 // Desarrolla con IA el texto que ve el cliente en el PDF a partir del nombre sencillo de la partida.
+const PROMPT_INCLUYE = 'Redactas para un presupuesto de equipamiento de gimnasio en España la lista de LO QUE INCLUYE una máquina o conjunto. El título ya sale aparte: no lo repitas. Responde SOLO con una línea por cosa incluida, cada una empezando por «• », de 2 a 7 líneas, cortas. Usa las notas que te den; no inventes accesorios, pesos, medidas, marcas ni cantidades que no aparezcan en el nombre o en las notas; si no sabes, pon características genéricas seguras de ese tipo de máquina. Sin precios ni encabezados.';
 router.post('/ia-descripcion', async (req, res) => {
   try {
     const { name, category, unit, brand, texto } = req.body || {};
     if (!String(name || '').trim()) return res.status(400).json({ error: 'Pon primero el nombre de la partida' });
     const r = await callClaude({
       maxTokens: 500,
-      system: 'Eres arquitecto de reformas e interiorismo deportivo en España y redactas partidas de presupuesto para el cliente final. Con el nombre de la partida (y notas si las hay), escribe UNA descripción técnica y clara, en español, 1 a 3 frases, estilo "Demolición de tabique de fábrica de ladrillo hasta 10 cm de espesor, incluida carga manual de escombros.": qué se hace, materiales o características principales y qué incluye. No menciones el precio ni la unidad de cobro. No inventes marcas ni medidas que no se hayan dado; si no sabes un dato, hazlo genérico. Responde SOLO con el texto de la descripción, sin comillas ni encabezados.',
+      system: category === 'equipamiento' ? PROMPT_INCLUYE : 'Eres arquitecto de reformas e interiorismo deportivo en España y redactas partidas de presupuesto para el cliente final. Con el nombre de la partida (y notas si las hay), escribe UNA descripción técnica y clara, en español, 1 a 3 frases, estilo "Demolición de tabique de fábrica de ladrillo hasta 10 cm de espesor, incluida carga manual de escombros.": qué se hace, materiales o características principales y qué incluye. No menciones el precio ni la unidad de cobro. No inventes marcas ni medidas que no se hayan dado; si no sabes un dato, hazlo genérico. Responde SOLO con el texto de la descripción, sin comillas ni encabezados.',
       messages: [{ role: 'user', content: JSON.stringify({ partida: String(name).trim(), categoria: category || null, unidad: unit || null, marca: brand || null, texto_actual_a_mejorar: String(texto || '').trim() || null }) }],
     });
     const out = (r.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
@@ -885,7 +889,8 @@ router.get('/:id/excel-proveedor', async (req, res) => {
         return;
       }
       const i = fl.it;
-      const texto = i.descripcion_cliente || i.name || '';
+      // máquinas (equipamiento): título y debajo lo que incluye
+      const texto = esMaquina(i) ? i.name + '\n' + conIncluye(i.descripcion_cliente) : (i.descripcion_cliente || i.name || '');
       const extra = i.accessories_note ? '\nIncluye: ' + i.accessories_note : '';
       const medidas = [
         [i.longitud, i.ancho, i.altura].filter(Boolean).join(' x '),
@@ -1132,8 +1137,16 @@ router.get('/:id/pdf-cliente', async (req, res) => {
       const textXforCalc = margin + 22 + imgH + 8;
       const textWforCalc = (margin + 195) - textXforCalc;
       doc.fontSize(8.5).font('Helvetica');
-      const textoCliente = item.descripcion_cliente || item.name || '';
-      const nameH = doc.heightOfString(textoCliente, { width: textWforCalc });
+      // máquinas (equipamiento): título en negrita y debajo lo que incluye
+      const maquina = esMaquina(item);
+      const textoCliente = maquina ? (item.name || '') : (item.descripcion_cliente || item.name || '');
+      const incluye = maquina ? conIncluye(item.descripcion_cliente) : '';
+      doc.font(maquina ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.5);
+      const tituloH = doc.heightOfString(textoCliente, { width: textWforCalc });
+      doc.font('Helvetica').fontSize(7.5);
+      const incluyeH = incluye ? doc.heightOfString(incluye, { width: textWforCalc }) + 3 : 0;
+      doc.fontSize(8.5);
+      const nameH = tituloH + incluyeH;
       const brandH = item.brand ? doc.heightOfString(item.brand, { width: textWforCalc, fontSize: 7 }) : 0;
       const accessoriesH = item.accessories_note ? doc.heightOfString('Incluye: ' + item.accessories_note, { width: textWforCalc, fontSize: 6.5 }) : 0;
       const textBlockH = nameH + (brandH ? brandH + 3 : 0) + (accessoriesH ? accessoriesH + 3 : 0);
@@ -1175,7 +1188,8 @@ router.get('/:id/pdf-cliente', async (req, res) => {
 
       const textX = imgX + imgH + 8;
       const textW = (margin + 195) - textX;
-      doc.fillColor(BRAND.dark).fontSize(8.5).font('Helvetica').text(textoCliente, textX, y + 8, { width: textW });
+      doc.fillColor(BRAND.dark).fontSize(8.5).font(maquina ? 'Helvetica-Bold' : 'Helvetica').text(textoCliente, textX, y + 8, { width: textW });
+      if (incluye) doc.fillColor('#666666').fontSize(7.5).font('Helvetica').text(incluye, textX, doc.y + 3, { width: textW });
       const nameBottom = doc.y;
       const subLines = item.brand || '';
       let afterBrandY = nameBottom;
