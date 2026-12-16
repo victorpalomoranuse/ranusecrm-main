@@ -95,8 +95,7 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
   const [pincel, setPincel] = useState(36);
   const [borrando, setBorrando] = useState(false);
   const [texto, setTexto] = useState('');
-  const [modoChat, setModoChat] = useState(false);
-  const [chat, setChat] = useState([]); // conversación del modo chat: lo que pide el diseñador y lo que contesta la IA
+  const [modoChat, setModoChat] = useState(!panorama);
   const [refs, setRefs] = useState([]);
   const [coh, setCoh] = useState([]); // vistas de la galería que se mandan como contexto del resto del espacio (ids)
   const [trabajando, setTrabajando] = useState(false);
@@ -115,6 +114,10 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
   const ajActivo = Object.keys(AJ0).some(k => aj[k] !== AJ0[k]);
 
   const actual = historia[idx];
+  const chat = actual.chat || [];
+  const guardaConversacion = (mensajes, respuestaId) => {
+    setHistoria(h => h.map((v, i) => i === idx ? { ...v, chat: mensajes, respuestaId } : v));
+  };
   useEffect(() => {
     if (!ajActivo) return; let vivo = true;
     (async () => {
@@ -189,7 +192,7 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
     if (nuevas.length) setRefs(a => [...a, ...nuevas].slice(0, 3));
   };
   useEffect(() => {
-    const pega = e => { const fs = Array.from(e.clipboardData?.files || []); if (fs.length && !['TEXTAREA', 'INPUT'].includes(document.activeElement?.tagName)) { e.preventDefault(); anadirRefs(fs); } };
+    const pega = e => { const fs = Array.from(e.clipboardData?.files || []).filter(f => f.type.startsWith('image/')); if (fs.length) { e.preventDefault(); anadirRefs(fs); } };
     window.addEventListener('paste', pega); return () => window.removeEventListener('paste', pega);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -203,6 +206,8 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
     if (!instr) { setError('Escribe qué quieres cambiar.'); return; }
     setError(''); setTrabajando(true);
     try {
+      const libre = modoChat && !calidadSola && forzado === null;
+      const directo = libre && !pintado && !panorama && motor === 'openai';
       const base = await carga(actual.src), W0 = base.naturalWidth, H0 = base.naturalHeight, asp = W0 / H0;
       // OpenAI trabaja con 1536×1024, 1024×1536 o 1024×1024: se ajusta el formato (con un estirado leve que luego se deshace)
       const altaResolucion = calidadSola && !pintado;
@@ -212,7 +217,7 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
       const [tw, th] = altaResolucion ? [Math.round(W0 * kEntrada), Math.round(H0 * kEntrada)] : aspE > 1.25 ? [1536, 1024] : aspE < 0.8 ? [1024, 1536] : [1024, 1024];
       let imagen;
       if (rec) { const c = document.createElement('canvas'); c.width = tw; c.height = th; c.getContext('2d').drawImage(base, rec.x, rec.y, rec.w, rec.h, 0, 0, tw, th); imagen = c.toDataURL('image/png'); }
-      else imagen = aDataUrl(base, tw, th);
+      else if (!directo) imagen = aDataUrl(base, tw, th);
       let mascara;
       if (pintado) {
         const mk = document.createElement('canvas'); mk.width = tw; mk.height = th; const g = mk.getContext('2d');
@@ -223,20 +228,33 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
       }
       let coherencia = [];
       if (coh.length) {
-        for (const gid of coh) { const g = galeria.find(x => x.id === gid); if (!g) continue; try { const u = g.url || g.thumb, im = await carga(u + (String(u).includes('?') ? '&' : '?') + 'cors=1'), k = Math.min(1, 1024 / Math.max(im.naturalWidth, im.naturalHeight)); coherencia.push(aDataUrl(im, Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k), 'image/jpeg', 0.9)); } catch { /* esa vista no se pudo leer: se sigue sin ella */ } }
+        for (const gid of coh) { const g = galeria.find(x => x.id === gid); if (!g) continue; try { const u = g.url || g.thumb, im = await carga(u + (String(u).includes('?') ? '&' : '?') + 'cors=1'), k = Math.min(1, 1024 / Math.max(im.naturalWidth, im.naturalHeight)); coherencia.push(aDataUrl(im, Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k), 'image/jpeg', 0.9)); } catch { if (directo) throw new Error('No se pudo cargar la vista de referencia «' + (g.nombre || 'Render') + '».'); } }
       }
-      const libre = modoChat && !calidadSola;
-      let orden = instr, charla = null;
-      if (libre) {
+      let orden = instr, charla = null, respuesta = null;
+      if (directo) {
+        const k = Math.min(1, 2560 / Math.max(W0, H0));
+        const render = aDataUrl(base, Math.max(1, Math.round(W0 * k)), Math.max(1, Math.round(H0 * k)), 'image/jpeg', 0.96);
+        const { data } = await api.post('/estudio-ideas/chat', {
+          motor: 'openai', postproduccion: true, texto: instr, imagenes: [render, ...refs, ...coherencia],
+          numeroReferencias: refs.length, previousResponseId: actual.respuestaId,
+          historial: chat.slice(-12).map(m => ({ rol: m.role === 'assistant' ? 'ia' : 'usuario', texto: m.content })),
+        }, { timeout: 290000 });
+        const imagenEditada = data.imagenes?.[0];
+        const contestacion = data.texto || (imagenEditada ? 'He preparado una versión nueva.' : '');
+        if (!contestacion) throw new Error('ChatGPT no devolvió un resultado.');
+        charla = [...chat, { role: 'user', content: instr }, { role: 'assistant', content: contestacion }];
+        if (!imagenEditada) { guardaConversacion(charla, data.id); setTexto(''); return; }
+        respuesta = { url: imagenEditada, mo: 'openai', respuestaId: data.id };
+      } else if (libre) {
         charla = [...chat, { role: 'user', content: instr }];
         const k = Math.min(1, 1400 / Math.max(W0, H0));
         const c = await api.post('/render-ia/conversa', { imagen: aDataUrl(base, Math.round(W0 * k), Math.round(H0 * k), 'image/jpeg', 0.85), mensajes: charla, panorama }, { timeout: 90000 });
         orden = c.data.instruccion;
         charla = [...charla, { role: 'assistant', content: c.data.respuesta || 'Hecho.' }];
-        if (!orden) { setChat(charla); setTexto(''); setTrabajando(false); return; }
+        if (!orden) { guardaConversacion(charla); setTexto(''); return; }
       }
       const motores = motor === 'ambos' ? ['openai', 'gemini'] : [motor];
-      const resultados = await Promise.all(motores.map(async mo => {
+      const resultados = respuesta ? [respuesta] : await Promise.all(motores.map(async mo => {
         try {
           const r = await api.post('/render-ia/editar', { imagen, mascara, instruccion: orden, libre, grande: libre && panorama && !rec, referencias: calidadSola ? [] : refs, calidad: calidadSola, altaResolucion, coherencia, motor: mo, panorama: panorama && !rec }, { timeout: 280000 });
           const sal = await carga(r.data.imagen);
@@ -252,8 +270,7 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
       const bien = resultados.filter(x => x.url), fallos = resultados.filter(x => x.error).map(x => x.error);
       if (fallos.length) setError(fallos.join(' · '));
       if (bien.length) {
-        if (charla) setChat(charla);
-        const nuevas = bien.map(x => ({ src: x.url, guardada: false, texto: (calidadSola ? 'Mejora de calidad' : instr) + ' · ' + NOMBRE_MOTOR[x.mo] }));
+        const nuevas = bien.map(x => ({ src: x.url, guardada: false, chat: charla || [], respuestaId: x.respuestaId, texto: (calidadSola ? 'Mejora de calidad' : instr) + ' · ' + NOMBRE_MOTOR[x.mo] }));
         setHistoria(h => [...h.slice(0, idx + 1), ...nuevas]); setIdx(idx + nuevas.length);
         if (!calidadSola) { setTexto(''); setRefs([]); }
         if (autoGuardar) {
@@ -263,7 +280,7 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
         }
       }
     } catch (e) { setError(e.response?.data?.error || e.message || 'No se pudo editar la imagen'); }
-    setTrabajando(false);
+    finally { setTrabajando(false); }
   };
   // Panoramas: la versión actual se sube a 8K con el motor Fiel (Replicate): no redibuja, solo amplía y pule (texturas y nitidez)
   const subir8k = async (creatividad = 'baja') => {
@@ -405,11 +422,11 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
               <button key={t} style={{ ...boton, flex: 1, padding: '6px 4px', ...(modoChat === v ? { background: ORO, color: '#000', fontWeight: 700 } : {}) }} disabled={trabajando} onClick={() => setModoChat(v)}>{t}</button>
             ))}
           </div>
-          {modoChat && <div style={{ fontSize: 11, opacity: 0.6, marginBottom: 6, lineHeight: 1.4 }}>Háblale normal: desarrolla tu idea, recuerda lo que le pides y se atreve más. Puede cambiar algún detalle; vuelve atrás con ↶.</div>}
+          {modoChat && <div style={{ fontSize: 11, opacity: 0.6, marginBottom: 6, lineHeight: 1.4 }}>{motor === 'openai' && !pintado && !panorama ? 'Habla con ChatGPT sobre esta versión. Puedes pedir un cambio o seguir afinándolo en otro mensaje.' : 'El chat prepara el retoque para el motor y la zona que has elegido.'}</div>}
           {modoChat && chat.length > 0 && (
             <div style={{ maxHeight: 180, overflowY: 'auto', background: '#1d1a17', borderRadius: 8, padding: 8, marginBottom: 6, fontSize: 12, lineHeight: 1.4 }}>
               {chat.map((c, i) => <div key={i} style={{ marginBottom: 6, color: c.role === 'user' ? '#fff' : ORO }}><b>{c.role === 'user' ? 'Tú' : 'IA'}:</b> {c.content}</div>)}
-              <button style={{ ...boton, padding: '2px 8px', fontSize: 11 }} disabled={trabajando} onClick={() => setChat([])}>Empezar de cero</button>
+              <button style={{ ...boton, padding: '2px 8px', fontSize: 11 }} disabled={trabajando} onClick={() => guardaConversacion([], undefined)}>Empezar de cero</button>
             </div>
           )}
           <textarea value={texto} onChange={e => setTexto(e.target.value)} rows={4} placeholder="Ej.: cambia el suelo por microcemento oscuro; pon aquí el cuadro de la imagen de referencia; quita la planta…" style={{ ...boton, width: '100%', boxSizing: 'border-box', resize: 'vertical', fontFamily: 'inherit' }} />
