@@ -3019,7 +3019,7 @@ const NAV_ITEMS = [
   { id:'oficinas', label:'Oficinas', Icon:Building2, adminOnly:true },
   { id:'dashboard', label:'Dashboard', Icon:BarChart2, adminOnly:true },
   { id:'trabajos', label:'Trabajos', Icon:LayoutGrid, permission:'trabajos' },
-  { id:'resumen-anual', label:'Resumen del año', Icon:BarChart2, permission:'resumen_anual' },
+  { id:'resumen-anual', label:'Resumen del año', Icon:BarChart2, permission:'resumen_anual', oculto:true }, // ahora vive dentro de Métricas (pestaña «Resumen del año»)
   { id:'setting', label:'Métricas', Icon:PhoneCall, permission:'leads' },
   { id:'asistente-setter', label:'Asistente Setter', Icon:MessageCircle, permission:'leads' },
   { id:'mi-agenda', label:'Mi Agenda', Icon:CalendarDays, permission:'leads' },
@@ -3083,7 +3083,7 @@ export function AdminPanel() {
       case 'dashboard': return <SectionDashboard/>;
       case 'trabajos': return <SectionTrabajos/>;
       case 'leads': return <SectionLeads/>;
-      case 'setting': return <SectionSetting/>;
+      case 'setting': return <SectionSetting resumen={canAccessNav(NAV_ITEMS.find(i=>i.id==='resumen-anual'),user)?<SectionResumenAnual/>:null}/>;
       case 'resumen-anual': return <SectionResumenAnual/>;
       case 'homegym': return <SectionHomeGym/>;
       case 'ventas': return <SectionVentas/>;

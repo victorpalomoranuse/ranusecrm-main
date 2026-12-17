@@ -30,6 +30,17 @@ function ToastContainer({ toasts, onRemove }) {
   );
 }
 
+function PestañasMetricas({ pestaña, setPestaña }) {
+  return (
+    <div style={{ display:'flex', gap:6, padding:'0 0 12px' }}>
+      {[['embudo', 'Embudo y leads'], ['resumen', 'Resumen del año']].map(([k, t]) => (
+        <button key={k} type="button" onClick={() => setPestaña(k)}
+          style={{ padding:'0.45rem 0.9rem', borderRadius:8, border:'1px solid rgba(255,255,255,0.12)', cursor:'pointer', fontSize:'0.8rem', fontWeight:700, background: pestaña===k ? 'rgba(255,255,255,0.14)' : 'transparent', color:'inherit' }}>{t}</button>
+      ))}
+    </div>
+  );
+}
+
 function ConfirmDialog({ message, onConfirm, onCancel }) {
   return (
     <div className="ap-confirm-overlay" onClick={onCancel}>
@@ -610,7 +621,9 @@ function ListaFichas({ registros, base, estadoFiltro, setEstadoFiltro, cambiarEs
   );
 }
 
-export function SectionSetting() {
+export function SectionSetting({ resumen = null }) {
+  // Un solo sitio de métricas: pestaña «Embudo y leads» (lo de siempre) y, para quien puede verlo, «Resumen del año».
+  const [pestaña, setPestaña] = useState('embudo');
   const [registros, setRegistros] = useState([]);
   const [metricas, setMetricas] = useState(null);
   const [porCanal, setPorCanal] = useState(null);
@@ -720,9 +733,19 @@ export function SectionSetting() {
 
   if (loading) return <div className="ap-loading">Cargando…</div>;
 
+  if (resumen && pestaña === 'resumen') {
+    return (
+      <div>
+        <PestañasMetricas pestaña={pestaña} setPestaña={setPestaña} />
+        {resumen}
+      </div>
+    );
+  }
+
   return (
     <div className="ap-section">
       <ToastContainer toasts={toasts} onRemove={remove} />
+      {resumen && <PestañasMetricas pestaña={pestaña} setPestaña={setPestaña} />}
       {confirmDelete && <ConfirmDialog message={`¿Eliminar a "${confirmDelete.nombre}" de Setting?`} onConfirm={handleDelete} onCancel={() => setConfirmDelete(null)} />}
       {modal && <RegistroModal registro={modal === 'new' ? null : modal} registros={registros} empleados={empleados} onClose={() => setModal(null)} onSaved={handleSaved} toast={toast} />}
 
