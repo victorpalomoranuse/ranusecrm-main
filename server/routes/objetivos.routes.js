@@ -362,7 +362,7 @@ const siguienteDe = (valor, objetivos) => { const n = NIVELES.find(x => objetivo
 const unidadesVacias = () => ({ pesimista: 0, realista: 0, optimista: 0 });
 // Los 4 servicios con los precios y márgenes reales de 2026 (ver Ventas).
 const mezclaPorDefecto = () => [
-  { id: 'fase1', nombre: 'Fase 1', precio: 350, margen: 100, unidades: unidadesVacias() },
+  { id: 'fase1', nombre: 'Fase 1', precio: 454, margen: 100, unidades: unidadesVacias() },
   { id: 'completo', nombre: 'Proyecto completo', precio: 2600, margen: 100, unidades: unidadesVacias() },
   { id: 'reforma', nombre: 'Reformas y montajes', precio: 22000, margen: 17, unidades: unidadesVacias() },
   { id: 'maquinas', nombre: 'Venta suelta de máquinas o iluminación', precio: 12000, margen: 10, unidades: unidadesVacias() },
