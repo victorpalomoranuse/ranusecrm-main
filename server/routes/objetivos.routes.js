@@ -360,12 +360,12 @@ const siguienteDe = (valor, objetivos) => { const n = NIVELES.find(x => objetivo
 
 // Servicios que hay que vender para llegar a las metas (precio medio, margen y unidades al año). Propuesta inicial con los márgenes reales de 2026.
 const unidadesVacias = () => ({ pesimista: 0, realista: 0, optimista: 0 });
+// Los 4 servicios con los precios y márgenes reales de 2026 (ver Ventas).
 const mezclaPorDefecto = () => [
-  { id: 'fase1', nombre: 'Diseño fase 1', precio: 450, margen: 95, unidades: unidadesVacias() },
-  { id: 'completo', nombre: 'Diseño completo', precio: 2700, margen: 90, unidades: unidadesVacias() },
-  { id: 'reforma', nombre: 'Reformas y máquinas con montaje', precio: 20000, margen: 16, unidades: unidadesVacias() },
-  { id: 'maquinas', nombre: 'Venta suelta de máquinas', precio: 12000, margen: 10, unidades: unidadesVacias() },
-  { id: 'formacion', nombre: 'Formación', precio: 0, margen: 80, unidades: unidadesVacias() },
+  { id: 'fase1', nombre: 'Fase 1', precio: 350, margen: 100, unidades: unidadesVacias() },
+  { id: 'completo', nombre: 'Proyecto completo', precio: 2600, margen: 100, unidades: unidadesVacias() },
+  { id: 'reforma', nombre: 'Reformas y montajes', precio: 22000, margen: 17, unidades: unidadesVacias() },
+  { id: 'maquinas', nombre: 'Venta suelta de máquinas o iluminación', precio: 12000, margen: 10, unidades: unidadesVacias() },
 ];
 // unidades al año de cada servicio en cada escenario (acepta el formato antiguo: un solo número)
 const limpiaUnidades = u => Object.fromEntries(NIVELES.map(n => [n, Math.max(0, Math.round(Number(typeof u === 'object' && u ? u[n] : u) || 0))]));
