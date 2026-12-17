@@ -7,7 +7,7 @@ const NIVELES = ['pesimista', 'realista', 'optimista'];
 const NOMBRE = { pesimista: 'Mínimo', realista: 'Objetivo', optimista: 'Excelente' };
 const COLOR = { pesimista: '#f59e0b', realista: '#baafa5', optimista: '#22c55e' };
 // debe coincidir con el servidor: solo estos niveles dan premio en cada capa
-const PREMIA = { mes: ['optimista'], trimestre: ['optimista'], 'año': ['realista', 'optimista'] };
+const PREMIA = { mes: ['optimista'], trimestre: ['realista', 'optimista'], 'año': ['realista', 'optimista'] };
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const pct = (b, v) => (v > 0 ? (Math.round((b / v) * 1000) / 10).toLocaleString('es-ES') + ' %' : '—');
 const eur = n => Number(n || 0).toLocaleString('es-ES', { maximumFractionDigits: 0 }) + ' €';

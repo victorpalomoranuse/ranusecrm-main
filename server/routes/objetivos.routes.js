@@ -343,7 +343,7 @@ router.get('/ritmo', authenticateToken, requireVentasOFinanzas, async (req, res)
 const NIVELES = ['pesimista', 'realista', 'optimista'];
 const GRUPOS = ['mes', 'trimestre', 'año'];
 // Qué niveles dan premio en cada capa. El mínimo (pesimista) no da nunca nada; mes y trimestre solo con el excelente; el año con objetivo o excelente.
-const PREMIA = { mes: ['optimista'], trimestre: ['optimista'], 'año': ['realista', 'optimista'] };
+const PREMIA = { mes: ['optimista'], trimestre: ['realista', 'optimista'], 'año': ['realista', 'optimista'] };
 const capaVacia = () => ({ bonus: 0, extra: 0, premio: '' });
 const reglasPorDefecto = () => Object.fromEntries(GRUPOS.map(g => [g, Object.fromEntries(NIVELES.map(n => [n, capaVacia()]))]));
 // Tres capas que se suman: lo del mes, lo del trimestre y lo del año (cada una se cobra si se cumple su meta, aunque las otras no)
