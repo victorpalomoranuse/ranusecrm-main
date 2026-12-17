@@ -17,7 +17,7 @@ const handle = (s) => String(s || '').trim().replace(/^@+/, '').toLowerCase();
 // una venta solo cuenta cuando se registra en Ventas (con su importe).
 const ESTADO = {
   abierta: 'contacto_nuevo', descubriendo: 'interesado', cualificando: 'recolectando_info',
-  'llamada propuesta': 'pitcheo_agenda', 'listo para cerrar': 'prioridad', agendado: 'agendado',
+  propuesta: 'pitcheo_agenda', lead: 'prioridad', 'llamada propuesta': 'pitcheo_agenda', 'listo para cerrar': 'prioridad', agendado: 'agendado',
   cliente: 'seguimiento_pago', 'no cualificado': 'no_califica', perdido: 'rechazo',
 };
 const estadoCrm = (dm) => ESTADO[norm(dm).replace(/_/g, ' ')] || null;

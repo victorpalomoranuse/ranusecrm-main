@@ -69,24 +69,28 @@ function ConfirmDialog({ message, onConfirm, onCancel }) {
 // % de cierre por separado/cruzado en las métricas de arriba).
 const ESTADOS = {
   nuevo:              { label: 'Nuevo',                 color: '#3b82f6' },
-  interesado:         { label: 'Interesado',            color: '#8b5cf6' },
-  no_califica:        { label: 'No califica',            color: '#6b7280' },
-  contacto_nuevo:     { label: 'Contacto Nuevo',          color: '#06b6d4' },
-  pitcheo_agenda:     { label: 'Pitcheo Agenda',          color: '#f59e0b' },
+  interesado:         { label: 'Descubriendo',            color: '#8b5cf6' },
+  no_califica:        { label: 'No cualificado',            color: '#6b7280' },
+  contacto_nuevo:     { label: 'Abierta',          color: '#06b6d4' },
+  pitcheo_agenda:     { label: 'Propuesta',          color: '#f59e0b' },
   agendado:           { label: 'Agendado',                color: '#a78bfa' },
-  recolectando_info:  { label: 'Recolectando Info.',      color: '#f97316' },
-  prioridad:          { label: 'Prioridad',                color: '#eab308' },
-  seguimiento_pago:   { label: 'Seguimiento de pago',      color: '#14b8a6' },
+  recolectando_info:  { label: 'Cualificando',      color: '#f97316' },
+  prioridad:          { label: 'Lead',                color: '#eab308' },
+  seguimiento_pago:   { label: 'Cliente',      color: '#14b8a6' },
   venta_1:            { label: 'Venta 1 ✓',                color: '#22c55e' },
   venta_2:            { label: 'Venta 2 ✓',                color: '#16a34a' },
   venta_extra:        { label: 'Venta extra ✓',            color: '#0d9488' },
-  rechazo:            { label: 'Rechazo',                  color: '#dc2626' },
+  rechazo:            { label: 'Perdido',                  color: '#dc2626' },
   seguimiento_futuro: { label: 'Seguimiento futuro',       color: '#0ea5e9' },
   no_responde:        { label: 'No responde',              color: '#ef4444' },
 };
 // En el orden en que avanza un lead: entrada → conversación → llamada → pago → venta;
 // al final, los que quedan aparcados o descartados.
-const ORDEN = ['nuevo','contacto_nuevo','interesado','recolectando_info','pitcheo_agenda','agendado','prioridad','seguimiento_pago','venta_1','venta_2','venta_extra','seguimiento_futuro','no_responde','no_califica','rechazo'];
+// El tablero usa los mismos 9 estados que DealMakerIA (abierta, descubriendo, cualificando, propuesta, lead, agendado, no cualificado, perdido, cliente).
+const ORDEN = ['contacto_nuevo','interesado','recolectando_info','pitcheo_agenda','prioridad','agendado','no_califica','rechazo','seguimiento_pago'];
+// Los estados antiguos (que siguen guardados para las métricas) caen en la columna que les toca.
+const COLUMNA = { nuevo:'contacto_nuevo', no_responde:'rechazo', seguimiento_futuro:'interesado', venta_1:'seguimiento_pago', venta_2:'seguimiento_pago', venta_extra:'seguimiento_pago' };
+const colDe = (e) => COLUMNA[e] || e;
 // Origen del contacto — las mismas 4 categorías que usa el Asistente Setter,
 // más un par de casos que solo se dan automáticamente (WhatsApp orgánico sin
 // anuncio, y Otro para lo suelto).
@@ -304,6 +308,7 @@ function RegistroModal({ registro, registros, empleados, onClose, onSaved, toast
             <div className="ap-field" style={{ flex:1, minWidth:140 }}>
               <label>Estado</label>
               <select className="ap-select" value={form.estado} onChange={e=>set('estado',e.target.value)}>
+                {!ORDEN.includes(form.estado) && ESTADOS[form.estado] && <option value={form.estado}>{ESTADOS[form.estado].label} (actual)</option>}
                 {ORDEN.map(e => <option key={e} value={e}>{ESTADOS[e].label}</option>)}
               </select>
             </div>
@@ -548,7 +553,7 @@ const insigniaCanal = (c) => {
 const fechaCorta = (iso) => { if (!iso) return '—'; const d = new Date(iso); return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'numeric' }) + ', ' + d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); };
 
 function ListaFichas({ registros, base, estadoFiltro, setEstadoFiltro, cambiarEstado, abrir, borrar, handleSaved, toast }) {
-  const cuenta = {}; (base || []).forEach(r => { cuenta[r.estado] = (cuenta[r.estado] || 0) + 1; });
+  const cuenta = {}; (base || []).forEach(r => { cuenta[colDe(r.estado)] = (cuenta[colDe(r.estado)] || 0) + 1; });
   const chip = (activo) => ({ padding:'0.3rem 0.65rem', borderRadius:999, cursor:'pointer', fontSize:'0.72rem', fontFamily:'inherit', border: activo ? '1px solid #3b82f6' : '1px solid rgba(255,255,255,0.12)', background: activo ? '#3b82f6' : 'transparent', color: activo ? '#fff' : 'rgba(255,255,255,0.75)' });
   const th = { padding:'0.7rem 0.75rem', fontSize:'0.66rem', textTransform:'uppercase', letterSpacing:'0.06em', color:'rgba(255,255,255,0.4)', fontWeight:600, textAlign:'left', whiteSpace:'nowrap' };
   const td = { padding:'0.85rem 0.75rem', verticalAlign:'middle' };
@@ -724,7 +729,7 @@ export function SectionSetting({ resumen = null }) {
     if (!q && mesFiltro && (r.created_at || '').slice(0, 7) !== mesFiltro && !idsVendidosMes.has(r.id)) return false;
     if (asignadoFiltro && r.assigned_to !== asignadoFiltro) return false;
     if (canalFiltro && normCanal(r.canal) !== canalFiltro) return false;
-    if (estadoFiltro && r.estado !== estadoFiltro) return false;
+    if (estadoFiltro && colDe(r.estado) !== estadoFiltro) return false;
     if (!q) return true;
     return [r.nombre, r.telefono, r.instagram, r.email].some(v => (v || '').toLowerCase().includes(q));
   });
@@ -943,7 +948,7 @@ export function SectionSetting({ resumen = null }) {
       ) : vista === 'kanban' ? (
         <div style={{ display:'flex', gap:'0.75rem', overflowX:'auto', paddingBottom:'0.5rem' }}>
           {ORDEN.map(estado => {
-            const items = registrosFiltrados.filter(r => r.estado === estado);
+            const items = registrosFiltrados.filter(r => colDe(r.estado) === estado);
             const est = ESTADOS[estado];
             return (
               <div key={estado} style={{ flex:'0 0 260px', background:'rgba(255,255,255,0.02)', border:'1px solid rgba(255,255,255,0.07)', borderRadius:12, padding:'0.75rem', display:'flex', flexDirection:'column', gap:'0.5rem' }}>

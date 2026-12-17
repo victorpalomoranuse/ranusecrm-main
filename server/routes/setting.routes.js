@@ -5,6 +5,7 @@ import { asignarLlamadaAHernan } from '../utils/agenda-hernan.js';
 import { leerTodo } from '../utils/leer-todo.js';
 import { categoriaDe } from './ventas.routes.js';
 import { leerAgendas } from '../utils/dealmaker-agendas.js';
+import { empujarEstado } from '../utils/dealmaker-push.js';
 
 const router = express.Router();
 // Misma sección de la que ya disponen los que gestionan Leads (mismo
@@ -457,6 +458,8 @@ router.put('/:id', authenticateToken, requireSetting, async (req, res) => {
     if (fecha_llamada !== undefined && new Date(previa?.fecha_llamada || 0).getTime() !== new Date(data.fecha_llamada || 0).getTime()) {
       await asignarLlamadaAHernan(data.id, data.fecha_llamada || null).catch(e => console.error('Agenda de Hernán:', e));
     }
+    // Mismo estado en DealMakerIA (sin esperar la respuesta: si falla, el guardado no se ve afectado).
+    if (updates.estado && data.dm_lead_id) empujarEstado(data).catch(() => {});
     res.json({ registro: data });
   } catch (error) {
     console.error('Error al actualizar registro de setting:', error);
