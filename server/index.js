@@ -60,6 +60,7 @@ import settingRoutes from './routes/setting.routes.js';
 import llamadasRoutes from './routes/llamadas.routes.js';
 import { sincronizarFathom } from './utils/fathom-sync.js';
 import { sincronizarDealMaker } from './utils/dealmaker-sync.js';
+import { sincronizarAgendas } from './utils/dealmaker-agendas.js';
 import { supabase } from './config/supabase.js';
 import memoriaRoutes from './routes/memoria.routes.js';
 import calendarFeedRoutes from './routes/calendar-feed.routes.js';
@@ -224,5 +225,10 @@ const apuntarDealMaker = (valor) => supabase.from('sync_estado').upsert({ clave:
 const tickDealMaker = () => sincronizarDealMaker().then(r => { apuntarDealMaker(r); if (r?.eventos) console.log('DealMakerIA:', r); }).catch(e => { apuntarDealMaker({ error: e.message }); console.error('DealMakerIA:', e.message); });
 setTimeout(tickDealMaker, 2 * 60 * 1000);
 setInterval(tickDealMaker, 5 * 60 * 1000);
+
+// Citas de DealMakerIA (agendadas, hechas, no-show, cerradas) para el embudo de Métricas, cada 5 min.
+const tickAgendas = () => sincronizarAgendas().then(r => { if (r?.eventos) console.log('DealMakerIA agendas:', r); }).catch(e => console.error('DealMakerIA agendas:', e.message));
+setTimeout(tickAgendas, 3 * 60 * 1000);
+setInterval(tickAgendas, 5 * 60 * 1000);
 
 export default app;

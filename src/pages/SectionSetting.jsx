@@ -3,6 +3,7 @@ import { isoAInputMadrid, inputMadridAIso, madridAIso, fmtFechaHoraMadrid } from
 import { Pencil, Trash2, Plus, X, CheckCircle, AlertCircle, Target, Search, LayoutGrid, List as ListIcon, MessageSquarePlus, CalendarClock, Info, CalendarCheck, CalendarDays } from 'lucide-react';
 import api from '../services/api';
 import { CallBigCalendar } from '../components/CallBigCalendar';
+import { EmbudoClaro } from '../components/EmbudoClaro';
 
 function useToast() {
   const [toasts, setToasts] = useState([]);
@@ -724,6 +725,8 @@ export function SectionSetting() {
       <ToastContainer toasts={toasts} onRemove={remove} />
       {confirmDelete && <ConfirmDialog message={`¿Eliminar a "${confirmDelete.nombre}" de Setting?`} onConfirm={handleDelete} onCancel={() => setConfirmDelete(null)} />}
       {modal && <RegistroModal registro={modal === 'new' ? null : modal} registros={registros} empleados={empleados} onClose={() => setModal(null)} onSaved={handleSaved} toast={toast} />}
+
+      <EmbudoClaro />
 
       <div className="ap-section-head">
         <div>

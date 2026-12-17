@@ -4,6 +4,7 @@ import { authenticateToken, requireAdminSuperior, requirePermission } from '../m
 import { asignarLlamadaAHernan } from '../utils/agenda-hernan.js';
 import { leerTodo } from '../utils/leer-todo.js';
 import { categoriaDe } from './ventas.routes.js';
+import { leerAgendas } from '../utils/dealmaker-agendas.js';
 
 const router = express.Router();
 // Misma sección de la que ya disponen los que gestionan Leads (mismo
@@ -177,6 +178,44 @@ const GRUPO_CANAL_VENTA = { prospeccion: 'Prospección', ads: 'Ads', recomendaci
 const SIN_RESPUESTA = ['no_responde', 'nuevo', 'contacto_nuevo'];
 
 // Dinero, márgenes y comisiones de todos: solo dirección (Víctor y José), no todo el que ve Métricas.
+/**
+ * GET /api/setting/embudo?año=2026
+ * El embudo en pocas cifras, mes a mes: leads nuevos → llamadas agendadas → hechas → cierres → facturado.
+ * Leads: setting_leads · Citas: DealMakerIA (agendas) · Cierres y dinero: Ventas (la fuente buena).
+ */
+router.get('/embudo', authenticateToken, requireSetting, async (req, res) => {
+  try {
+    const año = Number(req.query.año) || new Date().getFullYear();
+    const ym = (iso) => String(iso || '').slice(0, 7);
+    const meses = Array.from({ length: 12 }, (_, i) => `${año}-${String(i + 1).padStart(2, '0')}`);
+    const M = Object.fromEntries(meses.map(m => [m, { leads: 0, entran: 0, prospeccion: 0, agendadas: 0, hechas: 0, noShow: 0, pendientes: 0, canceladas: 0, cierres: 0, facturado: 0, enviados: 0, recibidos: 0 }]));
+    const [{ data: leads }, citas, { data: ventas }, { data: msgs }] = await Promise.all([
+      leerTodo('setting_leads', 'created_at, origen'),
+      leerAgendas(),
+      supabase.from('ventas').select('fecha, valor').gte('fecha', año + '-01-01').lte('fecha', año + '-12-31'),
+      supabase.from('actividad_mensajes').select('fecha, enviados, recibidos').gte('fecha', año + '-01-01').lte('fecha', año + '-12-31'),
+    ]);
+    (leads || []).forEach(l => { const m = M[ym(l.created_at)]; if (!m) return; m.leads++; (l.origen === 'outbound' ? m.prospeccion++ : m.entran++); });
+    Object.values(citas).forEach(c => {
+      const mReserva = M[ym(c.reservada)], mCita = M[ym(c.cita)];
+      if (c.estado !== 'cancelada' && mReserva) mReserva.agendadas++;
+      if (!mCita) return;
+      if (c.estado === 'perdida' || c.estado === 'cerrada') mCita.hechas++;
+      else if (c.estado === 'no_show') mCita.noShow++;
+      else if (c.estado === 'cancelada') mCita.canceladas++;
+      else mCita.pendientes++;
+    });
+    (ventas || []).forEach(v => { const m = M[ym(v.fecha)]; if (m) { m.cierres++; m.facturado += Number(v.valor) || 0; } });
+    (msgs || []).forEach(x => { const m = M[ym(x.fecha)]; if (m) { m.enviados += x.enviados || 0; m.recibidos += x.recibidos || 0; } });
+    const lista = meses.map(m => ({ mes: m, ...M[m] }));
+    const total = lista.reduce((a, m) => { Object.keys(m).forEach(k => { if (k !== 'mes') a[k] = (a[k] || 0) + m[k]; }); return a; }, {});
+    res.json({ año, meses: lista, total, citasDesde: Object.values(citas).map(c => c.reservada).filter(Boolean).sort()[0] || null });
+  } catch (error) {
+    console.error('Error en el embudo:', error);
+    res.status(500).json({ error: 'Error al calcular el embudo' });
+  }
+});
+
 router.get('/informe', authenticateToken, requirePermission('resumen_anual'), async (req, res) => {
   try {
     const anio = /^\d{4}$/.test(req.query.anio || '') ? req.query.anio : String(new Date().getFullYear());
