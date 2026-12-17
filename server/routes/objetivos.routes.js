@@ -365,7 +365,7 @@ const mezclaPorDefecto = () => [
   { id: 'fase1', nombre: 'Fase 1', precio: 454, margen: 100, unidades: unidadesVacias() },
   { id: 'completo', nombre: 'Proyecto completo', precio: 2600, margen: 100, unidades: unidadesVacias() },
   { id: 'reforma', nombre: 'Reformas y montajes', precio: 22000, margen: 17, unidades: unidadesVacias() },
-  { id: 'maquinas', nombre: 'Venta suelta de máquinas o iluminación', precio: 12000, margen: 7, unidades: unidadesVacias() },
+  { id: 'maquinas', nombre: 'Venta suelta de máquinas o iluminación', precio: 5000, margen: 7, unidades: unidadesVacias() },
 ];
 // unidades al año de cada servicio en cada escenario (acepta el formato antiguo: un solo número)
 const limpiaUnidades = u => Object.fromEntries(NIVELES.map(n => [n, Math.max(0, Math.round(Number(typeof u === 'object' && u ? u[n] : u) || 0))]));
