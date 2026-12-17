@@ -304,6 +304,32 @@ export function PlanEditor() {
         <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" onClick={() => setMezcla(l => [...l, { id: 's' + Date.now().toString(36), nombre: 'Nuevo servicio', precio: 0, margen: 50, unidades: { pesimista: 0, realista: 0, optimista: 0 } }])}>+ Añadir servicio</button>
       </div>
 
+      {(() => {
+        const act = mezcla.filter(s => Number(s.precio) > 0);
+        const ben = n => act.reduce((a, s) => a + Number(s.precio) * (Number(s.unidades?.[n]) || 0) * (Number(s.margen) / 100), 0);
+        const ven = n => act.reduce((a, s) => a + Number(s.precio) * (Number(s.unidades?.[n]) || 0), 0);
+        const meta = n => Number(anual.beneficio[n]) || 0;
+        const factor = n => (ben(n) > 0 ? meta(n) / ben(n) : 0);
+        return (<>
+          <p className="fz-chart-title" style={{ marginTop: 18 }}><Target size={15} /> Margen que debe dejar cada servicio</p>
+          <p style={{ ...tenue, margin: '0 0 8px' }}>Para que la mezcla de arriba dé el beneficio de cada escenario. Si todos los servicios dejan este margen, se cumple la meta; si dejan más, la superas.</p>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+              <thead><tr style={{ ...tenue, textAlign: 'left', textTransform: 'uppercase', fontSize: 10.5 }}><th style={celda}>Servicio</th><th style={celda}>Margen que pones hoy</th>{NIVELES.map(n => <th key={n} style={{ ...celda, color: COLOR[n] }}>{NOMBRE[n]}: debe dejar</th>)}</tr></thead>
+              <tbody>
+                {act.map(s => (
+                  <tr key={s.id}><td style={celda}>{s.nombre}</td><td style={celda}>{Number(s.margen) || 0} %</td>
+                    {NIVELES.map(n => <td key={n} style={celda}><strong>{(Math.round((Number(s.margen) || 0) * factor(n) * 10) / 10).toLocaleString('es-ES')} %</strong></td>)}</tr>
+                ))}
+                <tr style={{ fontWeight: 700 }}><td style={celda}>Margen medio de todo</td><td style={celda}>{pct(ben('realista'), ven('realista'))}</td>{NIVELES.map(n => <td key={n} style={{ ...celda, color: COLOR[n] }}>{pct(meta(n), ven(n))}</td>)}</tr>
+                <tr style={tenue}><td style={celda}>Beneficio con tus márgenes de hoy</td><td style={celda} />{NIVELES.map(n => <td key={n} style={celda}>{eur(ben(n))} <span>(meta {eur(meta(n))})</span></td>)}</tr>
+              </tbody>
+            </table>
+          </div>
+          {NIVELES.some(n => ben(n) > meta(n) * 1.15) && <p style={{ ...tenue, margin: '8px 0 0', color: '#f59e0b' }}>Con los márgenes que has puesto, esta mezcla dejaría más beneficio que la meta. O la meta de beneficio se queda corta, o esos márgenes no cuentan costes que sí vas a tener (por ejemplo tiempo del equipo o software).</p>}
+        </>);
+      })()}
+
       <p className="fz-chart-title" style={{ marginTop: 18 }}><Gift size={15} /> Incentivos (se suman)</p>
       <p style={{ ...tenue, margin: '0 0 8px' }}>Cada capa se gana por separado: si se cumple el mes, el premio del mes; si se cumple el trimestre, además el del trimestre; si se cumple el año, además el del año. Mes y trimestre solo dan premio con «Excelente»; el año, con «Objetivo» o «Excelente». El «Mínimo» no da nada. Son informativos: el bonus y la comisión extra los aplicas tú al pagar.</p>
       {[['mes', 'Cada mes'], ['trimestre', 'Cada trimestre'], ['año', 'Todo el año']].map(([g, titulo]) => (
