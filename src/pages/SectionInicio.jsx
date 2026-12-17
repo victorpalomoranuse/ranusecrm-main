@@ -94,7 +94,7 @@ export function SectionInicio({ items, ir, prefs, user }) {
         <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'rgba(255,255,255,0.45)', textTransform: 'capitalize' }}>{fecha}</p>
       </div>
 
-      <PlanResumen ir={porId.ventas ? ir : null} />
+      <PlanResumen ir={porId.ventas ? ir : null} verBeneficio={user?.role === 'admin_superior'} />
       <PanelTareasEventos puedeVerTareas={!!porId.tareas} ir={ir} />
 
       <div style={{ position: 'relative', maxWidth: 420, marginBottom: 22 }}>

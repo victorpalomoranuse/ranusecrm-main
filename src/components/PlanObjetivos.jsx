@@ -329,7 +329,8 @@ export function PlanEditor() {
 }
 
 // ───────────── Resumen para el dashboard de cada persona ─────────────
-export function PlanResumen({ ir }) {
+// El equipo ve su objetivo de facturación (ventas); el beneficio solo lo ve quien tiene `verBeneficio` (dirección).
+export function PlanResumen({ ir, verBeneficio = false }) {
   const [plan, setPlan] = useState(null);
   useEffect(() => {
     const a = new Date().getFullYear();
@@ -357,10 +358,14 @@ export function PlanResumen({ ir }) {
         <strong style={{ fontSize: 15 }}><Target size={15} style={{ verticalAlign: -2, marginRight: 6 }} />Tu {plan.año} · {MESES[idx]}</strong>
         {hayPremios && <span style={{ fontSize: 13 }}><Gift size={13} style={{ verticalAlign: -2 }} /> Ganado: <strong>{eur(gan.bonus)}{gan.extra > 0 && ` + ${gan.extra} pts`}</strong></span>}
       </div>
-      {fila('Beneficio del mes', m)}
-      {m.ventas.objetivos.realista > 0 && fila('Ventas del mes', m.ventas)}
-      {fila(`Beneficio del trimestre T${Math.floor(idx / 3) + 1}`, q)}
-      {fila('Beneficio del año', plan.anual)}
+      {m.ventas.objetivos.realista > 0 && fila('Facturación del mes', m.ventas)}
+      {q.ventas?.objetivos.realista > 0 && fila(`Facturación del trimestre T${Math.floor(idx / 3) + 1}`, q.ventas)}
+      {plan.anual.ventas?.objetivos.realista > 0 && fila('Facturación del año', plan.anual.ventas)}
+      {verBeneficio && <>
+        {fila('Beneficio del mes', m)}
+        {fila(`Beneficio del trimestre T${Math.floor(idx / 3) + 1}`, q)}
+        {fila('Beneficio del año', plan.anual)}
+      </>}
       {ir && <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" style={{ marginTop: 12 }} onClick={() => ir('ventas')}>Ver el plan completo →</button>}
     </div>
   );
