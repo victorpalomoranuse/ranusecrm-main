@@ -209,8 +209,10 @@ function cuadraExacto(util, aprox, S, B) {
   rec(0, 0, 0, 0);
   return mejor ? { ...aprox, ...mejor } : aprox;
 }
+// Cada servicio crece por igual de un escenario al siguiente: se calcula el realista y el resto lo escala con la proporción de las ventas.
 const proponeTodo = (servicios, a) => {
-  const por = Object.fromEntries(NIVELES.map(n => [n, proponeUnidades(servicios, Number(a.ventas[n]) || 0, Number(a.beneficio[n]) || 0, 'realista')]));
+  const S = n => Number(a.ventas[n]) || 0, base = proponeUnidades(servicios, S('realista'), Number(a.beneficio.realista) || 0, 'realista');
+  const por = Object.fromEntries(NIVELES.map(n => [n, Object.fromEntries(servicios.map(s => [s.id, n === 'realista' ? (base[s.id] || 0) : Math.round((base[s.id] || 0) * (S('realista') > 0 ? S(n) / S('realista') : 1))]))]));
   return servicios.map(s => ({ ...s, unidades: Object.fromEntries(NIVELES.map(n => [n, por[n][s.id] || 0])) }));
 };
 const METRICAS = { beneficio: 'Beneficio (venta − costes)', ventas: 'Ventas (lo vendido)' };
