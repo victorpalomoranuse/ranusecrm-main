@@ -28,7 +28,7 @@ export function EmbudoClaro() {
   return (
     <div className="fz-chart-card" style={{ marginBottom: '1.2rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <p className="fz-chart-title" style={{ margin: 0 }}><Activity size={15} /> Métricas claras {d.año}</p>
+        <p className="fz-chart-title" style={{ margin: 0 }}><Activity size={15} /> Métricas {d.año}</p>
         <input type="number" className="ap-select" style={{ width: 90 }} value={año} onChange={e => setAño(parseInt(e.target.value) || new Date().getFullYear())} />
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10, margin: '12px 0' }}>
