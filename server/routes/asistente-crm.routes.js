@@ -1,5 +1,6 @@
 import express from 'express';
 import crypto from 'crypto';
+import multer from 'multer';
 import { supabase } from '../config/supabase.js';
 import { authenticateToken, requireAdminSuperior } from '../middleware/auth.middleware.js';
 import { leerJson, guardarJson, RUTA_RECORD, RUTA_DIARIO } from '../utils/asistente-personal.js';
@@ -11,6 +12,32 @@ const router = express.Router();
 router.use(authenticateToken, requireAdminSuperior);
 const RUTA_MEM = 'crm/asistente/memoria.json';
 const RUTA_CHARLA = 'crm/asistente/charla.json';
+
+
+const archivoWhatsApp = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 0, parts: 2 },
+}).single('file');
+
+router.post('/whatsapp/adjunto', (req, res) => {
+  const cuenta = (process.env.WA_ASIST_CRM_EMAIL || process.env.ADMIN_EMAIL || 'administracion@ranusedesign.com').trim().toLowerCase();
+  if (String(req.user?.email || '').trim().toLowerCase() !== cuenta) return res.status(403).json({ error: 'Solo la cuenta del propietario puede enviar archivos a su WhatsApp.' });
+  archivoWhatsApp(req, res, async err => {
+    if (err || !req.file) return res.status(400).json({ error: 'Elige un archivo PDF, PNG o JPG de hasta 5 MB.' });
+    const f = req.file;
+    const valid = f.mimetype === 'application/pdf' ? f.buffer.subarray(0, 5).toString() === '%PDF-'
+      : f.mimetype === 'image/png' ? f.buffer.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
+      : f.mimetype === 'image/jpeg' && f.buffer.subarray(0, 3).toString('hex') === 'ffd8ff';
+    if (!valid) return res.status(400).json({ error: 'El archivo no es un PDF, PNG o JPG válido.' });
+    try {
+      const { enviarAdjuntoAlPropietario } = await import('./whatsapp-asistente.routes.js');
+      const result = await enviarAdjuntoAlPropietario(f);
+      return res.status(result.status).json(result.error ? { error: result.error } : { ok: true });
+    } catch {
+      return res.status(502).json({ error: 'No se pudo confirmar el envío de WhatsApp.' });
+    }
+  });
+});
 
 router.get('/memoria', async (req, res) => {
   try { const m = await leerJson(RUTA_MEM, { hechos: [] }); res.json({ hechos: (m.hechos || []).slice().reverse() }); }

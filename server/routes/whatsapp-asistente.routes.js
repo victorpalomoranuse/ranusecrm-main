@@ -58,6 +58,30 @@ async function enviar(a, texto) {
   if (!r.ok) { const cuerpo = await r.text().catch(() => ''); console.error('WhatsApp asistente: no se pudo enviar', r.status, cuerpo); nota({ ev: 'error_envio', http: r.status, cuerpo: cuerpo.slice(0, 400) }); } else nota({ ev: 'enviado' });
 }
 
+
+export async function enviarAdjuntoAlPropietario(file) {
+  if (!TOKEN || !PHONE_ID || !OWNER_COMPLETO) return { status: 503, error: 'Ranuse Asistente todavía no está conectado a WhatsApp.' };
+  const archivo = new FormData();
+  archivo.append('messaging_product', 'whatsapp');
+  archivo.append('file', new Blob([file.buffer], { type: file.mimetype }), file.originalname.normalize('NFC').slice(0, 130));
+  const authorization = { Authorization: 'Bearer ' + TOKEN };
+  const mediaResponse = await fetch(GRAPH + '/' + PHONE_ID + '/media', { method: 'POST', headers: authorization, body: archivo, signal: AbortSignal.timeout(20000) });
+  const media = await mediaResponse.json().catch(() => ({}));
+  if (!mediaResponse.ok || !media.id) return { status: 502, error: 'WhatsApp no pudo cargar el archivo.' };
+  const type = file.mimetype === 'application/pdf' ? 'document' : 'image';
+  const content = type === 'document' ? { id: media.id, filename: file.originalname.normalize('NFC').slice(0, 130) } : { id: media.id };
+  const messageResponse = await fetch(GRAPH + '/' + PHONE_ID + '/messages', {
+    method: 'POST',
+    headers: { ...authorization, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', to: OWNER_COMPLETO, type, [type]: content }),
+    signal: AbortSignal.timeout(20000),
+  });
+  const msg = await messageResponse.json().catch(() => ({}));
+  if (msg.error?.code === 131047) return { status: 409, error: 'Escríbele primero a Ranuse Asistente por WhatsApp para volver a abrir la conversación.' };
+  if (!messageResponse.ok || !msg.messages?.[0]?.id) return { status: 502, error: 'WhatsApp no aceptó el mensaje.' };
+  return { status: 200 };
+}
+
 async function descargaMedia(id) {
   const r = await fetch(GRAPH + '/' + id, { headers: { Authorization: 'Bearer ' + TOKEN } }); const j = await r.json();
   if (!j.url) throw new Error('Meta no dio la dirección del archivo: ' + JSON.stringify(j).slice(0, 200));

@@ -272,7 +272,45 @@ function Salud() {
   );
 }
 
-const PESTANAS = [['salud', 'Salud', Dumbbell], ['memoria', 'Memoria', Brain], ['recordatorios', 'Recordatorios', Bell], ['diario', 'Diario', BookOpen], ['historias', 'Historias', Film], ['informes', 'Informes', FileText], ['conversacion', 'Conversación', MessageSquare]];
+
+function AdjuntosWhatsApp() {
+  const [archivos, setArchivos] = useState([]);
+  const [enviando, setEnviando] = useState(false);
+  const [resultado, setResultado] = useState('');
+  async function enviar(e) {
+    e.preventDefault();
+    if (enviando || !archivos.length) return;
+    const formulario = e.currentTarget;
+    const enviados = [];
+    setEnviando(true);
+    setResultado('');
+    try {
+      for (const archivo of archivos) {
+        const datos = new FormData();
+        datos.append('file', archivo);
+        await api.post('/asistente-personal/whatsapp/adjunto', datos);
+        enviados.push(archivo.name);
+        setResultado('Aceptados por WhatsApp: ' + enviados.join(', '));
+      }
+      formulario.reset();
+    } catch (error) {
+      const detalle = error.response?.data?.error || 'No se pudo confirmar el envío.';
+      setResultado([enviados.length ? 'Aceptados por WhatsApp: ' + enviados.join(', ') + '.' : '', detalle].filter(Boolean).join(' '));
+    } finally {
+      setArchivos(archivos.slice(enviados.length));
+      setEnviando(false);
+    }
+  }
+  return <form onSubmit={enviar} style={card}>
+    <h2 style={{ margin: '0 0 8px', fontSize: 16 }}>Mandar archivos a mi WhatsApp</h2>
+    <p style={mut}>Ranuse Asistente enviará los adjuntos al móvil personal configurado. PDF, PNG o JPG, hasta 5 MB por archivo.</p>
+    <input aria-label="Archivos para mi WhatsApp" type="file" accept=".pdf,.png,.jpg,.jpeg" multiple disabled={enviando} onChange={e => setArchivos(Array.from(e.target.files || []))} />
+    <button className="ap-btn ap-btn-primary" type="submit" disabled={enviando || !archivos.length}>{enviando ? 'Enviando…' : 'Enviar a mi WhatsApp'}</button>
+    {resultado && <p role="status">{resultado}</p>}
+  </form>;
+}
+
+const PESTANAS = [['whatsapp', 'Enviar archivos', MessageSquare], ['salud', 'Salud', Dumbbell], ['memoria', 'Memoria', Brain], ['recordatorios', 'Recordatorios', Bell], ['diario', 'Diario', BookOpen], ['historias', 'Historias', Film], ['informes', 'Informes', FileText], ['conversacion', 'Conversación', MessageSquare]];
 export function SectionAsistentePersonal() {
   const [tab, setTab] = useState('memoria');
   return (
@@ -282,7 +320,7 @@ export function SectionAsistentePersonal() {
       <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
         {PESTANAS.map(([id, nombre, Icono]) => <button key={id} className={'ap-btn ap-btn-sm' + (tab === id ? ' ap-btn-primary' : '')} onClick={() => setTab(id)}><Icono size={13} /> {nombre}</button>)}
       </div>
-      {tab === 'salud' && <Salud />}{tab === 'memoria' && <Memoria />}{tab === 'recordatorios' && <Recordatorios />}{tab === 'historias' && <Historias />}{tab === 'diario' && <Diario />}{tab === 'informes' && <Informes />}{tab === 'conversacion' && <Conversacion />}
+      {tab === 'whatsapp' && <AdjuntosWhatsApp />}{tab === 'salud' && <Salud />}{tab === 'memoria' && <Memoria />}{tab === 'recordatorios' && <Recordatorios />}{tab === 'historias' && <Historias />}{tab === 'diario' && <Diario />}{tab === 'informes' && <Informes />}{tab === 'conversacion' && <Conversacion />}
     </div>
   );
 }
