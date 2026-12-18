@@ -574,13 +574,13 @@ function ListaFichas({ registros, base, estadoFiltro, setEstadoFiltro, cambiarEs
           </tr></thead>
           <tbody>
             {registros.map(r => {
-              const est = ESTADOS[r.estado] || { label: r.estado, color: '#999999' };
+              const est = ESTADOS[colDe(r.estado)] || { label: r.estado, color: '#999999' };
               const ins = insigniaCanal(r.canal);
               const ig = r.instagram ? '@' + r.instagram.replace(/^@/, '') : null;
               return (
                 <tr key={r.id} style={{ borderTop:'1px solid rgba(255,255,255,0.06)' }}>
                   <td style={td}>
-                    <select value={r.estado} onChange={e => cambiarEstado(r, e.target.value)}
+                    <select value={colDe(r.estado)} onChange={e => cambiarEstado(r, e.target.value)}
                       style={{ fontSize:'0.7rem', padding:'0.25rem 0.5rem', borderRadius:999, border:'1px solid ' + est.color, background: est.color + '22', color: est.color, fontFamily:'inherit', cursor:'pointer', maxWidth:160 }}>
                       {ORDEN.map(e => <option key={e} value={e} style={{ color:'#000' }}>{ESTADOS[e].label}</option>)}
                     </select>
