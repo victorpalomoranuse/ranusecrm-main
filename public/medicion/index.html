@@ -372,6 +372,8 @@ body.crm .top .brand{display:none}
             <details class="mg"><summary>Otros formatos</summary>
               <button data-do="b-svg">Plano SVG</button>
               <button data-do="b-json">Datos JSON</button>
+              <button data-do="b-import-json">Abrir geometría de plano (JSON)…</button>
+              <input id="plano-json-file" type="file" accept=".json,application/json" hidden>
               <button data-do="sketchup" id="mi-sk" hidden>Modelar en SketchUp…</button>
             </details>
             <details class="mg"><summary>Listado y documentos del proyecto</summary>
@@ -12062,6 +12064,86 @@ $('b-svg').addEventListener('click',function(){
   var s=buildSVG();if(!s){toast('Dibuja algo antes de exportar');return}
   saveFile(slug()+'-'+st.view+'.svg',s,'Plano');
 });
+
+function geometriaPlanoJson(raw){
+  function texto(x,n){return typeof x==='string'?x.slice(0,n):''}
+  function medida(x,min,max){
+    if(!Number.isFinite(x)||x<min||x>max)throw new Error('Hay medidas fuera del rango del editor.');
+    return x;
+  }
+  function lista(x,max){if(x==null)return [];if(!Array.isArray(x)||x.length>max)throw new Error('El plano contiene demasiados elementos o tiene un formato incompatible.');return x}
+  function xy(q){return {x:medida(q.x,-100000,100000),y:medida(q.y,-100000,100000)}}
+  function identificador(x){if(typeof x!=='string'||!/^[a-zA-Z0-9_-]{1,48}$/.test(x))throw new Error('El plano contiene referencias no válidas.');return x}
+  function planta(d){
+    if(!d||!Array.isArray(d.nodes)||!Array.isArray(d.walls))throw new Error('Elige un archivo JSON con nodos y muros de Planos.');
+    var ids=new Set(),muros=new Set();
+    var nodes=lista(d.nodes,2500).map(function(q){
+      var id=identificador(q.id);
+      if(ids.has(id))throw new Error('Hay puntos duplicados.');
+      ids.add(id);return Object.assign({id:id},xy(q));
+    });
+    var walls=lista(d.walls,2000).map(function(w){
+      var id=identificador(w.id);
+      if(muros.has(id)||!ids.has(w.a)||!ids.has(w.b)||w.a===w.b)throw new Error('Hay muros con extremos no válidos.');
+      muros.add(id);
+      var nuevo={id:id,a:w.a,b:w.b,t:medida(w.t||12,1,1000),s:['ex','dem','new'].includes(w.s)?w.s:'ex',len:null,m:false};
+      if(w.h!=null)nuevo.h=medida(w.h,1,2000);
+      return nuevo;
+    });
+    var ops=lista(d.ops,2000).map(function(o){
+      if(!muros.has(o.wall)||!['door','win'].includes(o.t))throw new Error('Hay puertas o ventanas sin un muro válido.');
+      return {id:identificador(o.id),wall:o.wall,t:o.t,p:medida(o.p,0,100000),w:medida(o.w,1,5000),h:medida(o.h,1,2000),sill:medida(o.sill||0,0,2000),side:o.side<0?-1:1,flip:!!o.flip,s:'ex'};
+    });
+    var sp=lista(d.sp,500).map(function(q){
+      if(!ids.has(q.n)||!['s','t'].includes(q.k)||!Array.isArray(q.pts)||q.pts.length<3)throw new Error('Hay zonas sin un contorno válido.');
+      var mat=matOf(q.k==='s'?'suelos':'techos',q.mat);
+      return {id:identificador(q.id),k:q.k,n:q.n,nm:texto(q.nm,120),mat:mat?mat.id:(q.k==='s'?'porc':'pint'),ext:!!q.ext,dx:medida(q.dx||0,-100000,100000),dy:medida(q.dy||0,-100000,100000),pts:lista(q.pts,250).map(xy)};
+    });
+    var dr=lista(d.dr,1000).filter(function(q){return q&&['dim','text'].includes(q.t)}).map(function(q){
+      var pts=lista(q.pts,2).map(xy);
+      if(pts.length!==(q.t==='dim'?2:1))throw new Error('Hay una cota o una etiqueta que no se puede abrir.');
+      return {id:identificador(q.id),t:q.t,vw:'*',pts:pts,txt:texto(q.txt,220),col:/^#[0-9a-f]{6}$/i.test(q.col)?q.col:'ink',fs:12,w:1.2};
+    });
+    return {nodes:nodes,walls:walls,ops:ops,sp:sp,dr:dr,altura:medida(d.altura||260,10,2000)};
+  }
+  var datos=planta(raw),v=Object.assign(newVisit(),datos);
+  v.nombre=texto(raw.nombre,150)||'Plano importado';
+  v.cliente=texto(raw.cliente,150);
+  v.notas=texto(raw.notas,2500);
+  v.planta=texto(raw.planta,100)||'Planta baja';
+  v.seq=50000;
+  var pisos=lista(raw.pisos,20);
+  if(pisos.length>1){
+    var idsPiso=new Set();
+    if(!pisos.some(function(p){return p.id===raw.piso}))throw new Error('Falta la planta activa.');
+    v.piso=identificador(raw.piso);
+    v.pisos=pisos.map(function(p){
+      var id=identificador(p.id);
+      if(idsPiso.has(id))throw new Error('Hay plantas duplicadas.');
+      idsPiso.add(id);
+      return {id:id,nombre:texto(p.nombre,100)||'Planta',forj:medida(p.forj==null?25:p.forj,0,1000),b:id===v.piso?null:planta(p.b)};
+    });
+  }
+  return norm(v);
+}
+$('plano-json-file').addEventListener('change',async function(){
+  var f=this.files[0];this.value='';
+  if(!f)return;
+  try{
+    if(f.size>1500000)throw new Error('El JSON del plano supera 1,5 MB.');
+    var v=geometriaPlanoJson(JSON.parse(await f.text()));
+    if(!window.confirm('Abrir «'+v.nombre+'» como plano nuevo. Guarda el plano actual primero si tienes cambios pendientes. ¿Continuar?'))return;
+    clearTimeout(crmT);clearTimeout(saveT);
+    st.v=v;
+    if(CRM)crmPrefill();
+    st.view='actual';st.sel=null;st.multi=[];st.dg=null;hist.length=0;redo.length=0;
+    fields();render();panelSel();panelRest();fit();
+    if(CRM)$('saved').textContent='Plano importado · pulsa Guardar ahora para vincularlo al proyecto.';
+    else save();
+    toast('Geometría importada en un plano nuevo.');
+  }catch(e){toast(e instanceof SyntaxError?'No se ha podido leer el archivo JSON.':e.message||'No se pudo abrir la geometría.')}
+});
+
 $('b-json').addEventListener('click',function(){saveFile(slug()+'.json',JSON.stringify(st.v,null,1),'Datos')});
 $('b-pdf').addEventListener('click',function(){exportPDF('view')});
 $('b-pdfall').addEventListener('click',function(){exportPDF('all')});
@@ -13871,6 +13953,7 @@ $('b-side-close').addEventListener('click',function(){document.body.classList.re
     var it=e.target.closest('[data-do]');
     if(it){
       var id=it.getAttribute('data-do');
+      if(id==='b-import-json'){cerrar();$('plano-json-file').click();return}
       cerrar();
       if(id==='panel')panelAlternar();
       else if(id==='marcas')alternarMarcas();
