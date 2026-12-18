@@ -449,6 +449,10 @@ const limpiaPyg = (g = {}) => ({
   marketing: Object.fromEntries(NIVELES.map(n => [n, num(g.marketing?.[n], 1e6)])),
   impuesto: num(g.impuesto ?? 25, 60),
   cajaInicial: Number(g.cajaInicial) || 0,
+  // bolsa de bonus para todo el equipo (total, no por persona) y cómo la reparte dirección, a mano
+  bolsa: Object.fromEntries(['trimestre', 'año'].map(c => [c, Object.fromEntries(NIVELES.map(n => [n, num(g.bolsa?.[c]?.[n], 1e6)]))])),
+  reparto: Object.fromEntries(['T1', 'T2', 'T3', 'T4', 'año'].map(k => [k, Object.fromEntries(Object.entries(g.reparto?.[k] || {}).slice(0, 30)
+    .map(([quien, v]) => [String(quien).slice(0, 60), num(v, 1e6)]).filter(([, v]) => v > 0))])),
 });
 router.get('/plan/pyg', authenticateToken, requireFinanzas, async (req, res) => {
   try {

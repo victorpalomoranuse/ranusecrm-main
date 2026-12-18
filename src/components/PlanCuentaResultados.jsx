@@ -53,7 +53,9 @@ export function calculaEscenario({ n, claves, datos, mezcla, reglas, pyg }) {
     const bonusMes = PREMIA.mes.includes(n) ? N(reglas?.mes?.[n]?.bonus) : 0;
     const bonusTri = (i % 3 === 2) && PREMIA.trimestre.includes(n) ? N(reglas?.trimestre?.[n]?.bonus) : 0;
     const bonusAño = i === 11 && PREMIA['año'].includes(n) ? N(reglas?.['año']?.[n]?.bonus) : 0;
-    const bonus = (bonusMes + bonusTri + bonusAño) * conPremio(i);
+    // bolsa de bonus del equipo (un total que dirección reparte a mano): al cerrar cada trimestre y el año
+    const bolsa = ((i % 3 === 2) ? N(pyg.bolsa?.trimestre?.[n]) : 0) + (i === 11 ? N(pyg.bolsa?.['año']?.[n]) : 0);
+    const bonus = (bonusMes + bonusTri + bonusAño) * conPremio(i) + bolsa;
     activos(i).filter(x => !x.pendiente).forEach(x => { porPersona[x.nombre] += bonusMes + bonusTri + bonusAño; });
     const trasEquipo = mb - comisiones - bonus;
     const resultado = trasEquipo - sueldos - fijosMes - mkt;
@@ -103,6 +105,58 @@ function Captacion({ pyg, mezcla }) {
       </div>
       <p style={{ ...tenue, margin: '6px 0 0' }}>«Ventas que pagan los ads»: cuántas ventas de ese tipo tienen que traer los ads del año (marketing × 12) para que salgan al coste recomendado. Si muchas Fases 1 acaban en proyecto completo, cada Fase 1 vale más y se puede pagar más por ella.</p>
     </div>
+  );
+}
+
+// Bolsa de bonus: un total para todo el equipo si se cumple el trimestre o el año, y el reparto que decide dirección a mano.
+// Regla sana: alrededor del 20 % de lo que se gana por encima del Mínimo, así el bonus nunca se come la caja.
+function BolsaBonus({ pyg, setPyg, res }) {
+  const N = v => Number(v) || 0;
+  const bolsa = pyg.bolsa || { trimestre: {}, 'año': {} }, reparto = pyg.reparto || {};
+  const ponB = (c, n, v) => setPyg(g => ({ ...g, bolsa: { ...(g.bolsa || {}), [c]: { ...(g.bolsa?.[c] || {}), [n]: v } } }));
+  const ponR = (k, quien, v) => setPyg(g => ({ ...g, reparto: { ...(g.reparto || {}), [k]: { ...(g.reparto?.[k] || {}), [quien]: v } } }));
+  const anual = n => N(bolsa.trimestre?.[n]) * 4 + N(bolsa['año']?.[n]);
+  // beneficio antes de la bolsa, para ver qué parte de lo ganado por encima del Mínimo se reparte
+  const antes = n => res[n].t.resultado + anual(n);
+  const sobreMin = n => Math.max(0, antes(n) - antes('pesimista'));
+  const PERIODOS = [['T1', 'trimestre'], ['T2', 'trimestre'], ['T3', 'trimestre'], ['T4', 'trimestre'], ['año', 'año']];
+  const personas = pyg.equipo.map(p => p.nombre);
+  return (
+    <>
+      <p style={{ fontWeight: 600, fontSize: 13, margin: '16px 0 4px' }}>Bolsa de bonus del equipo</p>
+      <p style={{ ...tenue, margin: '0 0 8px' }}>Un total para todo el equipo cuando se cumple el trimestre o el año; tú decides cuánto le toca a cada uno. Para que no dañe la caja, que no pase del 20 % de lo que se gana por encima del Mínimo. El año se paga en enero, con el año ya cerrado.</p>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <thead><tr style={{ ...tenue, textAlign: 'left', textTransform: 'uppercase', fontSize: 10.5 }}><th style={celda}>Bolsa total</th>{['realista', 'optimista'].map(n => <th key={n} style={{ ...celda, color: COLOR[n] }}>{NOMBRE[n]}</th>)}</tr></thead>
+          <tbody>
+            {[['trimestre', 'Cada trimestre'], ['año', 'El año']].map(([c, etq]) => (
+              <tr key={c}><td style={celda}>{etq}</td>{['realista', 'optimista'].map(n => <td key={n} style={celda}><input type="number" min="0" className="ap-select" style={{ width: 110 }} value={bolsa[c]?.[n] || ''} onChange={e => ponB(c, n, e.target.value)} /> €</td>)}</tr>
+            ))}
+            <tr style={{ fontWeight: 600 }}><td style={celda}>En el año</td>{['realista', 'optimista'].map(n => { const p = sobreMin(n) > 0 ? Math.round(anual(n) / sobreMin(n) * 100) : null; return <td key={n} style={{ ...celda, color: p > 25 ? rojo : undefined }}>{eur(anual(n))} <span style={tenue}>{p != null ? `(${p} % de lo ganado sobre el Mínimo)` : ''}</span></td>; })}</tr>
+          </tbody>
+        </table>
+      </div>
+      <p style={{ fontWeight: 600, fontSize: 12.5, margin: '12px 0 4px' }}>Reparto (lo pones tú cuando se cumpla)</p>
+      <div style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+          <thead><tr style={{ ...tenue, textAlign: 'left', textTransform: 'uppercase', fontSize: 10.5 }}><th style={celda}>Periodo</th>{personas.map(q => <th key={q} style={celda}>{q}</th>)}<th style={celda}>Repartido</th></tr></thead>
+          <tbody>
+            {PERIODOS.map(([k, c]) => {
+              const total = personas.reduce((a, q) => a + N(reparto[k]?.[q]), 0), tope = N(bolsa[c]?.optimista);
+              return (
+                <tr key={k}>
+                  <td style={celda}>{k === 'año' ? 'Año' : k}</td>
+                  {personas.map(q => <td key={q} style={celda}><input type="number" min="0" className="ap-select" style={{ width: 80 }} value={reparto[k]?.[q] || ''} onChange={e => ponR(k, q, e.target.value)} /></td>)}
+                  <td style={{ ...celda, fontWeight: 600, color: tope && total > tope ? rojo : undefined }}>{eur(total)}<span style={tenue}> de {eur(N(bolsa[c]?.realista))} / {eur(tope)}</span></td>
+                </tr>
+              );
+            })}
+            <tr style={{ fontWeight: 700 }}><td style={celda}>Total</td>{personas.map(q => <td key={q} style={celda}>{eur(PERIODOS.reduce((a, [k]) => a + N(reparto[k]?.[q]), 0))}</td>)}<td style={celda}>{eur(PERIODOS.reduce((a, [k]) => a + personas.reduce((b, q) => b + N(reparto[k]?.[q]), 0), 0))}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style={{ ...tenue, marginTop: 6 }}>Solo lo ves tú (dirección). Pulsa «Guardar cuenta de resultados» para guardar el reparto.</p>
+    </>
   );
 }
 
@@ -241,8 +295,10 @@ export function CuentaResultados({ año, datos, mezcla, reglas }) {
 
       <Captacion pyg={pyg} mezcla={mezcla} />
 
+      <BolsaBonus pyg={pyg} setPyg={setPyg} res={res} />
+
       {/* Cuánto se lleva cada persona */}
-      <p style={{ fontWeight: 600, fontSize: 13, margin: '16px 0 4px' }}>Cuánto se lleva cada persona en el año (comisión + sueldo + bonus)</p>
+      <p style={{ fontWeight: 600, fontSize: 13, margin: '16px 0 4px' }}>Cuánto se lleva cada persona en el año (comisión + sueldo; la bolsa de bonus va aparte, según la repartas)</p>
       <div style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
           <thead><tr style={{ ...tenue, textAlign: 'left', textTransform: 'uppercase', fontSize: 10.5 }}><th style={celda}>Persona</th>{NIVELES.map(n => <th key={n} style={{ ...celda, color: COLOR[n] }}>{NOMBRE[n]}</th>)}</tr></thead>
