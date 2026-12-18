@@ -375,15 +375,18 @@ const soloEquipo = (req, res, next) => ((req.user?.role === 'admin_superior' || 
 router.get('/plan', authenticateToken, soloEquipo, async (req, res) => {
   try {
     const año = String(req.query.año || new Date().getFullYear());
-    const [{ data: objs, error: e1 }, { data: ventas, error: e2 }, { data: regla }, { data: metasV }, { data: mz }] = await Promise.all([
+    const [{ data: objs, error: e1 }, { data: ventas, error: e2 }, { data: regla }, { data: metasV }, { data: mz }, { data: metasE }] = await Promise.all([
       supabase.from('objetivos_financieros').select('periodo, escenario, importe').eq('periodo_tipo', 'mes').eq('alcance', 'equipo').like('periodo', `${año}-%`),
-      supabase.from('ventas').select('id, valor, fecha, tipo_proyecto, prevision_gastos, cerrada').gte('fecha', `${año}-01-01`).lte('fecha', `${año}-12-31`),
+      // '*' para que funcione tenga o no la columna deportista_elite (migración v104)
+      supabase.from('ventas').select('*').gte('fecha', `${año}-01-01`).lte('fecha', `${año}-12-31`),
       supabase.from('sync_estado').select('valor').eq('clave', 'incentivos:' + año).maybeSingle(),
       supabase.from('sync_estado').select('valor').eq('clave', 'metas_ventas:' + año).maybeSingle(),
       supabase.from('sync_estado').select('valor').eq('clave', 'mezcla:' + año).maybeSingle(),
+      supabase.from('sync_estado').select('valor').eq('clave', 'metas_elite:' + año).maybeSingle(),
     ]);
     let mezcla = { servicios: mezclaPorDefecto(), guardada: false }; try { if (mz?.valor) mezcla = { servicios: limpiaMezcla(JSON.parse(mz.valor)), guardada: true }; } catch { /* propuesta por defecto */ }
     let ventasObj = {}; try { ventasObj = metasV?.valor ? JSON.parse(metasV.valor) : {}; } catch { /* sin metas de ventas */ }
+    let eliteObj = {}; try { eliteObj = metasE?.valor ? JSON.parse(metasE.valor) : {}; } catch { /* sin metas de élite */ }
     if (e1) throw e1; if (e2) throw e2;
     const ids = ventas.map(v => v.id);
     const { data: mov } = ids.length ? await supabase.from('finanzas_movimientos').select('venta_id, tipo, monto').in('venta_id', ids) : { data: [] };
@@ -396,24 +399,79 @@ router.get('/plan', authenticateToken, soloEquipo, async (req, res) => {
       if (costes != null) previsto[i] += valor - costes;
       cobradoBen[i] += (cobrado[v.id] || 0) * (valor > 0 && costes != null ? (valor - costes) / valor : 0);
     });
+    // Deportistas de élite: cada cliente cuenta una sola vez, en el mes de su primera venta marcada como élite
+    const elite = Array(12).fill(0), yaContado = new Set();
+    [...ventas].filter(v => v.deportista_elite).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '')).forEach(v => {
+      const quien = String(v.cliente_nombre || v.nombre || v.id).trim().toLowerCase();
+      if (yaContado.has(quien)) return;
+      yaContado.add(quien); elite[Number(v.fecha.slice(5, 7)) - 1] += 1;
+    });
     const hoy = new Date().toISOString().slice(0, 7);
     const meses = Array.from({ length: 12 }, (_, i) => {
       const periodo = `${año}-${String(i + 1).padStart(2, '0')}`;
       const objetivos = Object.fromEntries(NIVELES.map(n => [n, Number((objs || []).find(o => o.periodo === periodo && o.escenario === n)?.importe) || 0]));
       const objV = Object.fromEntries(NIVELES.map(n => [n, Number(ventasObj[periodo]?.[n]) || 0]));
+      const objE = Object.fromEntries(NIVELES.map(n => [n, Number(eliteObj[periodo]?.[n]) || 0]));
       return { periodo, estado: periodo < hoy ? 'pasado' : periodo === hoy ? 'actual' : 'futuro', objetivos, previsto: previsto[i], cobrado: cobradoBen[i], nivel: nivelDe(previsto[i], objetivos), siguiente: siguienteDe(previsto[i], objetivos),
-        ventas: { objetivos: objV, valor: vendido[i], nivel: nivelDe(vendido[i], objV), siguiente: siguienteDe(vendido[i], objV) } };
+        ventas: { objetivos: objV, valor: vendido[i], nivel: nivelDe(vendido[i], objV), siguiente: siguienteDe(vendido[i], objV) },
+        elite: { objetivos: objE, valor: elite[i], nivel: nivelDe(elite[i], objE), siguiente: siguienteDe(elite[i], objE) } };
     });
     const suma = (lista, campo) => Object.fromEntries(NIVELES.map(n => [n, lista.reduce((a, m) => a + m.objetivos[n], 0)]));
     const agrupa = (lista, periodo) => { const objetivos = suma(lista), p = lista.reduce((a, m) => a + m.previsto, 0);
       const objV = Object.fromEntries(NIVELES.map(n => [n, lista.reduce((a, m) => a + m.ventas.objetivos[n], 0)])), vv = lista.reduce((a, m) => a + m.ventas.valor, 0);
-      return { periodo, objetivos, previsto: p, cobrado: lista.reduce((a, m) => a + m.cobrado, 0), nivel: nivelDe(p, objetivos), siguiente: siguienteDe(p, objetivos), ventas: { objetivos: objV, valor: vv, nivel: nivelDe(vv, objV), siguiente: siguienteDe(vv, objV) } }; };
+      const objE = Object.fromEntries(NIVELES.map(n => [n, lista.reduce((a, m) => a + m.elite.objetivos[n], 0)])), ve = lista.reduce((a, m) => a + m.elite.valor, 0);
+      return { periodo, objetivos, previsto: p, cobrado: lista.reduce((a, m) => a + m.cobrado, 0), nivel: nivelDe(p, objetivos), siguiente: siguienteDe(p, objetivos), ventas: { objetivos: objV, valor: vv, nivel: nivelDe(vv, objV), siguiente: siguienteDe(vv, objV) },
+        elite: { objetivos: objE, valor: ve, nivel: nivelDe(ve, objE), siguiente: siguienteDe(ve, objE) } }; };
     const trimestres = [0, 1, 2, 3].map(q => agrupa(meses.slice(q * 3, q * 3 + 3), `${año}-Q${q + 1}`));
     let reglas = reglasPorDefecto(); try { if (regla?.valor) reglas = limpiaReglas(JSON.parse(regla.valor)); } catch { /* reglas por defecto */ }
     res.json({ año, meses, trimestres, anual: agrupa(meses, año), reglas, mezcla, hoy });
   } catch (error) {
     console.error('Error al calcular el plan anual:', error);
     res.status(500).json({ error: 'Error al calcular el plan anual' });
+  }
+});
+
+// ───────────── Cuenta de resultados prevista (solo dirección) ─────────────
+// Equipo (comisión sobre el beneficio que queda tras gastos, con % distinto para Fase 1 si se quiere, y sueldo fijo opcional),
+// gastos fijos al mes, marketing al mes por escenario e impuesto estimado. Se guarda aparte del plan porque el equipo no debe verlo.
+const num = (v, max = 1e7) => Math.max(0, Math.min(max, Number(v) || 0));
+const MES_PLAN = /^\d{2}$/;
+const limpiaPyg = (g = {}) => ({
+  equipo: (Array.isArray(g.equipo) ? g.equipo : []).slice(0, 30).map(p => ({
+    nombre: String(p?.nombre || '').trim().slice(0, 60) || 'Persona',
+    pct: num(p?.pct, 100),
+    pctFase1: p?.pctFase1 === '' || p?.pctFase1 == null ? '' : num(p.pctFase1, 100),
+    sueldo: num(p?.sueldo, 1e6),
+    desde: MES_PLAN.test(String(p?.desde || '')) ? String(p.desde) : '01',
+    pendiente: !!p?.pendiente,
+  })),
+  fijos: (Array.isArray(g.fijos) ? g.fijos : []).slice(0, 40).map(f => ({ concepto: String(f?.concepto || '').trim().slice(0, 60) || 'Gasto', mes: num(f?.mes, 1e6) })),
+  marketing: Object.fromEntries(NIVELES.map(n => [n, num(g.marketing?.[n], 1e6)])),
+  impuesto: num(g.impuesto ?? 25, 60),
+  cajaInicial: Number(g.cajaInicial) || 0,
+});
+router.get('/plan/pyg', authenticateToken, requireFinanzas, async (req, res) => {
+  try {
+    const año = String(req.query.año || '');
+    if (!/^\d{4}$/.test(año)) return res.status(400).json({ error: 'año inválido' });
+    const { data } = await supabase.from('sync_estado').select('valor').eq('clave', 'pyg:' + año).maybeSingle();
+    let pyg = null; try { if (data?.valor) pyg = limpiaPyg(JSON.parse(data.valor)); } catch { /* sin guardar */ }
+    res.json({ pyg });
+  } catch (error) {
+    console.error('Error al leer la cuenta de resultados:', error);
+    res.status(500).json({ error: 'Error al leer la cuenta de resultados' });
+  }
+});
+router.put('/plan/pyg', authenticateToken, requireFinanzas, async (req, res) => {
+  try {
+    const año = String(req.body?.año || '');
+    if (!/^\d{4}$/.test(año)) return res.status(400).json({ error: 'año inválido' });
+    const { error } = await supabase.from('sync_estado').upsert({ clave: 'pyg:' + año, valor: JSON.stringify(limpiaPyg(req.body?.pyg)), updated_at: new Date().toISOString() }, { onConflict: 'clave' });
+    if (error) throw error;
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('Error al guardar la cuenta de resultados:', error);
+    res.status(500).json({ error: 'Error al guardar la cuenta de resultados' });
   }
 });
 
@@ -449,6 +507,12 @@ router.put('/plan', authenticateToken, requireFinanzas, async (req, res) => {
       for (let i = 1; i <= 12; i++) { const p = `${año}-${String(i).padStart(2, '0')}`; v[p] = Object.fromEntries(NIVELES.map(n => [n, Math.max(0, Number(req.body.ventas[p]?.[n]) || 0)])); }
       const { error: e3 } = await supabase.from('sync_estado').upsert({ clave: 'metas_ventas:' + año, valor: JSON.stringify(v), updated_at: new Date().toISOString() }, { onConflict: 'clave' });
       if (e3) throw e3;
+    }
+    if (req.body?.elite) {
+      const v = {};
+      for (let i = 1; i <= 12; i++) { const p = `${año}-${String(i).padStart(2, '0')}`; v[p] = Object.fromEntries(NIVELES.map(n => [n, Math.max(0, Math.round(Number(req.body.elite[p]?.[n]) || 0))])); }
+      const { error: e5 } = await supabase.from('sync_estado').upsert({ clave: 'metas_elite:' + año, valor: JSON.stringify(v), updated_at: new Date().toISOString() }, { onConflict: 'clave' });
+      if (e5) throw e5;
     }
     if (req.body?.reglas) {
       const { error: e2 } = await supabase.from('sync_estado').upsert({ clave: 'incentivos:' + año, valor: JSON.stringify(limpiaReglas(req.body.reglas)), updated_at: new Date().toISOString() }, { onConflict: 'clave' });

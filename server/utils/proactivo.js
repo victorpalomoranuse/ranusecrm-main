@@ -9,6 +9,27 @@ const HORA_REPASO = parseInt(process.env.ASIST_HORA_REPASO || '20', 10); // repa
 const canales = {}; // { wa: { chatId, enviar(texto), enviarArchivo(f), siempreAbierto } }
 let ocupado = false, arrancado = false;
 
+// Avisos que otras partes del CRM quieren mandarle a Víctor (p. ej. las citas de DealMakerIA). Se guardan en una
+// cola y salen en el siguiente minuto por WhatsApp; si la ventana de 24 h está cerrada, esperan a que Víctor escriba.
+const RUTA_AVISOS = 'crm/asistente/avisos-pendientes.json';
+export async function encolarAviso(texto) {
+  try { const l = await leerJson(RUTA_AVISOS, []); l.push({ texto, desde: new Date().toISOString() }); await guardarJson(RUTA_AVISOS, l); }
+  catch (e) { console.error('No se pudo guardar el aviso:', e.message); }
+}
+async function mandaAvisos(estado) {
+  const l = await leerJson(RUTA_AVISOS, []); if (!l.length) return;
+  const c = elegir(estado); if (!c) return;
+  let enviados = 0;
+  try { for (const a of l) { await c.enviar(a.texto); enviados++; } }
+  finally {
+    if (enviados) { // se relee por si entró otro aviso mientras se enviaban: solo se quitan los ya enviados
+      const ahora = await leerJson(RUTA_AVISOS, []);
+      const hechos = new Set(l.slice(0, enviados).map(a => a.desde + a.texto));
+      await guardarJson(RUTA_AVISOS, ahora.filter(a => !hechos.has(a.desde + a.texto)));
+    }
+  }
+}
+
 export function registraCanal(nombre, def) { canales[nombre] = def; if (!arrancado) { arrancado = true; setInterval(tick, 60 * 1000); setTimeout(tick, 20 * 1000); } }
 export async function anotaEntrante(nombre) {
   try { const e = await leerJson(RUTA_ESTADO, {}); e.entrante = e.entrante || {}; e.entrante[nombre] = new Date().toISOString(); await guardarJson(RUTA_ESTADO, e); } catch { /* no es crítico */ }
@@ -55,6 +76,7 @@ async function tick() {
   try {
     const ahora = madrid(), estado = await leerJson(RUTA_ESTADO, {});
     try { await avisaVideos(estado); } catch (e) { console.log('Aviso de vídeos:', e.message); }
+    try { await mandaAvisos(estado); } catch (e) { console.log('Avisos pendientes:', e.message); }
     // recordatorios
     const lista = await leerJson(RUTA_RECORD, []); let cambio = false;
     for (const r of lista) {

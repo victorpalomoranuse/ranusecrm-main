@@ -51,7 +51,14 @@ function clasificaGasto(m, reglas) {
 // Movimientos de dinero entre cuentas (no son ingreso ni gasto real): se dejan fuera del cálculo y se muestran aparte.
 const TRASPASOS = ['liquidación tarjeta', 'liquidacion tarjeta', 'tarjeta crédito', 'tarjeta credito', 'retirada efectivo', 'cajero', 'transferencia a victor', 'coinbase', 'criptomonedas'];
 const esTraspaso = m => { const c = String(m.concepto || '').toLowerCase(); return TRASPASOS.some(t => c.includes(t)); };
-const LINEA = { Materiales: 'costes', Comisiones: 'equipo', 'Nóminas': 'equipo', Software: 'fijos', Alquiler: 'fijos', Marketing: 'ads', Fiscal: 'impuestos' };
+const LINEA = { Materiales: 'costes', Comisiones: 'equipo', 'Nóminas': 'equipo', Software: 'fijos', Alquiler: 'fijos', Marketing: 'ads', Fiscal: 'fijos' };
+// Los importes se apuntan sin IVA, así que lo que se paga a Hacienda de IVA y de retenciones de otros no es gasto de la empresa:
+// se deja fuera, como los traspasos. Solo el impuesto sobre el beneficio (IRPF, pagos a cuenta, sociedades) va debajo del EBITDA.
+// La cuota de autónomo y la gestoría son gastos fijos.
+const PASO_HACIENDA = ['iva', 'retenciones', 'modelo 303', 'modelo 111', 'modelo 115', 'modelo 349'];
+const IMPUESTO_BENEFICIO = ['irpf', 'modelo 130', 'pago fraccionado', 'renta', 'impuesto sobre sociedades', 'modelo 200', 'modelo 202'];
+const tieneAlguna = (m, lista) => { const c = ' ' + String(m.concepto || '').toLowerCase() + ' '; return lista.some(t => new RegExp('(^|[^a-záéíóúñ])' + t + '([^a-záéíóúñ]|$)').test(c)); };
+const tipoFiscal = (m, cat) => cat !== 'Fiscal' ? null : tieneAlguna(m, PASO_HACIENDA) ? 'iva' : tieneAlguna(m, IMPUESTO_BENEFICIO) ? 'renta' : null;
 
 router.get('/resultado', authenticateToken, requireFinanzas, async (req, res) => {
   try {
@@ -60,7 +67,7 @@ router.get('/resultado', authenticateToken, requireFinanzas, async (req, res) =>
     if (error) throw error;
     const reglas = await cargarReglasGastos();
     const L = { ingresos: 0, costes: 0, equipo: 0, fijos: 0, ads: 0, otros: 0, impuestos: 0 };
-    let traspasos = 0, nTraspasos = 0;
+    let traspasos = 0, nTraspasos = 0, hacienda = 0, nHacienda = 0;
     const porMes = Array.from({ length: 12 }, () => ({ ingresos: 0, ebitda: 0 }));
     for (const m of data) {
       const monto = Number(m.monto) || 0, mes = Number(m.fecha.slice(5, 7)) - 1;
@@ -68,13 +75,15 @@ router.get('/resultado', authenticateToken, requireFinanzas, async (req, res) =>
       if (m.tipo === 'ingreso') { L.ingresos += monto; porMes[mes].ingresos += monto; porMes[mes].ebitda += monto; continue; }
       if (m.tipo !== 'gasto') continue;
       const c = clasificaGasto(m, reglas);
-      const linea = LINEA[c.categoria] || 'otros';
+      const fiscal = tipoFiscal(m, c.categoria);
+      if (fiscal === 'iva') { hacienda += monto; nHacienda++; continue; }
+      const linea = fiscal === 'renta' ? 'impuestos' : (LINEA[c.categoria] || 'otros');
       L[linea] += monto;
       if (linea !== 'impuestos') porMes[mes].ebitda -= monto;
     }
     const margenBruto = L.ingresos - L.costes;
     const ebitda = margenBruto - L.equipo - L.fijos - L.ads - L.otros;
-    res.json({ año, ...L, margenBruto, ebitda, neto: ebitda - L.impuestos, traspasos, nTraspasos, porMes });
+    res.json({ año, ...L, margenBruto, ebitda, neto: ebitda - L.impuestos, traspasos, nTraspasos, hacienda, nHacienda, porMes });
   } catch (error) {
     console.error('Error en la cuenta de resultados:', error);
     res.status(500).json({ error: 'Error al calcular el resultado' });
@@ -98,6 +107,7 @@ router.get('/clasificacion', authenticateToken, requireFinanzas, async (req, res
       if (m.tipo === 'ingreso') { ingresos += monto; mensual[mes].ingresos += monto; continue; }
       if (m.tipo !== 'gasto') continue;
       const c = clasificaGasto(m, reglas);
+      if (tipoFiscal(m, c.categoria)) continue; // IVA, retenciones e impuesto sobre el beneficio no son gasto de funcionamiento
       porCategoria[c.categoria] = porCategoria[c.categoria] || { categoria: c.categoria, naturaleza: reglas.categorias[c.categoria] || NATURALEZA_CAT[c.categoria] || 'variable', fijo: 0, variable: 0, n: 0 };
       porCategoria[c.categoria][c.naturaleza] += monto; porCategoria[c.categoria].n++;
       mensual[mes][c.naturaleza] += monto;

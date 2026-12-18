@@ -32,12 +32,13 @@ export function ResultadoSimple() {
       {fila('Costes directos (materiales)', r.costes, { resta: true })}
       {fila('Margen bruto', r.margenBruto, { fuerte: true })}
       {fila('Equipo (comisiones y nóminas)', r.equipo, { resta: true })}
-      {fila('Fijos (software, alquiler)', r.fijos, { resta: true })}
+      {fila('Fijos (autónomo, gestoría, software, alquiler)', r.fijos, { resta: true })}
       {fila('Marketing y ads', r.ads, { resta: true })}
       {fila('Otros gastos', r.otros, { resta: true, nota: 'viajes y gastos sin clasificar' })}
       {fila('EBITDA: lo que me queda antes de impuestos', r.ebitda, { fuerte: true, color: r.ebitda >= 0 ? '#22c55e' : '#ef4444' })}
-      {fila('Impuestos (IVA, autónomo)', r.impuestos, { resta: true })}
-      {fila('Neto', r.neto, { fuerte: true })}
+      {r.impuestos > 0 && fila('Impuesto sobre el beneficio (IRPF, pagos a cuenta)', r.impuestos, { resta: true })}
+      {r.impuestos > 0 && fila('Neto', r.neto, { fuerte: true })}
+      {r.nHacienda > 0 && <p style={{ ...tenue, marginTop: 10 }}>Fuera del cálculo: {eur(r.hacienda)} de IVA y retenciones pagados a Hacienda ({r.nHacienda} pagos). Como apuntas los importes sin IVA, no es gasto tuyo.</p>}
       {r.nTraspasos > 0 && <p style={{ ...tenue, marginTop: 10 }}>Fuera del cálculo: {r.nTraspasos} movimientos entre cuentas (liquidaciones de tarjeta, retiradas de cajero, transferencias a ti, cripto) por {eur(Math.abs(r.traspasos))}.</p>}
     </div>
   );

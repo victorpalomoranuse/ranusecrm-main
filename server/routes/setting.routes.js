@@ -217,6 +217,25 @@ router.get('/embudo', authenticateToken, requireSetting, async (req, res) => {
   }
 });
 
+/**
+ * GET /api/setting/citas-dealmaker
+ * Las llamadas que agenda DealMakerIA, con quién es cada una y cómo acabó (lo que tiene Hernán).
+ */
+router.get('/citas-dealmaker', authenticateToken, requireSetting, async (req, res) => {
+  try {
+    const citas = await leerAgendas();
+    const lista = Object.entries(citas).map(([id, c]) => ({
+      id, nombre: c.nombre || null, telefono: c.telefono || null, instagram: c.instagram || null,
+      setting_lead_id: c.setting_lead_id || null, cita: c.cita, reservada: c.reservada, estado: c.estado,
+      closer: c.closer || null, canal: c.canal || null, origen: c.origen || null,
+    })).sort((a, b) => String(b.cita || '').localeCompare(String(a.cita || '')));
+    res.json({ citas: lista });
+  } catch (error) {
+    console.error('Error en citas de DealMakerIA:', error);
+    res.status(500).json({ error: 'No se pudieron cargar las citas' });
+  }
+});
+
 router.get('/informe', authenticateToken, requirePermission('resumen_anual'), async (req, res) => {
   try {
     const anio = /^\d{4}$/.test(req.query.anio || '') ? req.query.anio : String(new Date().getFullYear());

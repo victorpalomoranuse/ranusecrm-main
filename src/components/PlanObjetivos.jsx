@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api';
 import { Target, Trophy, Gift } from 'lucide-react';
+import { CuentaResultados } from './PlanCuentaResultados';
 
 // Plan anual de objetivos del equipo: el editor (Finanzas) y el panel que ve cada persona (Ventas).
 const NIVELES = ['pesimista', 'realista', 'optimista'];
@@ -11,6 +12,21 @@ const PREMIA = { mes: ['optimista'], trimestre: ['realista', 'optimista'], 'año
 const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const pct = (b, v) => (v > 0 ? (Math.round((b / v) * 1000) / 10).toLocaleString('es-ES') + ' %' : '—');
 const eur = n => Number(n || 0).toLocaleString('es-ES', { maximumFractionDigits: 0 }) + ' €';
+const dep = n => { const x = Number(n || 0); return x.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + (x === 1 ? ' deportista' : ' deportistas'); };
+// Bloque de deportistas de élite: cuántos clientes élite lleváis frente a las 3 metas
+function BloqueElite({ titulo, d }) {
+  if (!d || !(d.objetivos.realista > 0 || d.objetivos.pesimista > 0 || d.objetivos.optimista > 0)) return null;
+  return (
+    <div style={{ marginTop: 14 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+        <strong style={{ fontSize: 13 }}>{titulo}</strong>
+        <span style={tenue}>{dep(d.valor)} conseguidos · {d.siguiente ? `faltan ${dep(d.siguiente.falta)} para «${NOMBRE[d.siguiente.nivel]}»` : '¡Excelente conseguido!'}</span>
+      </div>
+      <Barra valor={d.valor} objetivos={d.objetivos} />
+      <div style={{ ...tenue, marginTop: 6 }}>{NIVELES.map(n => <span key={n} style={{ marginRight: 12 }}><span style={{ color: COLOR[n] }}>{NOMBRE[n]}</span> {dep(d.objetivos[n])}</span>)}</div>
+    </div>
+  );
+}
 const caja = { background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: 14 };
 const tenue = { fontSize: 11, color: 'rgba(255,255,255,0.45)' };
 
@@ -117,6 +133,7 @@ export function PlanEquipo() {
                 </div>
               </div>
             )}
+            <BloqueElite titulo="Deportistas de élite del año" d={plan.anual.elite} />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))', gap: 8, marginBottom: 14 }}>
@@ -155,6 +172,8 @@ export function PlanEquipo() {
                 <div style={{ ...tenue, marginTop: 2 }}>Ventas del trimestre T{Math.floor(idx / 3) + 1} ({eur(q.ventas.valor)} vendidos): {NIVELES.map(n => <span key={n} style={{ marginRight: 12 }}><span style={{ color: COLOR[n] }}>{NOMBRE[n]}</span> {eur(q.ventas.objetivos[n])}</span>)}</div>
               </div>
             )}
+            <BloqueElite titulo={`Deportistas de élite · ${MESES[idx]}`} d={m.elite} />
+            <BloqueElite titulo={`Deportistas de élite · T${Math.floor(idx / 3) + 1}`} d={q.elite} />
             <p style={{ margin: '8px 0 0', fontSize: 13 }}>
               {m.siguiente ? <>Beneficio: para «{NOMBRE[m.siguiente.nivel]}» os faltan <strong>{eur(m.siguiente.falta)}</strong>.</> : <>¡Nivel «Excelente» conseguido este mes! 🎉</>}
             </p>
@@ -215,7 +234,7 @@ const proponeTodo = (servicios, a) => {
   const por = Object.fromEntries(NIVELES.map(n => [n, Object.fromEntries(servicios.map(s => [s.id, n === 'realista' ? (base[s.id] || 0) : Math.round((base[s.id] || 0) * (S('realista') > 0 ? S(n) / S('realista') : 1))]))]));
   return servicios.map(s => ({ ...s, unidades: Object.fromEntries(NIVELES.map(n => [n, por[n][s.id] || 0])) }));
 };
-const METRICAS = { beneficio: 'Beneficio (venta − costes)', ventas: 'Ventas (lo vendido)' };
+const METRICAS = { beneficio: 'Beneficio (venta − costes)', ventas: 'Ventas (lo vendido)', elite: 'Deportistas de élite (nº)' };
 const vacio = () => Object.fromEntries(Object.keys(METRICAS).map(k => [k, {}]));
 export function PlanEditor() {
   const [año, setAño] = useState(2027), [metrica, setMetrica] = useState('beneficio'), [datos, setDatos] = useState(vacio()), [anual, setAnual] = useState(vacio());
@@ -224,13 +243,14 @@ export function PlanEditor() {
   useEffect(() => {
     api.get('/objetivos/plan', { params: { año } }).then(r => {
       const d = vacio(), a = vacio();
-      r.data.meses.forEach(m => { d.beneficio[m.periodo] = Object.fromEntries(NIVELES.map(n => [n, m.objetivos[n] || ''])); d.ventas[m.periodo] = Object.fromEntries(NIVELES.map(n => [n, m.ventas.objetivos[n] || ''])); });
-      NIVELES.forEach(n => { a.beneficio[n] = r.data.anual.objetivos[n] || ''; a.ventas[n] = r.data.anual.ventas.objetivos[n] || ''; });
+      r.data.meses.forEach(m => { d.beneficio[m.periodo] = Object.fromEntries(NIVELES.map(n => [n, m.objetivos[n] || ''])); d.ventas[m.periodo] = Object.fromEntries(NIVELES.map(n => [n, m.ventas.objetivos[n] || ''])); d.elite[m.periodo] = Object.fromEntries(NIVELES.map(n => [n, m.elite?.objetivos[n] || ''])); });
+      NIVELES.forEach(n => { a.beneficio[n] = r.data.anual.objetivos[n] || ''; a.ventas[n] = r.data.anual.ventas.objetivos[n] || ''; a.elite[n] = r.data.anual.elite?.objetivos[n] || ''; });
       setDatos(d); setAnual(a); setReglas(r.data.reglas); setMezcla(r.data.mezcla.guardada ? r.data.mezcla.servicios : proponeTodo(r.data.mezcla.servicios, a));
     }).catch(() => setMsg('No se pudo cargar el plan.'));
   }, [año]);
   if (!reglas) return null;
   const meses = datos[metrica], val = (p, n) => Number(meses[p]?.[n]) || 0;
+  const esElite = metrica === 'elite', fmt = esElite ? dep : eur, unidad = esElite ? 'nº' : '€';
   const total = (ps, n) => ps.reduce((a, p) => a + val(p, n), 0);
   const pon = (p, n, v) => setDatos(s => ({ ...s, [metrica]: { ...s[metrica], [p]: { ...s[metrica][p], [n]: v } } }));
   const ponAnual = (n, v) => setAnual(s => ({ ...s, [metrica]: { ...s[metrica], [n]: v } }));
@@ -243,7 +263,7 @@ export function PlanEditor() {
   const ponRegla = (grupo, n, campo, v) => setReglas(r => ({ ...r, [grupo]: { ...r[grupo], [n]: { ...r[grupo][n], [campo]: v } } }));
   const guarda = async () => {
     setGuardando(true); setMsg('');
-    try { await api.put('/objetivos/plan', { año: String(año), meses: datos.beneficio, ventas: datos.ventas, reglas, mezcla }); setMsg('Plan guardado. El equipo ya lo ve en Ventas.'); } catch { setMsg('No se pudo guardar.'); }
+    try { await api.put('/objetivos/plan', { año: String(año), meses: datos.beneficio, ventas: datos.ventas, elite: datos.elite, reglas, mezcla }); setMsg('Plan guardado. El equipo ya lo ve en Ventas.'); } catch { setMsg('No se pudo guardar.'); }
     setGuardando(false);
   };
   const celda = { padding: '3px 4px' }, entrada = { width: '100%', minWidth: 80 };
@@ -256,7 +276,7 @@ export function PlanEditor() {
       </div>
       <p style={{ ...tenue, margin: '0 0 8px' }}>1) Pon la meta de todo el año. 2) «Repartir» la divide entre los 12 meses. 3) Ajusta los meses que quieras a mano.</p>
       <div style={{ ...caja, marginBottom: 12, display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-        {NIVELES.map(n => <div key={n} className="ap-field" style={{ minWidth: 120, flex: 1 }}><label style={{ color: COLOR[n] }}>Año · {NOMBRE[n]} (€)</label><input type="number" min="0" className="ap-select" value={anual[metrica][n] ?? ''} onChange={e => ponAnual(n, e.target.value)} /></div>)}
+        {NIVELES.map(n => <div key={n} className="ap-field" style={{ minWidth: 120, flex: 1 }}><label style={{ color: COLOR[n] }}>Año · {NOMBRE[n]} ({unidad})</label><input type="number" min="0" className="ap-select" value={anual[metrica][n] ?? ''} onChange={e => ponAnual(n, e.target.value)} /></div>)}
         <button type="button" className="ap-btn ap-btn-ghost" onClick={reparte}>Repartir entre los 12 meses</button>
       </div>
       <p style={{ margin: '0 0 12px', fontSize: 13 }}><strong>Margen que hay que sacar</strong> (beneficio ÷ ventas del año): {NIVELES.map(n => <span key={n} style={{ marginRight: 14 }}><span style={{ color: COLOR[n] }}>{NOMBRE[n]}</span> <strong>{pct(Number(anual.beneficio[n]) || 0, Number(anual.ventas[n]) || 0)}</strong></span>)}</p>
@@ -264,9 +284,9 @@ export function PlanEditor() {
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
           <thead><tr style={{ ...tenue, textAlign: 'left', textTransform: 'uppercase', fontSize: 10.5 }}><th style={celda}>Mes</th>{NIVELES.map(n => <th key={n} style={{ ...celda, color: COLOR[n] }}>{NOMBRE[n]}</th>)}</tr></thead>
           <tbody>
-            {claves.map((p, i) => <tr key={p}><td style={celda}>{MESES[i]}</td>{NIVELES.map(n => <td key={n} style={celda}><input type="number" min="0" className="ap-select" style={entrada} value={meses[p]?.[n] ?? ''} onChange={e => pon(p, n, e.target.value)} placeholder="€" /></td>)}</tr>)}
-            {[0, 1, 2, 3].map(q => <tr key={q} style={tenue}><td style={celda}>T{q + 1}</td>{NIVELES.map(n => <td key={n} style={celda}>{eur(total(claves.slice(q * 3, q * 3 + 3), n))}</td>)}</tr>)}
-            <tr style={{ fontWeight: 700 }}><td style={celda}>Suma de meses</td>{NIVELES.map(n => <td key={n} style={{ ...celda, color: COLOR[n] }}>{eur(total(claves, n))}{(Number(anual[metrica][n]) || 0) !== total(claves, n) && <span style={{ ...tenue, fontWeight: 400 }}> (meta {eur(anual[metrica][n])})</span>}</td>)}</tr>
+            {claves.map((p, i) => <tr key={p}><td style={celda}>{MESES[i]}</td>{NIVELES.map(n => <td key={n} style={celda}><input type="number" min="0" className="ap-select" style={entrada} value={meses[p]?.[n] ?? ''} onChange={e => pon(p, n, e.target.value)} placeholder={unidad} /></td>)}</tr>)}
+            {[0, 1, 2, 3].map(q => <tr key={q} style={tenue}><td style={celda}>T{q + 1}</td>{NIVELES.map(n => <td key={n} style={celda}>{fmt(total(claves.slice(q * 3, q * 3 + 3), n))}</td>)}</tr>)}
+            <tr style={{ fontWeight: 700 }}><td style={celda}>Suma de meses</td>{NIVELES.map(n => <td key={n} style={{ ...celda, color: COLOR[n] }}>{fmt(total(claves, n))}{(Number(anual[metrica][n]) || 0) !== total(claves, n) && <span style={{ ...tenue, fontWeight: 400 }}> (meta {fmt(anual[metrica][n])})</span>}</td>)}</tr>
           </tbody>
         </table>
       </div>
@@ -329,6 +349,8 @@ export function PlanEditor() {
           {NIVELES.some(n => ben(n) > meta(n) * 1.15) && <p style={{ ...tenue, margin: '8px 0 0', color: '#f59e0b' }}>Con los márgenes que has puesto, esta mezcla dejaría más beneficio que la meta. O la meta de beneficio se queda corta, o esos márgenes no cuentan costes que sí vas a tener (por ejemplo tiempo del equipo o software).</p>}
         </>);
       })()}
+
+      <CuentaResultados año={año} datos={datos} mezcla={mezcla} reglas={reglas} />
 
       <p className="fz-chart-title" style={{ marginTop: 18 }}><Gift size={15} /> Incentivos (se suman)</p>
       <p style={{ ...tenue, margin: '0 0 8px' }}>Cada capa se gana por separado: si se cumple el mes, el premio del mes; si se cumple el trimestre, además el del trimestre; si se cumple el año, además el del año. Mes y trimestre solo dan premio con «Excelente»; el año, con «Objetivo» o «Excelente». El «Mínimo» no da nada. Son informativos: el bonus y la comisión extra los aplicas tú al pagar.</p>
@@ -394,6 +416,7 @@ export function PlanResumen({ ir, verBeneficio = false }) {
         {fila(`Beneficio del trimestre T${Math.floor(idx / 3) + 1}`, q)}
         {fila('Beneficio del año', plan.anual)}
       </>}
+      <BloqueElite titulo="Deportistas de élite del año" d={plan.anual.elite} />
       {ir && <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" style={{ marginTop: 12 }} onClick={() => ir('ventas')}>Ver el plan completo →</button>}
     </div>
   );
