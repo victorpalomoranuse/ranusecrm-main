@@ -32,6 +32,16 @@ const SYSTEM = `Eres el asistente personal de Víctor Palomo, fundador de Ranuse
 const registro = []; // últimos eventos, para diagnosticar desde /estado sin mirar Railway
 const nota = (x) => { registro.unshift({ t: new Date().toISOString(), ...x }); if (registro.length > 15) registro.length = 15; };
 const vistos = new Set();
+const entregas = new Map();
+const ordenEntrega = { accepted: 0, sent: 1, failed: 2, delivered: 3, read: 4 };
+export function estadoAdjuntoWhatsApp(id) { return entregas.get(id) || { estado: 'accepted' }; }
+function anotaEntregaWhatsApp(id, estado, codigo) {
+  if (typeof id !== 'string' || !Object.hasOwn(ordenEntrega, estado)) return;
+  if (ordenEntrega[estadoAdjuntoWhatsApp(id).estado] > ordenEntrega[estado]) return;
+  entregas.delete(id);
+  entregas.set(id, { estado, ...(codigo ? { codigo } : {}) });
+  if (entregas.size > 300) entregas.delete(entregas.keys().next().value);
+}
 const recibidas = new Map(); // id de mensaje -> { mime, buffer } de las fotos que manda Víctor (para cuando las cita)
 const RUTA_IMG = 'crm/asistente/imagenes-enviadas.json';
 async function anotaImagen(id, url) { try { const j = await leerJson(RUTA_IMG, { m: {} }); j.m[id] = url; const ks = Object.keys(j.m); if (ks.length > 100) for (const k of ks.slice(0, ks.length - 100)) delete j.m[k]; await guardarJson(RUTA_IMG, j); } catch { /* no es crítico */ } }
@@ -79,7 +89,9 @@ export async function enviarAdjuntoAlPropietario(file) {
   const msg = await messageResponse.json().catch(() => ({}));
   if (msg.error?.code === 131047) return { status: 409, error: 'Escríbele primero a Ranuse Asistente por WhatsApp para volver a abrir la conversación.' };
   if (!messageResponse.ok || !msg.messages?.[0]?.id) return { status: 502, error: 'WhatsApp no aceptó el mensaje.' };
-  return { status: 200 };
+  const id = msg.messages[0].id;
+  anotaEntregaWhatsApp(id, 'accepted');
+  return { status: 200, id };
 }
 
 async function descargaMedia(id) {
@@ -117,6 +129,10 @@ router.post('/webhook', async (req, res) => {
       const v = ch.value || {};
       nota({ ev: 'cambio', campo: ch.field, numero: v.metadata?.phone_number_id, mensajes: (v.messages || []).length, estados: (v.statuses || []).length });
       if (PHONE_ID && v.metadata?.phone_number_id !== PHONE_ID) { nota({ ev: 'otro_numero', recibido: v.metadata?.phone_number_id, esperado: PHONE_ID }); continue; } // mensajes de otro número: no es para este asistente
+      for (const evento of v.statuses || []) {
+        const destinatario = String(evento.recipient_id || '').replace(/\D/g, '');
+        if (OWNER && destinatario.slice(-9) === OWNER) anotaEntregaWhatsApp(evento.id, evento.status, evento.errors?.[0]?.code);
+      }
       for (const m of v.messages || []) {
         const de = String(m.from || '').replace(/\D/g, '');
         if (!OWNER || de.slice(-9) !== OWNER) { nota({ ev: 'no_autorizado', desde_ultimos4: de.slice(-4), esperado_ultimos4: OWNER.slice(-4) }); console.warn('WhatsApp asistente: mensaje de un número no autorizado, ignorado.'); continue; }

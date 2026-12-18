@@ -373,6 +373,7 @@ body.crm .top .brand{display:none}
               <button data-do="b-svg">Plano SVG</button>
               <button data-do="b-json">Datos JSON</button>
               <button data-do="b-import-json">Abrir geometría de plano (JSON)…</button>
+              <button data-do="b-actualizar-json">Actualizar la geometría del plano (JSON)…</button>
               <input id="plano-json-file" type="file" accept=".json,application/json" hidden>
               <button data-do="sketchup" id="mi-sk" hidden>Modelar en SketchUp…</button>
             </details>
@@ -12104,7 +12105,16 @@ function geometriaPlanoJson(raw){
       if(pts.length!==(q.t==='dim'?2:1))throw new Error('Hay una cota o una etiqueta que no se puede abrir.');
       return {id:identificador(q.id),t:q.t,vw:'*',pts:pts,txt:texto(q.txt,220),col:/^#[0-9a-f]{6}$/i.test(q.col)?q.col:'ink',fs:12,w:1.2};
     });
-    return {nodes:nodes,walls:walls,ops:ops,sp:sp,dr:dr,altura:medida(d.altura||260,10,2000)};
+
+    var eq=lista(d.escaleras,24).map(function(e,i){
+      var c=xy(e.centro),n=escNodoCerca(nodes,c.x,c.y);
+      var H=medida(e.altura,100,900),ancho=medida(e.ancho,55,350),giro=medida(e.giro,-720,720);
+      var rol=e.rol==='llega'?'llega':'sube';
+      var cfg=escCalc({H:H,A:ancho,tipo:'U',giro:'dcha',uso:'comercial',hueco:true,corte:'completa'});
+      if(!n||!cfg||!cfg.treads?.length)throw new Error('No se puede dibujar una de las escaleras de este archivo.');
+      return {id:'cad-escalera-'+i,n:n.id,dx:c.x-n.x,dy:c.y-n.y,w:cfg.largo,d:cfg.fondo,rot:giro,nm:texto(e.nombre,100)||'Escalera',cid:'cad-escalera-'+i,ty:'gen',s:'ex',rol:rol,nopar:true,bl:escBl(cfg,rol),lid:identificador(e.pareja)};
+    });
+    return {nodes:nodes,walls:walls,ops:ops,sp:sp,dr:dr,eq:eq,altura:medida(d.altura||260,10,2000)};
   }
   var datos=planta(raw),v=Object.assign(newVisit(),datos);
   v.nombre=texto(raw.nombre,150)||'Plano importado';
@@ -12124,19 +12134,44 @@ function geometriaPlanoJson(raw){
       return {id:id,nombre:texto(p.nombre,100)||'Planta',forj:medida(p.forj==null?25:p.forj,0,1000),b:id===v.piso?null:planta(p.b)};
     });
   }
+
+  if(v.pisos&&v.pisos.length===2){
+    var p0=v.pisos[0],p1=v.pisos[1];
+    var b0=v.piso===p0.id?v:p0.b,b1=v.piso===p1.id?v:p1.b;
+    b0.eq.forEach(function(a){
+      var b=b1.eq.find(function(q){return q.lid===a.lid});
+      if(!b||a.rol!=='sube'||b.rol!=='llega')return;
+      a.par=true;a.pp=p1.id;b.par=true;b.pp=p0.id;
+    });
+  }
   return norm(v);
 }
 $('plano-json-file').addEventListener('change',async function(){
-  var f=this.files[0];this.value='';
+  var f=this.files[0],reemplazar=this.dataset.accion==='actualizar';this.value='';
   if(!f)return;
   try{
     if(f.size>1500000)throw new Error('El JSON del plano supera 1,5 MB.');
     var v=geometriaPlanoJson(JSON.parse(await f.text()));
-    if(!window.confirm('Abrir «'+v.nombre+'» como plano nuevo. Guarda el plano actual primero si tienes cambios pendientes. ¿Continuar?'))return;
+
+    if(reemplazar){
+      var actual=st.v;
+      if(!CRM||!cloud.some(function(x){return x.id===actual.id}))throw new Error('Abre primero el plano guardado que quieres actualizar.');
+      var a=actual.pisos||[],b=v.pisos||[];
+      if(a.length!==b.length||a.some(function(p,i){return p.id!==b[i].id}))throw new Error('Las plantas del archivo no coinciden con las del plano abierto.');
+      var anterior=a.length?a.map(function(p){return pisoDatos(actual,p)}):[actual];
+      if(anterior.some(function(p){return ['eq','eqa','pil','ctl','pts','zn','rz','cn','fz','rc','mm','cal'].some(function(k){return (p[k]||[]).length})}))throw new Error('Este plano contiene elementos añadidos. Abre el JSON como otro plano para conservar esos elementos.');
+      if(!window.confirm('Actualizar los muros, huecos, escaleras, zonas y cotas de «'+actual.nombre+'». Puedes deshacer antes de guardar. ¿Continuar?'))return;
+      snap();
+      ['id','nombre','cliente','fecha','direccion','srvBase','unidad','logo','info','lam'].forEach(function(k){if(actual[k]!==undefined)v[k]=actual[k]});
+      if(actual.notas&&v.notas.indexOf(actual.notas)!==0)v.notas=(actual.notas+'\n'+v.notas).slice(0,2500);
+    }else{
+      if(!window.confirm('Abrir «'+v.nombre+'» como plano nuevo. Guarda el plano actual primero si tienes cambios pendientes. ¿Continuar?'))return;
+      hist.length=0;
+    }
     clearTimeout(crmT);clearTimeout(saveT);
     st.v=v;
     if(CRM)crmPrefill();
-    st.view='actual';st.sel=null;st.multi=[];st.dg=null;hist.length=0;redo.length=0;
+    st.view='actual';st.sel=null;st.multi=[];st.dg=null;redo.length=0;
     fields();render();panelSel();panelRest();fit();
     if(CRM)$('saved').textContent='Plano importado · pulsa Guardar ahora para vincularlo al proyecto.';
     else save();
@@ -13953,7 +13988,7 @@ $('b-side-close').addEventListener('click',function(){document.body.classList.re
     var it=e.target.closest('[data-do]');
     if(it){
       var id=it.getAttribute('data-do');
-      if(id==='b-import-json'){cerrar();$('plano-json-file').click();return}
+      if(id==='b-import-json'||id==='b-actualizar-json'){cerrar();var archivo=$('plano-json-file');archivo.dataset.accion=id==='b-actualizar-json'?'actualizar':'nuevo';archivo.click();return}
       cerrar();
       if(id==='panel')panelAlternar();
       else if(id==='marcas')alternarMarcas();

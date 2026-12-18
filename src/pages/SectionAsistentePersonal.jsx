@@ -276,37 +276,63 @@ function Salud() {
 function AdjuntosWhatsApp() {
   const [archivos, setArchivos] = useState([]);
   const [enviando, setEnviando] = useState(false);
-  const [resultado, setResultado] = useState('');
+  const [errorEnvio, setErrorEnvio] = useState('');
+  const [adjuntos, setAdjuntos] = useState([]);
+  const pendientes = adjuntos.filter(a => a.id && ['accepted', 'sent'].includes(a.estado)).map(a => a.id).join(',');
+  useEffect(() => {
+    if (!pendientes) return;
+    let activo = true;
+    const ids = pendientes.split(',');
+    const comprobar = async () => {
+      const resultados = await Promise.allSettled(ids.map(id => api.get('/asistente-personal/whatsapp/adjunto/' + encodeURIComponent(id))));
+      if (!activo) return;
+      setAdjuntos(actuales => actuales.map(a => {
+        const r = resultados[ids.indexOf(a.id)];
+        return r?.status === 'fulfilled' ? { ...a, ...r.value.data } : a;
+      }));
+    };
+    comprobar();
+    const timer = setInterval(comprobar, 4000);
+    return () => { activo = false; clearInterval(timer); };
+  }, [pendientes]);
+
   async function enviar(e) {
     e.preventDefault();
     if (enviando || !archivos.length) return;
     const formulario = e.currentTarget;
-    const enviados = [];
+    let cantidad = 0;
     setEnviando(true);
-    setResultado('');
+    setErrorEnvio('');
+    setAdjuntos([]);
     try {
       for (const archivo of archivos) {
         const datos = new FormData();
         datos.append('file', archivo);
-        await api.post('/asistente-personal/whatsapp/adjunto', datos);
-        enviados.push(archivo.name);
-        setResultado('Aceptados por WhatsApp: ' + enviados.join(', '));
+        const { data } = await api.post('/asistente-personal/whatsapp/adjunto', datos);
+        cantidad++;
+        setAdjuntos(actuales => [...actuales, { id: data.id, nombre: archivo.name, estado: 'accepted' }]);
       }
       formulario.reset();
     } catch (error) {
-      const detalle = error.response?.data?.error || 'No se pudo confirmar el envío.';
-      setResultado([enviados.length ? 'Aceptados por WhatsApp: ' + enviados.join(', ') + '.' : '', detalle].filter(Boolean).join(' '));
+      setErrorEnvio(error.response?.data?.error || 'No se pudo confirmar la solicitud de envío.');
     } finally {
-      setArchivos(archivos.slice(enviados.length));
+      setArchivos(archivos.slice(cantidad));
       setEnviando(false);
     }
+  }
+  function estado(a) {
+    if (a.estado === 'delivered' || a.estado === 'read') return 'Entregado en WhatsApp';
+    if (a.estado === 'failed' && a.codigo === 131047) return 'Sin entregar. Escribe a Ranuse Asistente por WhatsApp y vuelve a enviarlo.';
+    if (a.estado === 'failed') return 'WhatsApp no pudo entregarlo' + (a.codigo ? ' (código ' + a.codigo + ')' : '');
+    if (a.estado === 'sent') return 'Enviado por WhatsApp, pendiente de entrega';
+    return 'Aceptado, pendiente de confirmación de WhatsApp';
   }
   return <form onSubmit={enviar} style={card}>
     <h2 style={{ margin: '0 0 8px', fontSize: 16 }}>Mandar archivos a mi WhatsApp</h2>
     <p style={mut}>Ranuse Asistente enviará los adjuntos al móvil personal configurado. PDF, PNG o JPG, hasta 5 MB por archivo.</p>
     <input aria-label="Archivos para mi WhatsApp" type="file" accept=".pdf,.png,.jpg,.jpeg" multiple disabled={enviando} onChange={e => setArchivos(Array.from(e.target.files || []))} />
     <button className="ap-btn ap-btn-primary" type="submit" disabled={enviando || !archivos.length}>{enviando ? 'Enviando…' : 'Enviar a mi WhatsApp'}</button>
-    {resultado && <p role="status">{resultado}</p>}
+    <div role="status">{adjuntos.length > 0 && <ul>{adjuntos.map((a, i) => <li key={a.id || i}>{a.nombre} · {estado(a)}</li>)}</ul>}{errorEnvio && <p>{errorEnvio}</p>}</div>
   </form>;
 }
 

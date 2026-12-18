@@ -19,9 +19,13 @@ const archivoWhatsApp = multer({
   limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 0, parts: 2 },
 }).single('file');
 
-router.post('/whatsapp/adjunto', (req, res) => {
+function esPropietarioWhatsApp(req) {
   const cuenta = (process.env.WA_ASIST_CRM_EMAIL || process.env.ADMIN_EMAIL || 'administracion@ranusedesign.com').trim().toLowerCase();
-  if (String(req.user?.email || '').trim().toLowerCase() !== cuenta) return res.status(403).json({ error: 'Solo la cuenta del propietario puede enviar archivos a su WhatsApp.' });
+  return String(req.user?.email || '').trim().toLowerCase() === cuenta;
+}
+
+router.post('/whatsapp/adjunto', (req, res) => {
+  if (!esPropietarioWhatsApp(req)) return res.status(403).json({ error: 'Solo la cuenta del propietario puede enviar archivos a su WhatsApp.' });
   archivoWhatsApp(req, res, async err => {
     if (err || !req.file) return res.status(400).json({ error: 'Elige un archivo PDF, PNG o JPG de hasta 5 MB.' });
     const f = req.file;
@@ -32,11 +36,18 @@ router.post('/whatsapp/adjunto', (req, res) => {
     try {
       const { enviarAdjuntoAlPropietario } = await import('./whatsapp-asistente.routes.js');
       const result = await enviarAdjuntoAlPropietario(f);
-      return res.status(result.status).json(result.error ? { error: result.error } : { ok: true });
+      return res.status(result.status).json(result.error ? { error: result.error } : { ok: true, id: result.id });
     } catch {
       return res.status(502).json({ error: 'No se pudo confirmar el envío de WhatsApp.' });
     }
   });
+});
+
+router.get('/whatsapp/adjunto/:id', async (req, res) => {
+  if (!esPropietarioWhatsApp(req)) return res.status(403).json({ error: 'Solo la cuenta del propietario puede consultar sus envíos.' });
+  if (!/^[a-zA-Z0-9._+=/-]{4,250}$/.test(req.params.id)) return res.status(400).json({ error: 'Identificador de envío no válido.' });
+  const { estadoAdjuntoWhatsApp } = await import('./whatsapp-asistente.routes.js');
+  res.set('Cache-Control', 'no-store').json(estadoAdjuntoWhatsApp(req.params.id));
 });
 
 router.get('/memoria', async (req, res) => {
