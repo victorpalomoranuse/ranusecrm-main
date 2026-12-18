@@ -7,14 +7,13 @@ import { authenticateToken, requirePermission } from '../middleware/auth.middlew
 import sharp from 'sharp';
 import { uploadReferenceImageFile, handleMulterError } from '../middleware/upload.middleware.js';
 import { disenadorDe, proyectoEsDe } from '../utils/asignados.js';
-import { clasificaNombres, construye, laminaSvg, laminaPdf, clave, equiposDe, TIPOS, NOMBRE, COLOR } from '../utils/lamina-zonas.js';
+import { clasificaNombres, construye, laminaSvg, laminaPdf, clave, equiposDe, TIPOS, NOMBRE, COLOR, GRUPOS, claseDe } from '../utils/lamina-zonas.js';
 
 // Lámina de zonas para el cliente: se genera a partir del plano guardado (mediciones.data) y se guarda la clasificación (tipo y grupo de cada máquina)
 // dentro del propio plano (data.zonasLamina), para que la IA clasifique solo lo nuevo y lo que corrija el usuario se respete.
 const router = express.Router();
 router.use(authenticateToken, requirePermission('proyectos'));
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const GRUPOS = ['Pecho', 'Espalda', 'Hombro', 'Brazos', 'Pierna', 'Glúteo', 'Abdomen', 'Cardio', 'Funcional', 'Peso libre', 'Otros'];
 const txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 async function cargar(req, res) {
@@ -46,7 +45,7 @@ router.get('/:id', async (req, res) => {
     const { zl, nombres } = await asegura(fila), g = construye(fila.data, zl.clasif), t = titulos(fila, zl);
     const cuenta = {}; equiposDe(fila.data).filter(e => e.s !== 'dem').forEach(e => { const k = clave(e); cuenta[k] = (cuenta[k] || 0) + 1; });
     res.json({ ...t, plano: fila.nombre, svg: laminaSvg(g, t.titulo, t.subtitulo), total: g.total, zonas: g.zonas, tipos: tiposDe(zl), grupos: gruposDe(zl),
-      maquinas: Object.keys(nombres).map(k => ({ clave: k, nombre: nombres[k], cantidad: cuenta[k] || 0, tipo: zl.clasif[k]?.tipo || 'otro', grupo: zl.clasif[k]?.grupo || 'Otros', alias: zl.clasif[k]?.alias || '', foto: zl.clasif[k]?.foto || '' })).sort((a, b) => a.nombre.localeCompare(b.nombre)) });
+      maquinas: Object.keys(nombres).map(k => ({ clave: k, nombre: nombres[k], cantidad: cuenta[k] || 0, tipo: claseDe(nombres[k], zl.clasif[k])?.tipo || 'otro', grupo: claseDe(nombres[k], zl.clasif[k])?.grupo || 'Otros', alias: zl.clasif[k]?.alias || '', foto: zl.clasif[k]?.foto || '' })).sort((a, b) => a.nombre.localeCompare(b.nombre)) });
   } catch (e) { console.error('lámina zonas:', e); res.status(500).json({ error: 'No se pudo preparar la lámina: ' + String(e.message || '').slice(0, 140) }); }
 });
 // los guardados del mismo plano van de uno en uno: dos cambios seguidos no se pisan entre sí

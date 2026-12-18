@@ -8,7 +8,7 @@ import { leerModelosBib } from '../utils/modelos-bib.js';
 import { leerVersion } from '../utils/tour-version.js';
 import { fotosDeTour } from '../utils/tour-fotos.js';
 import { maquetaDeTour } from '../utils/maqueta.js';
-import { TIPOS, NOMBRE, COLOR, clave, equiposDe } from '../utils/lamina-zonas.js';
+import { TIPOS, NOMBRE, COLOR, clave, equiposDe, claseDe } from '../utils/lamina-zonas.js';
 
 // Tour 360° para el cliente: enlace de solo lectura con las paradas (panorámicas guardadas en la galería del plano y marcadas como «tour»).
 // La firma es un HMAC del id del plano con el secreto del servidor: no se guarda nada y solo sirve para ese plano.
@@ -171,7 +171,7 @@ export function zonasDe(nombrePlano, d) {
     const tipos = [...TIPOS.map(tid => ({ id: tid, nombre: NOMBRE[tid], color: COLOR[tid] })), ...(zl.tipos || [])];
     const grupos = [...new Set(Object.values(clasif).map(c => c.grupo).filter(Boolean))];
     return ({ titulo: txt(zl.titulo, 80) || (data.nombre || 'Distribución') + ' · zonas', subtitulo: txt(zl.subtitulo, 120), plano: data.nombre, tipos, grupos,
-      maquinas: Object.keys(nombres).map(k => ({ clave: k, nombre: nombres[k], cantidad: cuenta[k] || 0, tipo: clasif[k]?.tipo || 'otro', grupo: clasif[k]?.grupo || 'Otros', alias: clasif[k]?.alias || '', foto: clasif[k]?.foto || '' })) });
+      maquinas: Object.keys(nombres).map(k => ({ clave: k, nombre: nombres[k], cantidad: cuenta[k] || 0, tipo: claseDe(nombres[k], clasif[k])?.tipo || 'otro', grupo: claseDe(nombres[k], clasif[k])?.grupo || 'Otros', alias: clasif[k]?.alias || '', foto: clasif[k]?.foto || '' })) });
 }
 
 router.get('/:id/:firma/zonas', async (req, res) => {
@@ -228,7 +228,7 @@ export async function datosLigera(id, todo) {
     const cat = await catalogoDePlano(d), porId = {}; for (const q of cat.maquinas) porId[q.id] = q;
     const zonas = zonasDe(data.nombre, d), zmap = {}; for (const q of zonas.maquinas) zmap[q.clave] = q;
     const clasif = d.zonasLamina?.clasif || {}; // también vale lo clasificado en piezas que solo existen en el 3D
-    const zdeNombre = n => { const k = String(n || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120); return zmap[k] || (clasif[k] ? { grupo: clasif[k].grupo, tipo: clasif[k].tipo, alias: clasif[k].alias, foto: clasif[k].foto } : undefined); };
+    const zdeNombre = n => { const k = String(n || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120), c = claseDe(n, clasif[k]); return zmap[k] || (c ? { grupo: c.grupo, tipo: c.tipo, alias: c.alias, foto: c.foto } : undefined); };
     const urls = new Set(), pend = [];
     const fuente = (cid, mod) => { const u = mod?.url || (cid && porId[cid]?.modelo3d?.url) || (cid && cat.modelosGen?.[cid]?.url) || null; if (u) urls.add(u); const r0 = Number(mod?.rot ?? porId[cid]?.modelo3d?.rot ?? cat.modelosGen?.[cid]?.rot) || 0, yaAl = !!(mod?.alineado || porId[cid]?.modelo3d?.alineado); return u ? { u, rot: r0, au: !r0 && !yaAl, mk: String(porId[cid]?.marca || '').trim() || 'Sin marca' } : null; };
     // trozos de suelo con otro material: las «partes de suelo» de Planos y las zonas de suelo dibujadas en 3D
@@ -265,6 +265,15 @@ export async function datosLigera(id, todo) {
       let ip = Number.isInteger(o.ip) ? o.ip : 0; if (!Number.isInteger(o.ip)) out.forEach((p, i) => { if (p.z <= (o.z0 || 0) + 20) ip = i; });
       if (!out[ip]) continue; const z = zdeNombre(o.nombre), g0 = fuente(o.cid, o.mod), me = d.escena3d?.modelosEq?.[o.id] || {}, g = g0 && (o.rotM || o.espejo) ? { ...g0, rot: ((g0.rot || 0) + (o.rotM || 0)) % 360, au: g0.au && !o.rotM, es: o.espejo ? 'x' : undefined } : g0;
       out[ip].equipos.push({ fuera: me.v3 === 'oculto' || undefined, et: o.etiqueta || '', i: o.id, f: acab(ac.equipos?.[o.id] || (typeof o.color === 'string' && /^(tex:|#)/.test(o.color) ? o.color : null)), cx: o.cx + offs[ip][0] - offsEd[ip][0], cy: o.cy + offs[ip][1] - offsEd[ip][1], w: o.w || 100, d: o.d || 100, alto: o.alto || 110, rot: o.rot || 0, fx: false, fy: false, z0: Math.max(0, (o.z0 || 0) - out[ip].z), n: o.nombre || '', cesped: false, rack: false, g, grupo: z?.grupo || null, tipo: z?.tipo || null, al: z?.alias || '', fo: z?.foto || '' });
+    }
+    // el resto de lo que se construye en el 3D (sauna, muebles a medida y de cocina, decoración, racks, rocódromos, cortinas) y los bloques sin modelo:
+    // se mandan tal cual (ob) y la maqueta los construye con las mismas piezas que el editor. Las de equipos del plano (r2d-, c2d-) ya van arriba.
+    const ZONA_OBJ = { mueble: ['mobiliario', 'Mobiliario'], deco: ['mobiliario', 'Mobiliario'], cortina: ['mobiliario', 'Mobiliario'], caja: ['mobiliario', 'Mobiliario'], bloque: ['mobiliario', 'Mobiliario'], sauna: ['wellness', 'Wellness'], rack: ['libre', 'Peso libre'], escalada: ['funcional', 'Funcional'] };
+    for (const o of objetos.filter(o => ZONA_OBJ[o.tipo] && !(o.tipo === 'bloque' && (o.mod?.url || o.cid)) && !/^(r2d|c2d)-/.test(String(o.id)) && o.cx != null && o.cy != null)) {
+      let ip = Number.isInteger(o.ip) ? o.ip : 0; if (!Number.isInteger(o.ip)) out.forEach((p, i) => { if (p.z <= (o.z0 || 0) + 20) ip = i; });
+      if (!out[ip]) continue; const nom = o.nombre || o.etiqueta || '', z = nom ? zdeNombre(nom) : null, [tz, gz] = ZONA_OBJ[o.tipo], me = d.escena3d?.modelosEq?.[o.id] || {};
+      const { cx: _x, cy: _y, z0: _z, rot: _r, ...ob } = o; // la posición la pone la maqueta (con la alineación de la planta)
+      out[ip].equipos.push({ fuera: me.v3 === 'oculto' || undefined, et: o.etiqueta || '', i: o.id, f: null, cx: o.cx + offs[ip][0] - offsEd[ip][0], cy: o.cy + offs[ip][1] - offsEd[ip][1], w: o.w || 100, d: o.d || 100, alto: o.alto || 100, rot: o.rot || 0, fx: false, fy: false, z0: Math.max(0, (o.z0 || 0) - out[ip].z), n: nom || ({ mueble: 'Mueble', sauna: 'Sauna', deco: 'Decoración', rack: 'Rack', escalada: 'Rocódromo', cortina: 'Cortina' }[o.tipo] || 'Objeto'), cesped: false, rack: false, g: null, ob: { ...ob, z0: 0 }, grupo: (z?.tipo && z.tipo !== 'otro' ? z.grupo : null) || gz, tipo: (z?.tipo && z.tipo !== 'otro' ? z.tipo : null) || tz, al: z?.alias || '', fo: z?.foto || '' });
     }
     // reducir cada modelo (3 a la vez); si alguno falla, esa máquina se dibuja como bloque suave
     const lista = [...urls], ligero = {}; let k = 0;

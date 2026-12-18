@@ -200,6 +200,7 @@ function VentaModal({ venta, onClose, onSaved }) {
   const [clienteId, setClienteId] = useState(venta?.clienteId || '');
   const [clientProjectId, setClientProjectId] = useState(venta?.clientProjectId || '');
   const [cerrada, setCerrada] = useState(venta?.cerrada || false);
+  const [deportistaElite, setDeportistaElite] = useState(!!venta?.deportistaElite);
   const [settingLeadId, setSettingLeadId] = useState(venta?.settingLeadId || '');
   const [categoria, setCategoria] = useState(venta?.categoria || '');
   // Elegir qué se vendió deja puesto el tipo (con o sin ejecución) que usan las finanzas.
@@ -238,6 +239,8 @@ function VentaModal({ venta, onClose, onSaved }) {
         client_project_id: clientProjectId || null, cerrada,
         setting_lead_id: settingLeadId || null,
         categoria: categoria || null,
+        // solo si cambia: así guardar ventas sigue funcionando aunque falte la columna en la base de datos
+        ...(deportistaElite !== !!venta?.deportistaElite ? { deportista_elite: deportistaElite } : {}),
       };
       if (isEdit) await api.put(`/ventas/${venta.id}`, payload);
       else await api.post('/ventas', payload);
@@ -307,6 +310,12 @@ function VentaModal({ venta, onClose, onSaved }) {
           <div className="fz-field-row">
             <div className="ap-field"><label>Previsión de ingresos <span className="ap-optional">(si difiere del valor)</span></label><input type="number" step="0.01" min="0" value={previsionIngresos} onChange={e => setPrevisionIngresos(e.target.value)} placeholder={valor || '0.00'} /></div>
             <div className="ap-field"><label>Costes previstos <span className="ap-optional">(opcional)</span></label><input type="number" step="0.01" min="0" value={previsionGastos} onChange={e => setPrevisionGastos(e.target.value)} placeholder="0.00" /></div>
+          </div>
+          <div className="ap-field">
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <input type="checkbox" checked={deportistaElite} onChange={e => setDeportistaElite(e.target.checked)} />
+              Deportista de élite <span className="ap-optional">(cuenta para la meta de deportistas de élite del plan de objetivos)</span>
+            </label>
           </div>
           {isEdit && (
             <div className="ap-field">

@@ -4,10 +4,20 @@
 // El mismo dibujo (lista de primitivas) sale como SVG (vista previa) o como vectores en un PDF (pdfkit).
 import { callClaude } from './anthropic.js';
 
-export const TIPOS = ['cardio', 'pin', 'discos', 'poleas', 'libre', 'funcional', 'accesorios', 'almacenaje', 'otro'];
-export const COLOR = { cardio: '#2a9d8f', pin: '#7a64c4', discos: '#d9774f', poleas: '#3f84c9', libre: '#d9a232', funcional: '#c9628f', accesorios: '#8aa05a', almacenaje: '#d8c24a', otro: '#9a948d' };
-export const NOMBRE = { cardio: 'Cardio', pin: 'Máquinas de pin', discos: 'Discos y palanca', poleas: 'Poleas', libre: 'Peso libre', funcional: 'Funcional', accesorios: 'Accesorios', almacenaje: 'Almacenaje', otro: 'Otros' };
-const GRUPOS = ['Pecho', 'Espalda', 'Hombro', 'Brazos', 'Pierna', 'Glúteo', 'Abdomen', 'Cardio', 'Funcional', 'Peso libre', 'Otros'];
+export const TIPOS = ['cardio', 'pin', 'discos', 'poleas', 'libre', 'multifuncional', 'funcional', 'accesorios', 'almacenaje', 'mobiliario', 'wellness', 'otro'];
+export const COLOR = { cardio: '#2a9d8f', pin: '#7a64c4', discos: '#d9774f', poleas: '#3f84c9', libre: '#d9a232', multifuncional: '#4f6bd8', funcional: '#c9628f', accesorios: '#8aa05a', almacenaje: '#d8c24a', mobiliario: '#a9825a', wellness: '#5fb3c9', otro: '#9a948d' };
+export const NOMBRE = { cardio: 'Cardio', pin: 'Máquinas de pin', discos: 'Discos y palanca', poleas: 'Poleas', libre: 'Peso libre', multifuncional: 'Multifuncional', funcional: 'Funcional', accesorios: 'Accesorios', almacenaje: 'Almacenaje', mobiliario: 'Mobiliario', wellness: 'Sauna y wellness', otro: 'Otros' };
+export const GRUPOS = ['Pecho', 'Espalda', 'Hombro', 'Brazos', 'Pierna', 'Glúteo', 'Abdomen', 'Cardio', 'Funcional', 'Peso libre', 'Multifuncional', 'Mobiliario', 'Wellness', 'Otros'];
+// Reglas fijas por nombre: mandan sobre la IA (pero nunca sobre lo que se ha corregido a mano).
+// Un all-in-one es una estación multifuncional, no «peso libre»; saunas y muebles tienen su propia zona.
+const REGLAS = [
+  [/all[\s-]*in[\s-]*one|multi[\s-]?estaci|multi[\s-]?gym|multifunci|estaci[oó]n multi/i, 'multifuncional', 'Multifuncional'],
+  [/sauna|ba[ñn]o de hielo|ice ?bath|cold ?plunge|jacuzzi|\bspa\b|hamm?am|crioterapia|infrarroj|ducha/i, 'wellness', 'Wellness'],
+  [/cocina|mueble|armario|sof[aá]|\bmesa\b|silla|taquilla|estanter|mostrador|recepci|nevera|encimera|cajonera|vestuario|camilla|butaca|sill[oó]n|aparador|\btv\b/i, 'mobiliario', 'Mobiliario'],
+];
+export const reglaFija = (nombre) => { const r = REGLAS.find(([re]) => re.test(String(nombre || ''))); return r ? { tipo: r[1], grupo: r[2] } : null; };
+// clasificación que vale para un nombre: lo puesto a mano se respeta; lo automático (IA) cede ante las reglas fijas
+export const claseDe = (nombre, c) => (c && c.auto === false ? c : (reglaFija(nombre) ? { ...(c || {}), ...reglaFija(nombre) } : c));
 // máquinas de TODAS las plantas (d.eq es solo la planta abierta en Planos; las demás están en d.pisos[].b.eq)
 export const equiposDe = d => (Array.isArray(d?.pisos) && d.pisos.length > 1 ? d.pisos.flatMap(p => (p.id === d.piso ? d.eq : p.b?.eq) || []) : d?.eq || []);
 export const clave = (e) => String(e.nm || e.cid || 'sin nombre').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120);
@@ -16,10 +26,10 @@ const txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 // ── 1) clasificación con IA (una sola vez por nombre; lo que corrija el usuario manda)
 export async function clasificaNombres(nombres) {
   const lista = nombres.slice(0, 120);
-  const r = await callClaude({ maxTokens: 3500, system: 'Eres técnico de equipamiento de gimnasios. Clasificas máquinas por su nombre. Responde SOLO con JSON.', messages: [{ role: 'user', content: 'Clasifica cada máquina o mueble por TIPO y GRUPO.\nTIPO: cardio (cintas, bicis, elípticas, remo ergómetro…), pin (máquina de placa con pin/selectorizada), discos (carga de discos: palanca, plate-loaded, prensa, hack, hip thrust de discos, T-bar), poleas (poleas, cable crossover, torre de poleas, jaula funcional con poleas), libre (racks, bancos, mancuernero, barras, discos, power rack), funcional (trineos, cajones, cuerdas, suspensión, suelo funcional), otro (cualquier otra cosa: mobiliario, mostrador…).\nGRUPO (uno de): ' + GRUPOS.join(', ') + '.\nMÁQUINAS:\n' + lista.map((n, i) => i + ': ' + n).join('\n') + '\n\nJSON: {"items":[{"i":0,"tipo":"pin","grupo":"Pecho"}]}' }] });
+  const r = await callClaude({ maxTokens: 3500, system: 'Eres técnico de equipamiento de gimnasios. Clasificas máquinas por su nombre. Responde SOLO con JSON.', messages: [{ role: 'user', content: 'Clasifica cada máquina o mueble por TIPO y GRUPO.\nTIPO: cardio (cintas, bicis, elípticas, remo ergómetro…), pin (máquina de placa con pin/selectorizada), discos (carga de discos: palanca, plate-loaded, prensa, hack, hip thrust de discos, T-bar), poleas (poleas, cable crossover, torre de poleas, jaula funcional con poleas), libre (racks, bancos, mancuernero, barras, discos, power rack), multifuncional (all-in-one, multiestación, multigym: una sola estación que combina rack, poleas, multipower…), funcional (trineos, cajones, cuerdas, suspensión, suelo funcional), accesorios, almacenaje, mobiliario (muebles, cocina, armarios, sofás, mesas, mostrador, taquillas), wellness (sauna, baño de hielo, spa, duchas), otro (cualquier otra cosa).\nGRUPO (uno de): ' + GRUPOS.join(', ') + '.\nMÁQUINAS:\n' + lista.map((n, i) => i + ': ' + n).join('\n') + '\n\nJSON: {"items":[{"i":0,"tipo":"pin","grupo":"Pecho"}]}' }] });
   const j = /\{[\s\S]*\}/.exec((r.content || []).map(b => b.text || '').join('')); const out = {};
   if (j) (JSON.parse(j[0]).items || []).forEach(x => { const n = lista[Number(x.i)]; if (n) out[n] = { tipo: TIPOS.includes(x.tipo) ? x.tipo : 'otro', grupo: GRUPOS.includes(x.grupo) ? x.grupo : 'Otros' }; });
-  nombres.forEach(n => { if (!out[n]) out[n] = { tipo: 'otro', grupo: 'Otros' }; });
+  nombres.forEach(n => { if (!out[n]) out[n] = { tipo: 'otro', grupo: 'Otros' }; const f = reglaFija(n); if (f) out[n] = f; });
   return out;
 }
 
@@ -46,7 +56,7 @@ export function construye(data, clasif, opciones = {}) {
   const colores = { ...COLOR, ...Object.fromEntries(personalizados.map(t => [t.id, t.color])) };
   const nombres = { ...NOMBRE, ...Object.fromEntries(personalizados.map(t => [t.id, t.nombre])) };
   const N = nodoMap(data), BG = '#f6f3ee', vivo = (o) => o && o.s !== 'dem';
-  const maq = (data.eq || []).filter(vivo).map(e => { const g = esquinas(e, N); if (!g) return null; const c = clasif[clave(e)] || { tipo: 'otro', grupo: 'Otros' }; return { e, g, tipo: c.tipo, grupo: c.grupo, nombre: txt(c.alias, 80) || txt(e.nm, 80) || 'Máquina' }; }).filter(Boolean);
+  const maq = (data.eq || []).filter(vivo).map(e => { const g = esquinas(e, N); if (!g) return null; const c = claseDe(e.nm, clasif[clave(e)]) || { tipo: 'otro', grupo: 'Otros' }; return { e, g, tipo: c.tipo, grupo: c.grupo, nombre: txt(c.alias, 80) || txt(e.nm, 80) || 'Máquina' }; }).filter(Boolean);
   // zonas: por tipo, juntando las máquinas que están a menos de ~2 m unas de otras
   const zonas = [], UMBRAL = opciones.umbral || 200;
   tipos.filter(t => t !== 'otro').forEach(t => {

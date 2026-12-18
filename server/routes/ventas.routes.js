@@ -126,6 +126,7 @@ router.get('/', authenticateToken, requireVentasOFinanzas, async (req, res) => {
         leadId: v.lead_id,
         settingLeadId: v.setting_lead_id || null,
         categoria: categoriaDe(v),
+        deportistaElite: !!v.deportista_elite,
       };
     });
 
@@ -256,6 +257,7 @@ router.post('/', authenticateToken, requireVentas, async (req, res) => {
       nombre, cliente_nombre, cliente_instagram, cliente_email, cliente_telefono,
       valor, fecha, canal, campaña, tipo_proyecto = 'solo_diseno', categoria,
       prevision_ingresos, prevision_gastos, comercial_id, lead_id, notas, cliente_id, client_project_id, setting_lead_id,
+      deportista_elite,
     } = req.body;
 
     if (!nombre?.trim()) return res.status(400).json({ error: 'El nombre de la venta es obligatorio' });
@@ -283,6 +285,8 @@ router.post('/', authenticateToken, requireVentas, async (req, res) => {
         notas: notas?.trim() || null,
         cliente_id: cliente_id || null,
         client_project_id: client_project_id || null,
+        // solo se envía si está marcada (así crear ventas no falla si aún no se ha ejecutado la migración v104)
+        ...(deportista_elite ? { deportista_elite: true } : {}),
         created_by: req.user.id,
       })
       .select('*, comercial:employees(name)')
@@ -302,7 +306,7 @@ router.post('/', authenticateToken, requireVentas, async (req, res) => {
  */
 router.put('/:id', authenticateToken, requireVentas, async (req, res) => {
   try {
-    const campos = ['nombre', 'cliente_nombre', 'cliente_instagram', 'cliente_email', 'cliente_telefono', 'valor', 'fecha', 'canal', 'campaña', 'tipo_proyecto', 'prevision_ingresos', 'prevision_gastos', 'comercial_id', 'notas', 'cliente_id', 'client_project_id', 'cerrada', 'setting_lead_id', 'categoria'];
+    const campos = ['nombre', 'cliente_nombre', 'cliente_instagram', 'cliente_email', 'cliente_telefono', 'valor', 'fecha', 'canal', 'campaña', 'tipo_proyecto', 'prevision_ingresos', 'prevision_gastos', 'comercial_id', 'notas', 'cliente_id', 'client_project_id', 'cerrada', 'setting_lead_id', 'categoria', 'deportista_elite'];
     const updates = {};
     campos.forEach(c => { if (req.body[c] !== undefined) updates[c] = req.body[c]; });
     if (updates.setting_lead_id !== undefined) {
@@ -311,6 +315,7 @@ router.put('/:id', authenticateToken, requireVentas, async (req, res) => {
       if (c) updates.canal = c;
     }
     if (updates.cerrada !== undefined) updates.cerrada = !!updates.cerrada;
+    if (updates.deportista_elite !== undefined) updates.deportista_elite = !!updates.deportista_elite;
     if (updates.categoria !== undefined && !CATEGORIAS.includes(updates.categoria)) updates.categoria = null;
 
     if (updates.valor !== undefined) updates.valor = parseFloat(updates.valor) || 0;
