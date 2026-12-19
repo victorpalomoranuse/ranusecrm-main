@@ -5,11 +5,15 @@ const fondo = new THREE.Color('#c9cdd1');
 export function dibujarModelar(renderer, scene, camera, sol, hemi, estudio, opc) {
   const luces = [], materiales = [], vistos = new Set();
   const anterior = { environment: scene.environment, environmentIntensity: scene.environmentIntensity, background: scene.background, backgroundIntensity: scene.backgroundIntensity, environmentRotation: scene.environmentRotation.clone(), exposure: renderer.toneMappingExposure, tone: renderer.toneMapping };
-  scene.traverse(o => {
-    if (o.isLight) { luces.push([o, o.visible]); o.visible = o === sol || o === hemi; }
+  for (const luz of [sol, hemi]) {
+    luces.push([luz, luz.visible]);
+    luz.visible = true;
+  }
+  scene.traverseVisible(o => {
+    if (o.isLight && o !== sol && o !== hemi) { luces.push([o, o.visible]); o.visible = false; }
     if (!o.isMesh) return;
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-      if (!m || vistos.has(m)) continue; vistos.add(m);
+      if (!m || (!m.envMap && !m.emissiveIntensity) || vistos.has(m)) continue; vistos.add(m);
       materiales.push([m, m.emissiveIntensity, m.envMap, m.envMapIntensity]);
       if (m.emissive) m.emissiveIntensity = 0;
       if (m.envMap) { m.envMap = estudio; m.envMapIntensity = (opc && opc.env) || 0.35; }

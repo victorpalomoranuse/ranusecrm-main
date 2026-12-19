@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export function instalarAgrupacionDibujo(renderer) {
   const originalRender=renderer.render, originalDispose=renderer.dispose;
   const caches=new Map(), materialKeys=new WeakMap(), signatures=new Map(), attributeIds=new WeakMap();let rendering=false,mainScene=null,attributeId=0;
-  const visible=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;};
+  const pertenece=(o,escena)=>{for(let p=o;p;p=p.parent)if(p===escena)return true;return false;};
   function materialKey(m){
     // Standard material updates increment version. Include direct colour/intensity edits as well.
     const stamp=[m.version,m.color?.getHexString(),m.emissive?.getHexString(),m.emissiveIntensity,m.opacity,m.roughness,m.metalness,m.envMapIntensity,m.normalScale?.x,m.normalScale?.y,m.visible].join('|');
@@ -21,7 +21,7 @@ export function instalarAgrupacionDibujo(renderer) {
       !Array.isArray(t)&&t?.visible&&!t.transparent&&!t.transmission&&!t.isShaderMaterial&&!t.isRawShaderMaterial&&
       !t.clippingPlanes?.length&&!Object.keys(g.morphAttributes||{}).length&&g.drawRange.start===0&&g.drawRange.count===Infinity&&
       m.onBeforeRender===THREE.Object3D.prototype.onBeforeRender&&m.onAfterRender===THREE.Object3D.prototype.onAfterRender&&
-      t.onBeforeCompile===THREE.Material.prototype.onBeforeCompile&&visible(m)&&!m.userData.overlay&&!m.userData.hit;
+      t.onBeforeCompile===THREE.Material.prototype.onBeforeCompile&&!m.userData.overlay&&!m.userData.hit;
   }
   const layout=g=>Object.entries(g.attributes).map(([k,a])=>`${k}:${a.itemSize}:${a.normalized}:${a.array?.constructor.name}`).sort().join(',');
   const aid=a=>{if(!a)return '';if(!attributeIds.has(a))attributeIds.set(a,++attributeId);return attributeIds.get(a)+':'+a.version;};
@@ -34,7 +34,7 @@ export function instalarAgrupacionDibujo(renderer) {
   }
   function sameTransforms(old,nodes){return old?.nodes?.length===nodes.length&&nodes.every((n,i)=>n===old.nodes[i]&&n.matrix.elements.every((v,k)=>v===old.matrices[i][k]));}
   function prepare(root){
-    const sources=[];root.traverse(o=>{if(eligible(o))sources.push(o);});
+    const sources=[];root.traverseVisible(o=>{if(eligible(o))sources.push(o);});
     const keys=sources.map(m=>materialKey(m.material)+'|'+[m.castShadow,m.receiveShadow,m.renderOrder,m.layers.mask,m.frustumCulled,layout(m.geometry)].join('|'));
     const stamp=sources.map((m,i)=>[m.uuid,geometryStamp(m.geometry),keys[i]].join('|')).join('\n');
     const nodes=transforms(root,sources);
@@ -66,12 +66,12 @@ export function instalarAgrupacionDibujo(renderer) {
     if(rendering)return originalRender.call(this,scene,camera);
     rendering=true;const active=new Set(),swaps=[];
     try{
-      scene.updateMatrixWorld(true);
-      scene.traverse(o=>{if(o.userData.modeloEq||o.userData.modeloImportado)active.add(o);});
+      scene.traverseVisible(o=>{if(o.userData.modeloEq||o.userData.modeloImportado)active.add(o);});
       // Only evict on the main scene, not the full-screen scenes used by post-processing.
       if(active.size&&!mainScene)mainScene=scene;
-      if(scene===mainScene)for(const [root,c] of caches)if(!active.has(root)){release(c);caches.delete(root);}
-      for(const root of active){if(!visible(root))continue;let cache;
+      if(scene===mainScene)for(const [root,c] of caches)if(!pertenece(root,scene)){release(c);caches.delete(root);}
+      if(active.size)scene.updateMatrixWorld();
+      for(const root of active){let cache;
         try{cache=prepare(root);}catch{continue;} // Unsupported asset: keep rendering its original meshes.
         for(const batch of cache.batches){
           swaps.push(batch);batch.sources.forEach(m=>{m.visible=false;});root.add(batch.proxy);

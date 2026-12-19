@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom';
 import { instalarSeleccionRapida } from '../utils/seleccionRapida3d';
 import { instalarAgrupacionDibujo } from '../utils/agrupacionDibujo3d';
+import { crearVistaNavegacion, visitarEquipos } from '../utils/navegacion3d';
 import TourAcabado from '../components/TourAcabado';
 import { recortarRanura, colocarEmpotrado, normalizarGiroLed } from '../components/ledEmpotrado3d';
 import './VisorEstudio.css';
@@ -596,7 +597,6 @@ function aplicarRegiones(raizObj, prefijo, regiones, texturas) {
 // Modelos 3D asignados a los productos: se descargan una vez y se reutilizan (se clonan) en cada copia
 const cacheModelos = new Map();
 const cacheAristas = new WeakMap(); // geometría → sus aristas (se calculan una sola vez)
-// Registro de modelos pesados: mientras la cámara se mueve, los que se ven pequeños o lejanos se simplifican (ver el bucle del visor)
 // ── Serie de máquinas: todas las máquinas con los mismos 4 materiales (estructura, tapizado, cromo y detalles), compartidos. Cada máquina queda en 4 mallas como mucho (en vez de cientos de piezas) y
 // cambiar un color cambia todas a la vez. Cada pieza se asigna a su material por el nombre y las propiedades del material original.
 const SERIE_DEF = { on: false, estructura: '#2b2b2e', tapizado: '#3a2f28', cromo: '#cfd2d6', detalles: '#18181a' };
@@ -841,25 +841,41 @@ function cargarModelo(m) {
   cacheModelos.set(m.url, p);
   return p;
 }
-// Triángulos de un modelo (una vez por modelo): sirve para no pasar de un total que la tarjeta gráfica pueda dibujar con fluidez
-const cacheTri = new WeakMap();
-function triangulosDe(raw) {
-  if (cacheTri.has(raw)) return cacheTri.get(raw);
-  let n = 0; raw.traverse(o => { const g = o.isMesh && o.geometry; if (g) n += (g.index ? g.index.count : g.attributes?.position?.count || 0) / 3; });
-  cacheTri.set(raw, n); return n;
+// Coste del modelo original, compartido por todas las copias del mismo GLB.
+const cacheCoste = new WeakMap();
+function costeModelo(raw) {
+  if (cacheCoste.has(raw)) return cacheCoste.get(raw);
+  const coste = { triangulos: 0, mallas: 0 };
+  raw.traverse(o => {
+    const g = o.isMesh && o.geometry;
+    if (!g) return;
+    coste.mallas += Array.isArray(o.material) ? g.groups.length : 1;
+    coste.triangulos += ((g.index ? g.index.count : g.attributes?.position?.count || 0) / 3) * (o.isInstancedMesh ? o.count : 1);
+  });
+  cacheCoste.set(raw, coste);
+  return coste;
 }
 // Cola de carga de los modelos de las máquinas del plano: de uno en uno (y los más ligeros primero) para que la página no se quede colgada
 // descargando y procesando decenas de modelos pesados a la vez; entre uno y otro se deja respirar al navegador.
-const colaCarga = { pend: [], activa: false };
+const colaCarga = { pend: [], porUrl: new Map(), activa: false };
 function cargarModeloEnCola(m) {
   if (cacheModelos.has(m.url)) return cacheModelos.get(m.url);
-  return new Promise((ok, mal) => { colaCarga.pend.push({ m, peso: Number(m.bytes) || 5e6, ok, mal }); siguienteCarga(); });
+  if (colaCarga.porUrl.has(m.url)) return colaCarga.porUrl.get(m.url);
+  const p = new Promise((ok, mal) => {
+    colaCarga.pend.push({ m, peso: Number(m.bytes) || 5e6, ok, mal });
+  });
+  colaCarga.porUrl.set(m.url, p);
+  siguienteCarga();
+  return p;
 }
 function siguienteCarga() {
   if (colaCarga.activa || !colaCarga.pend.length) return;
   colaCarga.pend.sort((a, b) => a.peso - b.peso);
   const it = colaCarga.pend.shift(); colaCarga.activa = true;
-  cargarModelo(it.m).then(it.ok, it.mal).finally(() => setTimeout(() => { colaCarga.activa = false; siguienteCarga(); }, 60));
+  cargarModelo(it.m).then(it.ok, it.mal).finally(() => {
+    colaCarga.porUrl.delete(it.m.url);
+    setTimeout(() => { colaCarga.activa = false; siguienteCarga(); }, 60);
+  });
 }
 // Miniaturas de los modelos 3D (para verlos antes de importarlos): un solo visor pequeño, una a una, y se guardan en memoria
 const cacheMini = new Map();
@@ -2887,6 +2903,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const [rev, setRev] = useState(0);             // sube cada vez que se rehace el plano 3D
   const [capasAbierto, setCapasAbierto] = useState(false);
   const [ocultas, setOcultas] = useState(() => { try { return JSON.parse(localStorage.getItem('visor3dOcultas:' + id) || '[]'); } catch { return []; } });
+  const plantasOcultasCarga = ocultas.filter(k => k.startsWith('planta:')).sort().join('|');
   const ocultasRef = useRef(ocultas); ocultasRef.current = ocultas;
   const selAcabRef = useRef(null);
   useEffect(() => { selAcabRef.current = selAcab; }, [selAcab]);
@@ -2991,6 +3008,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const el = caja.current;
     const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     instalarAgrupacionDibujo(renderer);
+    const vistaNavegacion = crearVistaNavegacion();
     try { KTX2L = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(renderer); } catch { KTX2L = null; }
     el.appendChild(renderer.domElement);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -3140,7 +3158,10 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       a0.reposo = !!refinar; renderer.info.reset();
 
       if (!modoRenderRef.current && !cliente) {
-        dibujarModelar(renderer, scene, cam, sol, hemi, envEstudio, zonasOnRef.current ? { fondo: '#efeae2', env: 0.8 } : undefined); // vista de zonas: luz de estudio más cálida y suave
+        const dibuja = () => dibujarModelar(renderer, scene, cam, sol, hemi, envEstudio, zonasOnRef.current ? { fondo: '#efeae2', env: 0.8 } : undefined);
+        if (movi && ema > 30 && !a0.pedirFoto && !zonasOnRef.current) {
+          vistaNavegacion.dibuja(raiz, cam, el.clientHeight, seleccionRef.current?.id, ema, dibuja);
+        } else dibuja();
       } else if (a0.composer) {
         const sz = renderer.getSize(vR2); if (a0.compW !== sz.x || a0.compH !== sz.y || a0.compPr !== renderer.getPixelRatio()) { a0.compW = sz.x; a0.compH = sz.y; a0.compPr = renderer.getPixelRatio(); a0.composer.setPixelRatio(a0.compPr); a0.composer.setSize(sz.x, sz.y); }
         if (a0.contacto) a0.contacto.enabled = !movi || !!a0.pedirFoto;
@@ -3165,7 +3186,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     ctrl.addEventListener('change', () => { ultMov = performance.now(); });
     ajustar(); bucle();
     window.addEventListener('resize', ajustar);
-    api3d.current = { renderer, scene, cam, ctrl, sol, raiz, esc, base, el, hemi, despierta: performance.now() + 2000, despertar: () => { api3d.current.despierta = performance.now() + 400;
+    api3d.current = { renderer, scene, cam, ctrl, sol, raiz, esc, base, el, hemi, vistaNavegacion, despierta: performance.now() + 2000, despertar: () => { api3d.current.despierta = performance.now() + 400;
       if (pausa !== null && vivo) {
         clearTimeout(pausa);
         pausa = null;
@@ -3196,6 +3217,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const modelo = modelo0.plantas ? { ...modelo0, plantas: modelo0.plantas.map(sinDem) } : sinDem(modelo0);
       // se rehace el modelo con los datos nuevos, sin mover la cámara
       sel = null; setSeleccion(null);
+      vistaNavegacion.limpia();
       while (raiz.children.length) { const o = raiz.children[0]; raiz.remove(o); o.traverse(x => { x.geometry?.dispose(); x.material?.dispose?.(); }); }
       const plantas = modelo.plantas || [modelo];
       plantas.forEach(p => { p.salas = completarSalas(p); });
@@ -4710,20 +4732,39 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   // Las máquinas del plano se ven con su modelo 3D del catálogo si lo tienen (así se pueden pintar por partes)
   useEffect(() => {
     const a = api3d.current; if (!a.raiz || !biblioteca) return;
-    if (a.limiteVisto !== limiteTri) { a.limiteVisto = limiteTri; a.raiz.traverse(g4 => { if (g4.userData.limitada) { g4.userData.limitada = false; g4.userData.modeloCargado = false; } }); setLimitadasN(0); }
+    const visibles = () => {
+      const plantas = a.raiz.children.slice(0, a.modelo?.plantas?.length || 1);
+      return cliente ? plantas : plantas.filter(planta => planta.visible);
+    };
+    const firmaLimite = limiteTri + '|' + (cliente ? '' : plantasOcultasCarga);
+    if (a.limiteVisto !== firmaLimite) {
+      a.limiteVisto = firmaLimite;
+      visitarEquipos(a.raiz.children, g => {
+        if (g.userData.limitada) { g.userData.limitada = false; g.userData.modeloCargado = false; }
+      });
+    }
+    const plantas = visibles(), grupos = [];
+    visitarEquipos(plantas, g => grupos.push(g));
+    setLimitadasN(grupos.filter(g => g.userData.limitada).length);
     const bibPorId = new Map(biblioteca.map(m => [m.id, m])), pesados = new Set(), pendientes = new Set(), conModelo = new Set();
-    a.raiz.traverse(g => { const e0 = g.userData.equipo; if (e0 && e0.cid && bibPorId.get(e0.cid)?.modelo3d) conModelo.add(e0.cid); });
+    grupos.forEach(g => { const { cid } = g.userData.equipo; if (cid && bibPorId.get(cid)?.modelo3d) conModelo.add(cid); });
     let kbTotal = 0; conModelo.forEach(c => { const b = Number(bibPorId.get(c)?.modelo3d?.bytes) || 0; if (b <= 12e6) kbTotal += b; });
     const limitar = conModelo.size > 8 && kbTotal > 45e6 && !cargarModelos; // solo se frena si los modelos pesan de verdad mucho: con los aligerados cargan todos solos
     // los modelos se piden de 3 en 3, empezando por las máquinas más cercanas al punto que se está mirando
     const permitidos = new Set();
     if (limitar && cargaN > 0) {
-      const tg = a.ctrl?.target, dist = new Map();
-      a.raiz.traverse(g => { const e0 = g.userData.equipo; if (!e0 || !conModelo.has(e0.cid)) return; const d = tg ? Math.hypot(g.position.x - tg.x, g.position.z - tg.z) : 0; if (!dist.has(e0.cid) || d < dist.get(e0.cid)) dist.set(e0.cid, d); });
+      const tg = a.ctrl?.target, dist = new Map(), pos = new THREE.Vector3();
+      grupos.forEach(g => {
+        const { cid } = g.userData.equipo;
+        if (!conModelo.has(cid)) return;
+        g.getWorldPosition(pos);
+        const d = tg ? Math.hypot(pos.x - tg.x, pos.z - tg.z) : 0;
+        if (!dist.has(cid) || d < dist.get(cid)) dist.set(cid, d);
+      });
       [...dist.entries()].sort((x, y) => x[1] - y[1]).slice(0, cargaN).forEach(([c]) => permitidos.add(c));
     }
-    a.raiz.traverse(g => {
-      const e = g.userData.equipo; if (!e || !e.cid) return;
+    grupos.forEach(g => {
+      const e = g.userData.equipo; if (!e.cid) return;
       const me0 = modosEq[e.id] || {}, firma = (me0.v3 || '') + '|' + (me0.mod3?.url || '');
       if (g.userData.v3Firma !== undefined && g.userData.v3Firma !== firma) { // cambió lo que se ve en esta copia: se vuelve a la caja y se recarga
         g.children.filter(c => c.userData.modeloEq).forEach(c => { g.remove(c); c.traverse(x => { x.geometry?.dispose(); }); });
@@ -4743,7 +4784,10 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if ((Number(mod.bytes) || 0) > 12e6 && !cargarPesados && seleccion?.id !== e.id) { pesados.add(e.cid); return; }
       g.userData.modeloCargado = true;
       cargarModeloEnCola(mod).then(raw => {
-        if (!g.parent) return;
+        if (!g.parent || g.userData.v3Firma !== firma) return;
+        let planta = g;
+        while (planta.parent && planta.parent !== a.raiz) planta = planta.parent;
+        if (planta.parent !== a.raiz || !visibles().includes(planta)) { g.userData.modeloCargado = false; return; }
         // si nadie lo ha girado a mano, se alinea solo con el dibujo de la planta del producto (y se guarda para todas las máquinas iguales)
         const prod = biblioteca.find(m => m.id === e.cid), me = modosEq[e.id];
         if (me?.v3 !== 'otro' && prod?.bloque?.planta && !me?.alin && !me?.rotM && !mod.rot && !mod.alineado && !autoAlinCache.get('x|' + e.cid)) {
@@ -4761,8 +4805,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         const mm = ajustarModelo(raw, (giroE ? mD : mW) * CM, (giroE ? mW : mD) * CM, mA * CM, modosEq[e.id]?.modo || 'estirar'); if (!mm) return;
         mm.userData.girado = giroE;
         // presupuesto de triángulos: si con este modelo se pasa del límite, la máquina se queda como caja (salvo la seleccionada)
-        const triMm = triangulosDe(raw);
-        let usados = 0; a.raiz?.traverse(g3 => { g3.children.forEach(c3 => { if (c3.userData.modeloEq) usados += c3.userData.tri || 0; }); });
+        const coste = costeModelo(raw), triMm = coste.triangulos;
+        let usados = 0; visitarEquipos(visibles(), g3 => { g3.children.forEach(c3 => { if (c3.userData.modeloEq) usados += c3.userData.tri || 0; }); });
         if (usados + triMm > limiteTri && seleccion?.id !== e.id) { g.userData.modeloCargado = true; g.userData.limitada = true; setLimitadasN(n => n + 1); return; }
         mm.userData.tri = triMm;
         setMtick(v => v + 1);
@@ -4776,11 +4820,13 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         if (api3d.current.sinSombrasMaq) mm.traverse(x => { if (x.isMesh) x.castShadow = false; });
         g.add(mm);
         if (g.userData.cuerpo) { g.userData.cuerpo.material.visible = false; g.userData.cuerpo.castShadow = false; }
+        const ajuste = modosEq[e.id];
+        if (!ajuste?.pos && !ajuste?.zM && !ajuste?.medidas) a.vistaNavegacion?.registra(a.raiz, g, mm, coste);
       }).catch(() => { g.userData.modeloCargado = false; });
     });
     setPesadosN(pesados.size); setPendientesN(pendientes.size);
 
-  }, [rev, biblioteca, estado, modosEq, cargarPesados, cargarModelos, limiteTri, cargaN, seleccion?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rev, biblioteca, estado, modosEq, cargarPesados, cargarModelos, limiteTri, cargaN, seleccion?.id, plantasOcultasCarga]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Caras pintadas en muros y en las máquinas del plano
   useEffect(() => {
