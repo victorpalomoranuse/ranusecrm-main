@@ -31,6 +31,7 @@ import { SectionMisComisiones } from './SectionMisComisiones';
 import { SectionMiDashboard } from './SectionMiDashboard';
 import { SectionOficinas } from './SectionOficinas';
 import { SectionPlanos } from './SectionPlanos';
+import { enlacePlanosEditor } from './PlanosEditor';
 import { SectionHojas } from './SectionHojas';
 import { NavLateral, useNavPrefs } from '../components/NavLateral';
 import { BloqueEditor } from '../components/BloqueEditor';
@@ -2743,11 +2744,47 @@ function SectionTrabajos() {
 
 const PAGE_SIZE_PROYECTOS=6;
 
+function AccesosPlanoProyecto({ projectId, planos }) {
+  const [planoId, setPlanoId] = useState('');
+  const plano = planos?.find(p => p.id === planoId) || planos?.[0];
+  if (!plano) return null;
+
+  return (
+    <div className="ap-cp-planos">
+      {planos.length > 1 && (
+        <select className="ap-select" aria-label="Plano del proyecto" value={plano.id} onChange={e => setPlanoId(e.target.value)}>
+          {planos.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+        </select>
+      )}
+      <a className="ap-btn ap-btn-ghost ap-btn-sm" href={enlacePlanosEditor({ projectId, abrir: plano.id })} target="_blank" rel="noopener noreferrer"><Ruler size={13} /> Planos</a>
+      <a className="ap-btn ap-btn-ghost ap-btn-sm" href={'/planos/3d/' + encodeURIComponent(plano.id)} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} /> 3D</a>
+    </div>
+  );
+}
+
 function SectionProyectos() {
   const [projects,setProjects]=useState([]); const [loading,setLoading]=useState(true); const [modal,setModal]=useState(null); const [confirmId,setConfirmId]=useState(null); const [manageProject,setManageProject]=useState(null); const [page,setPage]=useState(1); const [verProyectoVenta,setVerProyectoVenta]=useState(null); const [statusTab,setStatusTab]=useState('en_marcha'); const [elegirVentas,setElegirVentas]=useState(null);
   const {toasts,toast,remove}=useToast();
+  const [planosPorProyecto, setPlanosPorProyecto] = useState({});
   const loadProjects=async()=>{try{const{data}=await api.get('/client-projects');setProjects(data.projects||[]);}catch{}finally{setLoading(false);}};
   useEffect(()=>{loadProjects();},[]);
+  useEffect(() => {
+    let vigente = 0;
+    const cargarPlanos = () => {
+      const consulta = ++vigente;
+      api.get('/medicion/dashboard').then(({ data }) => {
+        if (consulta !== vigente) return;
+        const grupos = {};
+        for (const plano of data.planos || []) {
+          if (plano.project_id) (grupos[plano.project_id] ||= []).push(plano);
+        }
+        setPlanosPorProyecto(grupos);
+      }).catch(() => {});
+    };
+    cargarPlanos();
+    window.addEventListener('focus', cargarPlanos);
+    return () => { vigente++; window.removeEventListener('focus', cargarPlanos); };
+  }, []);
   const abrirRelacion=async(p)=>{
     try{
       const{data}=await api.get('/ventas',{params:{client_project_id:p.id}});
@@ -2769,7 +2806,7 @@ function SectionProyectos() {
         {['en_marcha','finalizado','archivado','todos'].map(t=>(<button key={t} className={`ap-cat-tab${statusTab===t?' active':''}`} onClick={()=>{setStatusTab(t);setPage(1);}}>{t==='todos'?'Todos':PROJECT_STATUS_LABELS[t]} <span style={{opacity:0.5,fontSize:'0.75em'}}>({t==='todos'?projects.length:projects.filter(p=>(p.status||'en_marcha')===t).length})</span></button>))}
       </div>
       {loading?<div className="ap-loading">Cargando proyectos...</div>:filteredProjects.length===0?<div className="ap-empty"><p>No hay proyectos en este estado.</p></div>:(
-        <><div className="ap-cp-grid">{filteredProjects.slice((page-1)*PAGE_SIZE_PROYECTOS,page*PAGE_SIZE_PROYECTOS).map(p=>(<div key={p.id} className="ap-cp-card"><div className="ap-cp-header"><div className="ap-cp-names"><h3 className="ap-cp-client">{p.client_name}</h3><p className="ap-cp-name">{p.project_name}</p></div><div style={{display:'flex',gap:4,flexDirection:'column',alignItems:'flex-end'}}><span className={`ap-urgency-badge ap-urgency--${p.urgency}`}>{p.urgency}</span>{(p.status||'en_marcha')!=='en_marcha'&&<span className="ap-urgency-badge ap-urgency--baja">{PROJECT_STATUS_LABELS[p.status]}</span>}</div></div><div className="ap-cp-phase-row"><div className="ap-cp-dots">{[0,1,2,3,4,5,6].map(n=>(<div key={n} className={`ap-phase-dot${n<=p.phase?' active':''}`} title={PHASE_LABELS[n]}/>))}</div><span className="ap-phase-label">{PHASE_LABELS[p.phase]}</span></div><div className="ap-cp-code-row"><span className="ap-code-val">{p.access_code}</span><button className="ap-btn-icon" onClick={()=>copyCode(p.access_code)}><Copy size={13}/></button></div><div className="ap-cp-link-row"><span className="ap-cp-link-text">/mi-proyecto?code={p.access_code}</span><button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>copyLink(p.access_code)}><Copy size={12}/> Copiar enlace</button></div>{p.client_email&&<p className="ap-cp-email">{p.client_email}</p>}<div className="ap-project-actions">{<button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>abrirRelacion(p)}>Ver relación completa</button>}<button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>setManageProject(p)}><Settings size={13}/> Gestionar</button><button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>setModal(p)}><Pencil size={13}/> Editar</button><button className="ap-btn ap-btn-danger ap-btn-sm" onClick={()=>setConfirmId(p.id)}><Trash2 size={13}/></button></div></div>))}</div><Pagination page={page} total={filteredProjects.length} pageSize={PAGE_SIZE_PROYECTOS} onPage={setPage}/></>
+        <><div className="ap-cp-grid">{filteredProjects.slice((page-1)*PAGE_SIZE_PROYECTOS,page*PAGE_SIZE_PROYECTOS).map(p=>(<div key={p.id} className="ap-cp-card"><div className="ap-cp-header"><div className="ap-cp-names"><h3 className="ap-cp-client">{p.client_name}</h3><p className="ap-cp-name">{p.project_name}</p></div><div style={{display:'flex',gap:4,flexDirection:'column',alignItems:'flex-end'}}><span className={`ap-urgency-badge ap-urgency--${p.urgency}`}>{p.urgency}</span>{(p.status||'en_marcha')!=='en_marcha'&&<span className="ap-urgency-badge ap-urgency--baja">{PROJECT_STATUS_LABELS[p.status]}</span>}</div></div><div className="ap-cp-phase-row"><div className="ap-cp-dots">{[0,1,2,3,4,5,6].map(n=>(<div key={n} className={`ap-phase-dot${n<=p.phase?' active':''}`} title={PHASE_LABELS[n]}/>))}</div><span className="ap-phase-label">{PHASE_LABELS[p.phase]}</span></div><div className="ap-cp-code-row"><span className="ap-code-val">{p.access_code}</span><button className="ap-btn-icon" onClick={()=>copyCode(p.access_code)}><Copy size={13}/></button></div><div className="ap-cp-link-row"><span className="ap-cp-link-text">/mi-proyecto?code={p.access_code}</span><button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>copyLink(p.access_code)}><Copy size={12}/> Copiar enlace</button></div>{p.client_email&&<p className="ap-cp-email">{p.client_email}</p>}<AccesosPlanoProyecto projectId={p.id} planos={planosPorProyecto[p.id]}/><div className="ap-project-actions">{<button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>abrirRelacion(p)}>Ver relación completa</button>}<button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>setManageProject(p)}><Settings size={13}/> Gestionar</button><button className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>setModal(p)}><Pencil size={13}/> Editar</button><button className="ap-btn ap-btn-danger ap-btn-sm" onClick={()=>setConfirmId(p.id)}><Trash2 size={13}/></button></div></div>))}</div><Pagination page={page} total={filteredProjects.length} pageSize={PAGE_SIZE_PROYECTOS} onPage={setPage}/></>
       )}
       {modal&&<ClientProjectModal project={modal==='new'?null:modal} onClose={()=>setModal(null)} onSaved={(saved)=>{if(modal==='new')setProjects(prev=>[saved,...prev]);else setProjects(prev=>prev.map(p=>p.id===saved.id?saved:p));setModal(null);toast.success('Proyecto guardado correctamente');}}/>}
       {confirmId&&<ConfirmDialog message="¿Eliminar este proyecto? El código de acceso quedará inválido." onConfirm={handleDelete} onCancel={()=>setConfirmId(null)}/>}

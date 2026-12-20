@@ -567,6 +567,21 @@
 
 .ap-cp-card:hover { border-color: rgba(255,255,255,0.13); }
 
+.ap-cp-planos {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.ap-cp-planos .ap-select {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ap-cp-planos a { text-decoration: none; }
+
 .ap-cp-header {
   display: flex;
   align-items: flex-start;

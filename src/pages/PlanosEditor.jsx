@@ -46,12 +46,16 @@ export function PlanosEditor() {
   );
 }
 
-// Abre la herramienta en una pestaña nueva. Devuelve false si el navegador bloquea la ventana.
-export function abrirPlanosEnPestana({ projectId = null, abrir = null, nuevo = false } = {}) {
+export function enlacePlanosEditor({ projectId = null, abrir = null, nuevo = false } = {}) {
   const p = new URLSearchParams();
   if (projectId) p.set('proyecto', projectId);
   if (abrir) p.set('abrir', abrir);
   if (nuevo) p.set('nuevo', '1');
-  const w = window.open('/planos/editor' + (p.toString() ? '?' + p.toString() : ''), '_blank');
-  return !!w;
+  const consulta = p.toString();
+  return '/planos/editor' + (consulta ? '?' + consulta : '');
+}
+
+// Abre la herramienta en una pestaña nueva. Devuelve false si el navegador bloquea la ventana.
+export function abrirPlanosEnPestana(opciones) {
+  return !!window.open(enlacePlanosEditor(opciones), '_blank');
 }
