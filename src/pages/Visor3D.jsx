@@ -5059,6 +5059,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             if (mostrarLuz && /^#[0-9a-fA-F]{6}$/.test(o.luzZ || '')) ledPerimetro(holder, o.pts, o.luzZ, lado * ((tCm / 2 - dd) * CM + 0.012), lado, false);
           } else {
             mesh.position.z = lado * ((tCm / 2) * CM + 0.004); holder.add(mesh);
+            if (mesh.material && !Array.isArray(mesh.material)) { mesh.material = mesh.material.clone(); mesh.material.polygonOffset = true; mesh.material.polygonOffsetFactor = -6; mesh.material.polygonOffsetUnits = -6; } // la pintura del muro lleva polygonOffset -3/-5: sin esto la tapaba y la zona no se veía de cerca
             if (mostrarLuz && /^#[0-9a-fA-F]{6}$/.test(o.luzZ || '')) ledPerimetro(holder, o.pts, o.luzZ, lado * ((tCm / 2) * CM + 0.01), lado, true);
           }
           gz.add(holder);
@@ -5409,6 +5410,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const cajas = pls.map(caja);
     const plantaDe = o => {
       if (Number.isInteger(o.ip) && o.ip >= 0 && o.ip < pls.length) return [o.ip];
+      if (o.tipo === 'zona' && o.plano === 'pared' && o.muroId) { const ipM = pls.findIndex(p => (p?.muros || []).some(m => m.id === o.muroId)); if (ipM >= 0) return [ipM]; } // una zona de pared es de la planta de su muro (su z0 es 0 aunque esté arriba)
       const z0 = (o.tipo === 'extr' && o.o3 && Number.isFinite(o.o3.y) ? o.o3.y : o.z0) || 0, c = pls.map((p, i) => i).filter(i => (pls[i].z || 0) <= z0 + 1); if (!c.length) return [0]; // las formas modeladas guardan su altura real en o3.y (su z0 es 0)
       const zm = Math.max(...c.map(i => pls[i].z || 0)), top = c.filter(i => (pls[i].z || 0) >= zm - 1); if (top.length === 1) return top;
       // dentro de la caja de muros de una planta; si cae fuera de todas (objetos junto a los muros o en su zona), la planta más cercana (no la primera)
