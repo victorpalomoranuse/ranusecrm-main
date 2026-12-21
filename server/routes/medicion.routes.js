@@ -884,7 +884,7 @@ router.put('/:id/escena3d', async (req, res) => {
       emisK: o.tipo === 'extr' && Number.isFinite(parseFloat(o.emisK)) ? Math.max(1000, Math.min(12000, Math.round(parseFloat(o.emisK)))) : undefined,
       comp: o.comp ? String(o.comp).slice(0, 30) : undefined,
       compIdx: Number.isFinite(parseFloat(o.compIdx)) ? Math.max(0, Math.min(500, Math.round(parseFloat(o.compIdx)))) : undefined,
-      pts: ['prisma', 'zona', 'falsotecho', 'barrido', 'carril', 'led'].includes(o.tipo) && Array.isArray(o.pts) ? o.pts.slice(0, 80).map(p => [num(p?.[0]), num(p?.[1])]) : undefined,
+      pts: ['prisma', 'zona', 'falsotecho', 'barrido', 'carril', 'led'].includes(o.tipo) && Array.isArray(o.pts) ? o.pts.slice(0, 400).map(p => [num(p?.[0]), num(p?.[1])]) : undefined,
       skp: o.skp?.url ? { url: String(o.skp.url).slice(0, 500), rot: num(o.skp.rot) } : null,
       mod: /^https:\/\/[^\s]+\/storage\/v1\/object\/public\//.test(o.mod?.url || '') ? { url: String(o.mod.url).slice(0, 600), tipo: ['gltf', 'glb', 'obj', 'dae'].includes(o.mod.tipo) ? o.mod.tipo : 'gltf', rot: num(o.mod.rot) } : undefined,
     })).filter(o => o.id);
