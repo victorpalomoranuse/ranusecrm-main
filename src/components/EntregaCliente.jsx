@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api';
 
-// «Entrega al cliente»: todo lo que hace falta para presentar el proyecto en su portal, en una sola ventana (renders → planos → activar).
+// «Entrega al cliente»: todo lo que hace falta para presentar el proyecto en su portal, en una sola ventana (renders → planos → activar)
+// y, al lado, la distribución que recibe el cliente en modo edición (fichas, fotos, renders, zonas y ocultar).
 const ORO = '#c9a46c';
 const b = { background: '#2c2824', color: '#fff', border: '1px solid #4a443f', borderRadius: 8, padding: '8px 14px', cursor: 'pointer', fontSize: 13 };
 const paso = { borderTop: '1px solid #3a352f', paddingTop: 16, marginTop: 16 };
@@ -11,10 +12,21 @@ const titulo = (n, t, hecho) => (
   </div>
 );
 
-export default function EntregaCliente({ id, onCerrar, onColocar }) {
+export default function EntregaCliente({ id, onCerrar }) {
   const [d, setD] = useState(null), [ocupado, setOcupado] = useState(''), [error, setError] = useState(''), [copiado, setCopiado] = useState(false);
   const carga = () => api.get('/medicion/' + id + '/entrega').then(r => setD(r.data)).catch(() => setError('No se pudo cargar. Cierra y vuelve a abrir.'));
   useEffect(() => { carga(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // la distribución va incrustada en modo edición y guarda sola; el resumen se vuelve a pedir cada poco para reflejar lo que se cambie en ella
+  const [firma, setFirma] = useState(''), [sinDist, setSinDist] = useState(false);
+  const [ancha, setAncha] = useState(() => window.matchMedia('(min-width: 1000px)').matches);
+  useEffect(() => { const q = window.matchMedia('(min-width: 1000px)'), h = () => setAncha(q.matches); q.addEventListener('change', h); return () => q.removeEventListener('change', h); }, []);
+  useEffect(() => {
+    let vivo = true;
+    api.get('/medicion/' + id + '/tour-firma').then(r => vivo && setFirma(r.data.firma)).catch(() => vivo && setSinDist(true));
+    const t = setInterval(() => { if (!document.hidden) api.get('/medicion/' + id + '/entrega').then(r => vivo && setD(r.data)).catch(() => {}); }, 8000);
+    return () => { vivo = false; clearInterval(t); };
+  }, [id]);
+  const urlDist = firma ? '/maqueta-ligera/' + encodeURIComponent(id) + '/' + firma + '?editar=1' : '';
   const haz = async (que, fn, fallo) => { setOcupado(que); setError(''); try { await fn(); await carga(); } catch (e) { setError(e?.response?.data?.error || fallo); } setOcupado(''); };
   const marca = ids => haz('renders', () => api.put('/medicion/' + id + '/entrega-renders', { ids }), 'No se pudo cambiar el render.');
   const sube = (f) => {
@@ -29,7 +41,8 @@ export default function EntregaCliente({ id, onCerrar, onColocar }) {
 
   return (
     <div onClick={onCerrar} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.65)', zIndex: 4000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
-      <div onClick={e => e.stopPropagation()} style={{ width: 'min(560px, 100%)', maxHeight: '92vh', overflowY: 'auto', background: '#211e1b', color: '#fff', borderRadius: 14, padding: 22, border: '1px solid #3a352f' }}>
+      <div onClick={e => e.stopPropagation()} style={{ width: 'min(1700px, 100%)', height: '94vh', display: 'flex', flexDirection: ancha ? 'row' : 'column', overflowY: ancha ? 'hidden' : 'auto', background: '#211e1b', color: '#fff', borderRadius: 14, border: '1px solid #3a352f' }}>
+        <div style={{ width: ancha ? 380 : '100%', flexShrink: 0, boxSizing: 'border-box', padding: 22, overflowY: ancha ? 'auto' : 'visible' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <strong style={{ fontSize: 18 }}>Entrega al cliente</strong>
           <button type="button" style={b} onClick={onCerrar}>Cerrar</button>
@@ -56,8 +69,8 @@ export default function EntregaCliente({ id, onCerrar, onColocar }) {
               ) : <p style={{ fontSize: 13, opacity: .65, margin: 0 }}>Los renders que hagas desde este 3D aparecerán aquí.</p>}
               <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                 {d.renders.some(r => !r.on) && <button type="button" style={b} disabled={!!ocupado} onClick={() => marca(d.renders.map(r => r.id))}>Marcar todos</button>}
-                <button type="button" style={b} onClick={onColocar} title="Para imágenes hechas fuera (D5, ChatGPT…): las eliges y tocas en el suelo dónde van">+ Colocar una imagen a mano ↗</button>
               </div>
+              <p style={{ fontSize: 12, opacity: .6, margin: '8px 0 0' }}>¿Una imagen hecha fuera? Usa «+ Render» en la distribución y toca el suelo donde va.</p>
             </div>
             <div style={paso}>
               {titulo(2, 'Planos (PDF)', d.planos.length > 0)}
@@ -83,6 +96,16 @@ export default function EntregaCliente({ id, onCerrar, onColocar }) {
             </div>
           </>
         )}
+        </div>
+        <div style={{ flex: ancha ? 1 : 'none', minWidth: 0, height: ancha ? 'auto' : '80vh', display: 'flex', flexDirection: 'column', borderLeft: ancha ? '1px solid #3a352f' : 0, borderTop: ancha ? 0 : '1px solid #3a352f' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', flexWrap: 'wrap' }}>
+            <strong style={{ fontSize: 15 }}>Distribución que ve el cliente</strong>
+            <span style={{ fontSize: 12.5, opacity: .65, flex: 1, minWidth: 180 }}>Toca una máquina para cambiar su ficha o su foto, u ocultarla. Se guarda solo.</span>
+            {urlDist && <button type="button" style={{ ...b, padding: '6px 12px' }} onClick={() => window.open(urlDist, '_blank')}>Abrir en grande ↗</button>}
+          </div>
+          {urlDist ? <iframe src={urlDist} title="Editar la distribución" style={{ flex: 1, minHeight: 0, width: '100%', border: 0, display: 'block', background: '#1b1815' }} />
+            : <p style={{ padding: 16, margin: 0, fontSize: 13, opacity: .65 }}>{sinDist ? 'No se pudo abrir la distribución. Cierra y vuelve a abrir.' : 'Cargando la distribución…'}</p>}
+        </div>
       </div>
     </div>
   );
@@ -108,6 +131,7 @@ export function ResumenEntrega({ id, abierta, onAbrir }) {
       {d?.proyecto && (
         <>
           {fila(puntos > 0, 'Renders en el 3D', puntos + ' elegidos')}
+          {fila(true, 'Distribución', 'fichas, fotos y ocultar')}
           {fila(d.planos.length > 0, 'Planos (PDF)', d.planos.length > 0 ? d.planos.length + ' subido' + (d.planos.length > 1 ? 's' : '') : 'falta subirlo')}
           {fila(d.activo, 'Visible en su portal', d.activo ? 'el cliente lo ve' : 'el cliente aún no lo ve')}
         </>

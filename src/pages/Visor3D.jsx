@@ -53,6 +53,7 @@ import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import apiReal from '../services/api';
+import { regionTriangulos } from '../components/caras3d';
 import { crearModelador, geometriaExtr, dimsExtr, redondeaPl, conectadasExtr, contornoInterior } from '../components/modelar3d';
 import { planosEspejo } from '../components/espejosPlanos3d';
 import { piezaAMedida, tomaElectrica, exterior, muebleMadera } from '../components/amedida3d';
@@ -522,35 +523,6 @@ function sobrescribirModelo(mm, o, texturas) {
 
 // ── Pintar una CARA: se parte de un triángulo y se crece por los vecinos mientras la superficie sea «suave» (el ángulo entre triángulos
 // contiguos no pase del límite). Así se pinta solo el asiento de un sillón, una cara de un muro o una chapa de una máquina.
-function regionTriangulos(geo, seed, angDeg) {
-  const pos = geo.attributes.position, idx = geo.index, nTri = idx ? idx.count / 3 : pos.count / 3;
-  if (seed == null || seed < 0 || seed >= nTri) return new Set();
-  geo.userData = geo.userData || {};
-  const cc = geo.userData.regCache || (geo.userData.regCache = {}), ck = seed + '|' + angDeg;
-  if (cc[ck]) return cc[ck];
-  if (angDeg >= 180) { const todos = new Set(); for (let t = 0; t < nTri; t++) todos.add(t); return (cc[ck] = todos); }
-  let ad = geo.userData.adj;
-  if (!ad) {
-    const normales = new Array(nTri), borde = new Map(), vi = (t, k) => (idx ? idx.getX(t * 3 + k) : t * 3 + k);
-    const hash = i => Math.round(pos.getX(i) * 1e4) + ',' + Math.round(pos.getY(i) * 1e4) + ',' + Math.round(pos.getZ(i) * 1e4);
-    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-    for (let t = 0; t < nTri; t++) {
-      a.fromBufferAttribute(pos, vi(t, 0)); b.fromBufferAttribute(pos, vi(t, 1)); c.fromBufferAttribute(pos, vi(t, 2));
-      normales[t] = new THREE.Vector3().subVectors(b, a).cross(c.clone().sub(a)).normalize();
-      const hs = [hash(vi(t, 0)), hash(vi(t, 1)), hash(vi(t, 2))];
-      for (let e = 0; e < 3; e++) { const k = [hs[e], hs[(e + 1) % 3]].sort().join('|'); if (!borde.has(k)) borde.set(k, []); borde.get(k).push(t); }
-    }
-    const vecinos = Array.from({ length: nTri }, () => []);
-    borde.forEach(l => { for (let i = 0; i < l.length; i++) for (let j = 0; j < l.length; j++) if (i !== j) vecinos[l[i]].push(l[j]); });
-    ad = geo.userData.adj = { normales, vecinos };
-  }
-  const lim = Math.cos((angDeg * Math.PI) / 180), visto = new Set([seed]), cola = [seed];
-  while (cola.length) {
-    const t = cola.pop();
-    for (const n of ad.vecinos[t]) if (!visto.has(n) && ad.normales[n].dot(ad.normales[t]) >= lim && ad.normales[n].dot(ad.normales[seed]) > 0) { visto.add(n); cola.push(n); }
-  }
-  return (cc[ck] = visto);
-}
 function crearOverlay(mesh, tris, valor, texturas, uvEnCm, orden = 0) {
   const geo = mesh.geometry, pos = geo.attributes.position, uv = geo.attributes.uv, idx = geo.index; if (!tris.size) return null;
   const P = [], U = [], vi = (t, k) => (idx ? idx.getX(t * 3 + k) : t * 3 + k);
@@ -6832,11 +6804,10 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const anade = act.filter(k => !prev.includes(k)), quita = prev.filter(k => !act.includes(k)); if (!anade.length && !quita.length) return;
     const t = setTimeout(() => { api.put('/medicion/' + id + '/ligera-ocultas-editor', { anade, quita }).catch(() => {}); }, 800); return () => clearTimeout(t);
   }, [ocultas, estado]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Maqueta ligera (distribución por plantas, ligera para cualquier móvil): enlace en vivo para el cliente y modo edición para ocultar máquinas
+  // Maqueta ligera (distribución por plantas, ligera para cualquier móvil): enlace en vivo para el cliente (se edita dentro de «Entrega al cliente»)
   const [entrega, setEntrega] = useState(false);
-  const enlaceLigera = async (editar) => {
+  const enlaceLigera = async () => {
     try { const f = (await api.get('/medicion/' + id + '/tour-firma')).data.firma, u = window.location.origin + '/maqueta-ligera/' + encodeURIComponent(id) + '/' + f;
-      if (editar) { window.open(u + '?editar=1', '_blank'); return; }
       try { await navigator.clipboard.writeText(u); setAviso('Enlace de la distribución copiado: ' + u); } catch { window.prompt('Copia el enlace:', u); }
     } catch { setAviso('No se pudo crear el enlace'); }
   };
@@ -9262,8 +9233,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             <summary style={{ cursor: 'pointer', opacity: 0.65, fontSize: 12, padding: '6px 2px', marginBottom: 8 }}>Otras formas de presentar (tour, maqueta…)</summary>
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8 }} disabled={generandoParada || generando360 || estado !== 'listo'} onClick={() => { setPresAbierto(false); setTourPipeline(true); }}>🎬 Crear tour</button>
           <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#3f7d3a' }} onClick={() => { setToursAbierto(true); cargaToursV(); }} title="Genera el tour con las paradas marcadas «En el tour» y copia o abre su enlace">🎫 Tour del cliente: generar, ver y copiar enlace</button>
-          <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#111' }} disabled={estado !== 'listo'} onClick={() => enlaceLigera(false)} title="Distribución por plantas con máquinas por grupo muscular y m² por zona. Ligera: va igual en cualquier móvil. Se actualiza sola con el proyecto">📐 Copiar enlace de la distribución (ligera)</button>
-          <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8 }} disabled={estado !== 'listo'} onClick={() => enlaceLigera(true)} title="Abre la distribución en modo edición: toca una máquina y pulsa Ocultar para que el cliente no la vea">✏️ Editar la distribución (fichas, renders, ocultar)</button>
+          <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#111' }} disabled={estado !== 'listo'} onClick={enlaceLigera} title="Distribución por plantas con máquinas por grupo muscular y m² por zona. Ligera: va igual en cualquier móvil. Se actualiza sola con el proyecto">📐 Copiar enlace de la distribución (ligera)</button>
           <div style={{ border: '1px solid #3a3a3a', borderRadius: 8, padding: 8, marginBottom: 8 }}>
             <div style={{ fontWeight: 600, marginBottom: 4 }}>🏠 Maqueta para el presentador</div>
             <div style={{ opacity: 0.65, fontSize: 11, lineHeight: 1.4, marginBottom: 6 }}>Saca la casa en isométrico (sin techos) y la IA la convierte en una imagen fotorrealista de maqueta.</div>
@@ -9860,7 +9830,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         {Object.entries(modosEq).filter(([, v]) => v?.v3 === 'oculto').map(([eid]) => <div key={eid} style={{ display: 'flex', gap: 8, marginBottom: 8 }}><span style={{ flex: 1 }}>{(api3d.current.modelo?.plantas || [api3d.current.modelo]).flatMap(p => p?.equipos || []).find(e => e.id === eid)?.nombre || 'Equipo ' + eid}</span><button style={btn} onClick={() => setModosEq(m => ({ ...m, [eid]: { ...m[eid], v3: undefined } }))}>Mostrar</button></div>)}
         {nOcultos > 0 && <button style={{ ...btn, width: '100%', marginTop: 8 }} onClick={() => { mostrarTodo(); setOcultas([]); }}>Mostrar todo</button>}
       </div>}
-      {entrega && !cliente && <EntregaCliente id={id} onCerrar={() => setEntrega(false)} onColocar={() => enlaceLigera(true)} />}
+      {entrega && !cliente && <EntregaCliente id={id} onCerrar={() => setEntrega(false)} />}
       {aviso && (
         <div style={{ position: 'absolute', top: 56, left: '50%', transform: 'translateX(-50%)', maxWidth: 560, background: 'rgba(22,20,18,0.95)', color: '#fff', borderRadius: 8, padding: '8px 12px', fontSize: 13, zIndex: 7, display: 'flex', gap: 10, alignItems: 'center' }}>
           <span>{aviso}</span><button style={btn} onClick={() => setAviso('')}>OK</button>
