@@ -13,17 +13,13 @@ const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'O
 const pct = (b, v) => (v > 0 ? (Math.round((b / v) * 1000) / 10).toLocaleString('es-ES') + ' %' : '—');
 const eur = n => Number(n || 0).toLocaleString('es-ES', { maximumFractionDigits: 0 }) + ' €';
 const dep = n => { const x = Number(n || 0); return x.toLocaleString('es-ES', { maximumFractionDigits: 1 }) + (x === 1 ? ' deportista' : ' deportistas'); };
-// Bloque de deportistas de élite: cuántos clientes élite lleváis frente a las 3 metas
+// Bloque de deportistas de élite: las 3 metas (sin contador: las ventas no marcan si el cliente es de élite)
 function BloqueElite({ titulo, d }) {
   if (!d || !(d.objetivos.realista > 0 || d.objetivos.pesimista > 0 || d.objetivos.optimista > 0)) return null;
   return (
     <div style={{ marginTop: 14 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-        <strong style={{ fontSize: 13 }}>{titulo}</strong>
-        <span style={tenue}>{dep(d.valor)} conseguidos · {d.siguiente ? `faltan ${dep(d.siguiente.falta)} para «${NOMBRE[d.siguiente.nivel]}»` : '¡Excelente conseguido!'}</span>
-      </div>
-      <Barra valor={d.valor} objetivos={d.objetivos} />
-      <div style={{ ...tenue, marginTop: 6 }}>{NIVELES.map(n => <span key={n} style={{ marginRight: 12 }}><span style={{ color: COLOR[n] }}>{NOMBRE[n]}</span> {dep(d.objetivos[n])}</span>)}</div>
+      <strong style={{ fontSize: 13, display: 'block', marginBottom: 6 }}>{titulo}</strong>
+      <div style={{ fontSize: 12.5 }}>{NIVELES.map(n => <span key={n} style={{ marginRight: 14 }}><span style={{ color: COLOR[n], fontWeight: 600 }}>{NOMBRE[n]}</span> {dep(d.objetivos[n])}</span>)}</div>
     </div>
   );
 }

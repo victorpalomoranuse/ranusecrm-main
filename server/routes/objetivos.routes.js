@@ -377,7 +377,6 @@ router.get('/plan', authenticateToken, soloEquipo, async (req, res) => {
     const año = String(req.query.año || new Date().getFullYear());
     const [{ data: objs, error: e1 }, { data: ventas, error: e2 }, { data: regla }, { data: metasV }, { data: mz }, { data: metasE }] = await Promise.all([
       supabase.from('objetivos_financieros').select('periodo, escenario, importe').eq('periodo_tipo', 'mes').eq('alcance', 'equipo').like('periodo', `${año}-%`),
-      // '*' para que funcione tenga o no la columna deportista_elite (migración v104)
       supabase.from('ventas').select('*').gte('fecha', `${año}-01-01`).lte('fecha', `${año}-12-31`),
       supabase.from('sync_estado').select('valor').eq('clave', 'incentivos:' + año).maybeSingle(),
       supabase.from('sync_estado').select('valor').eq('clave', 'metas_ventas:' + año).maybeSingle(),
@@ -399,13 +398,7 @@ router.get('/plan', authenticateToken, soloEquipo, async (req, res) => {
       if (costes != null) previsto[i] += valor - costes;
       cobradoBen[i] += (cobrado[v.id] || 0) * (valor > 0 && costes != null ? (valor - costes) / valor : 0);
     });
-    // Deportistas de élite: cada cliente cuenta una sola vez, en el mes de su primera venta marcada como élite
-    const elite = Array(12).fill(0), yaContado = new Set();
-    [...ventas].filter(v => v.deportista_elite).sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '')).forEach(v => {
-      const quien = String(v.cliente_nombre || v.nombre || v.id).trim().toLowerCase();
-      if (yaContado.has(quien)) return;
-      yaContado.add(quien); elite[Number(v.fecha.slice(5, 7)) - 1] += 1;
-    });
+    const elite = Array(12).fill(0); // deportistas de élite: solo metas, sin contador automático
     const hoy = new Date().toISOString().slice(0, 7);
     const meses = Array.from({ length: 12 }, (_, i) => {
       const periodo = `${año}-${String(i + 1).padStart(2, '0')}`;
