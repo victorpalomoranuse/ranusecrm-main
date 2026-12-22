@@ -1492,6 +1492,7 @@ router.post('/:id/render/:rid/publicar', async (req, res) => {
     if (mostrarCapitulo === true && cap.visible === false) cambios.visible = true;
     await supabase.from('capitulos').update(cambios).eq('id', cap.id);
     r.publicado = { capituloId: cap.id, bloqueId: bloque.id, en: new Date().toISOString(), principal: principal === true };
+    if (conSitio(r)) r.enMaqueta = true; // lo publicado en la historia sale también en la distribución del cliente (punto y miniatura)
     const { error: e2 } = await supabase.from('mediciones').update({ data: { ...fila.data, escena3d: esc } }).eq('id', req.params.id);
     if (e2) throw e2;
     res.json({ ok: true, render: r, bloque });
