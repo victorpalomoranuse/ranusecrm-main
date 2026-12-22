@@ -332,7 +332,7 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
           catch { window.open(actual.src, '_blank'); }
         }}>Descargar</a>
         <button style={{ ...boton, background: actual.guardada ? '#2a6b3a' : '#8c8076' }} disabled={guardando || actual.guardada} onClick={guardar}>{actual.guardada ? 'Guardada ✓' : '⭐ Guardar en la galería'}</button>
-        {onPublicar && <button style={{ ...boton, background: '#2f5f8a' }} disabled={guardando || trabajando} onClick={publicar} title="Publica esta versión en la historia del cliente, sin descargarla">📤 Publicar en la historia</button>}
+        {onPublicar && <button style={{ ...boton, background: '#2f5f8a' }} disabled={guardando || trabajando} onClick={publicar} title="Publica esta versión en la distribución del cliente, sin descargarla">📌 Publicar en la distribución</button>}
         <button style={boton} onClick={onCerrar}>Cerrar</button>
       </div>
       <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>

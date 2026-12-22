@@ -2938,6 +2938,15 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       setPubDlg(null); setAviso('Publicado en la historia del cliente ✓');
     } catch (e) { setPubDlg(x => x && ({ ...x, enviando: false, error: e.response?.data?.error || 'No se pudo publicar' })); }
   };
+  const enDistribucion = r => r.enMaqueta ?? !!r.publicado;
+  const alternaDistribucion = async rd => {
+    const activo = !enDistribucion(rd);
+    try {
+      const r = await api.put('/medicion/' + id + '/render/' + rd.id + '/distribucion', { activo });
+      setRenders(l => l.map(x => (x.id === rd.id ? { ...x, enMaqueta: r.data.enMaqueta } : x)));
+      setAviso(activo ? (r.data.portalActivo ? 'Publicado en la distribución ✓' : 'Publicado en la distribución ✓ (actívala en «Entrega al cliente» para que la vea)') : 'Quitado de la distribución');
+    } catch (e) { setAviso(e.response?.data?.error || 'No se pudo publicar en la distribución'); }
+  };
   const [editorRender, setEditorRender] = useState(null);   // render que se está retocando en el editor con IA
   const [verRender, setVerRender] = useState(null);       // render de la galería ampliado
   const [modoPincel, setModoPincel] = useState('cara');   // cara | pieza | todo
@@ -9272,7 +9281,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
               <div style={{ opacity: 0.6, fontSize: 11, marginTop: 2 }}>{new Date(rd.creado).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}{rd.meta?.estancia ? ' · ' + rd.meta.estancia : ''}{rd.meta?.estilo ? ' · ' + rd.meta.estilo : ''}</div>
               <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
                 <button style={{ ...btn, padding: '2px 8px' }} onClick={() => { restaurarVista(rd.meta); setAviso('Vista restaurada: cámara, hora y luces como cuando se hizo.'); }} title="Vuelve a la cámara, la hora y las luces de ese render">Ir a esta vista</button>
-                {rd.tipo !== '360' && <button style={{ ...btn, padding: '2px 8px', background: rd.publicado ? '#2a6b3a' : '#2f5f8a' }} onClick={() => abrirPublicar(rd)} title={rd.publicado ? 'Ya publicado en la historia del cliente. Pulsa para publicarlo otra vez en otro capítulo' : 'Publícalo en la historia del cliente sin descargarlo'}>{rd.publicado ? '📤 Publicado ✓' : '📤 Publicar'}</button>}
+                {rd.tipo !== '360' && <button style={{ ...btn, padding: '2px 8px', background: enDistribucion(rd) ? '#2a6b3a' : '#2f5f8a' }} onClick={() => alternaDistribucion(rd)} title={enDistribucion(rd) ? 'Sale en la distribución del cliente. Pulsa para quitarlo' : 'Publícalo en la distribución del cliente'}>{enDistribucion(rd) ? '📌 En la distribución ✓' : '📌 Publicar'}</button>}
                 {<button style={{ ...btn, padding: '2px 8px', background: '#8c8076' }} onClick={() => setEditorRender(rd)} title="Pinta una zona, escribe qué cambiar y la IA lo retoca: cada cambio es una versión nueva">✏️ Editar con IA</button>}
                 {rd.tipo === 'ia' && <button style={{ ...btn, padding: '2px 8px' }} onClick={() => { restaurarVista(rd.meta); setIaTxt(t => ({ ...t, estancia: rd.meta?.estancia || '', estilo: rd.meta?.estilo || '', extra: rd.meta?.extra || '', libertad: rd.meta?.libertad || 'equilibrado' })); setIaForm(true); }} title="Vuelve a esa vista con los mismos textos y lo prepara para generar otro">Repetir con IA</button>}
                 <a style={{ ...btn, padding: '2px 8px', textDecoration: 'none', cursor: 'pointer' }} href={rd.url} download={rd.nombre + '.jpg'} onClick={async e => { // la imagen está en otro dominio: el navegador ignora «download» y no la baja; se descarga como archivo y se guarda
@@ -9320,7 +9329,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           </div>
         </div>
       )}
-      {editorRender && <EditorRender key={editorRender.id} panorama={editorRender.tipo === '360'} src={editorRender.url} nombre={editorRender.nombre} galeria={renders.filter(r => (editorRender.tipo === '360') === (r.tipo === '360'))} onCerrar={() => setEditorRender(null)} onElegir={rd => setEditorRender(rd)} onBorrar={rd => api.delete('/medicion/' + id + '/render/' + rd.id).then(() => setRenders(x => x.filter(y => y.id !== rd.id)))} renderInicial={editorRender.id !== 'nuevo' ? editorRender : null} onPublicar={rd => abrirPublicar(rd)} onGuardar={async (u, n) => (editorRender.tipo === 'vista360' ? guardarVistaPano(u, n) : (await guardarRender(editorRender.tipo === '360' ? '360' : 'ia', u, editorRender.meta, n)) || false)} />}
+      {editorRender && <EditorRender key={editorRender.id} panorama={editorRender.tipo === '360'} src={editorRender.url} nombre={editorRender.nombre} galeria={renders.filter(r => (editorRender.tipo === '360') === (r.tipo === '360'))} onCerrar={() => setEditorRender(null)} onElegir={rd => setEditorRender(rd)} onBorrar={rd => api.delete('/medicion/' + id + '/render/' + rd.id).then(() => setRenders(x => x.filter(y => y.id !== rd.id)))} renderInicial={editorRender.id !== 'nuevo' ? editorRender : null} onPublicar={rd => (enDistribucion(rd) ? setAviso('Ya está en la distribución ✓') : alternaDistribucion(rd))} onGuardar={async (u, n) => (editorRender.tipo === 'vista360' ? guardarVistaPano(u, n) : (await guardarRender(editorRender.tipo === '360' ? '360' : 'ia', u, editorRender.meta, n)) || false)} />}
       {verRender && (
         <div onClick={() => setVerRender(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 10, display: 'grid', placeItems: 'center', padding: 16, cursor: 'zoom-out' }}>
           <img src={verRender.url} alt={verRender.nombre} style={{ maxWidth: '94vw', maxHeight: '90vh', borderRadius: 6 }} />

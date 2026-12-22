@@ -1280,6 +1280,19 @@ router.put('/:id/entrega-renders', async (req, res) => {
     res.json({ ok: true });
   } catch (err) { console.error('entrega renders:', err); res.status(500).json({ error: 'No se pudo guardar' }); }
 });
+// «Publicar en la distribución»: el render sale (o deja de salir) como punto y miniatura en la distribución del cliente
+router.put('/:id/render/:rid/distribucion', async (req, res) => {
+  try {
+    if (!await planoPermitido(req, req.params.id)) return res.status(403).json({ error: 'No tienes acceso a este plano.' });
+    const { data: f } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle(); if (!f) return res.status(404).json({ error: 'Plano no encontrado' });
+    const esc = f.data?.escena3d || {}, r = (esc.renders || []).find(x => x.id === req.params.rid);
+    if (!r) return res.status(404).json({ error: 'No he encontrado ese render' });
+    if (!conSitio(r)) return res.status(409).json({ error: 'Este render no sabe desde dónde se hizo: en la distribución súbelo con «Añadir render» y pon su punto a mano.' });
+    r.enMaqueta = !!req.body?.activo;
+    const { error } = await supabase.from('mediciones').update({ data: { ...f.data, escena3d: esc } }).eq('id', req.params.id); if (error) throw error;
+    res.json({ enMaqueta: r.enMaqueta, portalActivo: !!esc.ligera?.portal });
+  } catch (err) { console.error('render distribucion:', err); res.status(500).json({ error: 'No se pudo guardar' }); }
+});
 router.put('/:id/ligera-portal', async (req, res) => {
   try {
     if (!await planoPermitido(req, req.params.id)) return res.status(403).json({ error: 'No tienes acceso a este plano.' });
