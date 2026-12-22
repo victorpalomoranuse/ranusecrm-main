@@ -1,33 +1,39 @@
-import { Euler, MathUtils, Matrix4, Vector3 } from 'three';
+import { Euler, MathUtils, Vector3 } from 'three';
 
-const suaviza = t => t * t * (3 - 2 * t);
-const arriba = new Vector3(0, 1, 0);
+// Vuelo «entrar en la sala»: la cámara baja hasta ponerse detrás del punto de vista del render, girándose
+// hacia donde se va a mirar, y el último tramo avanza recto hacia dentro del espacio.
+const suave = t => t * t * t * (t * (t * 6 - 15) + 10);
 
 export function transicionRender(camara, posicionFinal, objetivoFinal, fovFinal) {
-  const inicio = camara.position.clone();
-  const control = inicio.clone().lerp(posicionFinal, 0.62);
-  control.y = Math.max(inicio.y, posicionFinal.y) + Math.min(inicio.distanceTo(posicionFinal) * 0.1, 2);
+  const inicio = camara.position.clone(), fovInicial = camara.fov;
+  const distancia = inicio.distanceTo(posicionFinal);
+  const mirada = objetivoFinal.clone().sub(posicionFinal).normalize();
+  const plano = new Vector3(mirada.x, 0, mirada.z);
+  if (plano.lengthSq() < 0.0001) plano.set(0, 0, -1);
+  plano.normalize();
 
-  const giroInicial = new Euler().setFromQuaternion(camara.quaternion, 'YXZ');
-  const giroFinal = new Euler().setFromRotationMatrix(
-    new Matrix4().lookAt(posicionFinal, objetivoFinal, arriba),
-    'YXZ',
-  );
-  const giro = MathUtils.euclideanModulo(giroFinal.y - giroInicial.y + Math.PI, 2 * Math.PI) - Math.PI;
-  const fovInicial = camara.fov;
+  // punto de entrada: unos metros por detrás del encuadre final y un poco más alto
+  const entrada = posicionFinal.clone().addScaledVector(plano, -MathUtils.clamp(distancia * 0.28, 2.5, 6));
+  entrada.y += 0.7;
+  const bajada = inicio.clone().lerp(entrada, 0.45);
+  bajada.y = MathUtils.lerp(inicio.y, entrada.y, 0.35);
+
+  // se gira por ángulos (rumbo e inclinación), por el camino corto: así nunca da un cabezazo mirando al suelo
+  const g0 = new Euler().setFromQuaternion(camara.quaternion, 'YXZ');
+  const rumbo = Math.atan2(-mirada.x, -mirada.z), inclinacion = Math.asin(MathUtils.clamp(mirada.y, -1, 1));
+  const giro = MathUtils.euclideanModulo(rumbo - g0.y + Math.PI, 2 * Math.PI) - Math.PI;
 
   return {
-    duracion: MathUtils.clamp(1050 + Math.abs(giro) * 230 + inicio.distanceTo(posicionFinal) * 13, 1350, 2350),
+    duracion: MathUtils.clamp(1900 + distancia * 28, 2100, 3000),
     aplica(k) {
-      const t = suaviza(k);
-      camara.position.copy(inicio).multiplyScalar((1 - t) ** 2)
-        .addScaledVector(control, 2 * t * (1 - t)).addScaledVector(posicionFinal, t ** 2);
-      camara.rotation.set(
-        MathUtils.lerp(giroInicial.x, giroFinal.x, t),
-        giroInicial.y + giro * suaviza(MathUtils.clamp((k - 0.1) / 0.82, 0, 1)),
-        MathUtils.lerp(giroInicial.z, 0, t),
-        'YXZ',
-      );
+      const t = suave(k), u = 1 - t;
+      camara.position.copy(inicio).multiplyScalar(u * u * u)
+        .addScaledVector(bajada, 3 * u * u * t)
+        .addScaledVector(entrada, 3 * u * t * t)
+        .addScaledVector(posicionFinal, t * t * t);
+      // el giro termina antes que el avance: al final solo se entra
+      const r = suave(MathUtils.clamp(k / 0.78, 0, 1));
+      camara.rotation.set(MathUtils.lerp(g0.x, inclinacion, r), g0.y + giro * r, MathUtils.lerp(g0.z, 0, r), 'YXZ');
       camara.fov = MathUtils.lerp(fovInicial, fovFinal, t);
       camara.updateProjectionMatrix();
     },
