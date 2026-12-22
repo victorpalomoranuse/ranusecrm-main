@@ -19,6 +19,7 @@ import { creaAcabados, proyectaUV } from '../components/acabadosLigera';
 // lo que se construye en el editor 3D (sauna, muebles de cocina y a medida, decoración…): aquí se monta con las mismas piezas
 const CONSTRUYE = { sauna: o => construirSauna(o), mueble: (o, A, tx) => construirMueble(o, A.texturas(tx), false, A.aux), deco: o => construirDeco(o, false), escalada: o => construirEscalada(o), cortina: o => construirCortina(o), rack: o => construirRack(o) };
 import { VisorFoto, limpiaNombreRender } from '../components/VisorFoto';
+import { transicionRender } from '../utils/transicionRender';
 
 // solo las máquinas de entrenar van en negro; muebles, sofás, plantas y decoración se ven con su material
 const DE_ENTRENAR = new Set(['cardio', 'pin', 'discos', 'poleas', 'libre', 'multifuncional', 'funcional']);
@@ -62,6 +63,7 @@ export default function MaquetaLigera() {
   const { id, firma } = useParams(), editar = typeof window !== 'undefined' && /[?&]editar=1/.test(window.location.search), oscuro = !(typeof window !== 'undefined' && /[?&]fondo=claro/.test(window.location.search));
   const [, setVer] = useState(0);
   const [modo, setModo] = useState('musculo'), [nuevoR, setNuevoR] = useState(null), colocar = useRef(null);
+  const [renombrando, setRenombrando] = useState(false);
   const [movil, setMovil] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 700px)').matches);
   useEffect(() => { const q = window.matchMedia('(max-width: 700px)'), h = () => setMovil(q.matches); q.addEventListener('change', h); return () => q.removeEventListener('change', h); }, []);
   const [paso, setPaso] = useState(null), etBox = useRef(null);
@@ -234,6 +236,7 @@ export default function MaquetaLigera() {
     const ray = new THREE.Raycaster(), pt = new THREE.Vector2(); let d0 = null;
     const dn = ev => { d0 = [ev.clientX, ev.clientY, performance.now()]; };
     const up = ev => {
+      if (!ctrl.enabled) return;
       if (!d0 || Math.hypot(ev.clientX - d0[0], ev.clientY - d0[1]) > 6 || performance.now() - d0[2] > 500) { d0 = null; return; } d0 = null;
       const r = renderer.domElement.getBoundingClientRect(); pt.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(pt, cam);
       if (colocar.current) { const q = new THREE.Vector3(); if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), q)) colocar.current(q.x, q.z, A.ipAct || 0); return; }
@@ -259,24 +262,63 @@ export default function MaquetaLigera() {
       cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(c.x + Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, c.z + Math.cos(az) * Math.cos(el) * d);
       ctrl.target.set(c.x, 0.3, c.z); ctrl.minDistance = d * 0.78; ctrl.maxDistance = d * 1.08; ctrl.minAzimuthAngle = -Infinity; ctrl.maxAzimuthAngle = Infinity; ctrl.minPolarAngle = Math.PI / 2 - el - 0.12; ctrl.maxPolarAngle = Math.PI / 2 - el + 0.12; ctrl.update();
     };
-    A.coloca = () => { A.vista = null; coloca(); };
-    renderer.domElement.addEventListener('pointerdown', () => { A.vista = null; });
-    // zoom hacia el punto del render y, al llegar, se abre a pantalla completa
-    A.zoomA = (i, fin) => {
-      const pt = A.rpos[i]?.pos; if (!pt) { fin(); return; } ctrl.autoRotate = false; ctrl.enabled = false; ctrl.minDistance = 0; ctrl.minAzimuthAngle = -Infinity; ctrl.maxAzimuthAngle = Infinity; ctrl.minPolarAngle = 0; ctrl.maxPolarAngle = Math.PI;
-      const p0 = cam.position.clone(), t0 = ctrl.target.clone(), dir = p0.clone().sub(pt).normalize(), p1 = pt.clone().add(dir.multiplyScalar(1.6)), t1 = pt.clone(), ini = performance.now(), dur = 900;
-      const paso = () => { const k = Math.min(1, (performance.now() - ini) / dur), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; cam.position.lerpVectors(p0, p1, e); ctrl.target.lerpVectors(t0, t1, e); if (k < 1) requestAnimationFrame(paso); else fin(); };
-      paso();
+    let rafVuelo = 0, vistaAntes = null;
+    A.coloca = () => {
+      cancelAnimationFrame(rafVuelo);
+      rafVuelo = 0;
+      A.vista = null;
+      coloca();
+      if (vistaAntes) {
+        cam.position.copy(vistaAntes.p);
+        ctrl.target.copy(vistaAntes.t);
+        cam.fov = vistaAntes.fov;
+        cam.updateProjectionMatrix();
+        ctrl.update();
+        vistaAntes = null;
+      }
+      A.pide?.();
     };
-    const tam = () => { const w = cont.clientWidth, h = cont.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; coloca(); };
-    new ResizeObserver(tam).observe(cont); tam();
+    renderer.domElement.addEventListener('pointerdown', () => { A.vista = null; });
+    // Baja desde la vista general hasta la cámara del render y gira hacia su encuadre.
+    A.zoomA = (i, fin) => {
+      const render = datos.renders?.[i], pin = A.rpos[i];
+      if (!render || !pin || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { fin(); return; }
+      const imagen = new Image();
+      imagen.src = render.url;
+      cancelAnimationFrame(rafVuelo);
+      vistaAntes ||= { p: cam.position.clone(), t: ctrl.target.clone(), fov: cam.fov };
+      ctrl.autoRotate = false;
+      ctrl.enabled = false;
+      const suelo = (datos.plantas[pin.ip]?.z || 0) * CM;
+      const destino = new THREE.Vector3(render.px, render.py, render.pz);
+      const guardada = render.camara;
+      const objetivo = guardada ? new THREE.Vector3(guardada.tx, guardada.ty, guardada.tz) : null;
+      const encuadre = objetivo && destino.distanceToSquared(objetivo) > 0.0025;
+      const direccion = new THREE.Vector3(c.x - pin.pos.x, 0, c.z - pin.pos.z);
+      if (direccion.lengthSq() < 0.01) cam.getWorldDirection(direccion).setY(0);
+      if (direccion.lengthSq() < 0.01) direccion.set(0, 0, -1);
+      if (!encuadre) destino.set(pin.pos.x, suelo + 1.6, pin.pos.z).addScaledVector(direccion.normalize(), -0.8);
+      const foco = encuadre ? objetivo : destino.clone().addScaledVector(direccion, 3);
+      const fov = encuadre && guardada.fov >= 20 && guardada.fov <= 100 ? guardada.fov : 47;
+      const vuelo = transicionRender(cam, destino, foco, fov), inicio = performance.now();
+      const pasoVuelo = ahora => {
+        if (pin.ip !== A.ipAct) { A.coloca(); return; }
+        const k = Math.min(1, (ahora - inicio) / vuelo.duracion);
+        vuelo.aplica(k);
+        if (k < 1) rafVuelo = requestAnimationFrame(pasoVuelo);
+        else { rafVuelo = 0; A.pide?.(); fin(); }
+      };
+      rafVuelo = requestAnimationFrame(pasoVuelo);
+    };
+    const tam = () => { const w = cont.clientWidth, h = cont.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; if (ctrl.enabled) coloca(); else cam.updateProjectionMatrix(); };
+    const medidas = new ResizeObserver(tam); medidas.observe(cont); tam();
     // pines (puntos de las máquinas): se mueven con la cámara
     let raf = 0, dormir = performance.now() + 3000, ultimo = 0, sombra = 0; A.pide = () => { dormir = performance.now() + 500; };
     const v = new THREE.Vector3(), els = A.els = [];
     const bucle = () => {
       raf = requestAnimationFrame(bucle); const ahora = performance.now();
       // solo se dibuja si la cámara se mueve o algo ha cambiado (y de vez en cuando, por si acaso): parado no gasta
-      const movida = ctrl.update(), cambio = ahora < dormir;
+      const movida = ctrl.enabled && ctrl.update(), cambio = rafVuelo !== 0 || ahora < dormir;
       if (!movida && !cambio && ahora - ultimo < 500) return;
       ultimo = ahora;
       if (cambio || ahora - sombra > 3000) { renderer.shadowMap.needsUpdate = true; sombra = ahora; }
@@ -297,7 +339,16 @@ export default function MaquetaLigera() {
     };
     bucle(); setListo(true);
     const parar = () => { ctrl.autoRotate = false; }; renderer.domElement.addEventListener('pointerdown', parar, { once: true });
-    return () => { A.vista = { p: cam.position.clone(), t: ctrl.target.clone() }; cancelAnimationFrame(raf); renderer.dispose(); pm.dispose(); renderer.domElement.remove(); };
+    return () => {
+      A.vista = vistaAntes || { p: cam.position.clone(), t: ctrl.target.clone() };
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(rafVuelo);
+      medidas.disconnect();
+      ctrl.dispose();
+      renderer.dispose();
+      pm.dispose();
+      renderer.domElement.remove();
+    };
   }, [datos, oscuro, modo]);
 
   useEffect(() => { const A = api3.current; if (!A.grupos) return; A.ipAct = planta; A.grupos.forEach((g, i) => { g.visible = i === planta; }); A.filtro = filtro; }, [planta, filtro, listo]);
@@ -362,6 +413,25 @@ export default function MaquetaLigera() {
     try { const fd = new FormData(); fd.append('px', x); fd.append('pz', z); fd.append('ip', ip); fd.append('nombre', nombre); fd.append('file', f); await api.post('/medicion/' + id + '/ligera-render', fd); await recarga(); } catch { window.alert('No se pudo guardar el render.'); }
   } : null;
   const quitaRender = async (r) => { if (!window.confirm('¿Quitar el punto «' + r.nombre + '»?')) return; try { await api.delete('/medicion/' + id + '/ligera-render/' + r.id); await recarga(); } catch { window.alert('No se pudo quitar.'); } };
+  const renombraRender = async r => {
+    const entrada = window.prompt('Nombre del render', r.nombre || '');
+    if (entrada === null) return;
+    const nombre = entrada.trim();
+    if (!nombre || nombre.length > 80) {
+      window.alert('Escribe un nombre de entre 1 y 80 caracteres.');
+      return;
+    }
+    if (nombre === r.nombre) return;
+    setRenombrando(true);
+    try {
+      const { data } = await api.patch('/medicion/' + id + '/ligera-render/' + r.id, { nombre });
+      setDatos(d => ({ ...d, renders: d.renders.map(p => p.id === r.id ? { ...p, nombre: data.nombre } : p) }));
+    } catch (err) {
+      window.alert(err.response?.data?.error || 'No se pudo guardar el nombre del render.');
+    } finally {
+      setRenombrando(false);
+    }
+  };
   const alternaOculto = async (e) => {
     e.oc = !e.oc; const lista = datos.plantas.flatMap(p => p.equipos).filter(x => x.oc && x.i).map(x => x.i);
     try { await api.put('/medicion/' + id + '/ligera-ocultos', { ocultos: lista }); } catch { e.oc = !e.oc; window.alert('No se pudo guardar: entra primero en el CRM con tu sesión y vuelve a abrir este enlace.'); return; }
@@ -399,7 +469,7 @@ export default function MaquetaLigera() {
       <div ref={rBox} style={{ ...marco, pointerEvents: 'none', zIndex: 3 }}>
         {listo && (datos.renders || []).map((r, i) => <button key={r.id} type="button" onClick={() => api3.current.zoomA(i, () => setFoto(i))} aria-label={'Ver ' + limpiaNombreRender(r.nombre)} style={{ position: 'absolute', left: 0, top: 0, display: 'none', pointerEvents: 'auto', background: 'none', border: 0, padding: 0, cursor: 'pointer', width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }} className="ml-render"><span className="ml-nombre" style={{ ...cap, position: 'absolute', bottom: 32, left: '50%', background: 'rgba(17,17,17,.88)', color: '#fff', padding: '6px 10px', borderRadius: 3, whiteSpace: 'nowrap', fontSize: 9, letterSpacing: '.16em', pointerEvents: 'none' }}>{limpiaNombreRender(r.nombre)}</span><span className="ml-punto" /></button>)}
       </div>
-      {foto != null && <div style={{ position: 'absolute', inset: 0, zIndex: 20 }}><VisorFoto fotos={datos.renders} inicio={foto} onCerrar={() => { setFoto(null); api3.current.coloca?.(); }} cerrarTexto="Volver a la distribución" cinematico marca={'Ranuse Design · ' + (datos.plano || datos.titulo || '')} /></div>}
+      {foto != null && <div style={{ position: 'absolute', inset: 0, zIndex: 20 }}><VisorFoto fotos={datos.renders} inicio={foto} onCerrar={() => { setFoto(null); api3.current.coloca?.(); }} onRenombrar={editar ? renombraRender : undefined} renombrando={renombrando} cerrarTexto="Volver a la distribución" cinematico fundido marca={'Ranuse Design · ' + (datos.plano || datos.titulo || '')} /></div>}
       {/* cabecera como la de la historia del proyecto: logo, marca y botón de contorno */}
       <div style={{ position: 'absolute', left: 'max(24px, env(safe-area-inset-left, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 20px)', display: 'flex', alignItems: 'center', gap: 12, pointerEvents: 'none', zIndex: 3 }}>
         <img src="/iconoNegro.svg" alt="" style={{ height: 30, filter: 'brightness(0) invert(1)' }} /><span style={{ ...cap, fontSize: 12, letterSpacing: '.28em', color: '#f2eee7', fontWeight: 700 }}>Ranuse Design</span>

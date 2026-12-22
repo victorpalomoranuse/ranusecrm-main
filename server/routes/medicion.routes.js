@@ -1189,6 +1189,8 @@ router.put('/:id/ligera-ocultas-editor', async (req, res) => {
   } catch (err) { console.error('medicion ligera ocultas editor:', err); res.status(500).json({ error: 'No se pudo guardar' }); }
 });
 // puntos de render de la distribución: imagen + sitio de la maqueta donde se pincha
+const conSitio = r => r.tipo !== '360' && r.tipo !== 'maqueta' && r.url && Number.isFinite(r.meta?.camara?.px);
+
 router.post('/:id/ligera-render', uploadReferenceImageFile, handleMulterError, async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'Falta la imagen' });
@@ -1201,6 +1203,30 @@ router.post('/:id/ligera-render', uploadReferenceImageFile, handleMulterError, a
     const { error } = await supabase.from('mediciones').update({ data: { ...f.data, escena3d: { ...esc, ligera: { ...lig, renders } } } }).eq('id', req.params.id); if (error) throw error;
     res.status(201).json({ ok: true });
   } catch (err) { console.error('ligera render:', err); res.status(500).json({ error: 'No se pudo guardar el render' }); }
+});
+router.patch('/:id/ligera-render/:rid', async (req, res) => {
+  const { id, rid } = req.params;
+  const nombre = typeof req.body?.nombre === 'string' ? req.body.nombre.trim() : '';
+  if (!nombre || nombre.length > 80) return res.status(400).json({ error: 'Escribe un nombre de entre 1 y 80 caracteres.' });
+  try {
+    if (!await planoPermitido(req, id)) return res.status(403).json({ error: 'No tienes acceso a este plano.' });
+    const { data: fila, error: lectura } = await supabase.from('mediciones').select('data').eq('id', id).maybeSingle();
+    if (lectura) throw lectura;
+    if (!fila) return res.status(404).json({ error: 'Plano no encontrado' });
+    const esc = fila.data?.escena3d || {};
+    const punto = (esc.ligera?.renders || []).find(r => r.id === rid)
+      || (esc.renders || []).find(r => r.id === rid && conSitio(r) && (r.enMaqueta ?? !!r.publicado));
+    if (!punto) return res.status(404).json({ error: 'No se encontró el render en la distribución.' });
+    if (punto.nombre !== nombre) {
+      punto.nombre = nombre;
+      const { error } = await supabase.from('mediciones').update({ data: { ...fila.data, escena3d: esc } }).eq('id', id);
+      if (error) throw error;
+    }
+    res.json({ nombre });
+  } catch (err) {
+    console.error('ligera render renombrar:', err);
+    res.status(500).json({ error: 'No se pudo guardar el nombre del render.' });
+  }
 });
 router.delete('/:id/ligera-render/:rid', async (req, res) => {
   try {
@@ -1224,7 +1250,6 @@ router.put('/:id/ligera-etiquetas', async (req, res) => {
   } catch (err) { console.error('ligera etiquetas:', err); res.status(500).json({ error: 'No se pudo guardar' }); }
 });
 // «Entrega al cliente»: lo que hace falta para presentar el proyecto en su portal (renders con sitio en el 3D, PDF de planos y si está activado)
-const conSitio = r => r.tipo !== '360' && r.tipo !== 'maqueta' && r.url && Number.isFinite(r.meta?.camara?.px);
 router.get('/:id/entrega', async (req, res) => {
   try {
     if (!await planoPermitido(req, req.params.id)) return res.status(403).json({ error: 'No tienes acceso a este plano.' });
