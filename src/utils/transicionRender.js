@@ -16,7 +16,7 @@ export function transicionRender(camara, posicionFinal, objetivoFinal, fovFinal)
   const entrada = posicionFinal.clone().addScaledVector(plano, -MathUtils.clamp(distancia * 0.28, 2.5, 6));
   entrada.y += 0.7;
   const bajada = inicio.clone().lerp(entrada, 0.45);
-  bajada.y = MathUtils.lerp(inicio.y, entrada.y, 0.35);
+  bajada.y = MathUtils.lerp(inicio.y, entrada.y, 0.55);
 
   // se gira por ángulos (rumbo e inclinación), por el camino corto: así nunca da un cabezazo mirando al suelo
   const g0 = new Euler().setFromQuaternion(camara.quaternion, 'YXZ');
@@ -33,7 +33,9 @@ export function transicionRender(camara, posicionFinal, objetivoFinal, fovFinal)
         .addScaledVector(posicionFinal, t * t * t);
       // el giro termina antes que el avance: al final solo se entra
       const r = suave(MathUtils.clamp(k / 0.78, 0, 1));
-      camara.rotation.set(MathUtils.lerp(g0.x, inclinacion, r), g0.y + giro * r, MathUtils.lerp(g0.z, 0, r), 'YXZ');
+      // la mirada se levanta al final, cuando ya está abajo: mientras baja sigue viendo el interior
+      const sube = suave(MathUtils.clamp((k - 0.42) / 0.56, 0, 1));
+      camara.rotation.set(MathUtils.lerp(g0.x, inclinacion, sube), g0.y + giro * r, MathUtils.lerp(g0.z, 0, r), 'YXZ');
       camara.fov = MathUtils.lerp(fovInicial, fovFinal, t);
       camara.updateProjectionMatrix();
     },
