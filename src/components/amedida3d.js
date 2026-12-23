@@ -284,7 +284,7 @@ export function piezaAMedida(am, luz) {
   if (!(H > 0)) return null;
   const { g, W, D } = marco(am.pts);
   (PIEZAS[am.k] || PIEZAS.mueble)(g, am, W, D, am.z0, H, luz);
-  g.userData = { capa: 'aMedida', aMedidaId: am.id };
+  g.userData = { capa: 'aMedida', aMedidaId: am.id, am, caja: new THREE.Box3(new THREE.Vector3(-W / 2 * CM, am.z0 * CM, -0.01), new THREE.Vector3(W / 2 * CM, am.z1 * CM, D * CM + 0.01)) };
   g.traverse(o => { o.raycast = () => {}; if (o !== g && !o.userData.espejoDeco) o.userData = { capa: 'aMedida' }; });
   return g;
 }

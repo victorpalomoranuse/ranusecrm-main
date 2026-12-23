@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import compression from 'compression';
 import { supabase } from '../config/supabase.js';
 import { registraOps3d, reaplicaOps3d } from '../utils/cambios3d.js';
+import { cambiaPieza } from '../utils/pieza-plano.js';
 import { authenticateToken, requirePermission, requireAdminSuperior } from '../middleware/auth.middleware.js';
 import { cantidadesDePlano, filasEscena3d } from '../utils/planos.js';
 import { disenadorDe, proyectoEsDe, proyectosDe } from '../utils/asignados.js';
@@ -1887,6 +1888,24 @@ router.patch('/:id/equipo', async (req, res) => {
   } catch (err) {
     console.error('medicion equipo:', err);
     res.status(500).json({ error: 'No se pudo cambiar el equipo en el plano' });
+  }
+});
+
+// Mover o cambiar de medida, desde el 3D, una pieza a medida dibujada en Planos (logo, lamas, jardineras, espejos…)
+router.patch('/:id/pieza', async (req, res) => {
+  try {
+    const { piezaId, cambios = {} } = req.body || {};
+    if (!piezaId) return res.status(400).json({ error: 'Falta la pieza' });
+    const { data: fila } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle();
+    if (!fila) return res.status(404).json({ error: 'Plano no encontrado' });
+    const data = fila.data || {}, m = cambiaPieza(data, contenedoresPlano(data), piezaId, cambios);
+    if (!m) return res.status(404).json({ error: 'No he encontrado esa pieza en el plano' });
+    const { error } = await guardaPlano(req.params.id, data);
+    if (error) throw error;
+    res.json({ ok: true, pieza: { s0: m.s0, w: m.s1 - m.s0, y0: m.y0 || 0, h: m.h, d: m.d || 10 } });
+  } catch (err) {
+    console.error('medicion pieza:', err);
+    res.status(500).json({ error: 'No se pudo mover la pieza en el plano' });
   }
 });
 

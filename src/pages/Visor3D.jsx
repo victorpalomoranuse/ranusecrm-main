@@ -2520,6 +2520,9 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const api3d = useRef({});
   const [seleccion, setSeleccionR] = useState(null);
   const setSeleccion = cliente ? () => {} : setSeleccionR; // en modo cliente no se puede seleccionar nada
+  const [pieza, setPieza] = useState(null); // pieza a medida del plano (logo, lamas, jardinera, espejo…) cogida en el 3D: { id, nombre, s0, w, y0, h, d }
+  const [piezaAntes, setPiezaAntes] = useState([]); // sitios anteriores, para deshacer
+  const colaPieza = useRef(Promise.resolve()), piezaActivaRef = useRef(null), guardaPiezaRef = useRef(null);
   const [objs, setObjs] = useState([]);            // objetos de la escena 3D
   const objsRef = useRef([]);
   const [rejAlz, setRejAlz] = useState(() => { try { return localStorage.getItem('visor3dRejAlz') === '1'; } catch { return false; } }); // rejilla de 50 cm en alzados y plantas de detalle (oculta por defecto)
@@ -2982,6 +2985,18 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const selObjRef = useRef(null);
   useEffect(() => { selObjRef.current = selObj; }, [selObj]);
   useEffect(() => { seleccionRef.current = seleccion; }, [seleccion]);
+  // guarda en el plano el sitio o las medidas nuevas de una pieza a medida (de una en una, en orden)
+  const guardaPieza = (antes, cambios, deshacer) => {
+    const { id: piezaId, nombre, ...v0 } = antes;
+    setPieza({ ...antes, ...cambios });
+    setPiezaAntes(l => (deshacer ? l.slice(0, -1) : [...l, { id: piezaId, nombre, ...v0 }].slice(-20)));
+    colaPieza.current = colaPieza.current.then(() => api.patch('/medicion/' + id + '/pieza', { piezaId, cambios })).then(r => {
+      if (r.data?.pieza) setPieza(p => (p?.id === piezaId ? { ...p, ...r.data.pieza } : p));
+      setGuardado('Cambiado en el plano ✓ (si tienes Planos abierto, recárgalo)');
+    }).catch(er => setAviso(er.response?.data?.error || 'No se pudo mover la pieza')).then(() => { if (!piezaActivaRef.current?.()) return api3d.current.recargar?.(); });
+  };
+  guardaPiezaRef.current = guardaPieza;
+  useEffect(() => { if (selObj || seleccion || modoRender) setPieza(null); }, [selObj, seleccion, modoRender]);
 
   useEffect(() => { document.title = 'Vista 3D · Ranuse'; }, []);
 
@@ -3285,6 +3300,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const dom = renderer.domElement;
     const onDown = e => { abajo = [e.clientX, e.clientY]; };
     const onUp = e => {
+      if (piezaActivaRef.current?.()) { abajo = null; return; } // se está cogiendo una pieza del plano
       if (herrRef.current === 'caja' || (modoRenderRef.current && ['luz', 'led', 'carril'].includes(herrRef.current))) return;
       if (editModRef.current && abajo && Math.hypot(e.clientX - abajo[0], e.clientY - abajo[1]) <= 4) {
         const r0 = dom.getBoundingClientRect(); p2.set(((e.clientX - r0.left) / r0.width) * 2 - 1, -((e.clientY - r0.top) / r0.height) * 2 + 1); rayo.setFromCamera(p2, cam);
@@ -3294,6 +3310,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         return;
       }
       if (!abajo || Math.hypot(e.clientX - abajo[0], e.clientY - abajo[1]) > 4) return; // fue arrastre, no clic
+      setPieza(null);
       const r = dom.getBoundingClientRect();
       p2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       rayo.setFromCamera(p2, cam);
@@ -3722,8 +3739,56 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (herrRef.current === 'gotero') { setRenderAbierto(true); setPestanaRender('inspector'); setSelObj(null); setGuardado('Material seleccionado: ajústalo en el Inspector. Para pintarlo en otro sitio usa Pintura (B)'); }
       else { setHerr('pincel'); setMatAbierto(true); setGuardado('Material copiado: haz clic en lo que quieras pintar'); }
     };
+    // Piezas a medida del plano: se cogen por su caja y se deslizan por su pared (a lo largo y en altura)
+    let piezaMov = null; piezaActivaRef.current = () => !!piezaMov;
+    const cogePieza = e => {
+      if (modoRenderRef.current) return false;
+      const r = dom.getBoundingClientRect();
+      p2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      rayo.setFromCamera(p2, cam);
+      const tapa = rayo.intersectObjects([...raiz.children, ...esc.children], true).find(impactoVisible);
+      let mejor = null; const inv = new THREE.Matrix4(), rl = new THREE.Ray(), q = new THREE.Vector3();
+      raiz.traverse(g => {
+        if (!g.userData.am || g.userData.am.k === 'faldon') return;
+        for (let o = g; o; o = o.parent) if (!o.visible) return;
+        rl.copy(rayo.ray).applyMatrix4(inv.copy(g.matrixWorld).invert());
+        if (!rl.intersectBox(g.userData.caja, q)) return;
+        const dist = g.localToWorld(q.clone()).distanceTo(rayo.ray.origin);
+        if ((!mejor || dist < mejor.dist) && (!tapa || dist < tapa.distance + 0.01)) mejor = { g, dist };
+      });
+      const am = mejor?.g.userData.am, mu = am && muroPorId(am.muro); if (!mu) return false;
+      const L = Math.hypot(mu.b[0] - mu.a[0], mu.b[1] - mu.a[1]) || 1, ux = (mu.b[0] - mu.a[0]) / L, uy = (mu.b[1] - mu.a[1]) / L, [A, B, , D] = am.pts;
+      const d = Math.hypot(D[0] - A[0], D[1] - A[1]) || 1, ficha = { id: am.id, nombre: am.nombre, s0: Math.round(((A[0] - mu.a[0]) * ux + (A[1] - mu.a[1]) * uy) * 10) / 10, w: Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) * 10) / 10, y0: am.z0, h: Math.round((am.z1 - am.z0) * 10) / 10, d: Math.round(d * 10) / 10 };
+      const plano = new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3((D[0] - A[0]) / d, 0, (D[1] - A[1]) / d), mejor.g.localToWorld(new THREE.Vector3(0, 0, d * CM)));
+      const p0 = new THREE.Vector3(); if (!rayo.ray.intersectPlane(plano, p0)) return false;
+      setSelObj(null); setMulti({ base: null, ids: [] }); setSeleccion(null); setSelAcab(null); setSelHueco(null); setLuzSel(null);
+      setPieza(ficha); setPiezaAntes(l => (l[0]?.id === am.id ? l : []));
+      // lo que se apoya en el suelo (jardineras, bancos, lamas) solo se desliza de lado al arrastrar; su altura se cambia en la ficha
+      piezaMov = { g: mejor.g, am, ficha, plano, p0, ux, uy, L, H: mu.h || api3d.current.modelo?.altura || 260, pos0: mejor.g.position.clone(), x: e.clientX, y: e.clientY, fijaY: !(am.z0 > 0.5), nuevo: null };
+      ctrl.enabled = false; e.stopPropagation(); return true;
+    };
+    const muevePieza = e => {
+      const m = piezaMov, q = new THREE.Vector3();
+      if (!m.nuevo && Math.hypot(e.clientX - m.x, e.clientY - m.y) < 4) return;
+      const r = dom.getBoundingClientRect();
+      p2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      rayo.setFromCamera(p2, cam); if (!rayo.ray.intersectPlane(m.plano, q)) return;
+      q.sub(m.p0); const paso = e.altKey ? 1 : 5, f = m.ficha;
+      const s0 = Math.max(0, Math.min(Math.max(0, m.L - f.w), Math.round((f.s0 + (q.x * m.ux + q.z * m.uy) / CM) / paso) * paso));
+      const y0 = m.fijaY ? f.y0 : Math.max(0, Math.min(Math.max(0, m.H - f.h), Math.round((f.y0 + q.y / CM) / paso) * paso));
+      m.nuevo = { s0, y0 };
+      m.g.position.set(m.pos0.x + (s0 - f.s0) * m.ux * CM, m.pos0.y + (y0 - f.y0) * CM, m.pos0.z + (s0 - f.s0) * m.uy * CM);
+      setMedidaMuro('A ' + Math.round(s0) + ' cm del extremo de la pared · a ' + Math.round(y0) + ' cm del suelo'); api3d.current.despertar?.();
+    };
+    const sueltaPieza = () => {
+      const m = piezaMov; piezaMov = null; ctrl.enabled = true; if (!m.nuevo) return; setMedidaMuro('');
+      const f = m.ficha, ds = m.nuevo.s0 - f.s0, dy = m.nuevo.y0 - f.y0; if (!ds && !dy) return;
+      m.am.pts = m.am.pts.map(([x, y]) => [x + ds * m.ux, y + ds * m.uy]); m.am.z0 += dy; m.am.z1 += dy;
+      guardaPiezaRef.current?.(f, m.nuevo);
+    };
     const onDownD = e => {
       if (e.button !== 0 || ['orbita', 'mano'].includes(herrRef.current)) return;
+      if (herrRef.current === 'mover' && !modelador.movActivo() && cogePieza(e)) return;
       if (api3d.current.modelador?.down(e)) { e.stopPropagation(); return; }
       if (herrRef.current === 'pincel' || herrRef.current === 'gotero') return;
       if (esPoli(herrRef.current)) {
@@ -3798,6 +3863,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           if (hg && ob0 && !ob0.bloqueado && puedeMoverObj(ob0)) { ctrl.enabled = false; eje3 = { eje: hg.object.userData.eje, id: ob0.id, rot0: ob0.rot || 0, cx0: ob0.cx, cy0: ob0.cy, z00: ob0.z0 || 0, p0: sueloRaw(e), y0: e.clientY, nuevo: {} }; e.stopPropagation(); return; }
         }
       }
+      if (herrRef.current === 'sel' && cogePieza(e)) return;
       const o = objetoBajo(e);
       if (!o) return;
       const ob = objsRef.current.find(x => x.id === o.userData.oid); if (!ob || (modoRenderRef.current && ob.tipo !== 'led')) return;
@@ -3817,6 +3883,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       e.stopPropagation();
     };
     const onMoveD = e => {
+      if (piezaMov) { muevePieza(e); return; }
       if (espacioRef.current === 'modelado' && (e.target !== dom || (e.buttons & 6))) {
         modelador.fuera();
       } else if (api3d.current.modelador?.move(e)) return;
@@ -3907,6 +3974,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       }
     };
     const onUpD = e => {
+      if (piezaMov) { sueltaPieza(); return; }
       if (espacioRef.current === 'modelado') {
         if (e.button !== 0) return;
         if (e.target !== dom && modelador.activo()) { modelador.soltarFuera(); return; }
@@ -11871,6 +11939,18 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             {objSel.comp && <button style={btn} onClick={actualizarCopias} title="Pasa los cambios de esta pieza a todas las copias del mismo componente">Actualizar copias</button>}
             <button style={{ ...btn, background: '#7a2b2b' }} onClick={() => borrar(objSel.id)}>Borrar</button>
           </div>
+        </div>
+      )}
+      {pieza && !objSel && !seleccion && (
+        <div style={{ position: 'absolute', right: 12, top: 56, width: 230, background: 'rgba(20,20,20,0.92)', color: '#fff', borderRadius: 8, padding: '10px 14px 12px', fontSize: 13, lineHeight: 1.5 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}><div style={{ fontWeight: 700, flex: 1 }}>{pieza.nombre || 'Pieza'}</div><button style={btn} onClick={() => setPieza(null)}>✕</button></div>
+          <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 8 }}>Arrástrala por la pared (Alt: de 1 en 1 cm)</div>
+          {[['s0', 'Desde el extremo'], ['y0', 'Altura al suelo'], ['w', 'Ancho'], ['h', 'Alto'], ['d', 'Fondo']].map(([k, t]) => (
+            <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}><span style={{ flex: 1 }}>{t}</span>
+              <input key={pieza.id + k + pieza[k]} defaultValue={Math.round(pieza[k] * 10) / 10} inputMode="decimal" style={{ width: 64, background: '#2a2a2a', color: '#fff', border: '1px solid #555', borderRadius: 4, padding: '3px 6px', textAlign: 'right' }}
+                onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); }}
+                onBlur={e => { const n = parseFloat(e.target.value.replace(',', '.')); if (!Number.isFinite(n) || n < 0 || Math.abs(n - pieza[k]) < 0.06) return; guardaPieza(pieza, { [k]: n }); }} /> cm</label>))}
+          {piezaAntes.length > 0 && <button style={{ ...btn, marginTop: 6 }} onClick={() => { const a = piezaAntes[piezaAntes.length - 1], { id: _i, nombre: _n, ...v } = a; guardaPieza(pieza, v, true); }}>↶ Deshacer</button>}
         </div>
       )}
       {seleccion && !objSel && (
