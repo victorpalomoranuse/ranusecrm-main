@@ -54,9 +54,9 @@ function caraPlana(mesh, centroSala) {
 
 // Pone (o quita) los reflejos planos. Se llama cuando cambian los materiales o el modo; es idempotente.
 export function planosEspejo(a, scene, activo, directo = false) {
-  (a.planosEsp || []).forEach(({ reflector, mesh, antes }) => {
+  (a.planosEsp || []).forEach(({ reflector, antes }) => {
     scene.remove(reflector); reflector.geometry.dispose(); reflector.material.dispose(); if (reflector.getRenderTarget) reflector.getRenderTarget().dispose();
-    if (mesh.material && antes) { mesh.material.colorWrite = antes.cw; mesh.material.depthWrite = antes.dw; mesh.material.needsUpdate = true; }
+    if (antes) { antes.mat.colorWrite = antes.cw; antes.mat.depthWrite = antes.dw; antes.mat.needsUpdate = true; }
   });
   a.planosEsp = [];
   if (!activo) return;
@@ -114,8 +114,9 @@ export function planosEspejo(a, scene, activo, directo = false) {
         r.xr.enabled = xr; r.shadowMap.autoUpdate = shadows; this.visible = visible;
       }
     };
-    const antes = { cw: mesh.material.colorWrite, dw: mesh.material.depthWrite };
-    mesh.material.colorWrite = false; mesh.material.depthWrite = false; mesh.material.needsUpdate = true; // la superficie original ya no se pinta: la sustituye el reflejo
+    // el blanco de «Vista de aristas» lo comparten todas las piezas: apagarlo aquí hacía desaparecer paredes, logo, lamas…
+    const mat = mesh.material, antes = mat.userData?.compartido ? null : { mat, cw: mat.colorWrite, dw: mat.depthWrite };
+    if (antes) { mat.colorWrite = false; mat.depthWrite = false; mat.needsUpdate = true; } // la superficie original ya no se pinta: la sustituye el reflejo
     scene.add(refl); a.planosEsp.push({ reflector: refl, mesh, antes });
   }
 }

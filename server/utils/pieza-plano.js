@@ -33,7 +33,31 @@ export function huellaPieza(c, m, nodosRaiz) {
   return [P(s0, d0), P(s1, d0), P(s1, d1), P(s0, d1)];
 }
 
-// Aplica { s0, y0, w, h, d } a la pieza en el plano y en el modelo 3D guardado. Devuelve la pieza (o null si no existe)
+const plantas3d = data => { const m3 = data.modelo3d; return m3 ? (m3.plantas || [m3]) : []; };
+
+// Quita la pieza del plano y del modelo 3D. Devuelve lo quitado con su sitio en las listas, para poder reponerlo (o null si no existe)
+export function quitaPieza(data, contenedores, piezaId) {
+  const saca = (listas, col) => listas.flatMap((c, ic) => {
+    const i = Array.isArray(c?.[col]) ? c[col].findIndex(x => x?.id === piezaId) : -1;
+    return i < 0 ? [] : [{ ic, i, x: c[col].splice(i, 1)[0] }];
+  });
+  const mm = saca(contenedores, 'mm');
+  return mm.length ? { id: piezaId, mm, m3: saca(plantas3d(data), 'a_medida') } : null;
+}
+
+// Deshace quitaPieza. Devuelve true si la ha repuesto
+export function reponPieza(data, contenedores, quitada) {
+  const mete = (listas, col, sitios) => (Array.isArray(sitios) ? sitios : []).filter(({ ic, i, x } = {}) => {
+    const c = listas[ic]; if (!c || !x || typeof x !== 'object' || !x.id || x.id !== quitada.id) return false;
+    if (!Array.isArray(c[col])) c[col] = [];
+    if (c[col].some(y => y?.id === x.id)) return false;
+    c[col].splice(Math.max(0, Math.min(c[col].length, parseInt(i, 10) || 0)), 0, x); return true;
+  }).length;
+  const n = mete(contenedores, 'mm', quitada?.mm); if (n) mete(plantas3d(data), 'a_medida', quitada.m3);
+  return n > 0;
+}
+
+// Aplica { s0, y0, w, h, d, txt } a la pieza en el plano y en el modelo 3D guardado. Devuelve la pieza (o null si no existe)
 export function cambiaPieza(data, contenedores, piezaId, cambios) {
   const n = k => { const v = parseFloat(cambios?.[k]); return Number.isFinite(v) ? Math.round(v * 10) / 10 : null; };
   let hecha = null, pts = null;
@@ -45,10 +69,14 @@ export function cambiaPieza(data, contenedores, piezaId, cambios) {
     if (n('y0') != null) m.y0 = Math.max(0, Math.min(1500, n('y0')));
     if (n('h') != null) m.h = Math.max(2, Math.min(1500, n('h')));
     if (n('d') != null) m.d = Math.max(0.5, Math.min(500, n('d')));
+    if (typeof cambios?.txt === 'string' && ['frase', 'cort'].includes(m.k)) {
+      m.txt1 = cambios.txt.split(/[|\n]/).map(t => t.trim()).filter(Boolean).join('|').slice(0, 300);
+      if (m.k === 'cort') { if (m.txt1) delete m.sinTxt; else m.sinTxt = true; }
+    }
     hecha = m; pts = huellaPieza(c, m, data.nodes);
   }
   if (!hecha) return null;
   const m3 = data.modelo3d;
-  if (m3 && pts) for (const p of m3.plantas || [m3]) for (const am of p?.a_medida || []) if (am.id === piezaId) { am.pts = pts; am.z0 = r2(hecha.y0 || 0); am.z1 = r2((hecha.y0 || 0) + hecha.h); }
+  if (m3 && pts) for (const p of m3.plantas || [m3]) for (const am of p?.a_medida || []) if (am.id === piezaId) { am.pts = pts; am.z0 = r2(hecha.y0 || 0); am.z1 = r2((hecha.y0 || 0) + hecha.h); if (['frase', 'cort'].includes(hecha.k)) am.txt = hecha.sinTxt ? '' : (hecha.txt1 || ''); }
   return hecha;
 }

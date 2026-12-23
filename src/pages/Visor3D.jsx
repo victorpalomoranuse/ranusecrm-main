@@ -2522,6 +2522,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const setSeleccion = cliente ? () => {} : setSeleccionR; // en modo cliente no se puede seleccionar nada
   const [pieza, setPieza] = useState(null); // pieza a medida del plano (logo, lamas, jardinera, espejo…) cogida en el 3D: { id, nombre, s0, w, y0, h, d }
   const [piezaAntes, setPiezaAntes] = useState([]); // sitios anteriores, para deshacer
+  const [piezasQuitadas, setPiezasQuitadas] = useState([]); // piezas quitadas desde el 3D, para recuperarlas
+  const quitarPiezaRef = useRef(null);
   const colaPieza = useRef(Promise.resolve()), piezaActivaRef = useRef(null), guardaPiezaRef = useRef(null);
   const [objs, setObjs] = useState([]);            // objetos de la escena 3D
   const objsRef = useRef([]);
@@ -2996,6 +2998,22 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     }).catch(er => setAviso(er.response?.data?.error || 'No se pudo mover la pieza')).then(() => { if (!piezaActivaRef.current?.()) return api3d.current.recargar?.(); });
   };
   guardaPiezaRef.current = guardaPieza;
+  const recargaTrasPieza = () => { if (!piezaActivaRef.current?.()) return api3d.current.recargar?.(); };
+  const quitarPieza = p => {
+    setPieza(null); setPiezaAntes([]); api3d.current.verPieza?.(p.id, false);
+    colaPieza.current = colaPieza.current.then(() => api.delete('/medicion/' + id + '/pieza/' + encodeURIComponent(p.id))).then(r => {
+      setPiezasQuitadas(l => [...l, { nombre: p.nombre || 'Pieza', quitada: r.data.quitada }].slice(-20));
+      setGuardado('Quitada del plano ✓ (si tienes Planos abierto, recárgalo)');
+    }).catch(er => { api3d.current.verPieza?.(p.id, true); setAviso(er.response?.data?.error || 'No se pudo quitar la pieza'); }).then(recargaTrasPieza);
+  };
+  quitarPiezaRef.current = quitarPieza;
+  const recuperarPieza = () => {
+    const u = piezasQuitadas[piezasQuitadas.length - 1]; if (!u) return;
+    setPiezasQuitadas(l => l.filter(x => x !== u));
+    colaPieza.current = colaPieza.current.then(() => api.post('/medicion/' + id + '/pieza/reponer', { quitada: u.quitada })).then(() => setGuardado('Recuperada ✓'))
+      .catch(er => { setPiezasQuitadas(l => [...l, u]); setAviso(er.response?.data?.error || 'No se pudo recuperar la pieza'); }).then(recargaTrasPieza);
+  };
+  const deshacerPieza = () => { const { id: _i, nombre: _n, ...v } = piezaAntes[piezaAntes.length - 1]; guardaPieza(pieza, v, true); };
   useEffect(() => { if (selObj || seleccion || modoRender) setPieza(null); }, [selObj, seleccion, modoRender]);
 
   useEffect(() => { document.title = 'Vista 3D · Ranuse'; }, []);
@@ -3290,7 +3308,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     api3d.current.recargar = () => { ultima = null; firmaPlano = undefined; return cargar(); };
     // El plano se edita en otra pestaña: se mira si ha cambiado cada pocos segundos
     // (antes se descargaba el plano entero cada 6 s; ahora solo su fecha, y el plano entero únicamente si ha cambiado)
-    const reloj = cliente ? null : setInterval(() => { if (document.hidden) return; api.get('/medicion/' + id + '/version').then(r => { if (vivo && r.data?.updated !== ultima) cargar(); }).catch(() => {}); }, 8000);
+    const reloj = cliente ? null : setInterval(() => { if (document.hidden || piezaActivaRef.current?.()) return; api.get('/medicion/' + id + '/version').then(r => { if (vivo && r.data?.updated !== ultima) cargar(); }).catch(() => {}); }, 8000);
 
     // Clic en una máquina: se resalta y se enseña su ficha
     let sel = null;
@@ -3606,6 +3624,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     };
     const onTecla = e => {
       if (cliente) return;
+      if (piezaMov && e.key === 'Escape') { cancelaPieza(); return; }
       if (!enCampo(e) && api3d.current.modelador?.key(e)) return;
       if (herrRef.current === 'focoC' && (e.key === 'Escape' || e.key === 'Enter')) { setHerr('sel'); return; }
       if (herrRef.current === 'muro' && (e.key === 'Escape' || e.key === 'Enter')) { terminarMuros(); return; }
@@ -3758,7 +3777,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       });
       const am = mejor?.g.userData.am, mu = am && muroPorId(am.muro); if (!mu) return false;
       const L = Math.hypot(mu.b[0] - mu.a[0], mu.b[1] - mu.a[1]) || 1, ux = (mu.b[0] - mu.a[0]) / L, uy = (mu.b[1] - mu.a[1]) / L, [A, B, , D] = am.pts;
-      const d = Math.hypot(D[0] - A[0], D[1] - A[1]) || 1, ficha = { id: am.id, nombre: am.nombre, s0: Math.round(((A[0] - mu.a[0]) * ux + (A[1] - mu.a[1]) * uy) * 10) / 10, w: Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) * 10) / 10, y0: am.z0, h: Math.round((am.z1 - am.z0) * 10) / 10, d: Math.round(d * 10) / 10 };
+      const d = Math.hypot(D[0] - A[0], D[1] - A[1]) || 1, ficha = { id: am.id, nombre: am.nombre, s0: Math.round(((A[0] - mu.a[0]) * ux + (A[1] - mu.a[1]) * uy) * 10) / 10, w: Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) * 10) / 10, y0: am.z0, h: Math.round((am.z1 - am.z0) * 10) / 10, d: Math.round(d * 10) / 10, ...(['frase', 'cort'].includes(am.k) ? { txt: am.txt || '' } : {}) };
       const plano = new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3((D[0] - A[0]) / d, 0, (D[1] - A[1]) / d), mejor.g.localToWorld(new THREE.Vector3(0, 0, d * CM)));
       const p0 = new THREE.Vector3(); if (!rayo.ray.intersectPlane(plano, p0)) return false;
       setSelObj(null); setMulti({ base: null, ids: [] }); setSeleccion(null); setSelAcab(null); setSelHueco(null); setLuzSel(null);
@@ -3767,8 +3786,14 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       piezaMov = { g: mejor.g, am, ficha, plano, p0, ux, uy, L, H: mu.h || api3d.current.modelo?.altura || 260, pos0: mejor.g.position.clone(), x: e.clientX, y: e.clientY, fijaY: !(am.z0 > 0.5), nuevo: null };
       ctrl.enabled = false; e.stopPropagation(); return true;
     };
+    const verGrupoPieza = pid => { let g = null; raiz.traverse(o => { if (o.userData.am?.id === pid) g = o; }); return g; };
+    api3d.current.verPieza = (pid, ver) => { const g = verGrupoPieza(pid); if (g) { g.visible = ver; api3d.current.despertar?.(); } };
+    const cancelaPieza = () => { const m = piezaMov; if (!m) return; piezaMov = null; ctrl.enabled = true; m.g.position.copy(m.pos0); setMedidaMuro(''); api3d.current.despertar?.(); };
     const muevePieza = e => {
       const m = piezaMov, q = new THREE.Vector3();
+      // si el plano se ha recargado con la pieza cogida, se sigue con la recién dibujada
+      let raizG = m.g; while (raizG && raizG !== raiz) raizG = raizG.parent;
+      if (!raizG) { const g = verGrupoPieza(m.am.id); if (g) { m.g = g; m.am = g.userData.am; m.pos0 = g.position.clone(); } }
       if (!m.nuevo && Math.hypot(e.clientX - m.x, e.clientY - m.y) < 4) return;
       const r = dom.getBoundingClientRect();
       p2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -3781,12 +3806,20 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       setMedidaMuro('A ' + Math.round(s0) + ' cm del extremo de la pared · a ' + Math.round(y0) + ' cm del suelo'); api3d.current.despertar?.();
     };
     const sueltaPieza = () => {
-      const m = piezaMov; piezaMov = null; ctrl.enabled = true; if (!m.nuevo) return; setMedidaMuro('');
+      const m = piezaMov;
+      // con Mover también vale clic, llevarla y clic (como en SketchUp), sin mantener pulsado
+      if (!m.nuevo && !m.pegada && herrRef.current === 'mover') { m.pegada = true; setMedidaMuro('Lleva la pieza y haz clic para dejarla · Esc cancela'); return; }
+      piezaMov = null; ctrl.enabled = true; setMedidaMuro(''); if (!m.nuevo) return;
       const f = m.ficha, ds = m.nuevo.s0 - f.s0, dy = m.nuevo.y0 - f.y0; if (!ds && !dy) return;
       m.am.pts = m.am.pts.map(([x, y]) => [x + ds * m.ux, y + ds * m.uy]); m.am.z0 += dy; m.am.z1 += dy;
       guardaPiezaRef.current?.(f, m.nuevo);
     };
+    // con texto seleccionado en la página, el navegador se quedaba con el arrastre y no se movía nada
+    const sinArrastreNativo = e => e.preventDefault();
     const onDownD = e => {
+      if (e.button === 0) window.getSelection?.()?.removeAllRanges();
+      if (piezaMov) { if (e.button === 0) { if (piezaMov.pegada) sueltaPieza(); e.stopPropagation(); } return; }
+      if (e.button === 0 && herrRef.current === 'borra' && cogePieza(e)) { const f = piezaMov.ficha; piezaMov = null; ctrl.enabled = true; quitarPiezaRef.current?.(f); return; }
       if (e.button !== 0 || ['orbita', 'mano'].includes(herrRef.current)) return;
       if (herrRef.current === 'mover' && !modelador.movActivo() && cogePieza(e)) return;
       if (api3d.current.modelador?.down(e)) { e.stopPropagation(); return; }
@@ -3974,7 +4007,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       }
     };
     const onUpD = e => {
-      if (piezaMov) { sueltaPieza(); return; }
+      if (piezaMov) { if (e.button === 0 && !piezaMov.pegada) sueltaPieza(); return; }
       if (espacioRef.current === 'modelado') {
         if (e.button !== 0) return;
         if (e.target !== dom && modelador.activo()) { modelador.soltarFuera(); return; }
@@ -4120,10 +4153,11 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         if (a.mov && a.cx != null) setObjs(prev => prev.map(x => { if (x.id === a.id) return { ...x, cx: a.cx, cy: a.cy, ...(a.rot !== undefined ? { rot: a.rot } : {}) }; const q = a.otros.find(t => t.id === x.id); return q ? { ...x, cx: a.cx + q.dx0, cy: a.cy + q.dy0 } : x; }));
       }
     };
-    const cancelaModelo = () => { if (espacioRef.current === 'modelado') modelador.salir(); };
+    const cancelaModelo = () => { cancelaPieza(); if (espacioRef.current === 'modelado') modelador.salir(); };
     window.addEventListener('blur', cancelaModelo);
     window.addEventListener('pointercancel', cancelaModelo);
     if (!cliente) el.addEventListener('pointerdown', onDownD, true);
+    if (!cliente) dom.addEventListener('dragstart', sinArrastreNativo);
     if (!cliente) window.addEventListener('pointermove', onMoveD);
     if (!cliente) window.addEventListener('pointerup', onUpD);
 
@@ -6128,6 +6162,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (escribiendo) return;
       const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
       if ((tag === 'input' || tag === 'select') && !(ctrl && (k === 'z' || k === 'y'))) return;
+      if (ctrl && k === 'z' && !e.shiftKey && !selObj && !seleccion && (pieza ? piezaAntes.length : piezasQuitadas.length)) { e.preventDefault(); if (pieza) deshacerPieza(); else recuperarPieza(); return; }
       if (ctrl && k === 'z' && !e.shiftKey) { e.preventDefault(); deshacer(); return; }
       if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); rehacer(); return; }
       if (modoRender && ((ctrl && k === 'd') || ['delete', 'backspace', 'r', 'h'].includes(k) || (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'pageup', 'pagedown'].includes(k) && !luzSel))) return; // modo render: el modelo no se edita con el teclado
@@ -6140,6 +6175,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         if (sk) { e.preventDefault(); sk(); return; }
       }
       if (k === 'h' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); ocultarRef.current?.(); return; }
+      if ((k === 'delete' || k === 'backspace') && !selObj && !seleccion && pieza) { e.preventDefault(); quitarPieza(pieza); return; }
       if ((k === 'delete' || k === 'backspace') && !selObj && seleccion) { e.preventDefault(); eliminarEquipo(); return; }
       if ((k === 'delete' || k === 'backspace') && selObj) { e.preventDefault(); if ([selObj, ...selExtra].some(i => objs.find(x => x.id === i)?.bloqueado)) { setAviso('Hay objetos bloqueados 🔒: desbloquéalos en su ficha para borrarlos.'); return; } if (selExtra.length) borrarSel(); else borrar(selObj); return; }
       if (selExtra.length && !ctrl && ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'pageup', 'pagedown'].includes(k)) {
@@ -6162,7 +6198,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (cmdTecla) { e.preventDefault(); cmdTecla.f(); }
       else if (k === 'escape' && cmdPal) setCmdPal(null);
       else if (k === 'escape' && alz) { if (vistaToolRef.current) setVistaTool(null); else salirAlzado(); }
-      else if (k === 'escape') { setSelObj(null); setSelAcab(null); setSelHueco(null); setLuzSel(null); setSeleccion(null); api3d.current.limpiarSel?.(); }
+      else if (k === 'escape') { setPieza(null); setSelObj(null); setSelAcab(null); setSelHueco(null); setLuzSel(null); setSeleccion(null); api3d.current.limpiarSel?.(); }
       else if (k === ' ') { e.preventDefault(); document.activeElement?.blur?.(); setHerr('sel'); }
     };
     if (!cliente) window.addEventListener('keydown', onKey);
@@ -7570,6 +7606,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const a = api3d.current; if (!a.scene || estado !== 'listo' || !estiloSk || !modelado || !a.raiz || herr === 'pincel' || matAbierto) return; /* al pintar con materiales se ven los materiales reales, no el blanco de Modelar */
     const L = { mats: [], lineas: [], bg: a.scene.background, base: a.base ? a.base.visible : null, luces: [] };
     const blanco = new THREE.MeshLambertMaterial({ color: 0xf5f5f3, side: THREE.DoubleSide }), lineaM = new THREE.LineBasicMaterial({ color: 0x151515 });
+    blanco.userData.compartido = true;
     const enEquipo = o => { for (let q = o; q; q = q.parent) if (q.userData && (q.userData.equipo || q.userData.cuerpoDe)) return true; return false; };
     const ayudasG = [a.gizmoG, a.cotasG, a.nodoG, a.guiaG].filter(Boolean), enAyuda = o => { for (let q = o; q; q = q.parent) if (ayudasG.includes(q)) return true; return false; };
     const pon = raiz => raiz && raiz.traverse(o => {
@@ -11944,13 +11981,29 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       {pieza && !objSel && !seleccion && (
         <div style={{ position: 'absolute', right: 12, top: 56, width: 230, background: 'rgba(20,20,20,0.92)', color: '#fff', borderRadius: 8, padding: '10px 14px 12px', fontSize: 13, lineHeight: 1.5 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}><div style={{ fontWeight: 700, flex: 1 }}>{pieza.nombre || 'Pieza'}</div><button style={btn} onClick={() => setPieza(null)}>✕</button></div>
-          <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 8 }}>Arrástrala por la pared (Alt: de 1 en 1 cm)</div>
+          <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 8 }}>Mantén pulsado el ratón y arrástrala por la pared (Alt: de 1 en 1 cm)</div>
+          {pieza.txt !== undefined && (
+            <label style={{ display: 'block', marginBottom: 8 }}>Texto
+              <textarea key={pieza.id + pieza.txt} defaultValue={pieza.txt.split('|').join('\n')} rows={3} maxLength={300} placeholder="Escribe la frase" style={{ width: '100%', boxSizing: 'border-box', background: '#2a2a2a', color: '#fff', border: '1px solid #555', borderRadius: 4, padding: '5px 7px', font: 'inherit', resize: 'vertical' }}
+                onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.blur(); } }}
+                onBlur={e => { const t = e.target.value.split('\n').map(x => x.trim()).filter(Boolean).join('|'); if (t !== pieza.txt) guardaPieza(pieza, { txt: t }); }} />
+              <span style={{ fontSize: 11, opacity: 0.65 }}>Enter guarda · Mayús + Enter, otra línea</span>
+            </label>)}
           {[['s0', 'Desde el extremo'], ['y0', 'Altura al suelo'], ['w', 'Ancho'], ['h', 'Alto'], ['d', 'Fondo']].map(([k, t]) => (
             <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}><span style={{ flex: 1 }}>{t}</span>
               <input key={pieza.id + k + pieza[k]} defaultValue={Math.round(pieza[k] * 10) / 10} inputMode="decimal" style={{ width: 64, background: '#2a2a2a', color: '#fff', border: '1px solid #555', borderRadius: 4, padding: '3px 6px', textAlign: 'right' }}
                 onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') e.currentTarget.blur(); }}
                 onBlur={e => { const n = parseFloat(e.target.value.replace(',', '.')); if (!Number.isFinite(n) || n < 0 || Math.abs(n - pieza[k]) < 0.06) return; guardaPieza(pieza, { [k]: n }); }} /> cm</label>))}
-          {piezaAntes.length > 0 && <button style={{ ...btn, marginTop: 6 }} onClick={() => { const a = piezaAntes[piezaAntes.length - 1], { id: _i, nombre: _n, ...v } = a; guardaPieza(pieza, v, true); }}>↶ Deshacer</button>}
+          <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
+            {piezaAntes.length > 0 && <button style={{ ...btn, flex: 1 }} onClick={deshacerPieza}>↶ Deshacer</button>}
+            <button style={{ ...btn, flex: 1, background: '#7a2b2b' }} title="También con la tecla Supr" onClick={() => quitarPieza(pieza)}>Quitar</button>
+          </div>
+        </div>
+      )}
+      {!pieza && piezasQuitadas.length > 0 && !objSel && !seleccion && !modoRender && (
+        <div style={{ position: 'absolute', right: 12, top: 56, width: 230, background: 'rgba(20,20,20,0.92)', color: '#fff', borderRadius: 8, padding: '10px 14px 12px', fontSize: 13, lineHeight: 1.5 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}><div style={{ flex: 1 }}>Quitada: <b>{piezasQuitadas[piezasQuitadas.length - 1].nombre}</b></div><button style={btn} onClick={() => setPiezasQuitadas([])}>✕</button></div>
+          <button style={{ ...btn, width: '100%' }} onClick={recuperarPieza}>↶ Recuperar{piezasQuitadas.length > 1 ? ' (' + piezasQuitadas.length + ')' : ''}</button>
         </div>
       )}
       {seleccion && !objSel && (

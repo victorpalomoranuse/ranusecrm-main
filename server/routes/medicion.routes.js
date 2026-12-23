@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import compression from 'compression';
 import { supabase } from '../config/supabase.js';
 import { registraOps3d, reaplicaOps3d } from '../utils/cambios3d.js';
-import { cambiaPieza } from '../utils/pieza-plano.js';
+import { cambiaPieza, quitaPieza, reponPieza } from '../utils/pieza-plano.js';
 import { authenticateToken, requirePermission, requireAdminSuperior } from '../middleware/auth.middleware.js';
 import { cantidadesDePlano, filasEscena3d } from '../utils/planos.js';
 import { disenadorDe, proyectoEsDe, proyectosDe } from '../utils/asignados.js';
@@ -1902,10 +1902,40 @@ router.patch('/:id/pieza', async (req, res) => {
     if (!m) return res.status(404).json({ error: 'No he encontrado esa pieza en el plano' });
     const { error } = await guardaPlano(req.params.id, data);
     if (error) throw error;
-    res.json({ ok: true, pieza: { s0: m.s0, w: m.s1 - m.s0, y0: m.y0 || 0, h: m.h, d: m.d || 10 } });
+    res.json({ ok: true, pieza: { s0: m.s0, w: m.s1 - m.s0, y0: m.y0 || 0, h: m.h, d: m.d || 10, ...(['frase', 'cort'].includes(m.k) ? { txt: m.sinTxt ? '' : (m.txt1 || '') } : {}) } });
   } catch (err) {
     console.error('medicion pieza:', err);
     res.status(500).json({ error: 'No se pudo mover la pieza en el plano' });
+  }
+});
+
+// Quitar del plano, desde el 3D, una pieza a medida; la respuesta lleva lo quitado para poder recuperarla
+router.delete('/:id/pieza/:piezaId', async (req, res) => {
+  try {
+    const { data: fila } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle();
+    if (!fila) return res.status(404).json({ error: 'Plano no encontrado' });
+    const data = fila.data || {}, quitada = quitaPieza(data, contenedoresPlano(data), req.params.piezaId);
+    if (!quitada) return res.status(404).json({ error: 'No he encontrado esa pieza en el plano' });
+    const { error } = await guardaPlano(req.params.id, data);
+    if (error) throw error;
+    res.json({ ok: true, quitada });
+  } catch (err) {
+    console.error('medicion pieza quitar:', err);
+    res.status(500).json({ error: 'No se pudo quitar la pieza del plano' });
+  }
+});
+router.post('/:id/pieza/reponer', async (req, res) => {
+  try {
+    const { data: fila } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle();
+    if (!fila) return res.status(404).json({ error: 'Plano no encontrado' });
+    const data = fila.data || {};
+    if (!reponPieza(data, contenedoresPlano(data), req.body?.quitada)) return res.status(400).json({ error: 'No se pudo recuperar esa pieza' });
+    const { error } = await guardaPlano(req.params.id, data);
+    if (error) throw error;
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('medicion pieza reponer:', err);
+    res.status(500).json({ error: 'No se pudo recuperar la pieza' });
   }
 });
 
