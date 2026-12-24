@@ -229,6 +229,9 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
         else g.drawImage(lienzo.current, 0, 0, tw, th);
         mascara = mk.toDataURL('image/png');
       }
+      // Gemini sí admite el formato real de la imagen: sin zona pintada se le manda sin estirar y con más detalle
+      let imagenGemini = null;
+      if (!pintado && !altaResolucion && !directo) { const k = Math.min(1, 2048 / Math.max(W0, H0)); imagenGemini = aDataUrl(base, Math.round(W0 * k), Math.round(H0 * k), 'image/jpeg', 0.95); }
       let coherencia = [];
       if (coh.length) {
         for (const gid of coh) { const g = galeria.find(x => x.id === gid); if (!g) continue; try { const u = g.url || g.thumb, im = await carga(u + (String(u).includes('?') ? '&' : '?') + 'cors=1'), k = Math.min(1, 1024 / Math.max(im.naturalWidth, im.naturalHeight)); coherencia.push(aDataUrl(im, Math.round(im.naturalWidth * k), Math.round(im.naturalHeight * k), 'image/jpeg', 0.9)); } catch { if (directo) throw new Error('No se pudo cargar la vista de referencia «' + (g.nombre || 'Render') + '».'); } }
@@ -259,7 +262,7 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
       const motores = motor === 'ambos' ? ['openai', 'gemini'] : [motor];
       const resultados = respuesta ? [respuesta] : await Promise.all(motores.map(async mo => {
         try {
-          const r = await api.post('/render-ia/editar', { imagen, mascara, instruccion: orden, libre, grande: libre && panorama && !rec, referencias: calidadSola ? [] : refs, calidad: calidadSola, altaResolucion, coherencia, motor: mo, panorama: panorama && !rec }, { timeout: 280000 });
+          const r = await api.post('/render-ia/editar', { imagen: mo === 'gemini' && imagenGemini ? imagenGemini : imagen, mascara, instruccion: orden, libre, grande: libre && panorama && !rec, referencias: calidadSola ? [] : refs, calidad: calidadSola, altaResolucion, coherencia, motor: mo, panorama: panorama && !rec }, { timeout: 280000 });
           const sal = await carga(r.data.imagen);
           // Gemini puede devolver otra proporción o tamaño: siempre se vuelve al tamaño del original
           let url = null;

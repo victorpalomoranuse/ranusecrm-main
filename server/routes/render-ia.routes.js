@@ -2,6 +2,7 @@ import express from 'express';
 import sharp from 'sharp';
 import { authenticateToken, requirePermission } from '../middleware/auth.middleware.js';
 import { callClaude } from '../utils/anthropic.js';
+import { cuantoCambia } from '../utils/cambio-imagen.js';
 
 // Render fotorrealista con IA de imágenes (Gemini, «Nano Banana»): recibe la imagen del visor 3D
 // (render limpio con materiales y luz) más la paleta de colores y devuelve la imagen mejorada.
@@ -271,7 +272,7 @@ router.post('/conversa', async (req, res) => {
       const u = mensajes[mensajes.length - 1];
       u.content = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img64 } }, { type: 'text', text: u.content }];
     }
-    const sistema = 'Eres director de arte de interiorismo y ayudas a un diseñador a retocar un render conversando con él, en español. La imagen adjunta es la versión ACTUAL. Tu trabajo: entender lo que quiere (teniendo en cuenta lo hablado antes) y escribir la instrucción que recibirá una IA de edición de imagen. La instrucción debe ser concreta y decidida: dónde exactamente (descríbelo según se ve en la imagen), qué cambia, materiales, texturas, luz y acabado realista, y qué se conserva. Puedes proponer los detalles que hagan que quede como una fotografía de interiorismo, sin añadir objetos que no haya pedido. La IA de imagen no recuerda la conversación: la instrucción debe entenderse sola.' + (req.body?.panorama === true ? ' La imagen es un panorama 360° equirrectangular: las líneas curvas son normales.' : '') + ' Si da un código de color (NCS, RAL, Pantone; al dictar puede llegar partido, p. ej. «NCS 2005 y 50R» es NCS S 2005-Y50R), pon en la instrucción el código, el color descrito con palabras y su HEX aproximado. Contesta EXACTAMENTE con este formato, sin nada más:\nRESPUESTA: una o dos frases cortas y llanas al diseñador\nINSTRUCCION: la instrucción completa, máximo 3500 caracteres; si el diseñador ha escrito un encargo largo con varios puntos, recógelos TODOS con sus colores, medidas y prohibiciones, sin resumir ninguno\nSi el mensaje es solo una pregunta o falta un dato imprescindible, deja INSTRUCCION vacía y contéstale o pregúntale en RESPUESTA.';
+    const sistema = 'Eres director de arte de interiorismo y ayudas a un diseñador a retocar un render conversando con él, en español. La imagen adjunta es la versión ACTUAL. Tu trabajo: entender lo que quiere (teniendo en cuenta lo hablado antes) y escribir la instrucción que recibirá una IA de edición de imagen. La instrucción debe ser concreta y decidida: dónde exactamente (descríbelo según se ve en la imagen), qué cambia, materiales, texturas, luz y acabado realista, y qué se conserva. Empieza SIEMPRE por el cambio principal, nombrando qué hay ahora en esa zona y que hay que borrarlo y volver a dibujarlo entero (la IA de imagen tiende a dejarlo todo igual); lo que se conserva va al final y en una sola frase corta. Si el diseñador repite una petición o se queja de que no ha cambiado, sé mucho más radical que la vez anterior. Puedes proponer los detalles que hagan que quede como una fotografía de interiorismo, sin añadir objetos que no haya pedido. La IA de imagen no recuerda la conversación: la instrucción debe entenderse sola.' + (req.body?.panorama === true ? ' La imagen es un panorama 360° equirrectangular: las líneas curvas son normales.' : '') + ' Si da un código de color (NCS, RAL, Pantone; al dictar puede llegar partido, p. ej. «NCS 2005 y 50R» es NCS S 2005-Y50R), pon en la instrucción el código, el color descrito con palabras y su HEX aproximado. Contesta EXACTAMENTE con este formato, sin nada más:\nRESPUESTA: una o dos frases cortas y llanas al diseñador\nINSTRUCCION: la instrucción completa, máximo 3500 caracteres; si el diseñador ha escrito un encargo largo con varios puntos, recógelos TODOS con sus colores, medidas y prohibiciones, sin resumir ninguno\nSi el mensaje es solo una pregunta o falta un dato imprescindible, deja INSTRUCCION vacía y contéstale o pregúntale en RESPUESTA.';
     const rc = await callClaude({ system: sistema, maxTokens: 4000, messages: mensajes });
     const salida = (rc.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
     if (!salida) { console.error('render-ia conversa: respuesta vacía', rc.stop_reason); return res.status(502).json({ error: 'La IA no ha contestado, prueba otra vez' }); }
@@ -354,6 +355,20 @@ router.post('/editar', async (req, res) => {
       const ps = jg?.candidates?.[0]?.content?.parts || [], im = ps.find(p => p.inlineData?.data || p.inline_data?.data);
       if (!im) return res.status(502).json({ error: 'Gemini no ha devuelto ninguna imagen' + (ps.find(p => p.text)?.text ? ': ' + ps.find(p => p.text).text.slice(0, 200) : '') });
       b64g = (im.inlineData || im.inline_data).data;
+      // A veces Gemini devuelve la misma imagen casi sin tocar: en modo chat se detecta y se repite UNA vez pidiéndolo con más decisión; se queda la que más cambia
+      if (req.body?.libre === true && !soloCalidad && !mk && req.body?.panorama !== true) {
+        try {
+          const orig = Buffer.from(m[2], 'base64'), c1 = await cuantoCambia(orig, Buffer.from(b64g, 'base64'));
+          if (c1 < 9.5) {
+            partes.push({ text: 'ATENCIÓN: en el intento anterior devolviste la primera imagen prácticamente igual y no sirve. El cambio pedido tiene que verse a simple vista. Borra por completo lo que haya ahora en la zona que se pide cambiar y vuelve a dibujarla desde cero según la descripción, aunque quede muy distinta de como estaba. Fuera de esa zona, conserva el encuadre y la posición de las cosas.' });
+            const { rg: r2, jg: j2 } = await llamarG({ aspectRatio: prop, imageSize: req.body?.grande === true ? '4K' : eco ? '1K' : '2K' });
+            const im2 = r2.ok && (j2?.candidates?.[0]?.content?.parts || []).find(p => p.inlineData?.data || p.inline_data?.data);
+            const d2 = im2 && (im2.inlineData || im2.inline_data).data, c2 = d2 ? await cuantoCambia(orig, Buffer.from(d2, 'base64')) : 0;
+            console.log('render-ia editar Gemini: casi sin cambios (' + c1.toFixed(1) + '), repetido: ' + c2.toFixed(1));
+            if (c2 > c1) b64g = d2;
+          }
+        } catch (e5) { console.error('render-ia editar (repetir):', e5.message); }
+      }
     }
     const llamar = async ({ fidelidad = true, conRefs = true } = {}) => {
       const fd = new FormData();
