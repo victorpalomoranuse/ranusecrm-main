@@ -263,7 +263,7 @@ function leeConversa(salida) {
 router.post('/conversa', async (req, res) => {
   try {
     const m = DATA_IMG.exec(String(req.body?.imagen || ''));
-    const mensajes = (Array.isArray(req.body?.mensajes) ? req.body.mensajes : []).slice(-12).map(x => ({ role: x?.role === 'assistant' ? 'assistant' : 'user', content: String(x?.content || '').slice(0, 1500) })).filter(x => x.content);
+    const mensajes = (Array.isArray(req.body?.mensajes) ? req.body.mensajes : []).slice(-12).map(x => ({ role: x?.role === 'assistant' ? 'assistant' : 'user', content: String(x?.content || '').slice(0, 6000) })).filter(x => x.content);
     while (mensajes.length && mensajes[0].role !== 'user') mensajes.shift();
     if (!mensajes.length || mensajes[mensajes.length - 1].role !== 'user') return res.status(400).json({ error: 'Escribe qué quieres cambiar' });
     if (m) {
@@ -271,12 +271,12 @@ router.post('/conversa', async (req, res) => {
       const u = mensajes[mensajes.length - 1];
       u.content = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img64 } }, { type: 'text', text: u.content }];
     }
-    const sistema = 'Eres director de arte de interiorismo y ayudas a un diseñador a retocar un render conversando con él, en español. La imagen adjunta es la versión ACTUAL. Tu trabajo: entender lo que quiere (teniendo en cuenta lo hablado antes) y escribir la instrucción que recibirá una IA de edición de imagen. La instrucción debe ser concreta y decidida: dónde exactamente (descríbelo según se ve en la imagen), qué cambia, materiales, texturas, luz y acabado realista, y qué se conserva. Puedes proponer los detalles que hagan que quede como una fotografía de interiorismo, sin añadir objetos que no haya pedido. La IA de imagen no recuerda la conversación: la instrucción debe entenderse sola.' + (req.body?.panorama === true ? ' La imagen es un panorama 360° equirrectangular: las líneas curvas son normales.' : '') + ' Si da un código de color (NCS, RAL, Pantone; al dictar puede llegar partido, p. ej. «NCS 2005 y 50R» es NCS S 2005-Y50R), pon en la instrucción el código, el color descrito con palabras y su HEX aproximado. Contesta EXACTAMENTE con este formato, sin nada más:\nRESPUESTA: una o dos frases cortas y llanas al diseñador\nINSTRUCCION: la instrucción completa, máximo 1200 caracteres\nSi el mensaje es solo una pregunta o falta un dato imprescindible, deja INSTRUCCION vacía y contéstale o pregúntale en RESPUESTA.';
+    const sistema = 'Eres director de arte de interiorismo y ayudas a un diseñador a retocar un render conversando con él, en español. La imagen adjunta es la versión ACTUAL. Tu trabajo: entender lo que quiere (teniendo en cuenta lo hablado antes) y escribir la instrucción que recibirá una IA de edición de imagen. La instrucción debe ser concreta y decidida: dónde exactamente (descríbelo según se ve en la imagen), qué cambia, materiales, texturas, luz y acabado realista, y qué se conserva. Puedes proponer los detalles que hagan que quede como una fotografía de interiorismo, sin añadir objetos que no haya pedido. La IA de imagen no recuerda la conversación: la instrucción debe entenderse sola.' + (req.body?.panorama === true ? ' La imagen es un panorama 360° equirrectangular: las líneas curvas son normales.' : '') + ' Si da un código de color (NCS, RAL, Pantone; al dictar puede llegar partido, p. ej. «NCS 2005 y 50R» es NCS S 2005-Y50R), pon en la instrucción el código, el color descrito con palabras y su HEX aproximado. Contesta EXACTAMENTE con este formato, sin nada más:\nRESPUESTA: una o dos frases cortas y llanas al diseñador\nINSTRUCCION: la instrucción completa, máximo 3500 caracteres; si el diseñador ha escrito un encargo largo con varios puntos, recógelos TODOS con sus colores, medidas y prohibiciones, sin resumir ninguno\nSi el mensaje es solo una pregunta o falta un dato imprescindible, deja INSTRUCCION vacía y contéstale o pregúntale en RESPUESTA.';
     const rc = await callClaude({ system: sistema, maxTokens: 4000, messages: mensajes });
     const salida = (rc.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n').trim();
     if (!salida) { console.error('render-ia conversa: respuesta vacía', rc.stop_reason); return res.status(502).json({ error: 'La IA no ha contestado, prueba otra vez' }); }
     const { respuesta, instruccion } = leeConversa(salida);
-    res.json({ respuesta: respuesta.slice(0, 600), instruccion: instruccion.slice(0, 1400) });
+    res.json({ respuesta: respuesta.slice(0, 600), instruccion: instruccion.slice(0, 5000) });
   } catch (e) { console.error('render-ia conversa:', e); res.status(500).json({ error: 'No se pudo conversar: ' + String(e.message || '').slice(0, 160) }); }
 });
 router.post('/editar', async (req, res) => {
@@ -288,7 +288,7 @@ router.post('/editar', async (req, res) => {
     const eco = req.body?.economico === true;
     const m = DATA_IMG.exec(String(imagen || ''));
     if (!m) return res.status(400).json({ error: 'Falta la imagen (png, jpg o webp)' });
-    const texto = String(instruccion || '').trim().slice(0, 1500);
+    const texto = String(instruccion || '').trim().slice(0, 6000);
     if (!texto) return res.status(400).json({ error: 'Escribe qué quieres cambiar' });
     const mk = /^data:image\/png;base64,(.+)$/.exec(String(mascara || ''));
     const refs = (Array.isArray(referencias) ? referencias : []).slice(0, 3).map(x => DATA_IMG.exec(String(x || ''))).filter(Boolean);
@@ -319,6 +319,7 @@ router.post('/editar', async (req, res) => {
       mk ? 'El cambio se limita a la zona marcada con la máscara.' : '',
       'Conserva el encuadre, la distribución y la forma del espacio.',
       refs.length ? 'Las imágenes adicionales son referencias de lo que hay que incorporar: intégralas con la perspectiva, la escala y la luz de la escena.' : '',
+      coh.length ? 'Las ÚLTIMAS ' + coh.length + ' imágenes adjuntas son OTRAS VISTAS YA APROBADAS de este mismo espacio, desde otros puntos. Mandan en el acabado: copia de ellas el material y el color de paredes, techo y suelo, el color de los tapizados, el modelo y el color de las máquinas, la luz y lo que se ve al otro lado de los cristales. No copies su encuadre ni la posición de las cosas: eso lo marca la primera imagen.' : '',
     ].filter(Boolean).join(' ');
     const alta = altaResolucion === true && soloCalidad === true && !mk;
     let tamSalida = 'auto';
