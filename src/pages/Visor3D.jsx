@@ -2291,7 +2291,7 @@ function suelo(s, i, huecos) {
 // tira LED que brilla en el render: el color se reescala con la exposición (igual que el resto de LEDs), si no salía casi negra
 function matTiraLed(col, k = 0.5) { const m = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(EXPO_R.v < 0.5 ? 40 * kLumEm(col) * k / Math.max(1e-4, EXPO_R.v) : 0.65), toneMapped: false }); m.userData.ledBloomBase = col.clone(); m.userData.ledBloomK = k; return m; }
 // resplandor de una luz escondida (baño de pared, halo): mismo brillo a la vista en Modelar y en Render, donde la exposición es muy baja
-function matResplandor(map, col = '#ffe9da', k = 0.05) { const m = matTiraLed(new THREE.Color(col), k); m.map = map; m.transparent = !!map; m.depthWrite = !map; if (map) { m.polygonOffset = true; m.polygonOffsetFactor = -4; m.polygonOffsetUnits = -4; } /* la pintura del muro se adelanta y, mirando de lado, tapaba el resplandor */ m.userData.ledModelo = 1; return m; }
+function matResplandor(map, col = '#ffe9da', k = 0.05) { const m = matTiraLed(new THREE.Color(col), k); m.map = map; m.transparent = !!map; m.depthWrite = !map; if (map) { m.polygonOffset = true; m.polygonOffsetFactor = -4; m.polygonOffsetUnits = -4; } /* la pintura del muro se adelanta y, mirando de lado, tapaba el resplandor */ m.userData.ledModelo = 1; if (EXPO_R.v >= 0.5) m.color.copy(m.userData.ledBloomBase); return m; }
 function canalTecho(outer, inner, p, luz) {
   const g = new THREE.Group(), P = p * CM, mt = new THREE.MeshStandardMaterial({ color: 0xf2efea, roughness: 0.95, side: THREE.DoubleSide });
   const sh = new THREE.Shape(outer.map(q => new THREE.Vector2(q[0] * CM, q[1] * CM))); sh.holes.push(new THREE.Path(inner.map(q => new THREE.Vector2(q[0] * CM, q[1] * CM))));
@@ -2315,15 +2315,32 @@ function canalTecho(outer, inner, p, luz) {
 }
 // Baño de luz de la fosa perimetral: el resplandor cálido que cae por la pared, por delante de trasdosados y lamas. Sale con y=0 en el techo
 let texBano = null;
-function banoFosa(s, can, recs, h) {
-  const g = new THREE.Group(), P = s.pts, n = P.length, c = P.reduce((q, p) => [q[0] + p[0] / n, q[1] + p[1] / n], [0, 0]), alto = can.p + 75;
+function texturaBano() {
   if (!texBano) {
     const cv = document.createElement('canvas'); cv.width = 4; cv.height = 256; const x = cv.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256);
     gr.addColorStop(0, 'rgba(255,221,165,1)'); gr.addColorStop(0.21, 'rgba(255,214,152,.82)'); gr.addColorStop(0.45, 'rgba(255,205,140,.36)'); gr.addColorStop(0.72, 'rgba(255,200,132,.1)'); gr.addColorStop(1, 'rgba(255,200,132,0)');
     x.fillStyle = gr; x.fillRect(0, 0, 4, 256); texBano = new THREE.CanvasTexture(cv); texBano.colorSpace = THREE.SRGBColorSpace;
   }
+  return texBano;
+}
+// Resplandor del borde de una forma de techo que sube: baña el canto y los primeros centímetros del fondo. Medidas en cm, centrado en la forma
+function banoCandileja(pts, H, prof, activo, col) {
+  const n = pts.length, dentro = insetPoligono(pts, Math.min(55, Math.max(...pts.map(p => Math.hypot(p[0], p[1]))) * 0.5)); if (!dentro || dentro.length !== n) return null;
+  const pos = [], uv = [], cinta = (a, b, c, d, va, vc) => { pos.push(...a, ...b, ...d, ...a, ...d, ...c); uv.push(0, va, 1, va, 1, vc, 0, va, 1, vc, 0, vc); };
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], q = pts[(i + 1) % n], a = dentro[i], b = dentro[(i + 1) % n]; if (!activo(p, q)) continue;
+    const yT = H + prof - 0.004, e = 0.998;
+    cinta([p[0] * CM, yT, p[1] * CM], [q[0] * CM, yT, q[1] * CM], [a[0] * CM, yT, a[1] * CM], [b[0] * CM, yT, b[1] * CM], 1, 0);
+    cinta([p[0] * e * CM, yT, p[1] * e * CM], [q[0] * e * CM, yT, q[1] * e * CM], [p[0] * e * CM, H, p[1] * e * CM], [q[0] * e * CM, H, q[1] * e * CM], 1, 0.7);
+  }
+  if (!pos.length) return null;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, Object.assign(matResplandor(texturaBano(), col), { side: THREE.DoubleSide, polygonOffsetFactor: -12, polygonOffsetUnits: -12 })); m.raycast = () => {}; m.userData.ledPerim = true; return m;
+}
+function banoFosa(s, can, recs, h) {
+  const g = new THREE.Group(), P = s.pts, n = P.length, c = P.reduce((q, p) => [q[0] + p[0] / n, q[1] + p[1] / n], [0, 0]), alto = can.p + 75;
   // por delante de la pintura del muro, que también se adelanta con polygonOffset
-  const mt = matResplandor(texBano); Object.assign(mt, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12 });
+  const mt = matResplandor(texturaBano()); Object.assign(mt, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12 });
   for (let i = 0; i < n; i++) {
     const a = P[i], b = P[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 5) continue;
     const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, sg = (c[0] - a[0]) * -uy + (c[1] - a[1]) * ux > 0 ? 1 : -1, nx = -uy * sg, ny = ux * sg, capas = [];
@@ -5320,6 +5337,11 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           geo.rotateX(-Math.PI / 2);
         }
         const losa = new THREE.Mesh(geo, mt); losa.position.y = sube ? H + prof : (D >= 0 ? H - prof : H); losa.castShadow = losa.receiveShadow = true; gf.add(losa);
+        if (sube && ft.luz !== false) {
+          const cen = o.pts.reduce((q, p) => [q[0] + p[0] / o.pts.length, q[1] + p[1] / o.pts.length], [0, 0]);
+          const bano = banoCandileja(o.pts, H, prof, (p, q) => { const dx = (p[0] + q[0]) / 2 - cen[0], dy = (p[1] + q[1]) / 2 - cen[1]; return ft.lados?.[Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'e' : 'o') : (dy > 0 ? 's' : 'n')] !== false; }, ft.colorLuz || (ft.k > 3300 ? '#' + colorK(ft.k).getHexString() : undefined));
+          if (bano) gf.add(bano);
+        }
         if (mostrarLuz && ft.luz !== false) {
           const K = ft.k || 3000, colL = /^#[0-9a-fA-F]{6}$/.test(ft.colorLuz || '') ? new THREE.Color(ft.colorLuz) : colorK(K), led = matTiraLed(colL);
           const cen = inner.reduce((q, p) => [q[0] + p[0] / inner.length, q[1] + p[1] / inner.length], [0, 0]), pasoLed = inner.length > 10 ? Math.ceil(inner.length / 8) : 1; // en un círculo (muchos tramos) bastan 8 luces de área repartidas por igual
