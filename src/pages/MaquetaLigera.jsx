@@ -333,7 +333,7 @@ export default function MaquetaLigera() {
       for (let i = 0; i < rk.length; i++) {
         const el = rk[i], p = A.rpos[i]; if (!el || !p) continue; v.copy(p.pos).project(cam); const ok = p.ip === A.ipAct && v.z < 1; el.style.display = ok ? 'flex' : 'none'; if (!ok) continue;
         const an = 24, al = 24, x = Math.max(an / 2 + 4, Math.min(w - an / 2 - 4, (v.x * 0.5 + 0.5) * w)); let y = (-v.y * 0.5 + 0.5) * h, choca;
-        do { choca = puestos.find(q => Math.abs(q.x - x) < (q.an + an) / 2 + 4 && Math.abs(q.y - y) < al); if (choca) y = choca.y - al; } while (choca);
+        let vueltas = 0; do { choca = puestos.find(q => Math.abs(q.x - x) < (q.an + an) / 2 + 4 && Math.abs(q.y - y) < al); if (choca) y = choca.y - al - 0.5; } while (choca && ++vueltas < 40); // el medio píxel evita que el redondeo lo deje dando vueltas sin fin
         puestos.push({ x, y, an }); el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
       }
       const kids = pinBox.current ? pinBox.current.children : []; for (let i = 0; i < kids.length; i++) { const el = kids[i], p = pines[i]; if (!el || !p) continue; const on = p.ip === A.ipAct && (!A.filtro || A.filtro === A.gr(p.e)); v.copy(p.pos).project(cam); const ok = on && v.z < 1; el.style.display = ok ? '' : 'none'; if (ok) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-50%)`; }
