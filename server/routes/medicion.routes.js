@@ -839,6 +839,7 @@ router.put('/:id/escena3d', async (req, res) => {
         modulos: (Array.isArray(o.mueble.modulos) ? o.mueble.modulos : []).slice(0, 40).map(m => ({
           t: ['puertas', 'cajones', 'abierto', 'hueco', 'nevera', 'regleta', 'columna'].includes(m?.t) ? m.t : 'puertas', h: Number(m?.h) > 0 ? Math.min(300, Number(m.h)) : undefined, elev: Number(m?.elev) > 0 ? Math.min(260, Number(m.elev)) : undefined, d: Number(m?.d) > 0 ? Math.max(8, Math.min(120, Number(m.d))) : undefined, secs: Array.isArray(m?.secs) ? m.secs.slice(0, 8).map(q => ({ t: ['puertas', 'cajones', 'horno', 'micro', 'abierto', 'hueco'].includes(q?.t) ? q.t : 'puertas', h: Number(q?.h) > 0 ? Math.min(250, Number(q.h)) : 0, n: Math.max(1, Math.min(8, Math.round(Number(q?.n) || 1))) })) : undefined, color: ['inox', 'negro'].includes(m?.color) ? m.color : undefined,
           w: Math.max(m?.t === 'regleta' ? 2 : 10, Math.min(300, num(m?.w, 60))), n: Math.max(0, Math.min(10, Math.round(num(m?.n, 1)))), nb: Math.max(0, Math.min(10, Math.round(num(m?.nb, 1)))), abierto: !!m?.abierto,
+          pAb: Number(m?.pAb) > 0 ? Math.min(150, Number(m.pAb)) : undefined, pAr: Number(m?.pAr) > 0 ? Math.min(150, Number(m.pAr)) : undefined, nPu: m?.nPu === 2 ? 2 : undefined, // puertas de abajo y de arriba de un módulo abierto
         })),
       } : undefined,
       src2d: typeof o.src2d === 'string' && String(o.id).startsWith('r2d-') ? o.src2d.slice(0, 6000) : undefined,

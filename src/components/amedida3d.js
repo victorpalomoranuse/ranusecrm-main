@@ -197,7 +197,7 @@ const PIEZAS = {
     const x = cv.getContext('2d'); x.fillStyle = '#ffc877'; x.shadowColor = '#ffb95c'; x.shadowBlur = M * k * 0.75;
     for (let i = 0; i < 3; i++) x.fillRect((M - 3) * k, (M - 3) * k, (W + 6) * k, (H + 6) * k);
     const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
-    plano(g, new THREE.PlaneGeometry((W + 2 * M) * CM, (H + 2 * M) * CM), 0, z0 + H / 2, 0.7, new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false }));
+    plano(g, new THREE.PlaneGeometry((W + 2 * M) * CM, (H + 2 * M) * CM), 0, z0 + H / 2, 0.7, luz.halo ? luz.halo(tx) : new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false }));
     plano(g, new THREE.PlaneGeometry((W + 5) * CM, (H + 5) * CM), 0, z0 + H / 2, 1, luz('#fff0d0'));
     const m = caja(g, W, H, 2, 0, z0, D - 2, mat(0xdfe6ea, { roughness: 0.04, metalness: 1, envMapIntensity: 1.6 }));
     m.userData.espejoDeco = true;
@@ -205,6 +205,19 @@ const PIEZAS = {
   // círculo rehundido del logo: aro de luz, fondo y gotas, enrasado con la cara del trasdosado
   logo(g, am, W, D, z0, H, luz) {
     const R = Math.min(W, H) / 2, y = z0 + H / 2;
+    if (am.vol) { // disco volado: tablero redondo separado 4 cm de la pared, con la luz escondida detrás
+      const M = 36, cv = document.createElement('canvas'); cv.width = cv.height = 1024;
+      const x = cv.getContext('2d'), k = 512 / (R + M), gr = x.createRadialGradient(512, 512, (R - 2) * k, 512, 512, 512);
+      gr.addColorStop(0, 'rgba(255,214,150,1)'); gr.addColorStop(0.16, 'rgba(255,205,135,.8)'); gr.addColorStop(0.5, 'rgba(255,196,120,.3)'); gr.addColorStop(1, 'rgba(255,190,110,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 1024, 1024);
+      const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+      plano(g, new THREE.PlaneGeometry(2 * (R + M) * CM, 2 * (R + M) * CM), 0, y, D + 0.6, luz.halo ? luz.halo(tx) : new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false }));
+      const aro = plano(g, new THREE.TorusGeometry((R - 3) * CM, 0.6 * CM, 8, 128), 0, y, D + 3, luz('#ffd27a')); aro.castShadow = false;
+      const disco = plano(g, new THREE.CylinderGeometry(R * CM, R * CM, 3 * CM, 128), 0, y, D + 5.5, mat(0x3a2c22, { roughness: 0.85 }));
+      disco.rotation.x = Math.PI / 2; disco.castShadow = disco.receiveShadow = true; tinta(disco, [W, H]);
+      if (!am.sg) logoReal(g, R * 1.4, 0, y, D + 7.2, () => mat(0xe7d4b7, { roughness: 0.5 }));
+      return;
+    }
     plano(g, new THREE.CircleGeometry(R * CM, 64), 0, y, D + 0.3, mat(0x6e5f4e));
     plano(g, new THREE.RingGeometry((R - 8) * CM, (R - 3) * CM, 64), 0, y, D + 0.6, luz('#ffd27a'));
     plano(g, new THREE.CircleGeometry((R - 8) * CM, 64), 0, y, D + 0.6, mat(0xe9dfcd));
@@ -312,8 +325,9 @@ export function muebleMadera(w, d, h) {
 }
 
 // qué piezas dejan cambiar el color (la tele y el espejo, no)
-export const seTine = am => !!am && am.k !== 'tv' && am.k !== 'faldon' && !(am.k === 'pan' && am.esp) && !(am.k === 'logo' && am.sg);
-export const COLOR_PIEZA = { logoc: '#ffd98a', logo: '#2f6fe0', lam: '#94653e', cort: '#5f3022', est: '#86603d', jar: '#2b2723', frase: '#2f2014' };
+export const seTine = am => !!am && am.k !== 'tv' && am.k !== 'faldon' && !(am.k === 'pan' && am.esp) && !(am.k === 'logo' && am.sg && !am.vol);
+export const colorBase = am => (am.vol ? '#3a2c22' : COLOR_PIEZA[am.k] || am.c || '#c9a98a');
+const COLOR_PIEZA = { logoc: '#ffd98a', logo: '#2f6fe0', lam: '#94653e', cort: '#5f3022', est: '#86603d', jar: '#2b2723', frase: '#2f2014' };
 // color liso elegido para la pieza («#rrggbb», o «#rrggbb!» si brilla como un LED); las texturas («tex:…») las pone el visor, que es quien las tiene
 function ponColor(malla, col, hechos) {
   const { extra = {} } = malla.userData.pinta, hex = col.slice(0, 7), led = col.endsWith('!');

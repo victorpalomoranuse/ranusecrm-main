@@ -15,13 +15,14 @@ export const KINDS_DECO = {
   sofa_modular: 'Sofá modular', sofa_esquina: 'Sofá en esquina', butaca: 'Butaca', puf: 'Puf', mesa_centro: 'Mesa de centro', mesa_alta: 'Mesa alta (barra)', taburete_alto: 'Taburete alto',
   banco_vestuario: 'Banco de vestuario', taquillas: 'Taquillas', mostrador_recepcion: 'Mostrador de recepción', estanteria_abierta: 'Estantería abierta', aparador: 'Aparador bajo', escritorio: 'Escritorio',
   espejo_pie: 'Espejo de pie', espejo_pared: 'Espejo de pared', lampara_pie: 'Lámpara de pie', lampara_colgante: 'Lámpara colgante de aro', alfombra: 'Alfombra', panel_lamas: 'Panel de lamas de madera', tv_mural: 'Televisión en pared',
-  jardinera_hiedra: 'Jardinera mural con hiedra y luz',
+  jardinera_hiedra: 'Jardinera mural con hiedra y luz', toallas: 'Toallas dobladas', jarra_agua: 'Jarra de agua con vasos',
   persona_sentadilla: 'Persona haciendo sentadilla', persona_sentada: 'Persona sentada', persona_estirando: 'Persona estirando', grupo_hablando: 'Dos personas hablando',
 };
-export const KINDS_MOBILIARIO = ['jardinera_hiedra', 'planta', 'planta_alta', 'arbusto', 'sofa_modular', 'sofa_esquina', 'butaca', 'puf', 'mesa_centro', 'mesa_alta', 'taburete_alto', 'banco_vestuario', 'taquillas', 'mostrador_recepcion', 'estanteria_abierta', 'aparador', 'escritorio', 'espejo_pie', 'espejo_pared', 'lampara_pie', 'lampara_colgante', 'alfombra', 'panel_lamas', 'tv_mural'];
+export const KINDS_MOBILIARIO = ['jardinera_hiedra', 'planta', 'planta_alta', 'arbusto', 'sofa_modular', 'sofa_esquina', 'butaca', 'puf', 'mesa_centro', 'mesa_alta', 'taburete_alto', 'banco_vestuario', 'taquillas', 'mostrador_recepcion', 'estanteria_abierta', 'aparador', 'escritorio', 'espejo_pie', 'espejo_pared', 'lampara_pie', 'lampara_colgante', 'alfombra', 'panel_lamas', 'tv_mural', 'toallas', 'jarra_agua'];
 export const KINDS_PERSONAS = ['persona_de_pie', 'persona_andando', 'persona_corriendo', 'persona_mancuernas', 'persona_sentadilla', 'persona_sentada', 'persona_estirando', 'grupo_hablando'];
 // Medidas habituales (cm) para cuando la IA no las da
 export const MEDIDAS_DECO = {
+  toallas: [34, 26, 24], jarra_agua: [40, 22, 27],
   fosa_yeso:[400,300,20], paso_curvo:[250,25,280], arco_apuntado:[320,25,300], arco_redondo:[300,25,280], celosia_calada:[120,4,260],
   planta: [55, 55, 150], planta_alta: [60, 60, 230], arbusto: [90, 45, 110], escultura_esfera: [50, 50, 140], escultura_arco: [110, 30, 160],
   escultura_monolito: [40, 40, 190], banco: [150, 45, 45], columna_luz: [25, 25, 220], cuadro: [140, 4, 100],
@@ -182,6 +183,27 @@ export function construirDeco(o, iluminado = true) {
     case 'planta': {
       const hp = h * 0.28; add(new THREE.CylinderGeometry(r * 0.62, r * 0.48, hp, 28), mat(c1, 0.6, 0.05), 0, hp / 2, 0); add(new THREE.CylinderGeometry(r * 0.58, r * 0.58, 0.01, 24), mat(new THREE.Color('#2b211c'), 1, 0), 0, hp, 0);
       hojas(9, r * 0.6, (h - hp) * 0.2, r * 0.6, hp, h * 0.92, r * 0.5, c2); break;
+    }
+    case 'toallas': { // pila de toallas dobladas, con el lomo redondeado hacia delante
+      const n = Math.max(1, Math.round(h / 0.06)), a = h / n;
+      for (let i = 0; i < n; i++) {
+        const t = new THREE.Mesh(new RoundedBoxGeometry(w * (i % 2 ? 0.97 : 1), a * 0.94, dd * (i % 2 ? 1 : 0.97), 4, a * 0.42), new THREE.MeshStandardMaterial({ color: o.color || '#efe9df', roughness: 1 }));
+        t.position.y = a * (i + 0.5); t.castShadow = t.receiveShadow = true; g.add(t);
+      }
+      break;
+    }
+    case 'jarra_agua': { // bandeja con una jarra de cristal y tres vasos
+      const vidrio = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }), agua = new THREE.MeshPhysicalMaterial({ color: 0xcfe6ea, roughness: 0.05, transparent: true, opacity: 0.45, depthWrite: false });
+      const pon = (geo, m, x, y, z) => { const t = new THREE.Mesh(geo, m); t.position.set(x, y, z); g.add(t); return t; };
+      const ban = pon(new RoundedBoxGeometry(w, 0.016, dd, 3, 0.007), new THREE.MeshStandardMaterial({ color: o.color || '#2a211b', roughness: 0.6 }), 0, 0.008, 0); ban.castShadow = ban.receiveShadow = true;
+      const H = h - 0.02, r = Math.min(0.055, dd * 0.27), jx = -w * 0.25;
+      const perfil = [[r * 0.85, 0], [r, H * 0.12], [r, H * 0.5], [r * 0.68, H * 0.78], [r * 0.8, H]].map(p => new THREE.Vector2(p[0], p[1]));
+      pon(new THREE.LatheGeometry(perfil, 32), vidrio, jx, 0.017, 0);
+      pon(new THREE.CylinderGeometry(r * 0.95, r * 0.82, H * 0.55, 32), agua, jx, 0.018 + H * 0.275, 0);
+      const asa = pon(new THREE.TorusGeometry(H * 0.2, 0.005, 8, 24, Math.PI), vidrio, jx - r * 0.82, 0.017 + H * 0.6, 0); asa.rotation.z = Math.PI / 2;
+      [[-0.012, 0.03], [0.035, -0.02], [-0.02, -0.035]].forEach(([x, z], i) => { const l = pon(new THREE.CylinderGeometry(0.02, 0.02, 0.004, 20), new THREE.MeshStandardMaterial({ color: 0xf2d24a, roughness: 0.6 }), jx + x * 0.7, 0.05 + H * 0.13 * i, z * 0.7); l.rotation.set(1.2, 0, i); });
+      [[w * 0.08, -dd * 0.18], [w * 0.3, -dd * 0.18], [w * 0.19, dd * 0.2]].forEach(([x, z]) => { pon(new THREE.CylinderGeometry(0.031, 0.026, Math.min(0.1, H * 0.5), 24, 1, true), vidrio, x, 0.017 + Math.min(0.1, H * 0.5) / 2, z); });
+      break;
     }
     case 'planta_alta': {
       const hp = h * 0.14; add(new THREE.CylinderGeometry(r * 0.55, r * 0.42, hp, 28), mat(c1, 0.6, 0.05), 0, hp / 2, 0);

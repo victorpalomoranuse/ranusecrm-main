@@ -58,7 +58,7 @@ import apiReal from '../services/api';
 import { regionTriangulos } from '../components/caras3d';
 import { crearModelador, geometriaExtr, dimsExtr, redondeaPl, conectadasExtr, contornoInterior } from '../components/modelar3d';
 import { planosEspejo } from '../components/espejosPlanos3d';
-import { piezaAMedida, seTine, COLOR_PIEZA, tamFrase, parteFrase, tomaElectrica, exterior, muebleMadera } from '../components/amedida3d';
+import { piezaAMedida, seTine, colorBase, tamFrase, parteFrase, tomaElectrica, exterior, muebleMadera } from '../components/amedida3d';
 
 // cristal fijo dibujado en Planos sobre un muro: va a hueso, sin marco
 const cristalAHueso = o => /-v\d+$/.test(o.id || '') && o.nm === 'Cristal';
@@ -2290,10 +2290,13 @@ function suelo(s, i, huecos) {
 // Canal de luz perimetral: la franja entre la pared y el borde interior del techo sube «p» cm y lleva el LED. Medidas en cm; sale en metros y con y=0 en el techo
 // tira LED que brilla en el render: el color se reescala con la exposición (igual que el resto de LEDs), si no salía casi negra
 function matTiraLed(col, k = 0.5) { const m = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(EXPO_R.v < 0.5 ? 40 * kLumEm(col) * k / Math.max(1e-4, EXPO_R.v) : 0.65), toneMapped: false }); m.userData.ledBloomBase = col.clone(); m.userData.ledBloomK = k; return m; }
+// resplandor de una luz escondida (baño de pared, halo): mismo brillo a la vista en Modelar y en Render, donde la exposición es muy baja
+function matResplandor(map, col = '#ffe9da', k = 0.05) { const m = matTiraLed(new THREE.Color(col), k); m.map = map; m.transparent = !!map; m.depthWrite = !map; m.userData.ledModelo = 1; return m; }
 function canalTecho(outer, inner, p, luz) {
   const g = new THREE.Group(), P = p * CM, mt = new THREE.MeshStandardMaterial({ color: 0xf2efea, roughness: 0.95, side: THREE.DoubleSide });
   const sh = new THREE.Shape(outer.map(q => new THREE.Vector2(q[0] * CM, q[1] * CM))); sh.holes.push(new THREE.Path(inner.map(q => new THREE.Vector2(q[0] * CM, q[1] * CM))));
   const geo = new THREE.ShapeGeometry(sh); geo.rotateX(Math.PI / 2); const placa = new THREE.Mesh(geo, mt); placa.position.y = P; g.add(placa);
+  if (luz) placa.material = Object.assign(matResplandor(null, '#ffe3b8'), { side: THREE.DoubleSide }); // bañada por la tira
   const pared = (pts) => {
     const pos = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], x1 = a[0] * CM, z1 = a[1] * CM, x2 = b[0] * CM, z2 = b[1] * CM; pos.push(x1, 0, z1, x2, 0, z2, x2, P, z2, x1, 0, z1, x2, P, z2, x1, P, z1); }
     const gw = new THREE.BufferGeometry(); gw.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gw.computeVertexNormals(); return new THREE.Mesh(gw, mt);
@@ -2310,7 +2313,36 @@ function canalTecho(outer, inner, p, luz) {
   }
   return g;
 }
-function techo(s, i, alto, huecos) {
+// Baño de luz de la fosa perimetral: el resplandor cálido que cae por la pared, por delante de trasdosados y lamas. Sale con y=0 en el techo
+let texBano = null;
+function banoFosa(s, can, recs, h) {
+  const g = new THREE.Group(), P = s.pts, n = P.length, c = P.reduce((q, p) => [q[0] + p[0] / n, q[1] + p[1] / n], [0, 0]), alto = can.p + 75;
+  if (!texBano) {
+    const cv = document.createElement('canvas'); cv.width = 4; cv.height = 256; const x = cv.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, 'rgba(255,221,165,1)'); gr.addColorStop(0.21, 'rgba(255,214,152,.82)'); gr.addColorStop(0.45, 'rgba(255,205,140,.36)'); gr.addColorStop(0.72, 'rgba(255,200,132,.1)'); gr.addColorStop(1, 'rgba(255,200,132,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 4, 256); texBano = new THREE.CanvasTexture(cv); texBano.colorSpace = THREE.SRGBColorSpace;
+  }
+  // por delante de la pintura del muro, que también se adelanta con polygonOffset
+  const mt = matResplandor(texBano); Object.assign(mt, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12 });
+  for (let i = 0; i < n; i++) {
+    const a = P[i], b = P[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 5) continue;
+    const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, sg = (c[0] - a[0]) * -uy + (c[1] - a[1]) * ux > 0 ? 1 : -1, nx = -uy * sg, ny = ux * sg, capas = [];
+    (recs || []).forEach(r => {
+      if ((r.z0 || 0) + (r.h || 0) < h - 1 || !Array.isArray(r.pts)) return;
+      const ss = r.pts.map(p => (p[0] - a[0]) * ux + (p[1] - a[1]) * uy), ds = r.pts.map(p => (p[0] - a[0]) * nx + (p[1] - a[1]) * ny), d1 = Math.max(...ds);
+      if (d1 > 0.5 && d1 < can.w && Math.min(...ds) > -30) capas.push([Math.min(...ss), Math.max(...ss), d1]);
+    });
+    const cortes = [...new Set([0, L, ...capas.flatMap(q => [q[0], q[1]])].map(v => Math.round(Math.max(0, Math.min(L, v)) * 10) / 10))].sort((x, y) => x - y);
+    for (let j = 0; j < cortes.length - 1; j++) {
+      const s0 = cortes[j], s1 = cortes[j + 1], sm = (s0 + s1) / 2; if (s1 - s0 < 1) continue;
+      const d = 0.7 + capas.reduce((v, q) => (sm > q[0] && sm < q[1] ? Math.max(v, q[2]) : v), 0);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry((s1 - s0) * CM, alto * CM), mt); m.raycast = () => {};
+      m.position.set((a[0] + ux * sm + nx * d) * CM, (can.p - alto / 2) * CM, (a[1] + uy * sm + ny * d) * CM); m.rotation.y = Math.atan2(nx, ny); g.add(m);
+    }
+  }
+  return g;
+}
+function techo(s, i, alto, huecos, recs) {
   const pts = (s.pts || []).map(p => new THREE.Vector2(p[0] * CM, p[1] * CM));
   if (pts.length < 3) return null;
   // con canal perimetral, el techo del centro solo llega hasta el borde interior del canal
@@ -2323,7 +2355,7 @@ function techo(s, i, alto, huecos) {
   mesh.receiveShadow = true;
   mesh.castShadow = true; // el techo tapa el sol: sin esto la luz entraba por el techo y el interior salía quemado
   mesh.userData = { capa: 'techos', techoKey: s.idT || ('s' + i), ptsSala: pts.map(p => [p.x / CM, p.y / CM]), hSala: h / CM, huecos: hm };
-  if (can && innerCm && innerCm.length >= 3) { mesh.userData.ptsTecho = innerCm; mesh.add(canalTecho(ptsCm, innerCm, can.p, can.luz !== false ? '#ffd9a0' : null)); }
+  if (can && innerCm && innerCm.length >= 3) { mesh.userData.ptsTecho = innerCm; mesh.add(canalTecho(ptsCm, innerCm, can.p, can.luz !== false ? '#ffd9a0' : null)); if (can.luz !== false) mesh.add(banoFosa({ pts: ptsCm }, can, recs, h / CM)); }
   return mesh;
 }
 
@@ -2408,7 +2440,7 @@ function maquina(e, altTecho) {
 export function planta(m, z0, hSuelo, hTecho) {
   const g = new THREE.Group();
   g.position.y = (z0 || 0) * CM;
-  (m.salas || []).forEach((s, i) => { const x = suelo(s, i, hSuelo); if (x) g.add(x); const t = techo(s, i, m.altura, hTecho); if (t) { t.userData.plz = z0 || 0; g.add(t); } });
+  (m.salas || []).forEach((s, i) => { const x = suelo(s, i, hSuelo); if (x) g.add(x); const t = techo(s, i, m.altura, hTecho, m.recrecidos); if (t) { t.userData.plz = z0 || 0; g.add(t); } });
   const ms = m.muros || [];
   ms.forEach((w, i) => {
     const rel = [];
@@ -2453,6 +2485,7 @@ export function planta(m, z0, hSuelo, hTecho) {
   (m.equipos || []).filter(e => !e.cesped && !e.rack).forEach(e => g.add(maquina((conEspejo && /^espejo/i.test(e.nombre || '') && !e.mod3) || (/^armario/i.test(e.nombre || '') && !e.mod3 && cajasEst.some(c => e.cx >= c[0] && e.cx <= c[1] && e.cy >= c[2] && e.cy <= c[3])) ? { ...e, tapado: true } : e, m.altura)));
   // obra a medida y tomas eléctricas dibujadas en Planos
   const luz = hex => matTiraLed(new THREE.Color(hex));
+  luz.halo = matResplandor;
   (m.a_medida || []).forEach(am => { const x = piezaAMedida(am, luz); if (x) g.add(x); });
   (m.tomas || []).forEach(t => { const x = tomaElectrica(t); if (x) g.add(x); });
   // con fachada dibujada, se pone la solera exterior para los renders
@@ -3782,7 +3815,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const fichaPieza = am => {
       const mu = am && muroPorId(am.muro); if (!mu) return null;
       const L = Math.hypot(mu.b[0] - mu.a[0], mu.b[1] - mu.a[1]) || 1, ux = (mu.b[0] - mu.a[0]) / L, uy = (mu.b[1] - mu.a[1]) / L, [A, B, , D] = am.pts, d = Math.hypot(D[0] - A[0], D[1] - A[1]) || 1;
-      return { id: am.id, nombre: am.nombre, s0: Math.round(((A[0] - mu.a[0]) * ux + (A[1] - mu.a[1]) * uy) * 10) / 10, w: Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) * 10) / 10, y0: am.z0, h: Math.round((am.z1 - am.z0) * 10) / 10, d: Math.round(d * 10) / 10, col: am.col || '', base: seTine(am) ? (COLOR_PIEZA[am.k] || am.c || '#c9a98a') : null, ...(['frase', 'cort'].includes(am.k) ? { txt: am.txt || '' } : {}), ...(am.k === 'frase' ? { al: am.al || '', tl: am.tl || 0 } : {}) };
+      return { id: am.id, nombre: am.nombre, s0: Math.round(((A[0] - mu.a[0]) * ux + (A[1] - mu.a[1]) * uy) * 10) / 10, w: Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) * 10) / 10, y0: am.z0, h: Math.round((am.z1 - am.z0) * 10) / 10, d: Math.round(d * 10) / 10, col: am.col || '', base: seTine(am) ? colorBase(am) : null, ...(['frase', 'cort'].includes(am.k) ? { txt: am.txt || '' } : {}), ...(am.k === 'frase' ? { al: am.al || '', tl: am.tl || 0 } : {}) };
     };
     // malla pintable de una pieza a medida bajo el rayo, si está por delante de lo demás (sus mallas no responden al rayo normal)
     const piezaPintable = tapa => {
@@ -4622,7 +4655,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     a.renderer.toneMappingExposure = modelando ? 1 : ambiente.exposicion / (1.2 * Math.pow(2, ambiente.ev ?? 7));
     if (a.bloom) a.bloom.threshold = ((fx.bloom || 0) > 0 ? 2 : 12) / Math.max(0.0001, a.renderer.toneMappingExposure);
     EXPO_R.v = a.renderer.toneMappingExposure;
-    a.scene.traverse(o => { const mm = o.material; if (mm && !Array.isArray(mm) && mm.userData && mm.userData.ledBloomBase) mm.color.copy(mm.userData.ledBloomBase).multiplyScalar(modelando ? 0.65 : 40 * kLumEm(mm.userData.ledBloomBase) * mm.userData.ledBloomK / Math.max(1e-4, a.renderer.toneMappingExposure)); });
+    a.scene.traverse(o => { const mm = o.material; if (mm && !Array.isArray(mm) && mm.userData && mm.userData.ledBloomBase) mm.color.copy(mm.userData.ledBloomBase).multiplyScalar(modelando ? (mm.userData.ledModelo ?? 0.65) : 40 * kLumEm(mm.userData.ledBloomBase) * mm.userData.ledBloomK / Math.max(1e-4, a.renderer.toneMappingExposure)); });
     a.scene.traverse(o => { const mm = o.material; if (mm && !Array.isArray(mm) && mm.userData && mm.userData.emisPbr && mm.userData.emisK > 0) mm.emissiveIntensity = modelando ? 0 : Math.min(3000, mm.userData.emisK * 40 * kLumEm(mm.emissive) / Math.max(1e-4, a.renderer.toneMappingExposure)); }); // la emisión de los materiales del panel se reescala con la exposición
     a.esc?.traverse(o => { const m = o.material; if (m && m.userData && m.userData.ledFaceBase) m.color.copy(m.userData.ledFaceBase).multiplyScalar(modelando ? 1 : Math.min(2000, 0.7 / Math.max(1e-5, a.renderer.toneMappingExposure))); });
     // Cielo y suelo del Render: el cielo cambia con la hora (azul de día, naranja al atardecer, oscuro de noche) y el suelo exterior es de tierra, no blanco
