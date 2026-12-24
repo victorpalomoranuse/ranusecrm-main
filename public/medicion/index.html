@@ -3305,7 +3305,7 @@ function elevSvg(C,px,el,codes,flat){
       }
       h+=txt(C,px,mx0+mw/2,my+m.h+14*px,mmCod(m)+' Mueble '+fmtU(mw)+' × '+fmtU(m.h),C.label,9.5,600);if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;
     }
-    if(m.k==='logoc'){var lr=Math.min(mw,m.h)/2,lcx=mx0+mw/2,lcy=my+m.h/2;h+=logoGotas(lcx,lcy,lr,'#ffd98a','#8f4a22');if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;}
+    if(m.k==='logoc'){var lr=Math.min(mw,m.h)/2,lcx=mx0+mw/2,lcy=my+m.h/2;h+=logoGotas(lcx,lcy,lr,/^#/.test(m.col||'')?m.col.slice(0,7):'#ffd98a','#8f4a22');if(slx)guiasPieza('mm',m.id,mx0,mw,m.y0||0,m.h);return;}
     if(m.k==='lam'){ /* lamas verticales con luz rasante abajo */
       h+='<rect x="'+f2(mx0)+'" y="'+f2(my)+'" width="'+f2(mw)+'" height="'+f2(m.h)+'" style="fill:#b07c46;stroke:'+(slx?C.accent:'#5a3a1e')+';stroke-width:'+f2(1.2*px)+'"/>';
       for(var lx=mx0+7;lx<mx0+mw-4;lx+=14)h+='<rect x="'+f2(lx)+'" y="'+f2(my)+'" width="6" height="'+f2(m.h)+'" style="fill:#d9a66a;stroke:none"/>';
@@ -12486,7 +12486,7 @@ function buildModelo3d1(){
   });
   out.cielos=(v.sp||[]).filter(function(r){return r.k==='t'&&num(r.h)>0}).map(function(r){var p=spPts(r),m=matOf('techos',r.mat);return p?{id:r.id,nombre:r.nm||'',h:num(r.h),pts:p.map(function(q){return [f2(q.x),f2(q.y)]}),c:(m&&m.c)||'#f6f4f1',luz:!!r.luz,lados:r.lados||null,gap:r.fos>0?num(r.fos):null}:null}).filter(Boolean);
   out.partes=(v.sp||[]).filter(function(r){return !(r.k==='t'&&num(r.h)>0)&&r.mat}).map(function(r){var p=spPts(r),m=matOf(r.k==='s'?'suelos':'techos',r.mat);return p&&m?{id:r.id,k:r.k==='s'?'s':'t',ext:r.k==='s'&&(!!r.ext||!faceAt({x:p.reduce(function(a,q){return a+q.x},0)/p.length,y:p.reduce(function(a,q){return a+q.y},0)/p.length},'distrib')),nombre:r.nm||'',n:m.n||'',pts:p.map(function(q){return [f2(q.x),f2(q.y)]}),c:m.c||'#cccccc'}:null}).filter(Boolean);
-  out.a_medida=(v.mm||[]).filter(function(m){return m.k!=='hor'}).map(function(m){var q=mmPoly(m);return q?{id:m.id,nombre:mmNombre(m),k:m.k,muro:m.wall,selva:!!m.selva,txt:(m.k==='cort'&&!m.sinTxt)||m.k==='frase'?(m.txt1||''):'',esp:m.k==='pan'&&(m.ac==='esp'||/espejo/i.test(m.nm||'')),sg:!!m.sinGotas,o3:!!m.en3d,c:m.k==='jard'||m.k==='baj'?fachColor(q.w):null,pts:q.pts.map(function(p){return [f2(p.x),f2(p.y)]}),z0:f2(m.y0||0),z1:f2((m.y0||0)+m.h),luz:!!m.luz}:null}).filter(Boolean);
+  out.a_medida=(v.mm||[]).filter(function(m){return m.k!=='hor'}).map(function(m){var q=mmPoly(m);return q?{id:m.id,nombre:mmNombre(m),k:m.k,muro:m.wall,selva:!!m.selva,txt:(m.k==='cort'&&!m.sinTxt)||m.k==='frase'?(m.txt1||''):'',esp:m.k==='pan'&&(m.ac==='esp'||/espejo/i.test(m.nm||'')),sg:!!m.sinGotas,o3:!!m.en3d,col:m.col||undefined,c:m.k==='jard'||m.k==='baj'?fachColor(q.w):null,pts:q.pts.map(function(p){return [f2(p.x),f2(p.y)]}),z0:f2(m.y0||0),z1:f2((m.y0||0)+m.h),luz:!!m.luz}:null}).filter(Boolean);
   /* colores de acabado por cara de muro y trasdosados con su acabado */
   function colorCara(w,sd){var m=w&&w.f&&w.f[sd]?matOf('acab',w.f[sd]):null;return m?m.c:null}
   /* la imagen de cada acabado viaja una sola vez y muros y suelos la citan por su id */

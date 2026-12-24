@@ -57,7 +57,9 @@ export function reponPieza(data, contenedores, quitada) {
   return n > 0;
 }
 
-// Aplica { s0, y0, w, h, d, txt } a la pieza en el plano y en el modelo 3D guardado. Devuelve la pieza (o null si no existe)
+export const COLOR_OK = /^(#[0-9a-f]{6}!?|tex:[\w.:-]{1,80})$/i;
+
+// Aplica { s0, y0, w, h, d, txt, col } a la pieza en el plano y en el modelo 3D guardado. Devuelve la pieza (o null si no existe)
 export function cambiaPieza(data, contenedores, piezaId, cambios) {
   const n = k => { const v = parseFloat(cambios?.[k]); return Number.isFinite(v) ? Math.round(v * 10) / 10 : null; };
   let hecha = null, pts = null;
@@ -73,10 +75,11 @@ export function cambiaPieza(data, contenedores, piezaId, cambios) {
       m.txt1 = cambios.txt.split(/[|\n]/).map(t => t.trim()).filter(Boolean).join('|').slice(0, 300);
       if (m.k === 'cort') { if (m.txt1) delete m.sinTxt; else m.sinTxt = true; }
     }
+    if (typeof cambios?.col === 'string') { if (COLOR_OK.test(cambios.col)) m.col = cambios.col; else if (!cambios.col) delete m.col; }
     hecha = m; pts = huellaPieza(c, m, data.nodes);
   }
   if (!hecha) return null;
   const m3 = data.modelo3d;
-  if (m3 && pts) for (const p of m3.plantas || [m3]) for (const am of p?.a_medida || []) if (am.id === piezaId) { am.pts = pts; am.z0 = r2(hecha.y0 || 0); am.z1 = r2((hecha.y0 || 0) + hecha.h); if (['frase', 'cort'].includes(hecha.k)) am.txt = hecha.sinTxt ? '' : (hecha.txt1 || ''); }
+  if (m3 && pts) for (const p of m3.plantas || [m3]) for (const am of p?.a_medida || []) if (am.id === piezaId) { am.pts = pts; am.z0 = r2(hecha.y0 || 0); am.z1 = r2((hecha.y0 || 0) + hecha.h); if (['frase', 'cort'].includes(hecha.k)) am.txt = hecha.sinTxt ? '' : (hecha.txt1 || ''); if (hecha.col) am.col = hecha.col; else delete am.col; }
   return hecha;
 }

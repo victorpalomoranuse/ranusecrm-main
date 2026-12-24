@@ -56,7 +56,7 @@ import apiReal from '../services/api';
 import { regionTriangulos } from '../components/caras3d';
 import { crearModelador, geometriaExtr, dimsExtr, redondeaPl, conectadasExtr, contornoInterior } from '../components/modelar3d';
 import { planosEspejo } from '../components/espejosPlanos3d';
-import { piezaAMedida, tomaElectrica, exterior, muebleMadera } from '../components/amedida3d';
+import { piezaAMedida, seTine, COLOR_PIEZA, tomaElectrica, exterior, muebleMadera } from '../components/amedida3d';
 
 // cristal fijo dibujado en Planos sobre un muro: va a hueso, sin marco
 const cristalAHueso = o => /-v\d+$/.test(o.id || '') && o.nm === 'Cristal';
@@ -2524,6 +2524,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
   const [piezaAntes, setPiezaAntes] = useState([]); // sitios anteriores, para deshacer
   const [piezasQuitadas, setPiezasQuitadas] = useState([]); // piezas quitadas desde el 3D, para recuperarlas
   const quitarPiezaRef = useRef(null);
+  const colorPiezaT = useRef(null);
   const colaPieza = useRef(Promise.resolve()), piezaActivaRef = useRef(null), guardaPiezaRef = useRef(null);
   const [objs, setObjs] = useState([]);            // objetos de la escena 3D
   const objsRef = useRef([]);
@@ -2998,6 +2999,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     }).catch(er => setAviso(er.response?.data?.error || 'No se pudo mover la pieza')).then(() => { if (!piezaActivaRef.current?.()) return api3d.current.recargar?.(); });
   };
   guardaPiezaRef.current = guardaPieza;
+  // color de la pieza: se espera a que deje de mover el selector para no guardar cada tono intermedio
+  const colorPieza = (p, col, ya) => { clearTimeout(colorPiezaT.current); colorPiezaT.current = setTimeout(() => { if (col !== (p.col || '')) guardaPieza(p, { col }); }, ya ? 0 : 450); };
   const recargaTrasPieza = () => { if (!piezaActivaRef.current?.()) return api3d.current.recargar?.(); };
   const quitarPieza = p => {
     setPieza(null); setPiezaAntes([]); api3d.current.verPieza?.(p.id, false);
@@ -3383,7 +3386,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       }
       if (herrRef.current === 'pincel' || herrRef.current === 'gotero') {
         // la caja azul que se dibuja mientras llega el modelo de la máquina se oculta con material.visible=false (el rayo la sigue tocando): se salta para coger el material de la máquina de verdad
-        const h = rayo.intersectObjects([...raiz.children, ...esc.children], true).find(x => impactoVisible(x) && !(x.object.userData.overlay && !x.object.userData.relleno));
+        let h = rayo.intersectObjects([...raiz.children, ...esc.children], true).find(x => impactoVisible(x) && !(x.object.userData.overlay && !x.object.userData.relleno));
+        const hp = piezaPintable(h); if (hp) h = hp;
         if (h) { if (herrRef.current === 'gotero' || e.altKey) tomarMaterial(h); else aplicarPincel(h, e.shiftKey || modoPincelRef.current === 'todo'); }
         return;
       }
@@ -3661,6 +3665,12 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const mat = matSelRef.current; if (!mat) return;
       const valor = mat.conMapa ? 'tinte:' + (mat.tinte || '#ffffff') : (mat.hex || ('tex:' + mat.id));
       const u = hit.object.userData;
+      // logo, lamas, jardineras… del plano: el color se guarda en la propia pieza
+      if (hit.piezaG) {
+        const f = fichaPieza(hit.piezaG.userData.am), v = String(valor).startsWith('tinte:') ? String(valor).slice(6) : String(valor);
+        if (f && v !== f.col) guardaPiezaRef.current?.(f, { col: v });
+        return;
+      }
 
       // Revestimientos (palillería, lamas…): al pintar se pinta TODO el revestimiento, no listón a listón (solo en modo «pieza» se pinta una sola pieza)
       const gRev = (() => { let q = hit.object; while (q && !q.userData.oid) q = q.parent; return q && objsRef.current.find(o => o.id === q.userData.oid)?.tipo === 'revest' ? q.userData.oid : null; })();
@@ -3727,7 +3737,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       }
     };
     const tomarMaterial = (hit) => {
-      const u = hit.object.userData, ac = acabRef.current || {}; let valor = null;
+      const u = hit.object.userData, ac = acabRef.current || {}; let valor = hit.piezaG?.userData.am.col || null;
       let valorRegion = null;
       { const ck = claveRegion(hit), lista = ck ? (ac.regiones || {})[ck] || [] : []; for (let i = lista.length - 1; i >= 0 && !valorRegion; i--) { if (regionTriangulos(hit.object.geometry, lista[i].tri, lista[i].ang || 25).has(hit.faceIndex)) valorRegion = lista[i].valor; } }
       if (valorRegion) valor = valorRegion;
@@ -3760,6 +3770,22 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     };
     // Piezas a medida del plano: se cogen por su caja y se deslizan por su pared (a lo largo y en altura)
     let piezaMov = null; piezaActivaRef.current = () => !!piezaMov;
+    const fichaPieza = am => {
+      const mu = am && muroPorId(am.muro); if (!mu) return null;
+      const L = Math.hypot(mu.b[0] - mu.a[0], mu.b[1] - mu.a[1]) || 1, ux = (mu.b[0] - mu.a[0]) / L, uy = (mu.b[1] - mu.a[1]) / L, [A, B, , D] = am.pts, d = Math.hypot(D[0] - A[0], D[1] - A[1]) || 1;
+      return { id: am.id, nombre: am.nombre, s0: Math.round(((A[0] - mu.a[0]) * ux + (A[1] - mu.a[1]) * uy) * 10) / 10, w: Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) * 10) / 10, y0: am.z0, h: Math.round((am.z1 - am.z0) * 10) / 10, d: Math.round(d * 10) / 10, col: am.col || '', base: seTine(am) ? (COLOR_PIEZA[am.k] || am.c || '#c9a98a') : null, ...(['frase', 'cort'].includes(am.k) ? { txt: am.txt || '' } : {}) };
+    };
+    // malla pintable de una pieza a medida bajo el rayo, si está por delante de lo demás (sus mallas no responden al rayo normal)
+    const piezaPintable = tapa => {
+      const hs = [];
+      raiz.traverse(g => {
+        if (!g.userData.am || !seTine(g.userData.am)) return;
+        for (let o = g; o; o = o.parent) if (!o.visible) return;
+        g.traverse(x => { if (!x.isMesh || !x.userData.pinta) return; const n = hs.length; THREE.Mesh.prototype.raycast.call(x, rayo, hs); for (let i = n; i < hs.length; i++) hs[i].piezaG = g; });
+      });
+      const h = hs.sort((a, b) => a.distance - b.distance)[0];
+      return h && (!tapa || h.distance < tapa.distance + 0.01) ? h : null;
+    };
     const cogePieza = e => {
       if (modoRenderRef.current) return false;
       const r = dom.getBoundingClientRect();
@@ -3776,8 +3802,8 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         if ((!mejor || dist < mejor.dist) && (!tapa || dist < tapa.distance + 0.01)) mejor = { g, dist };
       });
       const am = mejor?.g.userData.am, mu = am && muroPorId(am.muro); if (!mu) return false;
-      const L = Math.hypot(mu.b[0] - mu.a[0], mu.b[1] - mu.a[1]) || 1, ux = (mu.b[0] - mu.a[0]) / L, uy = (mu.b[1] - mu.a[1]) / L, [A, B, , D] = am.pts;
-      const d = Math.hypot(D[0] - A[0], D[1] - A[1]) || 1, ficha = { id: am.id, nombre: am.nombre, s0: Math.round(((A[0] - mu.a[0]) * ux + (A[1] - mu.a[1]) * uy) * 10) / 10, w: Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) * 10) / 10, y0: am.z0, h: Math.round((am.z1 - am.z0) * 10) / 10, d: Math.round(d * 10) / 10, ...(['frase', 'cort'].includes(am.k) ? { txt: am.txt || '' } : {}) };
+      const L = Math.hypot(mu.b[0] - mu.a[0], mu.b[1] - mu.a[1]) || 1, ux = (mu.b[0] - mu.a[0]) / L, uy = (mu.b[1] - mu.a[1]) / L, [A, , , D] = am.pts;
+      const d = Math.hypot(D[0] - A[0], D[1] - A[1]) || 1, ficha = fichaPieza(am);
       const plano = new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3((D[0] - A[0]) / d, 0, (D[1] - A[1]) / d), mejor.g.localToWorld(new THREE.Vector3(0, 0, d * CM)));
       const p0 = new THREE.Vector3(); if (!rayo.ray.intersectPlane(plano, p0)) return false;
       setSelObj(null); setMulti({ base: null, ids: [] }); setSeleccion(null); setSelAcab(null); setSelHueco(null); setLuzSel(null);
@@ -4172,6 +4198,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       if (o.userData.equipo && o.userData.cuerpo) { const e = o.userData.equipo; pintar(o.userData.cuerpo, acab.equipos?.[e.id], texturas, true, [e.w || e.largo, e.alto || 110]); return; }
       if (!o.isMesh) return;
       const u = o.userData;
+      if (u.pinta) { const col = o.parent?.userData.am?.col; if (String(col || '').startsWith('tex:')) pintar(o, col, texturas, !!u.pinta.dim, u.pinta.dim || undefined); return; }
       if (u.pilarId) { pintar(o, acab.pilares?.[u.pilarId] || acab.todosPilares, texturas, true, u.dimBox || [30, 260]); return; }
       if (u.hueco && (u.zona === 'marco' || u.zona === 'hoja' || u.zona === 'tapeta')) { const hh = u.hueco; pintar(o, acab.huecos?.[hh.id || (hh.muroId + ':' + hh.p)]?.[u.zona], texturas, true, [hh.w || 90, hh.h || 210]); return; }
       if (u.muroId) pintar(o, acab.muros[u.muroId] || acab.todosMuros || u.defecto, texturas, true);
@@ -11978,7 +12005,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           </div>
         </div>
       )}
-      {pieza && !objSel && !seleccion && (
+      {pieza && !objSel && !seleccion && !modoRender && (
         <div style={{ position: 'absolute', right: 12, top: 56, width: 230, background: 'rgba(20,20,20,0.92)', color: '#fff', borderRadius: 8, padding: '10px 14px 12px', fontSize: 13, lineHeight: 1.5 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}><div style={{ fontWeight: 700, flex: 1 }}>{pieza.nombre || 'Pieza'}</div><button style={btn} onClick={() => setPieza(null)}>✕</button></div>
           <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 8 }}>Mantén pulsado el ratón y arrástrala por la pared (Alt: de 1 en 1 cm)</div>
@@ -11989,6 +12016,15 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                 onBlur={e => { const t = e.target.value.split('\n').map(x => x.trim()).filter(Boolean).join('|'); if (t !== pieza.txt) guardaPieza(pieza, { txt: t }); }} />
               <span style={{ fontSize: 11, opacity: 0.65 }}>Enter guarda · Mayús + Enter, otra línea</span>
             </label>)}
+          {pieza.base && (() => { const act = pieza.col || '', hex = /^#/.test(act) ? act.slice(0, 7) : pieza.base; return (
+            <div style={{ marginBottom: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}><span style={{ flex: 1 }}>Color</span>
+                {act && <button style={{ ...btn, padding: '2px 8px', fontSize: 12 }} onClick={() => colorPieza(pieza, '', true)}>Original</button>}
+                <input type="color" key={pieza.id + act} defaultValue={hex} title="Elegir cualquier color" aria-label="Elegir cualquier color" onChange={e => colorPieza(pieza, e.target.value)} style={{ width: 40, height: 26, padding: 0, border: '1px solid #555', borderRadius: 4, background: 'none', cursor: 'pointer' }} /></div>
+              <div style={{ display: 'flex', gap: 5 }}>{[['#ffffff', 'Blanco'], ['#111111', 'Negro'], ['#c9a24b', 'Dorado'], ['#d6c8b0', 'Beige'], ['#8a5a34', 'Madera'], ['#8a8d91', 'Gris metal'], ['#6b1f2e', 'Burdeos']].map(([c, n]) => (
+                <button key={c} type="button" title={n} aria-label={n} onClick={() => colorPieza(pieza, c, true)} style={{ width: 24, height: 24, padding: 0, borderRadius: '50%', background: c, border: act === c ? '2px solid #d4af37' : '1px solid #777', cursor: 'pointer' }} />))}</div>
+              {estiloSk && modelado && <div style={{ fontSize: 11, opacity: 0.75, marginTop: 5 }}>Con «Vista de aristas» todo se ve blanco: quítala para ver el color.</div>}
+            </div>); })()}
           {[['s0', 'Desde el extremo'], ['y0', 'Altura al suelo'], ['w', 'Ancho'], ['h', 'Alto'], ['d', 'Fondo']].map(([k, t]) => (
             <label key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}><span style={{ flex: 1 }}>{t}</span>
               <input key={pieza.id + k + pieza[k]} defaultValue={Math.round(pieza[k] * 10) / 10} inputMode="decimal" style={{ width: 64, background: '#2a2a2a', color: '#fff', border: '1px solid #555', borderRadius: 4, padding: '3px 6px', textAlign: 'right' }}

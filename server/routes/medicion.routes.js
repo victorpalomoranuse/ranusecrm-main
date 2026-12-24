@@ -1902,7 +1902,7 @@ router.patch('/:id/pieza', async (req, res) => {
     if (!m) return res.status(404).json({ error: 'No he encontrado esa pieza en el plano' });
     const { error } = await guardaPlano(req.params.id, data);
     if (error) throw error;
-    res.json({ ok: true, pieza: { s0: m.s0, w: m.s1 - m.s0, y0: m.y0 || 0, h: m.h, d: m.d || 10, ...(['frase', 'cort'].includes(m.k) ? { txt: m.sinTxt ? '' : (m.txt1 || '') } : {}) } });
+    res.json({ ok: true, pieza: { s0: m.s0, w: m.s1 - m.s0, y0: m.y0 || 0, h: m.h, d: m.d || 10, col: m.col || '', ...(['frase', 'cort'].includes(m.k) ? { txt: m.sinTxt ? '' : (m.txt1 || '') } : {}) } });
   } catch (err) {
     console.error('medicion pieza:', err);
     res.status(500).json({ error: 'No se pudo mover la pieza en el plano' });

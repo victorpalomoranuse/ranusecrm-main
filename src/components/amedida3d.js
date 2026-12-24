@@ -105,6 +105,8 @@ function follaje(g, x0, x1, y, alto, z0, z1, n, cuelga = 0) {
     malla.castShadow = true; g.add(malla);
   });
 }
+// marca las mallas de una pieza que cambian con su color (am.col); dim = medidas en cm para repetir una textura
+const tinta = (malla, dim, extra) => { malla.userData.pinta = { dim, extra }; return malla; };
 // logotipo de 8 gotas apuntando al centro
 function gotas(g, R, x, y, z, material) {
   for (let i = 0; i < 8; i++) {
@@ -119,7 +121,7 @@ function gotas(g, R, x, y, z, material) {
 }
 // logo real de Ranuse (contornos del DXF): 8 pétalos azul / naranja / verde con su hueco; S = tamaño en cm
 const COL_LOGO = { AZUL: '#2f6fe0', NARANJA: '#f5892a', VERDE: '#3fae55' };
-function logoReal(g, S, x, y, z, hacerMat, escala = 1) {
+function logoReal(g, S, x, y, z, hacerMat, escala = 1, brillo = null) {
   const k = S * escala / 100 * CM, dentro = (p, poly) => { let d = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) d = !d; } return d; };
   const area = p => Math.abs(p.reduce((t, q, i) => t + q[0] * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * q[1], 0) / 2);
   Object.keys(COL_LOGO).forEach(capa => {
@@ -128,7 +130,8 @@ function logoReal(g, S, x, y, z, hacerMat, escala = 1) {
     fuera.forEach(p => {
       const sh = new THREE.Shape(p.map(q => new THREE.Vector2(q[0] * k, q[1] * k)));
       polis.filter(h => h !== p && dentro(h[0], p) && area(h) < area(p)).forEach(h => sh.holes.push(new THREE.Path(h.map(q => new THREE.Vector2(q[0] * k, q[1] * k)))));
-      plano(g, new THREE.ShapeGeometry(sh), x, y, z, hacerMat(COL_LOGO[capa]));
+      const pet = plano(g, new THREE.ShapeGeometry(sh), x, y, z, hacerMat(COL_LOGO[capa]));
+      if (brillo !== null) tinta(pet, null, { brillo });
     });
   });
 }
@@ -159,15 +162,15 @@ const PIEZAS = {
   est(g, am, W, D, z0, H, luz) {
     const roble = madera('#86603d'), fondo = madera('#6d4b2e'), cols = Math.max(1, Math.round(W / 60)), cw = W / cols, puerta = Math.min(80, H * 0.36);
     caja(g, W - 4, 8, D - 6, 0, z0, 0, mat(0x55555a));
-    caja(g, W, H - 8, 2, 0, z0 + 8, 0, fondo);
+    tinta(caja(g, W, H - 8, 2, 0, z0 + 8, 0, fondo), [W, H]);
     // como en la ficha de Planos: hornacinas de 26 cm de fondo con una tira LED bajo cada balda
     const prof = Math.min(26, D - 8), baldas = [puerta + (H - puerta) / 3, puerta + (H - puerta) * 2 / 3, H - 2.5];
-    caja(g, W - 5, H - 8 - puerta, D - prof, 0, z0 + puerta, 0, fondo);
-    for (let i = 0; i <= cols; i++) caja(g, 2.5, H - 8, D, -W / 2 + i * cw + (i === 0 ? 1.25 : i === cols ? -1.25 : 0), z0 + 8, 0, roble);
-    [8, puerta, puerta + (H - puerta) / 3, puerta + (H - puerta) * 2 / 3, H - 2.5].forEach(y => caja(g, W, 2.5, D, 0, z0 + y, 0, roble));
+    tinta(caja(g, W - 5, H - 8 - puerta, D - prof, 0, z0 + puerta, 0, fondo), [W, H]);
+    for (let i = 0; i <= cols; i++) tinta(caja(g, 2.5, H - 8, D, -W / 2 + i * cw + (i === 0 ? 1.25 : i === cols ? -1.25 : 0), z0 + 8, 0, roble), [D, H]);
+    [8, puerta, puerta + (H - puerta) / 3, puerta + (H - puerta) * 2 / 3, H - 2.5].forEach(y => tinta(caja(g, W, 2.5, D, 0, z0 + y, 0, roble), [W, D]));
     for (let i = 0; i < cols; i++) {
       const x = -W / 2 + cw * (i + 0.5);
-      caja(g, cw - 3, puerta - 10, 2, x, z0 + 10, D - 2, roble);
+      tinta(caja(g, cw - 3, puerta - 10, 2, x, z0 + 10, D - 2, roble), [cw, puerta]);
       // tirador negro vertical en el canto alto de la puerta (en el del medio, a la izquierda; en los demás, a la derecha), como en el alzado
       caja(g, 1.4, 16, 2, i === 1 ? -W / 2 + cw * i + 6 : -W / 2 + cw * (i + 1) - 6, z0 + puerta - 40, D, mat(0x1c1c1e));
       if (luz) baldas.forEach(y => caja(g, cw - 8, 1, 1.5, x, z0 + y - 3.5, D - prof + 1, luz('#ffd48a')));
@@ -178,17 +181,17 @@ const PIEZAS = {
     caja(g, W - 3, H - 3, 0.4, 0, z0 + 1.5, 4, mat(0x23262d, { roughness: 0.15, metalness: 0.4 }));
   },
   jar(g, am, W, D, z0, H) {
-    caja(g, W, 22, D, 0, z0, 0, mat(0x2b2723));
+    tinta(caja(g, W, 22, D, 0, z0, 0, mat(0x2b2723)), [W, 22]);
     follaje(g, -W / 2 + 5, W / 2 - 5, z0 + 26, H - 30, 4, D + 8, Math.round(W * 0.9), 45);
   },
   jard(g, am, W, D, z0, H, luz) {
-    caja(g, W, H, D, 0, z0, 0, mat(am.c || 0xc9a98a, { roughness: 0.95 }));
+    tinta(caja(g, W, H, D, 0, z0, 0, mat(am.c || 0xc9a98a, { roughness: 0.95 })), [W, H]);
     caja(g, W - 14, 1, D - 14, 0, z0 + H, 7, mat(0x3a2a1c));
     tira(g, W, z0 + 3, D + 0.2, luz);
     follaje(g, -W / 2 + 10, W / 2 - 10, z0 + H + 6, am.selva ? 90 : 40, 10, D - 10, Math.round(W * (am.selva ? 0.7 : 0.4)));
   },
   pan(g, am, W, D, z0, H, luz) {
-    if (!am.esp) { caja(g, W, H, D, 0, z0, 0, mat(am.c || 0xb9a58c)); return; }
+    if (!am.esp) { tinta(caja(g, W, H, D, 0, z0, 0, mat(am.c || 0xb9a58c)), [W, H]); return; }
     // retroiluminado: resplandor cálido que se derrama por la pared alrededor del espejo, y el filo encendido
     const M = 34, k = 3, cv = document.createElement('canvas'); cv.width = Math.round((W + 2 * M) * k); cv.height = Math.round((H + 2 * M) * k);
     const x = cv.getContext('2d'); x.fillStyle = '#ffc877'; x.shadowColor = '#ffb95c'; x.shadowBlur = M * k * 0.75;
@@ -205,21 +208,21 @@ const PIEZAS = {
     plano(g, new THREE.CircleGeometry(R * CM, 64), 0, y, D + 0.3, mat(0x6e5f4e));
     plano(g, new THREE.RingGeometry((R - 8) * CM, (R - 3) * CM, 64), 0, y, D + 0.6, luz('#ffd27a'));
     plano(g, new THREE.CircleGeometry((R - 8) * CM, 64), 0, y, D + 0.6, mat(0xe9dfcd));
-    if (!am.sg) logoReal(g, (R - 8) * 1.5, 0, y, D + 1, c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.55, roughness: 0.6 }));
+    if (!am.sg) logoReal(g, (R - 8) * 1.5, 0, y, D + 1, c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.55, roughness: 0.6 }), 1, 0.55);
   },
   logoc(g, am, W, D, z0, H, luz) {
     const R = Math.min(W, H) / 2, y = z0 + H / 2;
     logoReal(g, R * 2.06, 0, y, D - 1, () => luz('#ffb347'));
-    logoReal(g, R * 2, 0, y, D, () => mat(0xffd98a, { emissive: 0x8a5a20, roughness: 0.5 }));
+    logoReal(g, R * 2, 0, y, D, () => mat(0xffd98a, { emissive: 0x8a5a20, roughness: 0.5 }), 1, 0.5);
   },
   lam(g, am, W, D, z0, H, luz) {
     const listón = madera('#94653e'), paso = 10, n = Math.max(1, Math.floor(W / paso));
-    for (let i = 0; i < n; i++) caja(g, 5.5, H, D, -W / 2 + (i + 0.5) * (W / n), z0, 0, listón);
+    for (let i = 0; i < n; i++) tinta(caja(g, 5.5, H, D, -W / 2 + (i + 0.5) * (W / n), z0, 0, listón), [5.5, H]);
     tira(g, W, z0 + 1, D + 0.4, luz);
   },
   cort(g, am, W, D, z0, H, luz) {
     const oxido = corten(); oxido.repeat.set(W / 240, 1);
-    caja(g, W, H, D, 0, z0, 0, mat(0xffffff, { map: oxido, roughness: 0.9, metalness: 0.1 }));
+    tinta(caja(g, W, H, D, 0, z0, 0, mat(0xffffff, { map: oxido, roughness: 0.9, metalness: 0.1 })), [W, H]);
     tira(g, W, z0 + 1, D + 0.4, luz);
     if (!am.txt) return;
     const t = letrero(am.txt, Math.min(H * 0.2, W * 0.12));
@@ -229,10 +232,11 @@ const PIEZAS = {
 // banco de obra: base de fábrica retranqueada y asiento de listones de madera
 // frase decorativa en letras finas, con un velo de luz cálida detrás
 PIEZAS.frase = (g, am, W, D, z0, H) => {
+  const tono = /^#[0-9a-f]{6}/i.test(am.col || '') ? am.col.slice(0, 7) : null;
   // en una sola línea: letra fina, muy espaciada, como rótulo de interiorismo
   if (!String(am.txt || '').includes('|')) {
     const AN = 4096, al = Math.max(64, Math.round(AN * H / W)), c = document.createElement('canvas'); c.width = AN; c.height = al;
-    const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#2f2014'; x.shadowColor = 'rgba(255,206,130,.6)'; x.shadowBlur = 14;
+    const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = tono || '#2f2014'; x.shadowColor = 'rgba(255,206,130,.6)'; x.shadowBlur = 14;
     const corto = String(am.txt || '').length <= 8; // rótulo breve (p. ej. GYM): letra fina muy espaciada, más elegante
     let px = Math.round(al * 0.62); const fuente = () => { x.font = (corto ? '300 ' : '400 ') + px + 'px Montserrat, "Helvetica Neue", Arial, sans-serif'; if ('letterSpacing' in x) x.letterSpacing = Math.round(px * (corto ? 0.5 : 0.2)) + 'px'; };
     fuente(); const ancho = x.measureText(am.txt || '').width; if (ancho > AN - 60) { px = Math.floor(px * (AN - 60) / ancho); fuente(); }
@@ -244,14 +248,14 @@ PIEZAS.frase = (g, am, W, D, z0, H) => {
   const lineas = String(am.txt || '').split('|'), alto = Math.round(2048 * H / W);
   const cv = document.createElement('canvas'); cv.width = 2048; cv.height = alto;
   const cx = cv.getContext('2d'), paso = alto / (lineas.length + 0.2);
-  cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = '#2f1b0e'; cx.shadowColor = 'rgba(255,206,130,.55)'; cx.shadowBlur = 10;
+  cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = tono || '#2f1b0e'; cx.shadowColor = 'rgba(255,206,130,.55)'; cx.shadowBlur = 10;
   if ('letterSpacing' in cx) cx.letterSpacing = '8px';
   lineas.forEach((t, i) => { cx.font = (i ? '600 ' : '700 ') + Math.round(paso * 0.64) + 'px Montserrat, "Helvetica Neue", Arial, sans-serif'; cx.fillText(t, 1024, paso * (i + 0.6), 2000); });
   const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
   plano(g, new THREE.PlaneGeometry(W * CM, H * CM), 0, z0 + H / 2, D + 0.4, new THREE.MeshBasicMaterial({ map: tx, transparent: true, toneMapped: false }));
 };
 PIEZAS.baj = (g, am, W, D, z0, H, luz) => {
-  caja(g, W, H - 6, D - 8, 0, z0, 0, mat(am.c || 0xc9a98a, { roughness: 0.95 }));
+  tinta(caja(g, W, H - 6, D - 8, 0, z0, 0, mat(am.c || 0xc9a98a, { roughness: 0.95 })), [W, H]);
   const liston = madera('#8a5f3c'), n = 4, paso = D / n;
   liston.map.rotation = Math.PI / 2;
   for (let i = 0; i < n; i++) caja(g, W, 6, paso - 1.2, 0, z0 + H - 6, i * paso, liston);
@@ -277,6 +281,20 @@ export function muebleMadera(w, d, h) {
   return g;
 }
 
+// qué piezas dejan cambiar el color (la tele y el espejo, no)
+export const seTine = am => !!am && am.k !== 'tv' && am.k !== 'faldon' && !(am.k === 'pan' && am.esp) && !(am.k === 'logo' && am.sg);
+export const COLOR_PIEZA = { logoc: '#ffd98a', logo: '#2f6fe0', lam: '#94653e', cort: '#5f3022', est: '#86603d', jar: '#2b2723', frase: '#2f2014' };
+// color liso elegido para la pieza («#rrggbb», o «#rrggbb!» si brilla como un LED); las texturas («tex:…») las pone el visor, que es quien las tiene
+function ponColor(malla, col, hechos) {
+  const { extra = {} } = malla.userData.pinta, hex = col.slice(0, 7), led = col.endsWith('!');
+  if (!hechos.m) {
+    hechos.m = mat(hex, { roughness: malla.material.roughness ?? 0.75 });
+    if (led || extra?.brillo) { hechos.m.emissive.set(hex); hechos.m.emissiveIntensity = led ? 1.8 : extra.brillo; }
+    if (led) hechos.m.userData.ledColor = true;
+  }
+  malla.material = hechos.m;
+}
+
 export function piezaAMedida(am, luz) {
   if (am.o3) return null; // en el 3D esta pieza es un objeto editable de la escena (mueble a medida)
   if (!Array.isArray(am.pts) || am.pts.length < 4) return null;
@@ -285,7 +303,15 @@ export function piezaAMedida(am, luz) {
   const { g, W, D } = marco(am.pts);
   (PIEZAS[am.k] || PIEZAS.mueble)(g, am, W, D, am.z0, H, luz);
   g.userData = { capa: 'aMedida', aMedidaId: am.id, am, caja: new THREE.Box3(new THREE.Vector3(-W / 2 * CM, am.z0 * CM, -0.01), new THREE.Vector3(W / 2 * CM, am.z1 * CM, D * CM + 0.01)) };
-  g.traverse(o => { o.raycast = () => {}; if (o !== g && !o.userData.espejoDeco) o.userData = { capa: 'aMedida' }; });
+  const hechos = {};
+  g.traverse(o => {
+    o.raycast = () => {};
+    if (o === g || o.userData.espejoDeco) return;
+    const { pinta } = o.userData;
+    if (pinta && /^#[0-9a-f]{6}!?$/i.test(am.col || '')) ponColor(o, am.col, hechos);
+    else if (pinta && am.col) o.material = o.material.clone(); // va a llevar textura: material propio
+    o.userData = pinta ? { capa: 'aMedida', pinta } : { capa: 'aMedida' };
+  });
   return g;
 }
 
