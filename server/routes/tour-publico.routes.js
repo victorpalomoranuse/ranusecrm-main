@@ -17,6 +17,8 @@ export function firmaTour(id) {
 }
 
 // Paradas del tour de un plano, con su posición (en metros) y hacia dónde miraba la cámara al hacerlas
+// los textos con los que se hicieron los renders son internos: no salen en lo público
+const sinPrompts = esc => (esc ? { ...esc, renders: (esc.renders || []).map(r => { const { prompt, retoques, ...meta } = r.meta || {}; return { ...r, meta }; }) } : null);
 export function paradasDeTour(escena3d) {
   return (escena3d?.renders || []).filter(r => r.tipo === '360' && r.tour && r.meta?.camara && Number.isFinite(r.meta.camara.px))
     .sort((a, b) => (b.entrada ? 1 : 0) - (a.entrada ? 1 : 0) || String(a.creado).localeCompare(String(b.creado)))
@@ -121,7 +123,7 @@ router.get('/:id/:firma/plano', async (req, res) => {
     if (!data) return res.status(404).json({ error: 'Plano no encontrado' });
     const d = data.data || {};
     res.set('Cache-Control', 'no-store');
-    res.json({ plano: { nombre: data.nombre || d.nombre || 'Tour', modelo3d: d.modelo3d || null, escena3d: d.escena3d || null, nodes: d.nodes || [], pts: (d.pts || []).filter(p => p.v === 'ilum'), id: data.id, updated: new Date(data.updated_at).getTime() } });
+    res.json({ plano: { nombre: data.nombre || d.nombre || 'Tour', modelo3d: d.modelo3d || null, escena3d: sinPrompts(d.escena3d), nodes: d.nodes || [], pts: (d.pts || []).filter(p => p.v === 'ilum'), id: data.id, updated: new Date(data.updated_at).getTime() } });
   } catch (err) {
     console.error('tour-publico plano:', err);
     res.status(500).json({ error: 'No se pudo cargar el espacio' });

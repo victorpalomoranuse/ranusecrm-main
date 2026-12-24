@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import GaleriaGrande from '../components/GaleriaGrande';
+import PromptRender from '../components/PromptRender';
 import { instalarSeleccionRapida } from '../utils/seleccionRapida3d';
 import { instalarAgrupacionDibujo } from '../utils/agrupacionDibujo3d';
 import { crearVistaNavegacion, visitarEquipos } from '../utils/navegacion3d';
@@ -57,7 +58,7 @@ import apiReal from '../services/api';
 import { regionTriangulos } from '../components/caras3d';
 import { crearModelador, geometriaExtr, dimsExtr, redondeaPl, conectadasExtr, contornoInterior } from '../components/modelar3d';
 import { planosEspejo } from '../components/espejosPlanos3d';
-import { piezaAMedida, seTine, COLOR_PIEZA, tomaElectrica, exterior, muebleMadera } from '../components/amedida3d';
+import { piezaAMedida, seTine, COLOR_PIEZA, tamFrase, parteFrase, tomaElectrica, exterior, muebleMadera } from '../components/amedida3d';
 
 // cristal fijo dibujado en Planos sobre un muro: va a hueso, sin marco
 const cristalAHueso = o => /-v\d+$/.test(o.id || '') && o.nm === 'Cristal';
@@ -2717,7 +2718,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const blob = await (await fetch(nube.url)).blob();
       const imagen = await new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = ko; fr.readAsDataURL(blob); });
       const r = await api.post('/render-ia', { imagen, modo: 'mejora', ajustes: mejoraOpc, proveedor: iaTxt.proveedor }, { timeout: 240000 });
-      setIa({ estado: 'listo', imagen: r.data.imagen, original: imagen, meta: metaActual(), guardado: false });
+      setIa({ estado: 'listo', imagen: r.data.imagen, original: imagen, meta: { ...metaActual(), prompt: r.data.prompt }, guardado: false });
     } catch (e) { setIa({ estado: 'error', mensaje: e.response?.data?.error || 'No se ha podido mejorar la imagen' }); }
   };
   // Exporta la escena actual y la deja lista para mandarla a la nube (modelos cargados, texturas ajustadas, cámara y exposición).
@@ -3781,7 +3782,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const fichaPieza = am => {
       const mu = am && muroPorId(am.muro); if (!mu) return null;
       const L = Math.hypot(mu.b[0] - mu.a[0], mu.b[1] - mu.a[1]) || 1, ux = (mu.b[0] - mu.a[0]) / L, uy = (mu.b[1] - mu.a[1]) / L, [A, B, , D] = am.pts, d = Math.hypot(D[0] - A[0], D[1] - A[1]) || 1;
-      return { id: am.id, nombre: am.nombre, s0: Math.round(((A[0] - mu.a[0]) * ux + (A[1] - mu.a[1]) * uy) * 10) / 10, w: Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) * 10) / 10, y0: am.z0, h: Math.round((am.z1 - am.z0) * 10) / 10, d: Math.round(d * 10) / 10, col: am.col || '', base: seTine(am) ? (COLOR_PIEZA[am.k] || am.c || '#c9a98a') : null, ...(['frase', 'cort'].includes(am.k) ? { txt: am.txt || '' } : {}) };
+      return { id: am.id, nombre: am.nombre, s0: Math.round(((A[0] - mu.a[0]) * ux + (A[1] - mu.a[1]) * uy) * 10) / 10, w: Math.round(Math.hypot(B[0] - A[0], B[1] - A[1]) * 10) / 10, y0: am.z0, h: Math.round((am.z1 - am.z0) * 10) / 10, d: Math.round(d * 10) / 10, col: am.col || '', base: seTine(am) ? (COLOR_PIEZA[am.k] || am.c || '#c9a98a') : null, ...(['frase', 'cort'].includes(am.k) ? { txt: am.txt || '' } : {}), ...(am.k === 'frase' ? { al: am.al || '', tl: am.tl || 0 } : {}) };
     };
     // malla pintable de una pieza a medida bajo el rayo, si está por delante de lo demás (sus mallas no responden al rayo normal)
     const piezaPintable = tapa => {
@@ -7886,6 +7887,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       const meta = metaActual(txt);
       const ficha = await (fichaIA && !opc.autoGuardar ? Promise.resolve(compilaFicha()) : fichaMateriales()).catch(() => ({}));
       const r = await api.post('/render-ia', { imagen, ...txt, ...ficha, iluminacion: iaConLuz ? iluminacionSegura() : undefined }, { timeout: 180000 });
+      meta.prompt = r.data.prompt;
       if (opc.autoGuardar) { await guardarRender('ia', r.data.imagen, meta, opc.nombre); setIa(null); return true; }
       setIa({ estado: 'listo', imagen: r.data.imagen, original: imagen, meta, guardado: false });
       return true;
@@ -9419,6 +9421,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                 {rd.tipo === '360' && <button style={{ ...btn, padding: '2px 6px', fontSize: 11, background: rd.tour ? '#2f6b3a' : undefined }} title="Las paradas marcadas forman el tour que ve el cliente" onClick={() => api.patch('/medicion/' + id + '/render/' + rd.id, { tour: !rd.tour }).then(r => setRenders(r.data.renders || [])).catch(() => setAviso('No se pudo cambiar'))}>{rd.tour ? '✓ En el tour' : '＋ Al tour'}</button>}
                 <span style={{ opacity: 0.55, fontSize: 10 }}>{rd.tipo === '360' ? '360°' : rd.tipo === 'hd' ? 'HD' : 'IA'}</span>
               </div>
+              <PromptRender meta={rd.meta} />
               <div style={{ opacity: 0.6, fontSize: 11, marginTop: 2 }}>{new Date(rd.creado).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}{rd.meta?.estancia ? ' · ' + rd.meta.estancia : ''}{rd.meta?.estilo ? ' · ' + rd.meta.estilo : ''}</div>
               <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
                 <button style={{ ...btn, padding: '2px 8px' }} onClick={() => { restaurarVista(rd.meta); setAviso('Vista restaurada: cámara, hora y luces como cuando se hizo.'); }} title="Vuelve a la cámara, la hora y las luces de ese render">Ir a esta vista</button>
@@ -9470,7 +9473,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           </div>
         </div>
       )}
-      {editorRender && <EditorRender key={editorRender.id} panorama={editorRender.tipo === '360'} src={editorRender.url} nombre={editorRender.nombre} galeria={renders.filter(r => (editorRender.tipo === '360') === (r.tipo === '360'))} onCerrar={() => setEditorRender(null)} onElegir={rd => setEditorRender(rd)} onBorrar={rd => api.delete('/medicion/' + id + '/render/' + rd.id).then(() => setRenders(x => x.filter(y => y.id !== rd.id)))} renderInicial={editorRender.id !== 'nuevo' ? editorRender : null} onPublicar={rd => (enDistribucion(rd) ? setAviso('Ya está en la distribución ✓') : alternaDistribucion(rd))} onGuardar={async (u, n) => (editorRender.tipo === 'vista360' ? guardarVistaPano(u, n) : (await guardarRender(editorRender.tipo === '360' ? '360' : 'ia', u, editorRender.meta, n)) || false)} />}
+      {editorRender && <EditorRender key={editorRender.id} panorama={editorRender.tipo === '360'} src={editorRender.url} nombre={editorRender.nombre} galeria={renders.filter(r => (editorRender.tipo === '360') === (r.tipo === '360'))} onCerrar={() => setEditorRender(null)} onElegir={rd => setEditorRender(rd)} onBorrar={rd => api.delete('/medicion/' + id + '/render/' + rd.id).then(() => setRenders(x => x.filter(y => y.id !== rd.id)))} renderInicial={editorRender.id !== 'nuevo' ? editorRender : null} onPublicar={rd => (enDistribucion(rd) ? setAviso('Ya está en la distribución ✓') : alternaDistribucion(rd))} onGuardar={async (u, n, cambios = []) => (editorRender.tipo === 'vista360' ? guardarVistaPano(u, n) : (await guardarRender(editorRender.tipo === '360' ? '360' : 'ia', u, { ...editorRender.meta, retoques: [...(editorRender.meta?.retoques || []), ...cambios] }, n)) || false)} />}
       {galGrande && <GaleriaGrande renders={renders} enDistribucion={enDistribucion} ampliado={!!verRender} onVer={setVerRender} onBorrar={borrarRenders} onCerrar={() => setGalGrande(false)} />}
       {verRender && (
         <div onClick={() => setVerRender(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 10, display: 'grid', placeItems: 'center', padding: 16, cursor: 'zoom-out' }}>
@@ -12019,13 +12022,28 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         <div style={{ position: 'absolute', right: 12, top: 56, width: 230, background: 'rgba(20,20,20,0.92)', color: '#fff', borderRadius: 8, padding: '10px 14px 12px', fontSize: 13, lineHeight: 1.5 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}><div style={{ fontWeight: 700, flex: 1 }}>{pieza.nombre || 'Pieza'}</div><button style={btn} onClick={() => setPieza(null)}>✕</button></div>
           <div style={{ fontSize: 12, opacity: 0.75, marginBottom: 8 }}>Mantén pulsado el ratón y arrástrala por la pared (Alt: de 1 en 1 cm)</div>
-          {pieza.txt !== undefined && (
-            <label style={{ display: 'block', marginBottom: 8 }}>Texto
-              <textarea key={pieza.id + pieza.txt} defaultValue={pieza.txt.split('|').join('\n')} rows={3} maxLength={300} placeholder="Escribe la frase" style={{ width: '100%', boxSizing: 'border-box', background: '#2a2a2a', color: '#fff', border: '1px solid #555', borderRadius: 4, padding: '5px 7px', font: 'inherit', resize: 'vertical' }}
-                onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.blur(); } }}
-                onBlur={e => { const t = e.target.value.split('\n').map(x => x.trim()).filter(Boolean).join('|'); if (t !== pieza.txt) guardaPieza(pieza, { txt: t }); }} />
-              <span style={{ fontSize: 11, opacity: 0.65 }}>Enter guarda · Mayús + Enter, otra línea</span>
-            </label>)}
+          {pieza.txt !== undefined && (() => {
+            const fra = pieza.tl !== undefined, lineas = pieza.txt.split('|');
+            // al tocar líneas, alineación o tamaño, la frase pasa a tener su propio tamaño de letra (parte del que se está viendo)
+            const letra = pieza.tl || (fra ? Math.round(tamFrase(lineas, pieza.w, lineas.length > 1 ? pieza.h / (lineas.length + 0.2) * 0.64 : pieza.h * 0.62) * 10) / 10 : 0);
+            const guardaTxt = t => { if (t !== pieza.txt) guardaPieza(pieza, fra && (pieza.tl || t.includes('|')) ? { txt: t, tl: letra } : { txt: t }); };
+            const bot = (on, tit, cont, f) => <button key={tit} type="button" title={tit} aria-label={tit} onClick={f} style={{ ...btn, flex: 1, padding: '4px 0', background: on ? '#6b6159' : btn.background }}>{cont}</button>;
+            const rayas = al => <svg width="18" height="14" viewBox="0 0 18 14" stroke="currentColor" strokeWidth="2" style={{ display: 'block', margin: '0 auto' }}>{[16, 9, 13].map((w, i) => { const x = al === 'l' ? 1 : al === 'r' ? 17 - w : 9 - w / 2; return <path key={i} d={'M' + x + ' ' + (2 + i * 5) + 'h' + w} />; })}</svg>;
+            return (
+            <div style={{ marginBottom: 10 }}>
+              <label style={{ display: 'block', marginBottom: 6 }}>Texto
+                <textarea key={pieza.id + pieza.txt} defaultValue={lineas.join('\n')} rows={4} maxLength={300} placeholder="Escribe la frase" style={{ width: '100%', boxSizing: 'border-box', background: '#2a2a2a', color: '#fff', border: '1px solid #555', borderRadius: 4, padding: '5px 7px', font: 'inherit', resize: 'vertical' }}
+                  onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter' && (!fra || e.ctrlKey)) { e.preventDefault(); e.currentTarget.blur(); } }}
+                  onBlur={e => guardaTxt(e.target.value.split('\n').map(x => x.trim()).filter(Boolean).join('|'))} />
+                <span style={{ fontSize: 11, opacity: 0.65 }}>{fra ? 'Enter: otra línea · haz clic fuera para guardar' : 'Enter guarda'}</span>
+              </label>
+              {fra && <>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 5 }}><span style={{ width: 62 }}>Líneas</span>{[1, 2, 3, 4].map(n => bot(lineas.length === n, n === 1 ? 'En 1 línea' : 'En ' + n + ' líneas', n, () => { const t = parteFrase(pieza.txt, n); if (t !== pieza.txt) guardaPieza(pieza, { txt: t, tl: letra }); }))}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 5 }}><span style={{ width: 62 }}>Alinear</span>{[['l', 'A la izquierda'], ['c', 'Centrada'], ['r', 'A la derecha']].map(([al, tit]) => bot((pieza.al || 'c') === al, tit, rayas(al), () => { if ((pieza.al || 'c') !== al) guardaPieza(pieza, { al, tl: letra }); }))}</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><span style={{ flex: 1 }}>Letra</span>{bot(false, 'Letra más pequeña', 'A−', () => guardaPieza(pieza, { tl: Math.max(1, Math.round((Math.min(letra, tamFrase(lineas, pieza.w, letra)) - 1) * 10) / 10) }))}{bot(false, 'Letra más grande', 'A+', () => {
+                  const tl = Math.round((letra + 1) * 10) / 10; if (tamFrase(lineas, pieza.w, tl) < tl - 0.05) setAviso('La letra ya ocupa todo el ancho: ponla en más líneas o aumenta «Ancho».'); else guardaPieza(pieza, { tl }); })}<span style={{ width: 52, textAlign: 'right' }}>{String(letra).replace('.', ',')} cm</span></div>
+              </>}
+            </div>); })()}
           {pieza.base && (() => { const act = pieza.col || '', hex = /^#/.test(act) ? act.slice(0, 7) : pieza.base; return (
             <div style={{ marginBottom: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }}><span style={{ flex: 1 }}>Color</span>

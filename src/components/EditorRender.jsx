@@ -89,6 +89,9 @@ function procesaAjustes(d, W, H, a, m) {
     if (mk >= 0.996) { d[i] = cl(r) * 255; d[i + 1] = cl(g) * 255; d[i + 2] = cl(b) * 255; } else { d[i] += (cl(r) * 255 - d[i]) * mk; d[i + 1] += (cl(g) * 255 - d[i + 1]) * mk; d[i + 2] += (cl(b) * 255 - d[i + 2]) * mk; }
   }
 }
+// lo que se le ha ido pidiendo a la IA hasta una versión (la primera es la imagen de partida)
+const cambiosDe = versiones => versiones.slice(1).map(v => v.texto).filter(Boolean);
+
 export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria = [], onElegir, renderInicial, onPublicar, onBorrar, panorama = false }) {
   const [historia, setHistoria] = useState([{ src: src + (src.startsWith('data:') ? '' : (src.includes('?') ? '&' : '?') + 'cors=1'), guardada: !!renderInicial, render: renderInicial || null }]);
   const [idx, setIdx] = useState(0);
@@ -141,7 +144,7 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
       const g = cv.getContext('2d'); g.drawImage(im, 0, 0, cv.width, cv.height); const id = g.getImageData(0, 0, cv.width, cv.height); procesaAjustes(id.data, cv.width, cv.height, pintado ? aj : { ...aj, tono: '' }, pintado ? alfaMascara(lienzo.current, cv.width, cv.height) : null); g.putImageData(id, 0, 0);
       const url = cv.toDataURL('image/jpeg', 0.94), nombreAj = pintado ? 'Ajustes de la zona marcada' : 'Ajustes de imagen';
       setHistoria(h => [...h.slice(0, idx + 1), { src: url, guardada: false, texto: nombreAj }]); setIdx(idx + 1); setAj(AJ0);
-      if (autoGuardar) { try { const rr = await onGuardar?.(url, (nombre || 'Render') + ' · v' + (idx + 2)); if (rr) setHistoria(h => h.map((v, i) => (i === idx + 1 ? { ...v, guardada: true, render: rr } : v))); } catch { /* se puede guardar a mano */ } }
+      if (autoGuardar) { try { const rr = await onGuardar?.(url, (nombre || 'Render') + ' · v' + (idx + 2), cambiosDe([...historia.slice(0, idx + 1), { texto: nombreAj }])); if (rr) setHistoria(h => h.map((v, i) => (i === idx + 1 ? { ...v, guardada: true, render: rr } : v))); } catch { /* se puede guardar a mano */ } }
     } catch (e) { setError(e.message || 'No se pudieron aplicar los ajustes'); }
     setAplicandoAj(false);
   };
@@ -275,7 +278,7 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
         if (!calidadSola) { setTexto(''); setRefs([]); }
         if (autoGuardar) {
           for (let k = 0; k < nuevas.length; k++) {
-            try { const rr = await onGuardar?.(nuevas[k].src, (nombre || 'Render') + ' · v' + (idx + 2 + k) + ' · ' + NOMBRE_MOTOR[bien[k].mo]); if (rr) setHistoria(h => h.map((v, i) => (i === idx + 1 + k ? { ...v, guardada: true, render: rr } : v))); } catch { /* se puede guardar a mano */ }
+            try { const rr = await onGuardar?.(nuevas[k].src, (nombre || 'Render') + ' · v' + (idx + 2 + k) + ' · ' + NOMBRE_MOTOR[bien[k].mo], cambiosDe([...historia.slice(0, idx + 1), nuevas[k]])); if (rr) setHistoria(h => h.map((v, i) => (i === idx + 1 + k ? { ...v, guardada: true, render: rr } : v))); } catch { /* se puede guardar a mano */ }
           }
         }
       }
@@ -302,14 +305,14 @@ export default function EditorRender({ src, nombre, onCerrar, onGuardar, galeria
       const sal = await carga(r.data.imagen), url = aDataUrl(sal, 8192, 4096, 'image/jpeg', 0.93);
       const nueva = { src: url, guardada: false, texto: creatividad === 'baja' ? 'Subida a 8K · Fiel' : 'Subida a 8K · Fiel + realismo' + (pedido ? ' · ' + pedido.slice(0, 40) : '') };
       setHistoria(h => [...h.slice(0, n + 1), nueva]); setIdx(n + 1);
-      if (autoGuardar) { try { const rr = await onGuardar?.(url, (nombre || 'Panorama') + ' · 8K Fiel'); if (rr) setHistoria(h => h.map((v, i) => (i === n + 1 ? { ...v, guardada: true, render: rr } : v))); } catch { /* se puede guardar a mano */ } }
+      if (autoGuardar) { try { const rr = await onGuardar?.(url, (nombre || 'Panorama') + ' · 8K Fiel', cambiosDe([...historia.slice(0, n + 1), { texto: '8K Fiel' }])); if (rr) setHistoria(h => h.map((v, i) => (i === n + 1 ? { ...v, guardada: true, render: rr } : v))); } catch { /* se puede guardar a mano */ } }
     } catch (e) { setError('No se pudo subir a 8K: ' + (e.response?.data?.error || e.message || 'error')); }
     setTrabajando(false);
   };
   const guardar = async () => {
     setGuardando(true);
     let rr = null;
-    try { rr = await onGuardar?.(actual.src, (nombre || 'Render') + ' · v' + (idx + 1)); if (rr) setHistoria(h => h.map((v, i) => (i === idx ? { ...v, guardada: true, render: rr } : v))); } catch { setError('No se pudo guardar'); }
+    try { rr = await onGuardar?.(actual.src, (nombre || 'Render') + ' · v' + (idx + 1), cambiosDe(historia.slice(0, idx + 1))); if (rr) setHistoria(h => h.map((v, i) => (i === idx ? { ...v, guardada: true, render: rr } : v))); } catch { setError('No se pudo guardar'); }
     setGuardando(false);
     return rr;
   };

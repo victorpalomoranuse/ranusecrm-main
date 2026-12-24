@@ -163,7 +163,7 @@ router.post('/', async (req, res) => {
       if (!rr.ok) { console.error('render-ia OpenAI', rr.status, jj?.error?.message); return res.status(502).json({ error: 'ChatGPT (OpenAI) no ha podido generar la imagen' + (jj?.error?.message ? ': ' + String(jj.error.message).slice(0, 220) : '') }); }
       const b64 = jj?.data?.[0]?.b64_json;
       if (!b64) return res.status(502).json({ error: 'OpenAI no ha devuelto ninguna imagen' });
-      return res.json({ imagen: 'data:image/png;base64,' + b64 });
+      return res.json({ imagen: 'data:image/png;base64,' + b64, prompt: instrucciones });
     }
     // Tamaño de salida (1K, 2K o 4K) con GEMINI_IMAGE_SIZE: solo lo admiten los modelos Pro; si el modelo no lo acepta se reintenta sin él
     const tam = ['1K', '2K', '4K'].includes(process.env.GEMINI_IMAGE_SIZE) ? process.env.GEMINI_IMAGE_SIZE : null;
@@ -188,7 +188,7 @@ router.post('/', async (req, res) => {
     const img = partes.find(p => p.inlineData?.data || p.inline_data?.data);
     if (!img) return res.status(502).json({ error: 'Gemini no ha devuelto ninguna imagen' + (partes.find(p => p.text)?.text ? ': ' + partes.find(p => p.text).text.slice(0, 200) : '') });
     const d = img.inlineData || img.inline_data;
-    res.json({ imagen: `data:${d.mimeType || d.mime_type || 'image/png'};base64,${d.data}` });
+    res.json({ imagen: `data:${d.mimeType || d.mime_type || 'image/png'};base64,${d.data}`, prompt: instrucciones });
   } catch (e) {
     console.error('render-ia:', e);
     res.status(500).json({ error: 'No se pudo generar el render' });

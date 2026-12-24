@@ -1133,6 +1133,9 @@ const limpiaMeta = (m) => {
     camara: { px: n(c.px), py: n(c.py), pz: n(c.pz), tx: n(c.tx), ty: n(c.ty), tz: n(c.tz), fov: n(c.fov) },
     shift: n(m?.shift), hora: n(m?.hora), exposicion: n(m?.exposicion), luces: n(m?.luces),
     estancia: s(m?.estancia, 80), estilo: s(m?.estilo, 120), extra: s(m?.extra, 400), libertad: ['fiel', 'equilibrado', 'creativo'].includes(m?.libertad) ? m.libertad : undefined,
+    // el texto con el que se consiguió la imagen (uso interno: no se envía al cliente)
+    ...(m?.prompt ? { prompt: s(m.prompt, 8000) } : {}),
+    ...(Array.isArray(m?.retoques) && m.retoques.length ? { retoques: m.retoques.slice(-20).map(x => s(x, 1500)) } : {}),
     // vistas de la maqueta del cliente: ángulo, a qué tanda pertenecen y dónde cae cada render en la imagen
     ...(m?.grupo ? { az: n(m?.az), grupo: s(m.grupo, 40), pines: limpiaPines(m?.pines) } : {}),
   };
@@ -1921,7 +1924,7 @@ router.patch('/:id/pieza', async (req, res) => {
     if (!m) return res.status(404).json({ error: 'No he encontrado esa pieza en el plano' });
     const { error } = await guardaPlano(req.params.id, data);
     if (error) throw error;
-    res.json({ ok: true, pieza: { s0: m.s0, w: m.s1 - m.s0, y0: m.y0 || 0, h: m.h, d: m.d || 10, col: m.col || '', ...(['frase', 'cort'].includes(m.k) ? { txt: m.sinTxt ? '' : (m.txt1 || '') } : {}) } });
+    res.json({ ok: true, pieza: { s0: m.s0, w: m.s1 - m.s0, y0: m.y0 || 0, h: m.h, d: m.d || 10, col: m.col || '', ...(m.k === 'frase' ? { al: m.al || '', tl: m.tl || 0 } : {}), ...(['frase', 'cort'].includes(m.k) ? { txt: m.sinTxt ? '' : (m.txt1 || '') } : {}) } });
   } catch (err) {
     console.error('medicion pieza:', err);
     res.status(500).json({ error: 'No se pudo mover la pieza en el plano' });
