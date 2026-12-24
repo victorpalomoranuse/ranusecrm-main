@@ -41,12 +41,19 @@ export function construirMueble(o, texturas = [], iluminado = true, aux = {}) {
   const hBase = (M.hBase > 0 ? M.hBase : o.alto) * CM;
   const dimMod = m => { const elev = Math.max(0, m.elev || 0) * CM, altoM = m.h > 0 ? m.h * CM : hBase, esBase = !elev && !(m.h > 0 && altoM > hBase + 0.02), Dm = m.d > 0 ? m.d * CM : D; return { elev, altoM, esBase, Dm, dz: -(D - Dm) / 2, hc: altoM - (elev ? 0 : zoc) - (esBase ? encH : 0), y0: elev || zoc }; };
   const tramos = []; let tramo = null;
-  mods.forEach(mod => {
+  mods.forEach((mod, iMod) => {
     const W = mod.w * CM, cx = x + W / 2, { elev, esBase, Dm, dz, hc, y0 } = dimMod(mod), zf = Dm / 2 + ef / 2 + 0.001;
     if (esBase) { if (tramo) tramo.x1 = x + W; else { tramo = { x0: x, x1: x + W }; tramos.push(tramo); } } else tramo = null;
     const gM = new THREE.Group(); gM.position.z = dz; g.add(gM);
     const cajaM = (w, h, d, px, py, pz, mat, zona, padre) => caja(w, h, d, px, py, pz, mat, zona, padre || gM);
     if (mod.t === 'regleta') { if (zoc > 0) cajaM(Math.max(W - 0.002, 0.005), zoc, Dm - 0.05, cx, zoc / 2, -0.02, zocMat, 'cuerpo'); cajaM(Math.max(W - 0.002, 0.005), hc, Dm + ef, cx, y0 + hc / 2, ef / 2, frente, 'frente'); x += W; return; }
+    if (mod.t === 'mesa') { // hueco para sentarse: libre hasta el suelo, con trasera y un costado solo donde no hay otro módulo al lado
+      cajaM(W, y0 + hc, esp, cx, (y0 + hc) / 2, -Dm / 2 + esp / 2, cuerpo, 'cuerpo');
+      if (iMod === 0) cajaM(esp, y0 + hc, Dm + ef, x + esp / 2, (y0 + hc) / 2, ef / 2, frente, 'frente');
+      if (iMod === mods.length - 1) cajaM(esp, y0 + hc, Dm + ef, x + W - esp / 2, (y0 + hc) / 2, ef / 2, frente, 'frente');
+      if (!ENC || !esBase) cajaM(W, esp, Dm + ef, cx, y0 + hc - esp / 2, ef / 2, frente, 'frente');
+      x += W; return;
+    }
     if (zoc > 0 && !elev) cajaM(W - 0.004, zoc, Dm - 0.05, cx, zoc / 2, -0.02, zocMat, 'cuerpo');
     cajaM(esp, hc, Dm, x + esp / 2, y0 + hc / 2, 0, cuerpo, 'cuerpo');
     cajaM(esp, hc, Dm, x + W - esp / 2, y0 + hc / 2, 0, cuerpo, 'cuerpo');

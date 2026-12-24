@@ -2326,16 +2326,21 @@ function texturaBano() {
 // Resplandor del borde de una forma de techo que sube: baña el canto y los primeros centímetros del fondo. Medidas en cm, centrado en la forma
 function banoCandileja(pts, H, prof, activo, col) {
   const n = pts.length, dentro = insetPoligono(pts, Math.min(55, Math.max(...pts.map(p => Math.hypot(p[0], p[1]))) * 0.5)); if (!dentro || dentro.length !== n) return null;
-  const pos = [], uv = [], cinta = (a, b, c, d, va, vc) => { pos.push(...a, ...b, ...d, ...a, ...d, ...c); uv.push(0, va, 1, va, 1, vc, 0, va, 1, vc, 0, vc); };
+  const fondo = { pos: [], uv: [] }, canto = { pos: [], uv: [] }, cinta = ({ pos, uv }, a, b, c, d, va, vc) => { pos.push(...a, ...b, ...d, ...a, ...d, ...c); uv.push(0, va, 1, va, 1, vc, 0, va, 1, vc, 0, vc); };
   for (let i = 0; i < n; i++) {
     const p = pts[i], q = pts[(i + 1) % n], a = dentro[i], b = dentro[(i + 1) % n]; if (!activo(p, q)) continue;
-    const yT = H + prof - 0.004, e = 0.998;
-    cinta([p[0] * CM, yT, p[1] * CM], [q[0] * CM, yT, q[1] * CM], [a[0] * CM, yT, a[1] * CM], [b[0] * CM, yT, b[1] * CM], 1, 0);
-    cinta([p[0] * e * CM, yT, p[1] * e * CM], [q[0] * e * CM, yT, q[1] * e * CM], [p[0] * e * CM, H, p[1] * e * CM], [q[0] * e * CM, H, q[1] * e * CM], 1, 0.7);
+    const yT = H + prof - 0.006, e = 0.992;
+    cinta(fondo, [p[0] * CM, yT, p[1] * CM], [q[0] * CM, yT, q[1] * CM], [a[0] * CM, yT, a[1] * CM], [b[0] * CM, yT, b[1] * CM], 1, 0);
+    cinta(canto, [p[0] * e * CM, yT, p[1] * e * CM], [q[0] * e * CM, yT, q[1] * e * CM], [p[0] * e * CM, H, p[1] * e * CM], [q[0] * e * CM, H, q[1] * e * CM], 1, 0.7);
   }
-  if (!pos.length) return null;
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, Object.assign(matResplandor(texturaBano(), col), { side: THREE.DoubleSide, polygonOffsetFactor: -12, polygonOffsetUnits: -12 })); m.raycast = () => {}; m.userData.ledPerim = true; return m;
+  if (!fondo.pos.length) return null;
+  const g = new THREE.Group();
+  [fondo, canto].forEach(({ pos, uv }) => {
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, Object.assign(matResplandor(texturaBano(), col), { side: THREE.DoubleSide })); if (pos === canto.pos) { m.material.polygonOffsetFactor = -2; m.material.side = pts.reduce((v, p, i) => { const q = pts[(i + 1) % n]; return v + p[0] * q[1] - q[0] * p[1]; }, 0) > 0 ? THREE.BackSide : THREE.FrontSide; } // solo la cara de dentro: por detrás asomaba en el techo
+    m.raycast = () => {}; m.userData.ledPerim = true; g.add(m);
+  });
+  return g;
 }
 function banoFosa(s, can, recs, h) {
   const g = new THREE.Group(), P = s.pts, n = P.length, c = P.reduce((q, p) => [q[0] + p[0] / n, q[1] + p[1] / n], [0, 0]), alto = can.p + 75;
@@ -11959,7 +11964,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           })()}
           {objSel.tipo === 'mueble' && (() => {
             const M = objSel.mueble || { modulos: [] }, desp = despieceMueble(objSel);
-            const tipos = [['puertas', 'Puertas'], ['cajones', 'Cajones'], ['abierto', 'Abierto'], ['hueco', 'Hueco'], ['nevera', 'Nevera'], ['regleta', 'Regleta']];
+            const tipos = [['puertas', 'Puertas'], ['cajones', 'Cajones'], ['abierto', 'Abierto'], ['hueco', 'Hueco'], ['nevera', 'Nevera'], ['regleta', 'Regleta'], ['mesa', 'Mesa (hueco silla)']];
             const presetsMod = [
               ['+ Columna', { t: 'columna', w: 60, h: 220, secs: [{ t: 'puertas', h: 0 }] }],
               ['+ Semicolumna', { t: 'columna', w: 60, h: 140, secs: [{ t: 'puertas', h: 0 }] }],
