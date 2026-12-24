@@ -2291,7 +2291,7 @@ function suelo(s, i, huecos) {
 // tira LED que brilla en el render: el color se reescala con la exposición (igual que el resto de LEDs), si no salía casi negra
 function matTiraLed(col, k = 0.5) { const m = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(EXPO_R.v < 0.5 ? 40 * kLumEm(col) * k / Math.max(1e-4, EXPO_R.v) : 0.65), toneMapped: false }); m.userData.ledBloomBase = col.clone(); m.userData.ledBloomK = k; return m; }
 // resplandor de una luz escondida (baño de pared, halo): mismo brillo a la vista en Modelar y en Render, donde la exposición es muy baja
-function matResplandor(map, col = '#ffe9da', k = 0.05) { const m = matTiraLed(new THREE.Color(col), k); m.map = map; m.transparent = !!map; m.depthWrite = !map; m.userData.ledModelo = 1; return m; }
+function matResplandor(map, col = '#ffe9da', k = 0.05) { const m = matTiraLed(new THREE.Color(col), k); m.map = map; m.transparent = !!map; m.depthWrite = !map; if (map) { m.polygonOffset = true; m.polygonOffsetFactor = -4; m.polygonOffsetUnits = -4; } /* la pintura del muro se adelanta y, mirando de lado, tapaba el resplandor */ m.userData.ledModelo = 1; return m; }
 function canalTecho(outer, inner, p, luz) {
   const g = new THREE.Group(), P = p * CM, mt = new THREE.MeshStandardMaterial({ color: 0xf2efea, roughness: 0.95, side: THREE.DoubleSide });
   const sh = new THREE.Shape(outer.map(q => new THREE.Vector2(q[0] * CM, q[1] * CM))); sh.holes.push(new THREE.Path(inner.map(q => new THREE.Vector2(q[0] * CM, q[1] * CM))));
@@ -2336,7 +2336,7 @@ function banoFosa(s, can, recs, h) {
     for (let j = 0; j < cortes.length - 1; j++) {
       const s0 = cortes[j], s1 = cortes[j + 1], sm = (s0 + s1) / 2; if (s1 - s0 < 1) continue;
       const d = 0.7 + capas.reduce((v, q) => (sm > q[0] && sm < q[1] ? Math.max(v, q[2]) : v), 0);
-      const m = new THREE.Mesh(new THREE.PlaneGeometry((s1 - s0) * CM, alto * CM), mt); m.raycast = () => {};
+      const m = new THREE.Mesh(new THREE.PlaneGeometry((s1 - s0) * CM, alto * CM), mt); m.raycast = () => {}; m.userData.ledPerim = true;
       m.position.set((a[0] + ux * sm + nx * d) * CM, (can.p - alto / 2) * CM, (a[1] + uy * sm + ny * d) * CM); m.rotation.y = Math.atan2(nx, ny); g.add(m);
     }
   }

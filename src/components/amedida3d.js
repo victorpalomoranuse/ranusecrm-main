@@ -196,6 +196,7 @@ const PIEZAS = {
     const M = 34, k = 3, cv = document.createElement('canvas'); cv.width = Math.round((W + 2 * M) * k); cv.height = Math.round((H + 2 * M) * k);
     const x = cv.getContext('2d'); x.fillStyle = '#ffc877'; x.shadowColor = '#ffb95c'; x.shadowBlur = M * k * 0.75;
     for (let i = 0; i < 3; i++) x.fillRect((M - 3) * k, (M - 3) * k, (W + 6) * k, (H + 6) * k);
+    x.globalCompositeOperation = 'destination-out'; x.shadowBlur = 0; x.shadowColor = 'transparent'; x.fillRect((M + 8) * k, (M + 8) * k, (W - 16) * k, (H - 16) * k); // hueco detrás del espejo: así el halo nunca se ve por delante
     const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
     plano(g, new THREE.PlaneGeometry((W + 2 * M) * CM, (H + 2 * M) * CM), 0, z0 + H / 2, 0.7, luz.halo ? luz.halo(tx) : new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false }));
     plano(g, new THREE.PlaneGeometry((W + 5) * CM, (H + 5) * CM), 0, z0 + H / 2, 1, luz('#fff0d0'));
@@ -210,8 +211,11 @@ const PIEZAS = {
       const x = cv.getContext('2d'), k = 512 / (R + M), gr = x.createRadialGradient(512, 512, (R - 2) * k, 512, 512, 512);
       gr.addColorStop(0, 'rgba(255,214,150,1)'); gr.addColorStop(0.16, 'rgba(255,205,135,.8)'); gr.addColorStop(0.5, 'rgba(255,196,120,.3)'); gr.addColorStop(1, 'rgba(255,190,110,0)');
       x.fillStyle = gr; x.fillRect(0, 0, 1024, 1024);
+      x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(512, 512, (R - 8) * k, 0, 7); x.fill(); // detrás del disco no hace falta y así nunca se cuela por delante
       const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
-      plano(g, new THREE.PlaneGeometry(2 * (R + M) * CM, 2 * (R + M) * CM), 0, y, D + 0.6, luz.halo ? luz.halo(tx) : new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false }));
+      const halo = plano(g, new THREE.PlaneGeometry(2 * (R + M) * CM, 2 * (R + M) * CM), 0, y, D + 1.2, luz.halo ? luz.halo(tx) : new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, toneMapped: false }));
+      halo.userData.ledPerim = true; halo.raycast = () => {};
+      for (let i = 0; i < 24; i++) { const t = (i + 0.5) / 24 * 2 * Math.PI, mk = new THREE.Object3D(); mk.position.set(Math.cos(t) * (R - 3) * CM, (y + Math.sin(t) * (R - 3)) * CM, (D + 3) * CM); mk.rotation.z = t + Math.PI / 2; mk.userData.ledSeg = { len: 2 * Math.PI * (R - 3) / 24 * CM, col: '#ffd27a', lado: 1 }; g.add(mk); } // luz real al exportar a D5 o Blender
       const aro = plano(g, new THREE.TorusGeometry((R - 3) * CM, 0.6 * CM, 8, 128), 0, y, D + 3, luz('#ffd27a')); aro.castShadow = false;
       const disco = plano(g, new THREE.CylinderGeometry(R * CM, R * CM, 3 * CM, 128), 0, y, D + 5.5, mat(0x3a2c22, { roughness: 0.85 }));
       disco.rotation.x = Math.PI / 2; disco.castShadow = disco.receiveShadow = true; tinta(disco, [W, H]);
