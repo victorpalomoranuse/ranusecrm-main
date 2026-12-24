@@ -170,7 +170,7 @@ export default function MaquetaLigera() {
     const pegaAMuro = o => { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); if (b.isEmpty()) return; const q = b.getCenter(new THREE.Vector3()).divideScalar(CM), t = b.getSize(new THREE.Vector3()).divideScalar(CM); muros3d.find(m => { const ux = (m.b[0] - m.a[0]) / m.L, uy = (m.b[1] - m.a[1]) / m.L, s = (q.x - m.a[0]) * ux + (q.z - m.a[1]) * uy; return s > -5 && s < m.L + 5 && Math.abs((q.x - m.a[0]) * -uy + (q.z - m.a[1]) * ux) < 25 && Math.abs(t.x * uy) + Math.abs(t.z * ux) < 16; })?.sobre.push(o); };
     const construyeMuros = (p, gp) => {
       for (const w of p.muros) {
-        const mw = w.f ? matAcab(w.f, M.muro, null) : M.muro;
+        const mw = w.f?.vidrio ? M.vidrio : w.f ? matAcab(w.f, M.muro, null) : M.muro;
         const [ax, ay] = w.a, [bx, by] = w.b, L = Math.hypot(bx - ax, by - ay); if (L < 1) continue;
         const g = new THREE.Group(), nx = -(by - ay) / L, ny = (bx - ax) / L, md = [(ax + bx) / 2, (ay + by) / 2], sep = (w.t || 12) / 2 + 25, d1 = dentro(p, md[0] + nx * sep, md[1] + ny * sep), d2 = dentro(p, md[0] - nx * sep, md[1] - ny * sep), hacia = nx * (md[0] - c.x / CM) + ny * (md[1] - c.z / CM) > 0; gp.add(g); if (!(d1 && d2)) muros3d.push({ g, n: (d1 !== d2 ? d1 : !hacia) ? [-nx, -ny] : [nx, ny], a: w.a, b: w.b, L, sobre: [] });
         const H = w.h || 260, ang = Math.atan2(by - ay, bx - ax), tr = []; let cur = 0;
@@ -192,10 +192,13 @@ export default function MaquetaLigera() {
       (p.logos || []).forEach(o => {
         const gl = new THREE.Group(); gl.position.set(o.cx * CM, 0, o.cy * CM); gl.rotation.y = -o.rot * Math.PI / 180; g.add(gl);
         if (o.url) { const horiz = o.plano === 'horizontal', t = new THREE.TextureLoader().setCrossOrigin('anonymous').load(o.url); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(o.w * CM, o.alto * CM), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.02, side: THREE.DoubleSide })); if (horiz) { m.rotation.x = -Math.PI / 2; m.position.y = o.z0 * CM + 0.03; } else m.position.y = (o.z0 + o.alto / 2) * CM; gl.add(m); return; }
+        if (o.aro) { const r = o.w * 0.64 * CM, m = new THREE.Mesh(new THREE.RingGeometry(r - o.w * 0.035 * CM, r, 96), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide })); m.position.set(0, (o.z0 + o.alto / 2) * CM, Math.max(0.2, o.d) * CM); gl.add(m); }
         const k = o.w / 100, V = q => new THREE.Vector2(q[0] * CM * k, q[1] * CM * k), color = /^#/.test(o.f?.c || '') ? o.f.c.slice(0, 7) : '#222222';
         (o.formas || []).forEach(f => { if (!(f.pts?.length >= 3)) return; const sh = new THREE.Shape(f.pts.map(V)); (f.holes || []).forEach(h => sh.holes.push(new THREE.Path(h.map(V)))); const geo = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.2, o.d) * CM, bevelEnabled: false }); if (o.plano === 'horizontal') geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.1 })); m.position.y = o.z0 * CM + (o.plano === 'horizontal' ? 0.03 : 0); gl.add(m); });
       });
       construyeMuros(p, g);
+      // paneles de lamas sobre la pared (se esconden con ella al girar)
+      (p.paneles || []).forEach(q => { const geo = new THREE.ExtrudeGeometry(new THREE.Shape(q.pts.map(v => new THREE.Vector2(v[0] * CM, -v[1] * CM))), { depth: q.h * CM, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); const xs = q.pts.map(v => v[0]), ys = q.pts.map(v => v[1]), largo = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)); let mat = matAcab(q.f, M.muro, null); if (q.f?.t) { mat = mat.clone(); mat.map = copiaTex(q.f.t); mat.map.repeat.set(1 / ((q.f.tam || 100) * CM), 1 / ((q.f.tam || 100) * CM)); } const m = new THREE.Mesh(geo, mat); m.position.y = q.z0 * CM; m.castShadow = m.receiveShadow = true; if (largo > 0) { g.add(m); pegaAMuro(m); } });
       // accesos: las puertas se marcan en el suelo con una franja y su rótulo, para entender desde dónde se entra a cada zona
       p.muros.forEach(w => { const [ax, ay] = w.a, [bx, by] = w.b, L = Math.hypot(bx - ax, by - ay); if (L < 1) return; w.ab.filter(o => o.k === 'door').forEach(o => {
         const m = (o.p + o.w / 2) / L, x = (ax + (bx - ax) * m) * CM, z = (ay + (by - ay) * m) * CM, ang = Math.atan2(by - ay, bx - ax);
