@@ -75,11 +75,21 @@ export function cambiaPieza(data, contenedores, piezaId, cambios) {
       m.txt1 = cambios.txt.split(/[|\n]/).map(t => t.trim()).filter(Boolean).join('|').slice(0, 300);
       if (m.k === 'cort') { if (m.txt1) delete m.sinTxt; else m.sinTxt = true; }
     }
+    if (m.k === 'frase') {
+      if (typeof cambios?.al === 'string') { if (['l', 'c', 'r'].includes(cambios.al)) m.al = cambios.al; else delete m.al; }
+      if (n('tl') != null) { if (n('tl') > 0) m.tl = Math.max(1, Math.min(200, n('tl'))); else delete m.tl; }
+      // con tamaño de letra propio, el alto sale de las líneas (y al cambiar el alto cambia la letra); la frase crece desde su centro
+      if (m.tl > 0) {
+        const ls = String(m.txt1 || '').split('|').length;
+        if (n('h') != null) { if (n('tl') == null) m.tl = Math.max(1, r2(m.h / ls / 1.5)); }
+        else if (n('tl') != null || typeof cambios?.txt === 'string') { const h = Math.max(2, r2(ls * m.tl * 1.5)); if (n('y0') == null) m.y0 = Math.max(0, r2((m.y0 || 0) + (m.h - h) / 2)); m.h = h; }
+      }
+    }
     if (typeof cambios?.col === 'string') { if (COLOR_OK.test(cambios.col)) m.col = cambios.col; else if (!cambios.col) delete m.col; }
     hecha = m; pts = huellaPieza(c, m, data.nodes);
   }
   if (!hecha) return null;
   const m3 = data.modelo3d;
-  if (m3 && pts) for (const p of m3.plantas || [m3]) for (const am of p?.a_medida || []) if (am.id === piezaId) { am.pts = pts; am.z0 = r2(hecha.y0 || 0); am.z1 = r2((hecha.y0 || 0) + hecha.h); if (['frase', 'cort'].includes(hecha.k)) am.txt = hecha.sinTxt ? '' : (hecha.txt1 || ''); if (hecha.col) am.col = hecha.col; else delete am.col; }
+  if (m3 && pts) for (const p of m3.plantas || [m3]) for (const am of p?.a_medida || []) if (am.id === piezaId) { am.pts = pts; am.z0 = r2(hecha.y0 || 0); am.z1 = r2((hecha.y0 || 0) + hecha.h); if (['frase', 'cort'].includes(hecha.k)) am.txt = hecha.sinTxt ? '' : (hecha.txt1 || ''); for (const k of ['al', 'tl']) { if (hecha.k === 'frase' && hecha[k]) am[k] = hecha[k]; else delete am[k]; } if (hecha.col) am.col = hecha.col; else delete am.col; }
   return hecha;
 }

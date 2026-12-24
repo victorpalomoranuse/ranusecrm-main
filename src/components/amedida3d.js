@@ -230,9 +230,39 @@ const PIEZAS = {
   },
 };
 // banco de obra: base de fábrica retranqueada y asiento de listones de madera
+const LETRA_FRASE = 'Montserrat, "Helvetica Neue", Arial, sans-serif';
+// tamaño de letra (cm) con el que caben todas las líneas en un ancho de W cm, sin pasar de «max»
+export function tamFrase(lineas, W, max) {
+  const x = document.createElement('canvas').getContext('2d'); x.font = '400 100px ' + LETRA_FRASE;
+  const ancho = Math.max(1, ...lineas.map(t => x.measureText(t).width + Math.max(0, t.length - 1) * 20)); // separación entre letras: 0,2 de su tamaño
+  return Math.min(max, (W - 2) * 100 / ancho);
+}
+// reparte una frase en n líneas de largo parecido, sin partir palabras
+export function parteFrase(texto, n) {
+  const ps = texto.split(/[\s|]+/).filter(Boolean); n = Math.max(1, Math.min(n, ps.length));
+  const largo = (i, j) => ps.slice(i, j).join(' ').length, memo = {};
+  const f = (i, k) => memo[i + ',' + k] || (memo[i + ',' + k] = (() => {
+    if (k === 1) return [largo(i, ps.length), [ps.slice(i).join(' ')]];
+    let mejor = null;
+    for (let j = i + 1; j <= ps.length - k + 1; j++) { const r = f(j, k - 1), m = Math.max(largo(i, j), r[0]); if (!mejor || m < mejor[0]) mejor = [m, [ps.slice(i, j).join(' '), ...r[1]]]; }
+    return mejor;
+  })());
+  return ps.length ? f(0, n)[1].join('|') : '';
+}
 // frase decorativa en letras finas, con un velo de luz cálida detrás
 PIEZAS.frase = (g, am, W, D, z0, H) => {
   const tono = /^#[0-9a-f]{6}/i.test(am.col || '') ? am.col.slice(0, 7) : null;
+  if (am.tl > 0) { // frase con tamaño de letra y alineación elegidos en el visor: una o varias líneas en letra fina
+    const lineas = String(am.txt || '').split('|'), k = Math.min(16, 4096 / W), AN = Math.round(W * k), al = Math.max(16, Math.round(H * k));
+    const c = document.createElement('canvas'); c.width = AN; c.height = al;
+    const x = c.getContext('2d'), em = tamFrase(lineas, W, am.tl) * k, sep = em * 0.2, paso = al / lineas.length;
+    x.textBaseline = 'middle'; x.fillStyle = tono || '#2f2014'; x.shadowColor = 'rgba(255,206,130,.6)'; x.shadowBlur = 14;
+    x.font = '400 ' + em + 'px ' + LETRA_FRASE; if ('letterSpacing' in x) x.letterSpacing = sep + 'px'; else x.textAlign = 'left';
+    lineas.forEach((t, i) => { const an = x.measureText(t).width - ('letterSpacing' in x ? sep : 0), hueco = AN - an - 8 * k * 0.2; x.fillText(t, am.al === 'l' ? k * 0.8 : am.al === 'r' ? hueco : (AN - an) / 2, paso * (i + 0.5)); });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    plano(g, new THREE.PlaneGeometry(W * CM, H * CM), 0, z0 + H / 2, D + 0.4, new THREE.MeshBasicMaterial({ map: t, transparent: true, toneMapped: false }));
+    return;
+  }
   // en una sola línea: letra fina, muy espaciada, como rótulo de interiorismo
   if (!String(am.txt || '').includes('|')) {
     const AN = 4096, al = Math.max(64, Math.round(AN * H / W)), c = document.createElement('canvas'); c.width = AN; c.height = al;
