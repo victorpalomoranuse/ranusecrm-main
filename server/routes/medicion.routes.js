@@ -1534,6 +1534,25 @@ router.patch('/:id/render/:rid', async (req, res) => {
     res.status(500).json({ error: 'No se pudo cambiar el nombre' });
   }
 });
+// borrar varios de la galería de una vez (una sola escritura, para que no se pisen)
+router.post('/:id/renders/borrar', async (req, res) => {
+  try {
+    if (!await planoPermitido(req, req.params.id)) return res.status(403).json({ error: 'No tienes acceso a este plano.' });
+    const ids = new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String));
+    const { data: fila } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle();
+    if (!fila) return res.status(404).json({ error: 'Plano no encontrado' });
+    const esc = fila.data?.escena3d || {};
+    const fuera = (esc.renders || []).filter(x => ids.has(x.id));
+    if (!fuera.length) return res.json({ borrados: [] });
+    const { error } = await supabase.from('mediciones').update({ data: { ...fila.data, escena3d: { ...esc, renders: (esc.renders || []).filter(x => !ids.has(x.id)) } } }).eq('id', req.params.id);
+    if (error) throw error;
+    await supabase.storage.from(BUCKET_TEX).remove(fuera.flatMap(x => ['renders3d/' + req.params.id + '/' + x.id + '.jpg', 'renders3d/' + req.params.id + '/' + x.id + '-t.jpg'])).catch(() => {});
+    res.json({ borrados: fuera.map(x => x.id) });
+  } catch (err) {
+    console.error('borrar renders:', err);
+    res.status(500).json({ error: 'No se pudo borrar' });
+  }
+});
 router.delete('/:id/render/:rid', async (req, res) => {
   try {
     const { data: fila } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle();

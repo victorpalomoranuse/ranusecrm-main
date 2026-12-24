@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import GaleriaGrande from '../components/GaleriaGrande';
 import { instalarSeleccionRapida } from '../utils/seleccionRapida3d';
 import { instalarAgrupacionDibujo } from '../utils/agrupacionDibujo3d';
 import { crearVistaNavegacion, visitarEquipos } from '../utils/navegacion3d';
@@ -2954,6 +2955,13 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     } catch (e) { setAviso(e.response?.data?.error || 'No se pudo publicar en la distribución'); }
   };
   const [editorRender, setEditorRender] = useState(null);   // render que se está retocando en el editor con IA
+  const [galGrande, setGalGrande] = useState(false);      // galería a pantalla completa
+  const borrarRenders = async ids => {
+    try {
+      const r = await api.post('/medicion/' + id + '/renders/borrar', { ids });
+      const fuera = new Set(r.data.borrados); setRenders(x => x.filter(y => !fuera.has(y.id))); return true;
+    } catch { setAviso('No se pudo borrar'); return false; }
+  };
   const [verRender, setVerRender] = useState(null);       // render de la galería ampliado
   const [modoPincel, setModoPincel] = useState('cara');   // cara | pieza | todo
   const [angCara, setAngCara] = useState(25);
@@ -9390,6 +9398,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       {galAbierta && (
         <div style={{ position: 'absolute', right: 12, top: 56, bottom: 12, width: 330, background: 'rgba(24,24,24,0.95)', color: '#fff', borderRadius: 10, padding: 10, overflow: 'auto', fontSize: 13, zIndex: 6, boxShadow: '0 4px 16px rgba(0,0,0,0.3)' }}>
           <div style={{ fontWeight: 700, marginBottom: 6, display: 'flex', alignItems: 'flex-start' }}><span style={{ flex: 1 }}>4 · Postproducción IA <span style={{ fontWeight: 400, opacity: 0.55, fontSize: 11 }}>renders y panoramas guardados</span></span><span onClick={() => setGalAbierta(false)} title="Cerrar" style={{ cursor: 'pointer', opacity: 0.7, padding: '0 4px', fontSize: 15 }}>✕</span></div>
+          {renders.length > 0 && <button style={{ ...btn, display: 'block', width: '100%', marginBottom: 8, background: '#2f5f8a' }} onClick={() => setGalGrande(true)}>⛶ Ver en grande y seleccionar</button>}
           <label style={{ ...btn, display: 'block', marginBottom: 8, cursor: 'pointer' }}>Abrir panorama para mejorar
             <input type="file" accept="image/png,image/jpeg,image/webp" style={{ display: 'none' }} onChange={async e => {
               const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
@@ -9462,6 +9471,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         </div>
       )}
       {editorRender && <EditorRender key={editorRender.id} panorama={editorRender.tipo === '360'} src={editorRender.url} nombre={editorRender.nombre} galeria={renders.filter(r => (editorRender.tipo === '360') === (r.tipo === '360'))} onCerrar={() => setEditorRender(null)} onElegir={rd => setEditorRender(rd)} onBorrar={rd => api.delete('/medicion/' + id + '/render/' + rd.id).then(() => setRenders(x => x.filter(y => y.id !== rd.id)))} renderInicial={editorRender.id !== 'nuevo' ? editorRender : null} onPublicar={rd => (enDistribucion(rd) ? setAviso('Ya está en la distribución ✓') : alternaDistribucion(rd))} onGuardar={async (u, n) => (editorRender.tipo === 'vista360' ? guardarVistaPano(u, n) : (await guardarRender(editorRender.tipo === '360' ? '360' : 'ia', u, editorRender.meta, n)) || false)} />}
+      {galGrande && <GaleriaGrande renders={renders} enDistribucion={enDistribucion} ampliado={!!verRender} onVer={setVerRender} onBorrar={borrarRenders} onCerrar={() => setGalGrande(false)} />}
       {verRender && (
         <div onClick={() => setVerRender(null)} style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.85)', zIndex: 10, display: 'grid', placeItems: 'center', padding: 16, cursor: 'zoom-out' }}>
           <img src={verRender.url} alt={verRender.nombre} style={{ maxWidth: '94vw', maxHeight: '90vh', borderRadius: 6 }} />
