@@ -187,7 +187,7 @@ const PIEZAS = {
   jard(g, am, W, D, z0, H, luz) {
     tinta(caja(g, W, H, D, 0, z0, 0, mat(am.c || 0xc9a98a, { roughness: 0.95 })), [W, H]);
     caja(g, W - 14, 1, D - 14, 0, z0 + H, 7, mat(0x3a2a1c));
-    tira(g, W, z0 + 3, D + 0.2, luz);
+    if (!am.sinLed) tira(g, W, z0 + 3, D + 0.2, luz);
     follaje(g, -W / 2 + 10, W / 2 - 10, z0 + H + 6, am.selva ? 90 : 40, 10, D - 10, Math.round(W * (am.selva ? 0.7 : 0.4)));
   },
   pan(g, am, W, D, z0, H, luz) {
@@ -391,6 +391,12 @@ export function exterior(muros) {
 // Placa de enchufe, datos o cuadro en la cara de la pared (las ocultas dentro de un mueble no se dibujan)
 export function tomaElectrica(t) {
   if (t.oculto) return null;
+  if (t.k === 'altavoz') { // empotrado en el techo: aro y rejilla redonda a ras
+    const g = new THREE.Group(), aro = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.008, 36), mat(0xf2efe9, { roughness: 0.6 })), rej = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.01, 36), mat(0xdcd8d0, { roughness: 0.9 }));
+    aro.position.y = -0.004; rej.position.y = -0.006; g.add(aro, rej); g.position.set(t.p[0] * CM, t.z * CM, t.p[1] * CM);
+    g.traverse(o => { o.raycast = () => {}; o.userData = { capa: 'aMedida' }; });
+    return g;
+  }
   const g = new THREE.Group();
   g.position.set(t.p[0] * CM, 0, t.p[1] * CM);
   g.rotation.y = Math.atan2(t.n[0], t.n[1]);
