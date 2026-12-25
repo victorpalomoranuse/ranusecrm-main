@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 const PANEL = 'rgba(24,20,17,0.82)', LINEA = 'rgba(255,240,220,0.16)';
 export const limpiaNombreRender = n => String(n || '').replace(/(\s*·\s*v\d+)+\s*$/i, '').trim() || 'Vista';
 
-export function VisorFoto({ fotos, inicio, onCerrar, onRenombrar, renombrando = false, cerrarTexto = '✕ Cerrar', cinematico = false, fundido = false, marca = '' }) {
+export function VisorFoto({ fotos, inicio, onCerrar, onRenombrar, onQuitar, renombrando = false, cerrarTexto = '✕ Cerrar', cinematico = false, fundido = false, marca = '' }) {
   const [i, setI] = useState(inicio), [z, setZ] = useState(1), [pan, setPan] = useState([0, 0]), [ar, setAr] = useState(0), [dim, setDim] = useState({ w: innerWidth, h: innerHeight });
   const pts = useRef(new Map()), pinza = useRef(null), arr = useRef(null), ultimo = useRef(0);
   const f = fotos[i];
@@ -42,6 +42,7 @@ export function VisorFoto({ fotos, inicio, onCerrar, onRenombrar, renombrando = 
             <button type="button" style={{ ...btn, background: 'rgba(11,10,9,.45)', letterSpacing: '.06em' }} onClick={onCerrar} autoFocus>← {cerrarTexto}</button>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 8 }}>
               {onRenombrar && <button type="button" style={btn} disabled={renombrando} onClick={() => onRenombrar(f)}>{renombrando ? 'Guardando…' : 'Renombrar render'}</button>}
+              {onQuitar && <button type="button" style={{ ...btn, color: '#ffb4a8' }} onClick={() => onQuitar(f)}>Quitar</button>}
               {fotos.length > 1 && <span style={{ font: '500 12px Montserrat, system-ui, sans-serif', letterSpacing: '.22em', color: '#d2ad70', textShadow: '0 1px 8px rgba(0,0,0,.7)' }}>{String(i + 1).padStart(2, '0')} / {String(fotos.length).padStart(2, '0')}</span>}
             </div>
           </div>

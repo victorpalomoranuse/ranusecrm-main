@@ -415,7 +415,14 @@ export default function MaquetaLigera() {
     const f = nuevoR; setNuevoR(null); const nombre = window.prompt('Nombre del punto (por ejemplo: Zona de cardio)', 'Render') || 'Render';
     try { const fd = new FormData(); fd.append('px', x); fd.append('pz', z); fd.append('ip', ip); fd.append('nombre', nombre); fd.append('file', f); await api.post('/medicion/' + id + '/ligera-render', fd); await recarga(); } catch { window.alert('No se pudo guardar el render.'); }
   } : null;
-  const quitaRender = async (r) => { if (!window.confirm('¿Quitar el punto «' + r.nombre + '»?')) return; try { await api.delete('/medicion/' + id + '/ligera-render/' + r.id); await recarga(); } catch { window.alert('No se pudo quitar.'); } };
+  // vale para las fotos subidas a mano y para los renders del 3D (estos solo salen de la distribución: siguen en la galería)
+  const quitaRender = async (r) => {
+    if (!window.confirm('¿Quitar «' + r.nombre + '» de la distribución?')) return;
+    try {
+      if (r.mio) await api.delete('/medicion/' + id + '/ligera-render/' + r.id); else await api.put('/medicion/' + id + '/render/' + r.id + '/distribucion', { activo: false });
+      setFoto(null); await recarga();
+    } catch { window.alert('No se pudo quitar: entra primero en el CRM con tu sesión y vuelve a abrir este enlace.'); }
+  };
   const renombraRender = async r => {
     const entrada = window.prompt('Nombre del render', r.nombre || '');
     if (entrada === null) return;
@@ -472,7 +479,7 @@ export default function MaquetaLigera() {
       <div ref={rBox} style={{ ...marco, pointerEvents: 'none', zIndex: 3 }}>
         {listo && (datos.renders || []).map((r, i) => <button key={r.id} type="button" onClick={() => api3.current.zoomA(i, () => setFoto(i))} aria-label={'Ver ' + limpiaNombreRender(r.nombre)} style={{ position: 'absolute', left: 0, top: 0, display: 'none', pointerEvents: 'auto', background: 'none', border: 0, padding: 0, cursor: 'pointer', width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }} className="ml-render"><span className="ml-nombre" style={{ ...cap, position: 'absolute', bottom: 32, left: '50%', background: 'rgba(17,17,17,.88)', color: '#fff', padding: '6px 10px', borderRadius: 3, whiteSpace: 'nowrap', fontSize: 9, letterSpacing: '.16em', pointerEvents: 'none' }}>{limpiaNombreRender(r.nombre)}</span><span className="ml-punto" /></button>)}
       </div>
-      {foto != null && <div style={{ position: 'absolute', inset: 0, zIndex: 20 }}><VisorFoto fotos={datos.renders} inicio={foto} onCerrar={() => { setFoto(null); api3.current.coloca?.(); }} onRenombrar={editar ? renombraRender : undefined} renombrando={renombrando} cerrarTexto="Volver a la distribución" cinematico fundido marca={'Ranuse Design · ' + (datos.plano || datos.titulo || '')} /></div>}
+      {foto != null && <div style={{ position: 'absolute', inset: 0, zIndex: 20 }}><VisorFoto fotos={datos.renders} inicio={foto} onCerrar={() => { setFoto(null); api3.current.coloca?.(); }} onRenombrar={editar ? renombraRender : undefined} onQuitar={editar ? quitaRender : undefined} renombrando={renombrando} cerrarTexto="Volver a la distribución" cinematico fundido marca={'Ranuse Design · ' + (datos.plano || datos.titulo || '')} /></div>}
       {/* cabecera como la de la historia del proyecto: logo, marca y botón de contorno */}
       <div style={{ position: 'absolute', left: 'max(24px, env(safe-area-inset-left, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 20px)', display: 'flex', alignItems: 'center', gap: 12, pointerEvents: 'none', zIndex: 3 }}>
         <img src="/iconoNegro.svg" alt="" style={{ height: 30, filter: 'brightness(0) invert(1)' }} /><span style={{ ...cap, fontSize: 12, letterSpacing: '.28em', color: '#f2eee7', fontWeight: 700 }}>Ranuse Design</span>
