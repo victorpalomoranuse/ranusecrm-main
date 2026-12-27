@@ -273,6 +273,7 @@ html,body{height:100%;overflow:hidden}
 .mdrop details.mg{border-radius:7px}.mdrop details.mg>summary{list-style:none;cursor:pointer;min-height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:13px;font-weight:600;border-radius:7px}.mdrop details.mg>summary::-webkit-details-marker{display:none}.mdrop details.mg>summary::after{content:'▸';color:var(--muted)}.mdrop details.mg[open]>summary::after{content:'▾'}.mdrop details.mg>summary:hover{background:var(--bg)}.mdrop details.mg[open]{background:rgba(127,127,127,.08)}.mdrop details.mg button{padding-left:22px;font-weight:400}
 .mdrop .mh{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:6px 12px 2px}
 .top #views{flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:thin;border-radius:10px;background:var(--bg)}
+.top:has(#pisos button[data-piso]){flex-wrap:wrap}.top:has(#pisos button[data-piso]) #views{order:3;flex:1 0 100%} /* con varias plantas, sus nombres dejaban las vistas sin sitio: van en su propia fila */
 .top #views button{flex:none;min-height:38px;padding:0 12px;font-size:13px;white-space:nowrap}
 .top-r{display:flex;gap:6px;align-items:center;flex:none}
 .top-r button,.top-r select{min-height:38px;font-size:13px}
@@ -5939,13 +5940,14 @@ function render(){
   svg.innerHTML='<g id="vp" transform="translate('+f2(st.tx)+' '+f2(st.ty)+') scale('+st.k+')">'+gridSvg(CSS,st.k)+fondoSvg(st.view)+pisoFantasmaSvg(st.view)+extSvg(st.view)+scene(CSS,kRotulos(),st.view,{sel:st.sel,nodes:true,dims:st.dims,limpio:true,adj:!!st.cotasAdj,adjSel:st.adjSel,marks:!!st.verMarcas||!!st.v.alzMarcas})+multiSvg()+'<path id="prev" style="fill:none;stroke:var(--accent);stroke-width:'+f2(2.4/st.k)+';stroke-linecap:round;stroke-linejoin:round"/></g>';
   colectaDim=false;
 }
-/* en Distribución se ven (suaves) las zonas exteriores, para colocar máquinas en ellas */
+/* las zonas exteriores (terraza, jardín, pista) se ven suaves y con su nombre en las vistas de planta, para colocar cosas en ellas; en Suelos ya las pinta scene() */
 function extSvg(view){
-  if(view!=='distrib')return '';
+  if(view==='suelos'||view==='techos'||view==='alz')return '';
   return (st.v.sp||[]).map(function(r){
-    if(r.k!=='s'||!r.ext)return '';var p=spPts(r);if(!p)return '';var m=matOf('suelos',r.mat);
-    var cx=p.reduce(function(a,q){return a+q.x},0)/p.length,cy=p.reduce(function(a,q){return a+q.y},0)/p.length;
-    return '<polygon points="'+p.map(function(q){return f2(q.x)+','+f2(q.y)}).join(' ')+'" style="fill:'+(m.c||'#a9cf92')+';fill-opacity:.35;stroke:'+(m.c||'#a9cf92')+';stroke-width:'+f2(1.5/st.k)+';stroke-dasharray:'+f2(6/st.k)+' '+f2(4/st.k)+'"/><text x="'+f2(cx)+'" y="'+f2(cy)+'" text-anchor="middle" style="font-size:'+f2(12/st.k)+'px;fill:#5d7a4c">Zona exterior</text>';
+    if(r.k!=='s'||!r.ext)return '';var p=spPts(r);if(!p)return '';var m=matOf('suelos',r.mat)||{},col=m.c||'#a9cf92';
+    var c=polyCentro(p),xs=p.map(function(q){return q.x}),ys=p.map(function(q){return q.y}),an=Math.max.apply(0,xs)-Math.min.apply(0,xs),al=Math.max.apply(0,ys)-Math.min.apply(0,ys),nm=r.nm||'Zona exterior';
+    var gira=an*st.k<nm.length*6.5&&al>an*1.5; /* zona alta y estrecha (una pista): el nombre va a lo largo */
+    return '<polygon points="'+p.map(function(q){return f2(q.x)+','+f2(q.y)}).join(' ')+'" style="fill:'+col+';fill-opacity:.35;stroke:'+col+';stroke-width:'+f2(1.5/st.k)+';stroke-dasharray:'+f2(6/st.k)+' '+f2(4/st.k)+'"/><text x="'+f2(c.x)+'" y="'+f2(c.y)+'"'+(gira?' transform="rotate(-90 '+f2(c.x)+' '+f2(c.y)+')"':'')+' text-anchor="middle" dominant-baseline="middle" style="font-size:'+f2(12/st.k)+'px;fill:#5d7a4c;pointer-events:none">'+esc(nm)+'</text>';
   }).join('');
 }
 /* en planta no se ven alturas: si el cristal no llega arriba, se anota junto al muro */
@@ -7765,9 +7767,14 @@ function bbox(){
   v.eq.forEach(function(e){var r=eqRect(e);x0=Math.min(x0,r.x0);y0=Math.min(y0,r.y0);x1=Math.max(x1,r.x1);y1=Math.max(y1,r.y1)});
   return x0>x1?null:{x0:x0,y0:y0,x1:x1,y1:y1};
 }
+/* el encaje en pantalla cuenta también las zonas exteriores (las láminas siguen con bbox) */
+function bboxExt(){
+  var b=bbox();if(b)(st.v.sp||[]).forEach(function(r){if(r.k==='s'&&r.ext)(spPts(r)||[]).forEach(function(q){b.x0=Math.min(b.x0,q.x);b.y0=Math.min(b.y0,q.y);b.x1=Math.max(b.x1,q.x);b.y1=Math.max(b.y1,q.y)})});
+  return b;
+}
 function fit(){
   var r=cvw.getBoundingClientRect();W=r.width;H=r.height;
-  var b=st.view==='alz'?elevBBox():bbox();
+  var b=st.view==='alz'?elevBBox():bboxExt();
   if(!b){st.k=0.4;st.tx=W*0.12;st.ty=H*0.12}
   else{
     var bw=b.x1-b.x0+240,bh=b.y1-b.y0+240;
