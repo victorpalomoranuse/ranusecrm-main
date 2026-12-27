@@ -7777,9 +7777,11 @@ function fit(){
   var b=st.view==='alz'?elevBBox():bboxExt();
   if(!b){st.k=0.4;st.tx=W*0.12;st.ty=H*0.12}
   else{
-    var bw=b.x1-b.x0+240,bh=b.y1-b.y0+240;
-    st.k=clampK(Math.min(W/bw,H/bh));
-    st.tx=(W-(b.x1-b.x0)*st.k)/2-b.x0*st.k;st.ty=(H-(b.y1-b.y0)*st.k)/2-b.y0*st.k;
+    /* la barra de ayuda y los botones de zoom flotan sobre el lienzo: el plano se encaja por debajo para que no tapen nada */
+    var sup=0;['hint','z-fit'].forEach(function(i){var h=$(i),q=h&&h.getBoundingClientRect();if(q&&q.height&&q.bottom<r.top+H/2)sup=Math.max(sup,q.bottom-r.top)});
+    var bw=b.x1-b.x0+240,bh=b.y1-b.y0+240,H2=H-sup;
+    st.k=clampK(Math.min(W/bw,H2/bh));
+    st.tx=(W-(b.x1-b.x0)*st.k)/2-b.x0*st.k;st.ty=sup+(H2-(b.y1-b.y0)*st.k)/2-b.y0*st.k;
   }
   render();
 }
