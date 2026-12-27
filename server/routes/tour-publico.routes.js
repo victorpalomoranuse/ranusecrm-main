@@ -259,7 +259,8 @@ export async function datosLigera(id, todo) {
     // en un modelo aligerado los triángulos ya no son los mismos: cada parte lleva el último acabado que se le puso
     const partesDe = (k, partes) => { const r = {}; for (const [n, v] of Object.entries(partes || {})) { const f = acab(v); if (f) r[n] = f; } for (const [n, l] of Object.entries(regsDe[k] || {})) { const u = l[l.length - 1]; r[n] = { ...u.f, parcial: u.ang >= 180 ? undefined : true }; } return Object.keys(r).length ? r : undefined; };
     const texDe = o => { const r = {}; for (const v of new Set(JSON.stringify(o).match(/tex:[\w-]+/g) || [])) { const f = acab(v); if (f) r[v] = f; } return Object.keys(r).length ? r : undefined; };
-    const  m = d.modelo3d || {}, plantas = m.plantas || (m.muros ? [m] : []), offs = alinear(plantas), offsEd = alinearPlantas(plantas);
+    // lo que se tira en obra no sale en la maqueta del cliente (igual que en el visor)
+    const  m = d.modelo3d || {}, plantas = (m.plantas || (m.muros ? [m] : [])).map(p => ({ ...p, muros: (p.muros || []).filter(w => w.estado !== 'dem').map(w => ({ ...w, ab: (w.ab || []).filter(o => o.estado !== 'dem') })) })), offs = alinear(plantas), offsEd = alinearPlantas(plantas);
     const cat = await catalogoDePlano(d), porId = {}; for (const q of cat.maquinas) porId[q.id] = q;
     const zonas = zonasDe(data.nombre, d), zmap = {}; for (const q of zonas.maquinas) zmap[q.clave] = q;
     const clasif = d.zonasLamina?.clasif || {}; // también vale lo clasificado en piezas que solo existen en el 3D
@@ -354,7 +355,7 @@ export async function datosLigera(id, todo) {
     }
     const etiquetas = (d.escena3d?.ligera?.etiquetas || []).filter(x => out[x.ip]); // rótulos de recepción, vestuario…
     const flechas = (d.escena3d?.ligera?.flechas || []).filter(x => out[x.ip]); // circulación y accesos
-    return ({ flechas, etiquetas, titulo: data.nombre || 'Proyecto', plano: zonas.plano, plantas: out, tipos: Object.fromEntries((zonas.tipos || []).map(t => [t.id, { n: t.nombre, c: t.color }])), pendientes: lista.filter(u => !ligero[u]).length, renders, serie: ac.serie?.on ? ac.serie : null });
+    return ({ inicio: out[d.escena3d?.ligera?.inicio] ? d.escena3d.ligera.inicio : 0, flechas, etiquetas, titulo: data.nombre || 'Proyecto', plano: zonas.plano, plantas: out, tipos: Object.fromEntries((zonas.tipos || []).map(t => [t.id, { n: t.nombre, c: t.color }])), pendientes: lista.filter(u => !ligero[u]).length, renders, serie: ac.serie?.on ? ac.serie : null });
 }
 router.get('/:id/:firma/ligera', async (req, res) => {
   try {

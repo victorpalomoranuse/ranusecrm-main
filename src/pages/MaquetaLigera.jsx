@@ -75,7 +75,7 @@ export default function MaquetaLigera() {
 
   useEffect(() => {
     const f = document.createElement('link'); f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Montserrat:wght@300;400;500;600;700&display=swap'; document.head.appendChild(f);
-    api.get(editar ? '/medicion/' + id + '/ligera' : '/tour-publico/' + id + '/' + firma + '/ligera', { timeout: 240000 }).then(r => { setDatos(r.data); setOcultosN(r.data.plantas.reduce((n, p) => n + p.equipos.filter(e => e.oc).length, 0)); }).catch(() => setError('No se ha podido abrir la maqueta.'));
+    api.get(editar ? '/medicion/' + id + '/ligera' : '/tour-publico/' + id + '/' + firma + '/ligera', { timeout: 240000 }).then(r => { if (r.data.inicio > 0) { api3.current.ipAct = r.data.inicio; setPlanta(r.data.inicio); } setDatos(r.data); setOcultosN(r.data.plantas.reduce((n, p) => n + p.equipos.filter(e => e.oc).length, 0)); }).catch(() => setError('No se ha podido abrir la maqueta.'));
     return () => f.remove();
   }, [id, firma, editar]);
   // en modo edición, los cambios hechos en el modelo se reflejan solos: se vuelve a pedir cada pocos segundos y solo se redibuja si algo cambió
