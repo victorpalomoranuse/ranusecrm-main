@@ -1,4 +1,5 @@
 import { construirFosaYeso } from './fosaYeso3d';
+import { esPiezaRanuse, construirPiezaRanuse, NOMBRES_RANUSE, MEDIDAS_RANUSE } from './piezasRanuse3d';
 import { PIEZAS_ARQUITECTURA, geometriaArquitectura } from './piezasArquitectura3d';
 // Piezas de decoración «libres»: plantas, esculturas, bancos, cuadros y columnas de luz que se construyen aquí mismo, sin depender de la biblioteca 3D.
 // La IA las puede proponer aunque en la biblioteca no haya nada parecido.
@@ -7,7 +8,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 
 const CM = 0.01;
 export const KINDS_DECO = {
-  ...PIEZAS_ARQUITECTURA, fosa_yeso:'Fosa de techo de yeso',
+  ...PIEZAS_ARQUITECTURA, ...NOMBRES_RANUSE, fosa_yeso:'Fosa de techo de yeso',
   planta: 'Planta grande en maceta', planta_alta: 'Planta alta o palmera', arbusto: 'Jardinera con arbusto',
   escultura_esfera: 'Escultura de esferas apiladas', escultura_arco: 'Escultura en arco', escultura_monolito: 'Monolito escultórico',
   banco: 'Banco', columna_luz: 'Columna de luz', cuadro: 'Cuadro grande',
@@ -22,6 +23,7 @@ export const KINDS_MOBILIARIO = ['jardinera_hiedra', 'planta', 'planta_alta', 'a
 export const KINDS_PERSONAS = ['persona_de_pie', 'persona_andando', 'persona_corriendo', 'persona_mancuernas', 'persona_sentadilla', 'persona_sentada', 'persona_estirando', 'grupo_hablando'];
 // Medidas habituales (cm) para cuando la IA no las da
 export const MEDIDAS_DECO = {
+  ...MEDIDAS_RANUSE,
   toallas: [34, 26, 24], jarra_agua: [40, 22, 27],
   fosa_yeso:[400,300,20], paso_curvo:[250,25,280], arco_apuntado:[320,25,300], arco_redondo:[300,25,280], celosia_calada:[120,4,260],
   planta: [55, 55, 150], planta_alta: [60, 60, 230], arbusto: [90, 45, 110], escultura_esfera: [50, 50, 140], escultura_arco: [110, 30, 160],
@@ -163,6 +165,7 @@ function jardineraHiedra(o, w, dd, h, c1, c2, iluminado) {
   return g;
 }
 export function construirDeco(o, iluminado = true) {
+  if (esPiezaRanuse(o.deco?.kind)) return construirPiezaRanuse(o, iluminado);
   const w = (o.w || 50) * CM, dd = (o.d || 50) * CM, h = (o.alto || 100) * CM, r = Math.min(w, dd) / 2, kind = o.deco?.kind || 'planta';
   const c1 = new THREE.Color(hexOk(o.color, kind.startsWith('planta') || kind === 'arbusto' ? '#8a5a3c' : '#c9b9a0')), c2 = new THREE.Color(hexOk(o.deco?.color2, '#3f7d3a'));
   const mat = (c, rough = 0.7, met = 0.05) => new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: met });

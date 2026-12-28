@@ -27,6 +27,8 @@ import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
 import opentype from 'opentype.js';
 import { PRESETS_REVEST, PERFILES_MOLDURA, construirRevest, colocaEnMuro, normalizaRevest, preset as presetRevest, cajaRevest, espesorRevest } from '../components/revestimientos';
 import ChatImagenes from '../components/ChatImagenes';
+import { PIEZAS_RANUSE, GRUPOS_RANUSE, esPiezaRanuse, decoInicial, miniaturaPieza } from '../components/piezasRanuse3d';
+import { ACABADOS as ACABADOS_RANUSE, PALETA as PALETA_RANUSE, miniAcabado } from '../components/acabadosRanuse3d';
 import { texLuzMural, construirDeco, KINDS_DECO, MEDIDAS_DECO, KINDS_PERSONAS, KINDS_MOBILIARIO } from '../components/deco3d';
 import { crearProyeccion, cargarRefs, huecoParaCalidad } from '../utils/proyeccion3d';
 import { TourEditor } from '../components/TourEditor';
@@ -1984,6 +1986,10 @@ function quitarFondoLiso(im, tol = 40) {
 
 // ── Texto 3D: las letras de una fuente (archivo en /fonts) se convierten en formas con huecos, como un logo
 const FUENTES = [['Montserrat-Regular', 'Montserrat (moderna)'], ['Montserrat-Bold', 'Montserrat Bold (negrita)'], ['Oswald', 'Oswald (condensada)'], ['BebasNeue-Regular', 'Bebas Neue (mayúsculas)'], ['Anton-Regular', 'Anton (gruesa)'], ['ArchivoBlack-Regular', 'Archivo Black'], ['Staatliches-Regular', 'Staatliches'], ['RussoOne-Regular', 'Russo One'], ['Righteous-Regular', 'Righteous'], ['Orbitron', 'Orbitron (tecnológica)'], ['Bungee-Regular', 'Bungee (rótulo)'], ['Bangers-Regular', 'Bangers (cómic)'], ['PlayfairDisplay', 'Playfair (elegante con serifa)'], ['Cinzel', 'Cinzel (clásica romana)'], ['AbrilFatface-Regular', 'Abril Fatface'], ['Pacifico-Regular', 'Pacifico (rotulada)'], ['Lobster-Regular', 'Lobster'], ['DancingScript', 'Dancing Script (cursiva)'], ['Caveat', 'Caveat (a mano)'], ['PinyonScript-Regular', 'Pinyon Script (caligrafía)']];
+function MiniRanuse({ kind }) {
+  const [u, setU] = useState(null); useEffect(() => { let vivo = true; miniaturaPieza(kind).then(x => { if (vivo) setU(x); }); return () => { vivo = false; }; }, [kind]);
+  return <div style={{ width: 76, height: 57, flex: '0 0 76px', borderRadius: 6, background: u ? 'center/cover url(' + u + ')' : '#3a342f' }} />;
+}
 const cacheFuentes = new Map();
 const ALIAS_FUENTES = { Montserrat: 'Montserrat-Regular' }; // la «Montserrat» variable empezaba en peso Thin (finísima)
 function cargarFuente(id) {
@@ -1992,12 +1998,12 @@ function cargarFuente(id) {
   return cacheFuentes.get(id);
 }
 // Maquetación propia, letra a letra (avance + kerning): evita las sustituciones tipográficas del archivo de la fuente, que en algunas (Oswald, Bangers) hacían fallar el texto
-function maquetaLinea(font, linea, T) {
+function maquetaLinea(font, linea, T, aire = 0) {
   const esc = T / font.unitsPerEm, items = []; let x = 0, prev = null;
   for (const ch of Array.from(linea)) {
     const g = font.charToGlyph(ch);
     if (prev) { try { x += (font.getKerningValue(prev, g) || 0) * esc; } catch { /* sin kerning */ } }
-    items.push({ g, x }); x += (g.advanceWidth || 0) * esc; prev = g;
+    items.push({ g, x }); x += (g.advanceWidth || 0) * esc + aire * T; prev = g;
   }
   return { items, ancho: x };
 }
@@ -2032,7 +2038,7 @@ function anillosDeComandos(cmds) {
 function formasDeAnillos(anillos) {
   const area = r => Math.abs(r.reduce((a, p, i) => { const q = r[(i + 1) % r.length]; return a + (p[0] * q[1] - q[0] * p[1]); }, 0)) / 2;
   const info = anillos.map((pts, i) => ({ pts, i, area: area(pts) }));
-  info.forEach(a => { a.padres = info.filter(b => b !== a && b.area > a.area && puntoEnPoligono(a.pts[0], b.pts)).sort((p, q) => p.area - q.area); a.nivel = a.padres.length; });
+  info.forEach(a => { a.padres = info.filter(b => b !== a && b.area > a.area && a.pts.filter(p => puntoEnPoligono(p, b.pts)).length > a.pts.length / 2 /* la mayoría de sus puntos: con uno solo, dos letras que se tocan (LA) perdían una */).sort((p, q) => p.area - q.area); a.nivel = a.padres.length; });
   const formas = info.filter(a => a.nivel % 2 === 0).map(a => ({ a, pts: a.pts, holes: [] }));
   info.filter(a => a.nivel % 2 === 1).forEach(h => { const f = formas.find(f2 => f2.a === h.padres[0]); if (f) f.holes.push(h.pts); });
   return formas.map(({ pts, holes }) => ({ pts, holes }));
@@ -2044,12 +2050,12 @@ function subdividirAnillo(pts, paso) {
   for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / paso)); for (let k = 0; k < n; k++) out.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); }
   return out;
 }
-async function formasDeTexto(texto, fuenteId, disp = 'horizontal') {
+async function formasDeTexto(texto, fuenteId, disp = 'horizontal', aire = 0) {
   const font = await cargarFuente(fuenteId);
   let lineas = String(texto).split('\n').filter(l => l.trim() !== '').slice(0, 6);
   if (disp === 'vertical') lineas = Array.from(String(texto).replace(/\s+/g, '')).slice(0, 16);
   if (!lineas.length) return null;
-  const T = 100, mq = lineas.map(l => maquetaLinea(font, l, T)), maxW = Math.max(...mq.map(m => m.ancho)), cmds = [];
+  const T = 100, mq = lineas.map(l => maquetaLinea(font, l, T, aire)), maxW = Math.max(...mq.map(m => m.ancho)), cmds = [];
   mq.forEach((m, i) => { const off = (maxW - m.ancho) / 2, y = T * 1.15 * i + T; m.items.forEach(it => { cmds.push(...it.g.getPath(it.x + off, y, T).commands); }); });
   let formas = formasDeAnillos(anillosDeComandos(cmds));
   if (disp === 'arco_arriba' || disp === 'arco_abajo') {
@@ -5440,6 +5446,10 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       }
       if (o.tipo === 'deco') {
         const gd = new THREE.Group(), cont = construirDeco(o, mostrarLuz); cont.position.y = (o.z0 || 0) * CM; gd.add(cont);
+        if (mostrarLuz && modoRender) { // la luz escondida de las piezas alumbra de verdad en Render, con su propio tope por pieza
+          const marcas = [], pres = { n: 19 }; cont.traverse(q => { if (q.userData.luzPieza) marcas.push(q); });
+          marcas.forEach(q => { const L = q.userData.luzPieza; luzArea(cont, q.position.clone(), new THREE.Vector3(...L.dir), L.w, L.h, new THREE.Color(L.col), luminanciaArea(LM_TIRA * L.metros, L.w, L.h), pres); });
+        }
         const hit = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.1, (o.w || 50) * CM), Math.max(0.1, (o.alto || 100) * CM), Math.max(0.05, (o.d || 50) * CM)), new THREE.MeshBasicMaterial({ visible: false }));
         hit.position.y = ((o.alto || 100) * CM) / 2 + (o.z0 || 0) * CM; hit.userData.hit = true; gd.add(hit);
         if (selIdsRef.current.has(o.id)) { const l = new THREE.LineSegments(new THREE.EdgesGeometry(hit.geometry), new THREE.LineBasicMaterial({ color: 0x1b6dd6 })); l.position.copy(hit.position); gd.add(l); }
@@ -5911,6 +5921,15 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     setObjs(prev => [...prev, ubica(nuevo)]); setSelObj(nuevo.id); setHerr('sel'); setMobiliarioMenu(false);
     setAviso('«' + KINDS_DECO[kind] + '» colocado en el centro de la vista. Cambia su color, sus medidas y el color de las patas en el panel.');
   };
+  // Piezas «Estilo Ranuse»: las de techo se cuelgan arriba y las que llevan letras calculan su dibujo al colocarse
+  const crearRanuse = async (kind) => {
+    const P = PIEZAS_RANUSE[kind], { ctrl } = api3d.current, H = api3d.current.modelo?.altura || 260, tl = P.op.find(q => q.letra);
+    let deco = decoInicial(kind); if (tl) { const formas = await letrasPieza(deco.txt, 'Montserrat-Bold'); deco = { ...deco, fuente: 'Montserrat-Bold', ...(formas ? { formas } : {}) }; }
+    const nuevo = { id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tipo: 'deco', deco, color: P.c, nombre: P.n, etiqueta: 'Mobiliario', cx: Math.round(ctrl.target.x / CM / 5) * 5, cy: Math.round(ctrl.target.z / CM / 5) * 5, rot: 0, w: P.m[0], d: P.m[1], alto: P.m[2], z0: P.z === 'techo' ? Math.max(0, H - P.m[2]) : P.z || 0 };
+    setObjs(prev => [...prev, ubica(nuevo)]); setSelObj(nuevo.id); setHerr('sel');
+    setAviso('«' + P.n + '» colocado en el centro de la vista. En su ficha cambias medidas, acabado, color y ves cómo se hace.');
+  };
+  const letrasPieza = async (txt, fuente) => { try { return (await formasDeTexto(String(txt || '').replace(/\|/g, '\n'), fuente || 'Montserrat-Bold', 'horizontal', 0.04))?.formas || null; } catch { setAviso('No se pudo cargar esa fuente.'); return null; } };
   const [chatAbierto, setChatAbierto] = useState(false);
   // foto del fotograma que se ve ahora (sin las ayudas del editor) para dársela al chat de imágenes
   const capturaVista = () => new Promise(ok => {
@@ -11057,7 +11076,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
       {bibAbierta && (() => {
         // Biblioteca única: Grupo (con icono) ▸ Subcategoría (con icono) ▸ marca ▸ modelos
         const canon = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/s$/, '');
-        const GRUPOS = [['fuerza', '💪', 'Máquinas de fuerza'], ['libre', '🏋️', 'Peso libre y racks'], ['cardio', '🏃', 'Cardio'], ['funcional', '🤸', 'Funcional y calistenia'], ['mobiliario', '🛋️', 'Mobiliario y decoración'], ['luz', '💡', 'Iluminación y electrónica'], ['estructura', '🏠', 'Estructura y exteriores'], ['personas', '🧍', 'Personas'], ['otros', '📦', 'Otros']];
+        const GRUPOS = [['ranuse', '✨', 'Estilo Ranuse'], ['fuerza', '💪', 'Máquinas de fuerza'], ['libre', '🏋️', 'Peso libre y racks'], ['cardio', '🏃', 'Cardio'], ['funcional', '🤸', 'Funcional y calistenia'], ['mobiliario', '🛋️', 'Mobiliario y decoración'], ['luz', '💡', 'Iluminación y electrónica'], ['estructura', '🏠', 'Estructura y exteriores'], ['personas', '🧍', 'Personas'], ['otros', '📦', 'Otros']];
         const REGLAS = [
           ['personas', /persona/], ['funcional', /funcional|trineo|cuerda|cajon|trx|calistenia|comba|rocodromo|escalada|monkey|boxeo|saco|colchoneta|suspension|battle/],
           ['cardio', /cinta|correr|bicicleta|spinning|eliptic|escaladora|cardio|ski|ergo/], ['libre', /peso libre|mancuerna|barra|disco|kettlebell|pesa rusa|banco|rack|jaula|soporte|multipower|smith|bumper|almacenamiento gym|placa/],
@@ -11072,6 +11091,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         const param = (grupo, cat, lista, fn) => lista.forEach(([k, n]) => items.push({ id: 'p' + cat + k, nombre: n, cat, grupo, marca: 'Ranuse a medida', dim: 'se ajusta en el panel', add: () => fn(k) }));
         param('mobiliario', 'Muebles a medida', Object.keys(PLANTILLAS_MUEBLE).map(n => [n, n]), crearMueble);
         param('mobiliario', 'Mobiliario', KINDS_MOBILIARIO.map(k => [k, KINDS_DECO[k]]), crearMobiliario);
+        Object.entries(PIEZAS_RANUSE).forEach(([k, p]) => items.push({ id: 'pr' + k, nombre: p.n, cat: p.g, grupo: 'ranuse', marca: 'Estilo Ranuse', mini: k, dim: p.m[0] + '×' + p.m[1] + '×' + p.m[2] + ' cm', add: () => crearRanuse(k) }));
         param('personas', 'Personas', KINDS_PERSONAS.map(k => [k, KINDS_DECO[k]]), crearPersona);
         param('estructura', 'Césped de pistas', Object.entries(PRESETS_CESPED).map(([k, v]) => [k, v.n]), crearCesped);
         param('estructura', 'Cubiertas', Object.entries(TIPOS_CUBIERTA).map(([k, v]) => [k, v.n]), crearCubierta);
@@ -11122,7 +11142,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                               {mks.length > 1 && <div style={{ padding: '3px 6px', fontSize: 10.5, color: '#d4c9bb', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{mk}</div>}
                               {lis.filter(i => i.marca === mk).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')).slice(0, 120).map(i => (
                                 <div key={i.id} onClick={i.add} style={{ padding: '5px 4px', borderTop: '1px solid #2f2d2a', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'center' }} title="Clic para colocarlo en el centro de la vista">
-                                  {i.grupo ? <div style={{ width: 40, height: 40, flex: '0 0 40px', background: '#2a2a2c', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, opacity: 0.85 }}>{icoSub(i.cat, g)}</div> : <Miniatura mod={i.mod} foto={i.foto} size={40} />}
+                                  {i.mini ? <MiniRanuse kind={i.mini} /> : i.grupo ? <div style={{ width: 40, height: 40, flex: '0 0 40px', background: '#2a2a2c', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, opacity: 0.85 }}>{icoSub(i.cat, g)}</div> : <Miniatura mod={i.mod} foto={i.foto} size={40} />}
                                   <div style={{ minWidth: 0, flex: 1 }}>
                                     <div style={{ fontSize: 12.5, lineHeight: 1.25 }}>{i.nombre}</div>
                                     <div style={{ opacity: 0.5, fontSize: 10.5 }}>{mks.length > 1 ? '' : mk + ' · '}{i.dim}</div>
@@ -11518,6 +11538,30 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                   <span style={{ opacity: 0.6, fontSize: 11 }}>o un color liso</span>
                 </div>
                 <div style={{ opacity: 0.5, fontSize: 11 }}>Descenso negativo = el techo sube (relieve). Cada falso techo tiene su propio descenso: así uno queda más bajo que otro. El foseado es el hueco entre el borde y el falso techo.</div>
+              </div>
+            );
+          })()}
+          {objSel.tipo === 'deco' && esPiezaRanuse(objSel.deco?.kind) && (() => {
+            const D = objSel.deco, P = PIEZAS_RANUSE[D.kind], pon = campos => cambiar(objSel.id, { deco: { ...D, ...campos } }), fila = { display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5 }, et = { flex: 1, opacity: 0.75 };
+            const colores = (valor, fn) => <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginBottom: 7 }}>{PALETA_RANUSE.map(([n, c]) => <button key={c} title={n} aria-label={n} onClick={() => fn(c)} style={{ width: 24, height: 24, borderRadius: 5, padding: 0, cursor: 'pointer', background: c, border: String(valor).toLowerCase() === c ? '2px solid #fff' : '1px solid #666' }} />)}<input type="color" title="Otro color" value={/^#[0-9a-fA-F]{6}$/.test(valor || '') ? valor : '#cbbba4'} onChange={e => fn(e.target.value)} style={{ width: 28, height: 26 }} /></div>;
+            const dibujos = ['relieve_logo', 'letras_vaciadas'].includes(D.kind) ? objs.filter(x => x.id !== objSel.id && Array.isArray(x.formas) && x.formas.length) : [], techo = P.z === 'techo';
+            return (
+              <div style={{ borderTop: '1px solid #333', margin: '6px 0', paddingTop: 6 }}>
+                <div style={{ fontWeight: 700, marginBottom: 6 }}>{P.n}</div>
+                {P.a && <><div style={{ opacity: 0.6, fontSize: 11, marginBottom: 3 }}>Acabado</div><div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 4, marginBottom: 7 }}>{Object.entries(ACABADOS_RANUSE).map(([k, A]) => { const u = miniAcabado(k); return <button key={k} title={A.n} aria-label={A.n} onClick={() => cambiar(objSel.id, { color: A.c, deco: { ...D, acabado: k } })} style={{ height: 32, padding: 0, borderRadius: 5, cursor: 'pointer', background: u ? 'center/cover url(' + u + ')' : A.c, border: (D.acabado || P.a) === k ? '2px solid #fff' : '1px solid #555' }} />; })}</div></>}
+                <div style={{ opacity: 0.6, fontSize: 11, marginBottom: 3 }}>Color</div>{colores(objSel.color, c => cambiar(objSel.id, { color: c }))}
+                {P.c2 && <><div style={{ opacity: 0.6, fontSize: 11, marginBottom: 3 }}>Segundo color</div>{colores(D.color2, c => pon({ color2: c }))}</>}
+                {P.op.map(q => {
+                  const v = D[q.k] ?? q.def;
+                  if (q.si) return <label key={q.k} style={{ ...fila, cursor: 'pointer' }}><input type="checkbox" checked={v !== false} onChange={e => pon({ [q.k]: e.target.checked })} />{q.n}</label>;
+                  if (q.ops) return <label key={q.k} style={fila}><span style={et}>{q.n}</span><select value={v} onChange={e => pon({ [q.k]: e.target.value })} style={{ ...btn, width: 120 }}>{q.ops.map(([a, n]) => <option key={a} value={a}>{n}</option>)}</select></label>;
+                  if (q.letra) return <div key={q.k}><label style={fila}><span style={et}>{q.n}</span><input key={objSel.id + v} defaultValue={v} maxLength={q.texto} onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); }} onBlur={async e => { const t = e.target.value; if (t === v || !t.trim()) return; const formas = await letrasPieza(t, D.fuente); if (formas) pon({ [q.k]: t, formas }); }} style={{ ...btn, width: 120 }} /></label><label style={fila}><span style={et}>Letra</span><select value={D.fuente || 'Montserrat-Bold'} onChange={async e => { const f = e.target.value, formas = await letrasPieza(v, f); if (formas) pon({ fuente: f, formas }); }} style={{ ...btn, width: 120 }}>{FUENTES.map(([a, n]) => <option key={a} value={a}>{n}</option>)}</select></label></div>;
+                  if (q.texto) return <label key={q.k} style={fila}><span style={et}>{q.n}</span><input value={v} maxLength={q.texto} onChange={e => pon({ [q.k]: e.target.value })} style={{ ...btn, width: 120 }} /></label>;
+                  return <label key={q.k} style={fila}><span style={et}>{q.n}</span><input type="number" min={q.min} max={q.max} step={q.st} value={v} onChange={e => { const x = parseFloat(e.target.value); if (Number.isFinite(x)) pon({ [q.k]: Math.min(q.max, x) }); }} style={{ ...btn, width: 64 }} /></label>;
+                })}
+                {dibujos.length > 0 && <div style={{ marginBottom: 6 }}><div style={{ opacity: 0.6, fontSize: 11, marginBottom: 3 }}>Usar un logo o texto del proyecto</div>{dibujos.slice(0, 8).map(x => <button key={x.id} style={{ ...btn, margin: '0 4px 4px 0' }} onClick={() => pon({ formas: x.formas })}>{x.texto || x.nombre || 'Logo'}</button>)}</div>}
+                {techo && <button style={{ ...btn, marginBottom: 6 }} onClick={() => cambiar(objSel.id, { z0: Math.max(0, (api3d.current.modelo?.altura || 260) - objSel.alto) })}>Pegar al techo</button>}
+                <details style={{ fontSize: 11.5, lineHeight: 1.45 }}><summary style={{ cursor: 'pointer', fontWeight: 700 }}>Cómo se hace</summary><div style={{ opacity: 0.85, marginTop: 4 }}>{P.como}</div></details>
               </div>
             );
           })()}

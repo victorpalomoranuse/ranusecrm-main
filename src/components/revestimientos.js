@@ -3,6 +3,7 @@
 // Marco local del objeto: x a lo largo del muro (de -w/2 a w/2), y hacia arriba (0 a alto) y z hacia fuera del muro (0 a espesor).
 import * as THREE from 'three';
 import { fusionaSegura } from '../utils/fusionSegura.js';
+import { matAcabado, uvMetros } from './acabadosRanuse3d.js';
 
 const CM = 0.01;
 
@@ -22,6 +23,15 @@ export const PERFILES_MOLDURA = {
 // Catalogo de modelos listos para aplicar
 // Referencias: catálogo oficial Orac 3D Wall Covering. Geometrías paramétricas aproximadas, no modelos oficiales.
 export const PRESETS_REVEST = [
+  { id: 'ran-nogal', cat: 'Estilo Ranuse', nombre: 'Nogal liso con juntas', desc: 'Tablero rechapado de suelo a techo, junta fina', tipo: 'paneles', color: '#6b4630', p: { ancho: 120, alto: 300, junta: 0.4, grueso: 1.2, tex: 'nogal' } },
+  { id: 'ran-roble', cat: 'Estilo Ranuse', nombre: 'Roble claro liso', desc: 'Tablero rechapado de suelo a techo', tipo: 'paneles', color: '#b08c64', p: { ancho: 120, alto: 300, junta: 0.4, grueso: 1.2, tex: 'roble' } },
+  { id: 'ran-hormigon', cat: 'Estilo Ranuse', nombre: 'Hormigón encofrado', desc: 'Panel con marcas de encofrado', tipo: 'paneles', color: '#8f8a82', p: { ancho: 120, alto: 240, junta: 0.4, grueso: 1.2, tex: 'hormigon' } },
+  { id: 'ran-mortero', cat: 'Estilo Ranuse', nombre: 'Mortero rugoso', desc: 'Pared a llana, sin juntas', tipo: 'paneles', color: '#bfa88d', p: { ancho: 3000, alto: 1000, junta: 0, grueso: 0.8, tex: 'mortero' } },
+  { id: 'ran-microcemento', cat: 'Estilo Ranuse', nombre: 'Microcemento', desc: 'Pared continua, sin juntas', tipo: 'paneles', color: '#cbbba4', p: { ancho: 3000, alto: 1000, junta: 0, grueso: 0.4, tex: 'microcemento' } },
+  { id: 'ran-oxido', cat: 'Estilo Ranuse', nombre: 'Óxido / corten', desc: 'Chapa o mortero con aspecto oxidado', tipo: 'paneles', color: '#7a452f', p: { ancho: 120, alto: 240, junta: 0.4, grueso: 0.6, tex: 'oxido' } },
+  { id: 'ran-ladrillo', cat: 'Estilo Ranuse', nombre: 'Ladrillo visto', desc: 'Plaqueta de ladrillo', tipo: 'paneles', color: '#a5563a', p: { ancho: 3000, alto: 1000, junta: 0, grueso: 2, tex: 'ladrillo' } },
+  { id: 'ran-lamas', cat: 'Estilo Ranuse', nombre: 'Lamas finas oscuras', desc: 'Paño entero, para luz rasante', tipo: 'lamas', color: '#33302c', p: { dir: 'v', ancho: 1.8, grueso: 2.4, sep: 1.4, forma: 'rect', fondo: 'oscuro' } },
+  { id: 'ran-onda', cat: 'Estilo Ranuse', nombre: 'Onda grande', desc: 'Medias cañas de 15 cm, pintables', tipo: 'lamas', color: '#cbbba4', p: { dir: 'v', ancho: 15, grueso: 4, sep: 0, forma: 'redondo', fondo: 'ninguno' } },
   { id: 'orac-hill', cat: 'Inspiración Orac Decor', nombre: 'Hill · ondas redondeadas', desc: 'Inspirado en W110 Hill. Relieve aproximado de 1,6 cm, pintable.', tipo: 'lamas', color: '#f1eee8', p: { dir: 'v', ancho: 3.125, grueso: 1.6, sep: 0, forma: 'redondo', fondo: 'ninguno' } },
   { id: 'orac-bar', cat: 'Inspiración Orac Decor', nombre: 'Bar · estriado recto', desc: 'Inspirado en W111 Bar. Relieve aproximado de 2 cm, pintable.', tipo: 'lamas', color: '#f1eee8', p: { dir: 'v', ancho: 2.5, grueso: 2, sep: 1.6667, forma: 'rect', fondo: 'ninguno' } },
   { id: 'orac-bar-xl', cat: 'Inspiración Orac Decor', nombre: 'Bar XL · bandas anchas', desc: 'Inspirado en W116 Bar XL. Perfil aproximado, pintable.', tipo: 'lamas', color: '#f1eee8', p: { dir: 'v', ancho: 6, grueso: 2, sep: 2.3333, forma: 'rect', fondo: 'ninguno' } },
@@ -82,7 +92,7 @@ export function construirRevest(o) {
   const R = normalizaRevest(o), P = R.p, W = Math.max(5, o.w), H = Math.max(2, o.alto), hu = R.huecos;
   const g = new THREE.Group();
   const col = /^#[0-9a-fA-F]{6}$/.test(o.color || '') ? o.color : R.color || '#d8d2c8';
-  const mt = new THREE.MeshStandardMaterial({ color: col, roughness: 0.62, metalness: 0 });
+  const mt = P.tex ? matAcabado(P.tex, col) : new THREE.MeshStandardMaterial({ color: col, roughness: 0.62, metalness: 0 });
   const mtOsc = new THREE.MeshStandardMaterial({ color: P.fondo === 'fieltro' ? (o.colorFondo || '#3a3a3d') : '#2a2623', roughness: 0.95 });
   const geos = [], geosOsc = [];
   const caja = (r, z0, z1, lista = geos, huecosR = hu) => {
@@ -114,7 +124,7 @@ export function construirRevest(o) {
       caja({ x0: a + m, x1: b - m, y0: y0 + m, y1: y1 - m }, 1, 1.4); // interior ligeramente en relieve
     }
   } else if (R.tipo === 'paneles') {
-    const ex = P.junta || 0.6, pa = Math.max(10, P.ancho), pl = Math.max(10, P.alto), nx = Math.max(1, Math.round(W / pa)), ny = Math.max(1, Math.round(H / pl)), aw = W / nx, ah = H / ny;
+    const ex = P.junta ?? 0.6, pa = Math.max(10, P.ancho), pl = Math.max(10, P.alto), nx = Math.max(1, Math.round(W / pa)), ny = Math.max(1, Math.round(H / pl)), aw = W / nx, ah = H / ny;
     for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) caja({ x0: i * aw + ex / 2, x1: (i + 1) * aw - ex / 2, y0: j * ah + ex / 2, y1: (j + 1) * ah - ex / 2 }, 0, P.grueso);
     caja({ x0, x1, y0: 0, y1: H }, 0, 0.2, geosOsc); // sombra de las juntas
   } else if (R.tipo === 'relieve') {
@@ -178,7 +188,7 @@ export function construirRevest(o) {
   const unir = (lista, material, sombra = true) => {
     if (!lista.length) return;
     const lim = lista.map(gx => { const n = gx.toNonIndexed ? (gx.index ? gx.toNonIndexed() : gx) : gx; if (n.attributes.uv === undefined) n.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n.attributes.position.count * 2), 2)); return n; });
-    const mg = fusionaSegura(lim);
+    const mg = fusionaSegura(material.map ? lim.map(uvMetros) : lim);
     const sub = mg ? [mg] : lim;
     sub.forEach(gx => { const me = new THREE.Mesh(gx, material); me.castShadow = sombra; me.receiveShadow = true; g.add(me); });
   };
