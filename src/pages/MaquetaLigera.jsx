@@ -361,6 +361,7 @@ export default function MaquetaLigera() {
       ultimo = ahora;
       if (cambio || ahora - sombra > 3000) { renderer.shadowMap.needsUpdate = true; sombra = ahora; }
       if (abreMuros()) renderer.shadowMap.needsUpdate = true;
+      { const n = Math.min(3, Math.max(0.1, cam.position.distanceTo(ctrl.target) * 0.04)); if (Math.abs(n - cam.near) > cam.near * 0.08) { cam.near = n; cam.updateProjectionMatrix(); } } // de lejos se recorta más cerca: con más precisión de profundidad, los pavimentos casi a ras (jardín) no parpadean
       renderer.render(scene, cam);
       const w = cont.clientWidth, h = cont.clientHeight;
       // puntos de render: si dos nombres se pisan, el segundo sube hasta que se lee
