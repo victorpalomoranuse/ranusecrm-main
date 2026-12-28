@@ -53,6 +53,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { renderNubeDisponible, enviarARenderNube, lanzarRenderNube, esperarRenderNube } from '../utils/renderNube';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import * as TexturasGL from 'three/examples/jsm/utils/WebGLTextureUtils.js'; // sin esto, exportar falla en cuanto una máquina lleva texturas comprimidas
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -2716,7 +2717,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     const a = api3d.current; if (!a.raiz) return ko(new Error('No hay escena'));
     const ocultos = [];
     [a.raiz, a.esc].forEach(g => g.traverse(o => { if (o.visible && (o.userData?.ledPerim || o.userData?.esReflejo || o.userData?.eje || o.userData?.guia || o.userData?.asa || o.isLine || o.isSprite || o.isLight || (o.isMesh && o.material && !Array.isArray(o.material) && o.material.depthTest === false) || (o.isMesh && o.material && (o.material.colorWrite === false || o.material.visible === false)))) { o.visible = false; ocultos.push(o); } }));
-    new GLTFExporter().parse([a.raiz, a.esc], buf => {
+    new GLTFExporter().setTextureUtils(TexturasGL).parse([a.raiz, a.esc], buf => {
       ocultos.forEach(o => { o.visible = true; });
       try {
           const V = o => { const v = new THREE.Vector3(); o.getWorldPosition(v); return [v.x, v.y, v.z]; };
