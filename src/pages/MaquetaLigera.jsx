@@ -127,20 +127,23 @@ export default function MaquetaLigera() {
     const loader = new GLTFLoader(), cacheGlb = {}, grupos = [], pines = [];
     // cada máquina en una sola pieza: de más de mil órdenes de dibujo por fotograma a unas pocas
     const fundidas = new Map();
+    // proyecto con los colores reales de cada máquina: se funden igual en una pieza, con el color de cada parte en los vértices
+    const real = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 });
+    const lisa = o => datos.limpio && !Array.isArray(o.material) && o.material.color && !o.material.map && !o.material.transparent && !o.geometry.attributes.color;
     const funde = (env, clave) => {
       let geo = fundidas.get(clave);
       env.updateMatrixWorld(true);
       const sueltas = []; env.traverse(o => { if (o.isMesh) sueltas.push(o); });
-      const juntas = sueltas.filter(o => o.material === negro || o.material === fantasma); if (juntas.length < 2) return env;
+      const juntas = sueltas.filter(o => o.material === negro || o.material === fantasma || lisa(o)), conColor = juntas[0] && juntas[0].material !== negro && juntas[0].material !== fantasma; if (juntas.length < 2) return env;
       if (!geo) {
-        const pos = [], nor = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
+        const pos = [], nor = [], col = [], v = new THREE.Vector3(), nm = new THREE.Matrix3();
         for (const m of juntas) {
           const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, ix = g.index, total = ix ? ix.count : p.count, espejo = m.matrixWorld.determinant() < 0; nm.getNormalMatrix(m.matrixWorld);
-          for (let i = 0; i + 2 < total; i += 3) for (const k of espejo ? [0, 2, 1] : [0, 1, 2]) { const j = ix ? ix.getX(i + k) : i + k; v.fromBufferAttribute(p, j).applyMatrix4(m.matrixWorld); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, j).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); }
+          for (let i = 0; i + 2 < total; i += 3) for (const k of espejo ? [0, 2, 1] : [0, 1, 2]) { const j = ix ? ix.getX(i + k) : i + k; v.fromBufferAttribute(p, j).applyMatrix4(m.matrixWorld); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, j).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); if (conColor) col.push(m.material.color.r, m.material.color.g, m.material.color.b); }
         }
-        geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); fundidas.set(clave, geo);
+        geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); if (conColor) geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); fundidas.set(clave, geo);
       }
-      const nuevo = new THREE.Group(), una = new THREE.Mesh(geo, juntas[0].material); una.castShadow = juntas[0].castShadow; una.receiveShadow = juntas[0].receiveShadow; nuevo.add(una);
+      const nuevo = new THREE.Group(), una = new THREE.Mesh(geo, conColor ? real : juntas[0].material); una.castShadow = juntas[0].castShadow; una.receiveShadow = juntas[0].receiveShadow; nuevo.add(una);
       sueltas.filter(o => !juntas.includes(o)).forEach(o => nuevo.attach(o));
       return nuevo;
     };
@@ -231,9 +234,9 @@ export default function MaquetaLigera() {
         const eg = new THREE.Group(); eg.position.set(e.cx * CM, e.z0 * CM, e.cy * CM); eg.rotation.y = -e.rot * Math.PI / 180; eg.userData.eq /* el volteo del plano (fx/fy) no se aplica: el modelo 3D no lo usa y aquí dejaba las máquinas giradas */ = e; g.add(eg); (A.porId = A.porId || {})[e.i || Math.random()] = { eg, e };
         const col = colores[gr(e)] || null, top = Math.min(e.alto, 260) * CM;
         const entrena = !e.ob && (e.rack || DE_ENTRENAR.has(tipoDe(e)));
-        if (col && entrena && !e.cesped) { const pad = new THREE.Mesh(new RoundedBoxGeometry(e.w * CM + 0.5, 0.02, e.d * CM + 0.5, 2, 0.08), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: e.oc ? 0.08 : 0.2, depthWrite: false })); pad.position.y = 0.008; pad.renderOrder = 1; eg.add(pad); }
+        if (col && entrena && !e.cesped && !datos.limpio) { const pad = new THREE.Mesh(new RoundedBoxGeometry(e.w * CM + 0.5, 0.02, e.d * CM + 0.5, 2, 0.08), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: e.oc ? 0.08 : 0.2, depthWrite: false })); pad.position.y = 0.008; pad.renderOrder = 1; eg.add(pad); }
         const bloque = () => { if (e.esc?.length) { eg.scale.set(1, 1, 1); /* los peldaños ya vienen con el espejo aplicado */ e.esc.forEach(t => { if (!(t.pts?.length >= 3) || !(t.h > 0)) return; const geo = new THREE.ExtrudeGeometry(new THREE.Shape(t.pts.map(q => new THREE.Vector2((q[0] - e.w / 2) * CM, -(q[1] - e.d / 2) * CM))), { depth: t.h * CM, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); const m = new THREE.Mesh(geo, e.oc ? fantasma : mat('#8f8b82')); m.castShadow = m.receiveShadow = true; eg.add(m); }); return; } if (e.ob) { /* sauna, muebles, decoración…: se construyen como en el editor; si algo falla, un volumen con sus medidas */ const al = Math.max(1, e.alto); let cont = null; if (!e.oc) { try { const fn = CONSTRUYE[e.ob.tipo]; if (fn) cont = AC.viste(fn(e.ob, AC, e.tx), e.rg); } catch (err) { console.warn('objeto ' + e.ob.tipo, err); } } if (!cont) { const hex = /^#[0-9a-f]{6}/i.test(e.ob.color || '') ? e.ob.color.slice(0, 7) : '#c9c2b6'; cont = new THREE.Mesh(new RoundedBoxGeometry(e.w * CM, al * CM, e.d * CM, 2, Math.min(e.w, e.d, al) * CM * 0.05), e.oc ? fantasma : mat(hex)); cont.position.y = al * CM / 2; } cont.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = !e.oc; }); eg.add(cont); return; } if (e.rk && !e.oc) { try { const rk = construirRack(e.rk); rk.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); aNegro(rk); eg.add(rk); return; } catch (err) { console.warn('rack', err); } } if (e.oc && e.cesped) return; if (e.cesped) { try { let C = e.cc; if (!C) { C = cespedPorDefecto(e.cp || 'gris').cesped; if (e.cd) aplicaPresetMarcaje(C, e.cd); C.carriles = Math.max(1, Math.min(8, Math.ceil(e.d / 400))); C.anchoCarril = Math.max(60, Math.min(400, e.d / C.carriles)); } const cont = construirCesped({ id: 'c', tipo: 'cesped', w: e.w, d: e.d, cesped: C, alto: C.grosor }); cont.position.y = e.z0 * CM; cont.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); eg.add(cont); } catch { const m = new THREE.Mesh(new THREE.BoxGeometry(e.w * CM, 0.03, e.d * CM), mat('#5f8f4e')); m.position.y = 0.016; eg.add(m); } return; } if (!col) { const m = new THREE.Mesh(new THREE.BoxGeometry(e.w * CM, 0.05, e.d * CM), e.oc ? fantasma : mat('#c9c2b6')); m.position.y = 0.03; m.receiveShadow = true; eg.add(m); return; } const al = Math.min(e.alto, 120); const m = new THREE.Mesh(new RoundedBoxGeometry(e.w * CM, al * CM, e.d * CM, 3, Math.min(e.w, e.d, al) * CM * 0.1), e.oc ? fantasma : entrena ? negro : AC.material(e.f || { c: '#b5ada1' })); m.position.y = al * CM / 2; m.castShadow = m.receiveShadow = true; eg.add(m); };
-        if (e.g) cargaGlb(e.g.u).then(gl => { const gi = new THREE.Group(); gi.add(gl.scene.clone(true)); let rt = e.g.rot || 0; if (e.g.au) { const sz = new THREE.Box3().setFromObject(gl.scene).getSize(new THREE.Vector3()), rm = sz.x / Math.max(sz.z, 1e-4), rc = e.w / Math.max(e.d, 1e-4); if ((rm > 1.15 && rc < 1 / 1.15) || (rm < 1 / 1.15 && rc > 1.15)) rt = 90; } gi.rotation.y = -rt * Math.PI / 180; if (e.g.es) gi.scale[((e.g.es === 'z') === (rt % 180 !== 0)) ? 'x' : 'z'] = -1; const env = new THREE.Group(); env.add(gi); env.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); if (e.oc) o.material = fantasma; o.castShadow = o.receiveShadow = !e.oc; } }); if (!e.oc && entrena) aNegro(env); const pz = ajusta(entrena || e.oc ? funde(env, e.g.u + '|' + rt + '|' + (e.g.es || '') + '|' + !!e.oc) : env, e); if (!e.oc && !entrena) AC.visteModelo(pz, e.f, e.pt); eg.add(pz); if (e.d < 14) pegaAMuro(eg); A.pide?.(); }).catch(bloque); else bloque();
+        if (e.g) cargaGlb(e.g.u).then(gl => { const gi = new THREE.Group(); gi.add(gl.scene.clone(true)); let rt = e.g.rot || 0; if (e.g.au) { const sz = new THREE.Box3().setFromObject(gl.scene).getSize(new THREE.Vector3()), rm = sz.x / Math.max(sz.z, 1e-4), rc = e.w / Math.max(e.d, 1e-4); if ((rm > 1.15 && rc < 1 / 1.15) || (rm < 1 / 1.15 && rc > 1.15)) rt = 90; } gi.rotation.y = -rt * Math.PI / 180; if (e.g.es) gi.scale[((e.g.es === 'z') === (rt % 180 !== 0)) ? 'x' : 'z'] = -1; const env = new THREE.Group(); env.add(gi); env.traverse(o => { if (o.isMesh) { if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals(); if (e.oc) o.material = fantasma; o.castShadow = o.receiveShadow = !e.oc; } }); if (!e.oc && entrena && !datos.limpio) aNegro(env); const pz = ajusta(entrena || e.oc ? funde(env, e.g.u + '|' + rt + '|' + (e.g.es || '') + '|' + !!e.oc) : env, e); if (!e.oc && !entrena) AC.visteModelo(pz, e.f, e.pt); eg.add(pz); if (e.d < 14) pegaAMuro(eg); A.pide?.(); }).catch(bloque); else bloque();
         if (!e.cesped && (editar || (gr(e) && !e.oc))) pines.push({ ip, e, pos: new THREE.Vector3(e.cx * CM, e.z0 * CM + top + 0.25, e.cy * CM), col: col || '#8d8780' });
       });
     });
@@ -285,6 +288,7 @@ export default function MaquetaLigera() {
       };
       rafZoom = requestAnimationFrame(paso);
     };
+    A.vuelaA = (x, z, d) => acerca(new THREE.Vector3(x, 0.5, z), () => d * (cam.aspect < 1 ? 1.25 : 1), 0.8);
     A.masZoom = f => acerca(null, r => r * f);
     A.vistaGeneral = () => { cancelAnimationFrame(rafZoom); A.vista = null; coloca(); A.pide?.(); };
     const suelta = () => { cancelAnimationFrame(rafZoom); A.vista = null; };
@@ -390,7 +394,7 @@ export default function MaquetaLigera() {
   // dibujo del paso: zonas rellenas en el suelo y su rótulo; en el último, la distancia entre lo más fuerte
   const [etq, setEtq] = useState([]);
   useEffect(() => {
-    const A = api3.current; if (paso == null || !A.scene || !datos?.plantas?.[planta]) { A.etq = []; setEtq([]); return; }
+    const A = api3.current; if (paso == null || datos?.guion?.length || !A.scene || !datos?.plantas?.[planta]) { A.etq = []; setEtq([]); return; }
     const g = new THREE.Group(), et = [], eq = datos.plantas[planta].equipos;
     const clave = paso === 0 ? e => TIPO[tipoDe(e)][0] : musculoDe, color = paso === 0 ? COLOR_TIPO : GRUPO_COLOR;
     let zonas = zonasDeClase(eq, clave).filter(z => z.g !== 'Otros');
@@ -427,7 +431,8 @@ export default function MaquetaLigera() {
     A.scene.add(g); A.pide?.();
     return () => { A.scene?.remove(g); g.traverse(o => o.geometry?.dispose()); mat.dispose(); };
   }, [datos, oscuro, modo, planta, listo, flecha]);
-  const irPaso = i => { setSel(null); setFiltro(null); setPaso(i); if (i != null) setModo(PASOS[i].modo); };
+  const irPaso = i => { setSel(null); setFiltro(null); setPaso(i); const g = datos?.guion?.length ? datos.guion[i ?? -1] : null; if (g) { setPlanta(g.ip); api3.current.vuelaA?.(g.x, g.z, g.d); } else if (datos?.guion?.length) api3.current.vistaGeneral?.(); else if (i != null) setModo(PASOS[i].modo); };
+  const pasos = datos?.guion?.length ? datos.guion.map(g => ({ titulo: g.t, texto: g.p, lista: g.l })) : PASOS;
 
   const pegar = useRef(null);
   useEffect(() => { const h = ev => pegar.current?.(ev); window.addEventListener('paste', h); return () => window.removeEventListener('paste', h); }, []);
@@ -537,12 +542,13 @@ export default function MaquetaLigera() {
         {pls.length < 2 ? null : movil ? pls.map((p, i) => <button key={i} type="button" onClick={() => { setSel(null); setPlanta(i); setFiltro(null); setFlecha(null); }} style={{ ...cap, fontSize: 9, letterSpacing: '.12em', flex: 1, border: 0, borderRadius: 3, padding: '10px 4px', background: planta === i ? '#e6e2dc' : 'rgba(186,175,165,.16)', color: planta === i ? '#2b2824' : GREIGE, cursor: 'pointer' }}>{(p.nombre || '').replace(/^planta\s+/i, '')}</button>) : pls.map((p, i) => <button key={i} type="button" onClick={() => { setSel(null); setPlanta(i); setFiltro(null); setFlecha(null); }} aria-label={p.nombre} style={{ display: 'flex', alignItems: 'center', gap: 12, border: 0, background: 'none', cursor: 'pointer', padding: 0 }}><i style={{ width: planta === i ? 14 : 9, height: planta === i ? 14 : 9, borderRadius: '50%', background: planta === i ? GREIGE : 'rgba(186,175,165,.45)', display: 'block', margin: planta === i ? 0 : '0 2.5px' }} />{planta === i && <span style={{ ...cap, background: '#e6e2dc', color: '#2b2824', padding: '6px 10px', borderRadius: 3 }}>{p.nombre}</span>}</button>)}
       </div>
       {paso != null && <div style={{ position: 'absolute', ...(movil ? { left: 12, right: 12, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' } : { right: 'max(16px, env(safe-area-inset-right, 0px))', top: 'calc(env(safe-area-inset-top, 0px) + 16px)', width: 'min(270px, calc(100% - 32px))' }), zIndex: 6, background: NEGRO, color: '#fff', padding: '14px 16px' }}>
-        <div style={{ ...cap, color: GREIGE }}>Paso {paso + 1} de {PASOS.length}</div>
-        <div style={{ font: '600 17px ' + titulo, marginTop: 6 }}>{PASOS[paso].titulo}</div>
-        <div style={{ font: '400 12px ' + fuente, color: '#e6e2dc', marginTop: 8, lineHeight: 1.5 }}>{PASOS[paso].texto}</div>
+        <div style={{ ...cap, color: GREIGE }}>Paso {paso + 1} de {pasos.length}</div>
+        <div style={{ font: '600 17px ' + titulo, marginTop: 6 }}>{pasos[paso].titulo}</div>
+        <div style={{ font: '400 12px ' + fuente, color: '#e6e2dc', marginTop: 8, lineHeight: 1.5 }}>{pasos[paso].texto}</div>
+        {pasos[paso].lista?.length > 0 && <ul style={{ listStyle: 'none', margin: '10px 0 0', padding: 0 }}>{pasos[paso].lista.map(x => <li key={x} style={{ font: '500 12px ' + fuente, color: '#fff', padding: '6px 0', borderTop: '1px solid rgba(186,175,165,.25)', lineHeight: 1.4 }}>{x}</li>)}</ul>}
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           {paso > 0 && <button type="button" onClick={() => irPaso(paso - 1)} style={{ ...cap, border: '1px solid #5a554e', background: 'transparent', color: '#fff', padding: '10px 14px', cursor: 'pointer' }}>←</button>}
-          <button type="button" onClick={() => irPaso(paso < PASOS.length - 1 ? paso + 1 : null)} style={{ ...cap, flex: 1, border: '1px solid #fff', background: '#fff', color: NEGRO, padding: '10px 0', cursor: 'pointer' }}>{paso < PASOS.length - 1 ? 'Siguiente' : 'Terminar'}</button>
+          <button type="button" onClick={() => irPaso(paso < pasos.length - 1 ? paso + 1 : null)} style={{ ...cap, flex: 1, border: '1px solid #fff', background: '#fff', color: NEGRO, padding: '10px 0', cursor: 'pointer' }}>{paso < pasos.length - 1 ? 'Siguiente' : 'Terminar'}</button>
           <button type="button" onClick={() => irPaso(null)} aria-label="Cerrar" style={{ ...cap, border: '1px solid #5a554e', background: 'transparent', color: '#fff', padding: '10px 14px', cursor: 'pointer' }}>×</button>
         </div>
       </div>}
@@ -579,6 +585,7 @@ export default function MaquetaLigera() {
         {editar && <label style={{ ...cap, display: 'block', textAlign: 'center', marginTop: 8, border: '1px solid #5a554e', padding: '10px 0', cursor: 'pointer', color: '#fff' }}>{sel.fo || sel.fc ? 'Cambiar foto' : 'Añadir foto'} · o Ctrl+V<input type="file" accept="image/*" style={{ display: 'none' }} onChange={ev => { const f = ev.target.files?.[0]; ev.target.value = ''; subeFoto(sel, f); }} /></label>}
         {editar && <select value={sel.tipo || 'otro'} onChange={ev => guardaFicha(sel, { tipo: ev.target.value })} style={{ width: '100%', marginTop: 8, background: '#1f1d1a', color: '#fff', border: '1px solid #5a554e', padding: '8px 10px', font: '500 13px ' + fuente }}>{[['cardio','Cardio'],['pin','De pin (selectorizada)'],['discos','De discos'],['poleas','Poleas'],['libre','Peso libre'],['funcional','Funcional'],['accesorios','Accesorios'],['almacenaje','Almacenaje'],['multifuncional','Multifuncional'],['mobiliario','Mobiliario'],['wellness','Sauna y wellness'],['otro','Otro']].map(([v,n]) => <option key={v} value={v}>{n}</option>)}</select>}
         {editar && <select value={sel.grupo || 'Otros'} onChange={ev => guardaFicha(sel, { grupo: ev.target.value })} style={{ width: '100%', marginTop: 8, background: '#1f1d1a', color: '#fff', border: '1px solid #5a554e', padding: '8px 10px', font: '500 13px ' + fuente }}>{Object.keys(GRUPO_COLOR).map(g => <option key={g} value={g}>{g}</option>)}</select>}
+        {!editar && sel.de && <div style={{ font: '400 13px ' + fuente, color: '#e6e2dc', marginTop: 8, lineHeight: 1.5 }}>{sel.de}</div>}
         <div style={{ fontSize: 11, color: GREIGE, marginTop: 8, letterSpacing: '.08em' }}>{Math.round(sel.w)} × {Math.round(sel.d)} cm</div>
         {!editar && /^https:\/\//i.test(sel.en || '') && <a href={sel.en} target="_blank" rel="noopener noreferrer" style={{ ...cap, display: 'block', marginTop: 14, textAlign: 'center', border: '1px solid #fff', color: '#fff', padding: '11px 0', textDecoration: 'none' }}>Ver producto</a>}
         {editar && <button type="button" onClick={() => alternaOculto(sel)} style={{ ...cap, marginTop: 14, width: '100%', border: '1px solid #fff', background: sel.oc ? '#fff' : 'transparent', color: sel.oc ? NEGRO : '#fff', padding: '10px 0', cursor: 'pointer' }}>{sel.oc ? 'Mostrar en la presentación' : 'Ocultar en la presentación'}</button>}
