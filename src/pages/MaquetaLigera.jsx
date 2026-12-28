@@ -68,7 +68,7 @@ export default function MaquetaLigera() {
   useEffect(() => { const q = window.matchMedia('(max-width: 700px)'), h = () => setMovil(q.matches); q.addEventListener('change', h); return () => q.removeEventListener('change', h); }, []);
   const [paso, setPaso] = useState(null), etBox = useRef(null);
   const [flecha, setFlecha] = useState(null); // puntos de la flecha que se está poniendo
-  const [nuevaZona, setNuevaZona] = useState(null), [menuZona, setMenuZona] = useState(false), zBox = useRef(null), tipBox = useRef(null);
+  const [nuevaZona, setNuevaZona] = useState(null), [menuZona, setMenuZona] = useState(false), zBox = useRef(null), lBox = useRef(null), tipBox = useRef(null);
   useEffect(() => { api3.current.pide?.(); }); // cualquier cambio en pantalla vuelve a dibujar
   const gr = e => (modo === 'tipo' ? TIPO[tipoDe(e)][0] : e.grupo), colores = modo === 'tipo' ? COLOR_TIPO : GRUPO_COLOR;
   const caja = useRef(null), pinBox = useRef(null), rBox = useRef(null), api3 = useRef({}), [datos, setDatos] = useState(null), [error, setError] = useState(''), [planta, setPlanta] = useState(0), [listo, setListo] = useState(false), [sel, setSel] = useState(null), [ocultosN, setOcultosN] = useState(0), [foto, setFoto] = useState(null), [filtro, setFiltro] = useState(null);
@@ -189,6 +189,38 @@ export default function MaquetaLigera() {
         }
       }
     };
+    // rótulos de zona fuera del dibujo: cada uno sale por el lado más cercano del edificio y una línea fina lo une con su zona
+    const rotulosFuera = (w, h) => {
+      const els = zBox.current ? [...zBox.current.children].filter(e => e.dataset.fuera) : [], gs = lBox.current ? lBox.current.children : [], pl = datos.plantas[A.ipAct]; if (!pl) return;
+      const aPant = (x, y, z) => { v.set(x, y, z).project(cam); return v.z < 1 ? [(v.x * 0.5 + 0.5) * w, (-v.y * 0.5 + 0.5) * h] : null; }, y0 = 0.1;
+      const P = []; (pl.muros || []).forEach(m => [m.a, m.b].forEach(q => [y0, (m.h || 260) * CM].forEach(y => { const s = aPant(q[0] * CM, y, q[1] * CM); if (s) P.push(s); }))); (pl.equipos || []).forEach(e => { const s = aPant(e.cx * CM, 1, e.cy * CM); if (s) P.push(s); });
+      if (P.length < 3) return;
+      const mx = P.reduce((s, q) => s + q[0], 0) / P.length, my = P.reduce((s, q) => s + q[1], 0) / P.length; let a = 0, b = 0, c = 0; P.forEach(([x, y]) => { a += (x - mx) ** 2; b += (x - mx) * (y - my); c += (y - my) ** 2; });
+      const t = 0.5 * Math.atan2(2 * b, a - c), ex = Math.cos(t), ey = Math.sin(t), nx = -ey, ny = ex, puestos = [[w - 38, h / 2, 34, 100]]; // el hueco de los botones + y − queda libre
+      const L = els.map((el, i) => ({ el, g: gs[i], s: Number(el.dataset.ip) === A.ipAct && cam.position.distanceTo(v.set(Number(el.dataset.x), 0, Number(el.dataset.z))) > 24 ? aPant(Number(el.dataset.x), 0.35, Number(el.dataset.z)) : null }));
+      L.filter(o => { const on = o.s && o.s[0] > 0 && o.s[0] < w && o.s[1] > 0 && o.s[1] < h; o.el.style.display = on ? '' : 'none'; if (o.g) o.g.style.display = on ? '' : 'none'; return on; }).sort((p, q) => p.s[0] - q.s[0]).forEach(o => {
+        const [x, y] = o.s, u = (x - mx) * ex + (y - my) * ey, n = (x - mx) * nx + (y - my) * ny, W = o.el.offsetWidth / 2 + 8, H = o.el.offsetHeight / 2 + 8; let hi = n, lo = n;
+        P.forEach(q => { const uu = (q[0] - mx) * ex + (q[1] - my) * ey; if (Math.abs(uu - u) > W + 30) return; const nn = (q[0] - mx) * nx + (q[1] - my) * ny; if (nn > hi) hi = nn; if (nn < lo) lo = nn; });
+        const pone = (sg, extra) => { const k = sg > 0 ? hi - n : n - lo, r = k + 26 + Math.abs(nx) * W + Math.abs(ny) * H + extra; const X = x + sg * nx * r, Y = y + sg * ny * r, cx = Math.min(w - W, Math.max(W, X)), cy = Math.min(h - H, Math.max(H, Y)); return Math.hypot(X - cx, Y - cy) > 260 ? null : [cx, cy]; };
+        const choca = q => puestos.some(p => Math.abs(p[0] - q[0]) < p[2] + W && Math.abs(p[1] - q[1]) < p[3] + H), s1 = hi - n <= n - lo ? 1 : -1; let q = null;
+        for (let e = 0; e < 5 && !q; e++) for (const sg of [s1, -s1]) { const r = pone(sg, e * 36); if (r && !choca(r)) { q = r; break; } }
+        if (!q) { o.el.style.display = 'none'; if (o.g) o.g.style.display = 'none'; return; } // sin sitio fuera, mejor sin rótulo que encima de una máquina (y a menos de 24 m de la cámara no se pintan)
+        puestos.push([q[0], q[1], W, H]);
+        o.el.style.transform = `translate(${q[0]}px,${q[1]}px) translate(-50%,-50%)`;
+        if (o.g) { [0, 1].forEach(j => { const l = o.g.children[j]; l.setAttribute('x1', x); l.setAttribute('y1', y); l.setAttribute('x2', q[0]); l.setAttribute('y2', q[1]); }); o.g.children[2].setAttribute('cx', x); o.g.children[2].setAttribute('cy', y); }
+      });
+    };
+    // hoja de la puerta, abierta para que se vea hacia dónde gira y el sitio que ocupa (solo si el plano pide enseñar las puertas)
+    const hojaDePuerta = (o, t) => {
+      const gh = new THREE.Group(), W = o.w * CM, H = (o.h || 210) * CM, neg = new THREE.MeshStandardMaterial({ color: '#1b1a19', roughness: 0.5, metalness: 0.3 }), mad = new THREE.MeshStandardMaterial({ color: o.osc ? '#4a3021' : '#b08a62', roughness: 0.65 });
+      const caja = (gp, a, b, c2, px, py, pz, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(a, b, c2), mat); m.position.set(px, py, pz); m.castShadow = mat !== M.vidrio; gp.add(m); };
+      const hoja = (gp, a, px, pz) => { if (o.vid) { caja(gp, a - 0.06, H - 0.1, 0.012, px, H / 2, pz, M.vidrio); [[a, 0.04, 0, H - 0.02], [a, 0.04, 0, 0.04], [0.035, H, -a / 2 + 0.018, H / 2], [0.035, H, a / 2 - 0.018, H / 2]].forEach(([q, r, dx, y]) => caja(gp, q, r, 0.04, px + dx, y, pz, neg)); } else caja(gp, a - 0.01, H - 0.02, 0.04, px, H / 2, pz, mad); };
+      caja(gh, W, 0.05, t * CM + 0.03, 0, H + 0.025, 0, neg); [-1, 1].forEach(k => caja(gh, 0.04, H, t * CM + 0.03, k * (W / 2 - 0.02), H / 2, 0, neg));
+      if (/corredera/.test(o.hoja)) { const dx = (o.der ? 1 : -1) * W * 0.6, z0 = o.lado * (t / 2 * CM + 0.045); hoja(gh, W, dx, z0); caja(gh, W * 2, 0.05, 0.05, dx / 1.2, H + 0.05, z0, neg); return gh; }
+      const dos = /doble/.test(o.hoja), a = dos ? W / 2 : W;
+      (dos ? [-1, 1] : [o.der ? 1 : -1]).forEach(k => { const eje = new THREE.Group(); eje.position.set(k * W / 2, 0, o.lado * t / 2 * CM); eje.rotation.y = k * o.lado * 80 * Math.PI / 180; hoja(eje, a, -k * a / 2, 0); caja(eje, 0.12, 0.025, 0.11, -k * (a - 0.1), 1, 0, neg); gh.add(eje); });
+      return gh;
+    };
     datos.plantas.forEach((p, ip) => {
       const g = new THREE.Group(); g.visible = ip === (A.ipAct || 0); scene.add(g); grupos.push(g);
       p.salas.forEach((s, i) => { if (s.pts.length < 3) return; const geo = new THREE.ShapeGeometry(new THREE.Shape(s.pts.map(q => new THREE.Vector2(q[0] * CM, -q[1] * CM)))); geo.rotateX(-Math.PI / 2); if (s.f?.t || s.f?.loseta) { const uv = geo.attributes.uv, ps = geo.attributes.position, k = 1 / ((s.f.tam || 100) * CM); for (let q = 0; q < uv.count; q++) uv.setXY(q, ps.getX(q) * k, ps.getZ(q) * k); } const m = new THREE.Mesh(geo, matSuelo(s.f)); m.position.y = 0.002 + alza(s.pts); m.receiveShadow = true; g.add(m); });
@@ -210,6 +242,7 @@ export default function MaquetaLigera() {
         const franja = new THREE.Mesh(new THREE.BoxGeometry(o.w * CM, 0.015, 0.5), new THREE.MeshBasicMaterial({ color: 0xbaafa5, transparent: true, opacity: 0.6 })); franja.position.set(x, 0.03, z); franja.rotation.y = -ang; franja.renderOrder = 2; g.add(franja);
         const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const c2 = cv.getContext('2d'); c2.shadowColor = 'rgba(0,0,0,.7)'; c2.shadowBlur = 8; c2.fillStyle = '#fff'; c2.font = '600 24px Montserrat, sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.fillText('A C C E S O', 128, 34);
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false })); sp.scale.set(1.5, 0.375, 1); sp.position.set(x, 0.35, z); sp.renderOrder = 5; g.add(sp);
+        if (o.hoja && o.hoja !== 'hueco') { const gh = hojaDePuerta(o, w.t || 12); gh.position.set(x, 0, z); gh.rotation.y = -ang; g.add(gh); }
       }); });
       p.pilares.forEach(q => { const m = new THREE.Mesh(new THREE.BoxGeometry(q.w * CM, (p.altura || 260) * CM, q.d * CM), q.f ? matAcab(q.f, M.pilar, null) : M.pilar); m.position.set(q.cx * CM, (p.altura || 260) * CM / 2, q.cy * CM); m.rotation.y = -q.rot * Math.PI / 180; m.castShadow = m.receiveShadow = true; g.add(m); });
       // revestimientos, formas y zonas de pared con su acabado; los techos dibujados no se ponen (taparían la planta)
@@ -373,7 +406,8 @@ export default function MaquetaLigera() {
         puestos.push({ x, y, an }); el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
       }
       const kids = pinBox.current ? pinBox.current.children : []; for (let i = 0; i < kids.length; i++) { const el = kids[i], p = pines[i]; if (!el || !p) continue; const on = p.ip === A.ipAct && (!A.filtro || A.filtro === A.gr(p.e)); v.copy(p.pos).project(cam); const ok = on && v.z < 1; el.style.display = ok ? '' : 'none'; if (ok) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-50%)`; }
-      const zk = zBox.current ? zBox.current.children : []; for (let i = 0; i < zk.length; i++) { const el = zk[i]; v.set(Number(el.dataset.x), 0.35, Number(el.dataset.z)); const on = Number(el.dataset.ip) === A.ipAct; v.project(cam); const ok = on && v.z < 1; el.style.display = ok ? '' : 'none'; if (ok) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-50%)`; }
+      if (datos.rotulosFuera) rotulosFuera(w, h);
+      const zk = zBox.current ? zBox.current.children : []; for (let i = 0; i < zk.length; i++) { const el = zk[i]; if (el.dataset.fuera) continue; v.set(Number(el.dataset.x), 0.35, Number(el.dataset.z)); const on = Number(el.dataset.ip) === A.ipAct; v.project(cam); const ok = on && v.z < 1; el.style.display = ok ? '' : 'none'; if (ok) el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-50%)`; }
       const et = etBox.current ? etBox.current.children : []; for (let i = 0; i < et.length; i++) { const el = et[i], p = A.etq?.[i]; if (!p) continue; v.copy(p.pos).project(cam); el.style.display = v.z < 1 ? '' : 'none'; el.style.transform = `translate(${(v.x * 0.5 + 0.5) * w}px,${(-v.y * 0.5 + 0.5) * h}px) translate(-50%,-50%)`; }
     };
     bucle(); setListo(true);
@@ -505,9 +539,10 @@ export default function MaquetaLigera() {
       <div ref={pinBox} style={{ ...marco, pointerEvents: 'none', zIndex: 2 }}>
         {listo && paso == null && filtro && pinesPl.map((p, i) => <button key={i} type="button" onClick={() => setSel(p.e)} style={{ position: 'absolute', left: 0, top: 0, display: 'none', width: 10, height: 10, borderRadius: '50%', background: p.col, border: '1.5px solid #fff', boxShadow: '0 1px 4px rgba(0,0,0,.35)', padding: 0, cursor: 'pointer', pointerEvents: 'auto' }} aria-label={p.e.n} />)}
       </div>
+      {datos?.rotulosFuera && <svg ref={lBox} style={{ ...marco, width: movil ? '100%' : marco.width, height: movil ? undefined : marco.height, pointerEvents: 'none', zIndex: 2, overflow: 'visible' }}>{(datos.etiquetas || []).map(z => <g key={z.id} style={{ display: 'none' }}><line stroke="#111111" strokeOpacity="0.55" strokeWidth="3" /><line stroke="#ece8e1" strokeWidth="1.3" /><circle r="4" fill="#ece8e1" stroke="#111111" strokeWidth="1.3" /></g>)}</svg>}
       <div ref={zBox} style={{ ...marco, pointerEvents: 'none', zIndex: 3 }}>
         {listo && editar && (datos.flechas || []).map(f => { const m = f.pts[0]; return <span key={f.id} data-x={m[0]} data-z={m[1]} data-ip={f.ip} onClick={() => { if (window.confirm('¿Quitar esta flecha?')) guardaFlechas(datos.flechas.filter(q => q.id !== f.id)); }} style={{ position: 'absolute', left: 0, top: 0, display: 'none', background: NEGRO, color: '#fff', width: 22, height: 22, borderRadius: '50%', textAlign: 'center', lineHeight: '22px', font: '600 13px system-ui', pointerEvents: 'auto', cursor: 'pointer' }}>×</span>; })}
-        {listo && (datos.etiquetas || []).map(z => <span key={z.id} data-x={z.px} data-z={z.pz} data-ip={z.ip} onClick={() => { if (editar && window.confirm('¿Quitar «' + z.nombre + '»?')) guardaZonas(datos.etiquetas.filter(q => q.id !== z.id)); }} style={{ position: 'absolute', left: 0, top: 0, display: 'none', background: '#e6e2dc', color: '#2b2824', padding: '6px 10px', borderRadius: 3, font: '600 10px Montserrat, system-ui, sans-serif', letterSpacing: '.2em', textTransform: 'uppercase', whiteSpace: 'nowrap', pointerEvents: editar ? 'auto' : 'none', cursor: editar ? 'pointer' : 'default' }}>{z.nombre}{editar ? ' ×' : ''}</span>)}
+        {listo && (datos.etiquetas || []).map(z => <span key={z.id} data-fuera={datos.rotulosFuera ? 1 : undefined} data-x={z.px} data-z={z.pz} data-ip={z.ip} onClick={() => { if (editar && window.confirm('¿Quitar «' + z.nombre + '»?')) guardaZonas(datos.etiquetas.filter(q => q.id !== z.id)); }} style={{ position: 'absolute', left: 0, top: 0, display: 'none', background: '#e6e2dc', color: '#2b2824', padding: '6px 10px', borderRadius: 3, font: '600 10px Montserrat, system-ui, sans-serif', letterSpacing: '.2em', textTransform: 'uppercase', whiteSpace: 'nowrap', pointerEvents: editar ? 'auto' : 'none', cursor: editar ? 'pointer' : 'default' }}>{z.nombre}{editar ? ' ×' : ''}</span>)}
       </div>
       <div ref={etBox} style={{ ...marco, pointerEvents: 'none', zIndex: 3 }}>
         {etq.map((e, i) => <span key={paso + '-' + i + e.t} style={{ position: 'absolute', left: 0, top: 0, background: NEGRO, color: '#fff', borderBottom: '3px solid ' + e.col, padding: '5px 9px', font: '600 10px Montserrat, system-ui, sans-serif', letterSpacing: '.18em', textTransform: 'uppercase', whiteSpace: 'nowrap' }}>{e.t}</span>)}
