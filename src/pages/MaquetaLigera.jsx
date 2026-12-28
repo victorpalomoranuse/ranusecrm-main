@@ -169,7 +169,7 @@ export default function MaquetaLigera() {
     // muros de fuera: el que queda entre la cámara y la sala se recoge en un zócalo, para ver el interior desde cualquier lado
     const muros3d = [], dentro = (p, x, y) => p.salas.some(s => { let r = false; for (let i = 0, j = s.pts.length - 1; i < s.pts.length; j = i++) { const [xi, yi] = s.pts[i], [xj, yj] = s.pts[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) r = !r; } return r; });
     const abreMuros = () => { let cambia = false; const vx = cam.position.x - ctrl.target.x, vz = cam.position.z - ctrl.target.z, L = Math.hypot(vx, vz) || 1; for (const m of muros3d) { const s = m.n[0] * vx / L + m.n[1] * vz / L > 0.12 ? 0.05 : 1; if (m.g.scale.y !== s) { m.g.scale.y = s; m.g.updateMatrixWorld(true); m.sobre.forEach(q => { q.visible = s === 1; }); cambia = true; } } return cambia; };
-    const pegaAMuro = o => { o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); if (b.isEmpty()) return; const q = b.getCenter(new THREE.Vector3()).divideScalar(CM), t = b.getSize(new THREE.Vector3()).divideScalar(CM); muros3d.find(m => { const ux = (m.b[0] - m.a[0]) / m.L, uy = (m.b[1] - m.a[1]) / m.L, s = (q.x - m.a[0]) * ux + (q.z - m.a[1]) * uy; return s > -5 && s < m.L + 5 && Math.abs((q.x - m.a[0]) * -uy + (q.z - m.a[1]) * ux) < 25 && Math.abs(t.x * uy) + Math.abs(t.z * ux) < 16; })?.sobre.push(o); };
+    const pegaAMuro = (o, w) => { if (w) { /* se sabe en qué muro está pintado: se esconde con él, aunque sea largo e inclinado */ muros3d.find(m => Math.hypot(m.a[0] - w.a[0], m.a[1] - w.a[1], m.b[0] - w.b[0], m.b[1] - w.b[1]) < 1)?.sobre.push(o); return; } o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); if (b.isEmpty()) return; const q = b.getCenter(new THREE.Vector3()).divideScalar(CM), t = b.getSize(new THREE.Vector3()).divideScalar(CM); muros3d.find(m => { const ux = (m.b[0] - m.a[0]) / m.L, uy = (m.b[1] - m.a[1]) / m.L, s = (q.x - m.a[0]) * ux + (q.z - m.a[1]) * uy; return s > -5 && s < m.L + 5 && Math.abs((q.x - m.a[0]) * -uy + (q.z - m.a[1]) * ux) < 25 && Math.abs(t.x * uy) + Math.abs(t.z * ux) < 16; })?.sobre.push(o); };
     const construyeMuros = (p, gp) => {
       for (const w of p.muros) {
         const mw = w.f?.vidrio ? M.vidrio : w.f ? matAcab(w.f, M.muro, null) : M.muro;
@@ -224,7 +224,7 @@ export default function MaquetaLigera() {
           } else { cont = construirRevest(o.ob); cont.position.y = o.ob.z0 * CM; AC.viste(cont, o.rg); }
           cont.traverse(x => { if (x.isMesh) { x.castShadow = !o.f?.led; x.receiveShadow = true; } }); gf.add(cont); gf.position.set(o.cx * CM, 0, o.cy * CM); gf.rotation.y = -o.rot * Math.PI / 180;
         }
-        g.add(gf); pegaAMuro(gf);
+        g.add(gf); pegaAMuro(gf, o.k === 'pared' ? o : null);
       } catch (err) { console.warn('forma ' + o.k, err); } });
       p.equipos.forEach(e => {
         if (e.z0 > 190 && e.ob?.tipo !== 'mueble') return; // vigas, conductos y focos del techo: vistos desde arriba taparían la planta
@@ -580,6 +580,7 @@ export default function MaquetaLigera() {
         {editar && <select value={sel.tipo || 'otro'} onChange={ev => guardaFicha(sel, { tipo: ev.target.value })} style={{ width: '100%', marginTop: 8, background: '#1f1d1a', color: '#fff', border: '1px solid #5a554e', padding: '8px 10px', font: '500 13px ' + fuente }}>{[['cardio','Cardio'],['pin','De pin (selectorizada)'],['discos','De discos'],['poleas','Poleas'],['libre','Peso libre'],['funcional','Funcional'],['accesorios','Accesorios'],['almacenaje','Almacenaje'],['multifuncional','Multifuncional'],['mobiliario','Mobiliario'],['wellness','Sauna y wellness'],['otro','Otro']].map(([v,n]) => <option key={v} value={v}>{n}</option>)}</select>}
         {editar && <select value={sel.grupo || 'Otros'} onChange={ev => guardaFicha(sel, { grupo: ev.target.value })} style={{ width: '100%', marginTop: 8, background: '#1f1d1a', color: '#fff', border: '1px solid #5a554e', padding: '8px 10px', font: '500 13px ' + fuente }}>{Object.keys(GRUPO_COLOR).map(g => <option key={g} value={g}>{g}</option>)}</select>}
         <div style={{ fontSize: 11, color: GREIGE, marginTop: 8, letterSpacing: '.08em' }}>{Math.round(sel.w)} × {Math.round(sel.d)} cm</div>
+        {!editar && /^https:\/\//i.test(sel.en || '') && <a href={sel.en} target="_blank" rel="noopener noreferrer" style={{ ...cap, display: 'block', marginTop: 14, textAlign: 'center', border: '1px solid #fff', color: '#fff', padding: '11px 0', textDecoration: 'none' }}>Ver producto</a>}
         {editar && <button type="button" onClick={() => alternaOculto(sel)} style={{ ...cap, marginTop: 14, width: '100%', border: '1px solid #fff', background: sel.oc ? '#fff' : 'transparent', color: sel.oc ? NEGRO : '#fff', padding: '10px 0', cursor: 'pointer' }}>{sel.oc ? 'Mostrar en la presentación' : 'Ocultar en la presentación'}</button>}
       </div>}
     </div>
