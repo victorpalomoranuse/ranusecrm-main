@@ -98,7 +98,9 @@ export default function MaquetaLigera() {
     const scene = new THREE.Scene(); scene.background = new THREE.Color(oscuro ? '#2b2824' : PAPEL);
     const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.7;
     const cam = new THREE.PerspectiveCamera(36, 1, 0.1, 400), ctrl = new OrbitControls(cam, renderer.domElement);
-    ctrl.enableDamping = true; ctrl.enablePan = false; ctrl.autoRotate = false;
+    ctrl.enableDamping = true; ctrl.autoRotate = false;
+    // se puede entrar en la sala: zoom hacia donde apuntas y moverse por el suelo (botón derecho o dos dedos)
+    ctrl.enablePan = true; ctrl.screenSpacePanning = false; ctrl.zoomToCursor = true;
     // límites del edificio entero
     const xs = [], zs = []; datos.plantas.forEach(p => p.muros.forEach(w => { xs.push(w.a[0], w.b[0]); zs.push(w.a[1], w.b[1]); }));
     const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), c = new THREE.Vector3((x0 + x1) / 2 * CM, 0, (z0 + z1) / 2 * CM), R = Math.hypot(x1 - x0, z1 - z0) * CM / 2;
@@ -255,7 +257,7 @@ export default function MaquetaLigera() {
     setTimeout(() => setVer(v => v + 1), 0); A.gr = gr; A.scene = scene; A.grupos = grupos; A.pines = pines; // los renders hechos desde lejos (fachada) se señalan pegados al edificio, para que el punto no quede fuera de la pantalla
     const cerca = (n, a, b) => Math.max(a * CM - 1.2, Math.min(b * CM + 1.2, n));
     A.rpos = (datos.renders || []).map(r => ({ ip: r.ip, pos: new THREE.Vector3(cerca(r.px, x0, x1), r.py + 0.25, cerca(r.pz, z0, z1)) }));
-    // cámara: tres cuartos desde arriba, inclinación fija y poco recorrido de zoom
+    // cámara: tres cuartos desde arriba; desde ahí se puede acercar hasta dentro de cada espacio e inclinar
     const mira = [0, 0]; datos.plantas[0]?.equipos.forEach(e => { if (e.ob?.tipo === 'mueble') { const r = e.rot * Math.PI / 180; mira[0] -= Math.sin(r) * e.w; mira[1] += Math.cos(r) * e.w; } });
     const coloca = () => { ctrl.enabled = true; setTimeout(() => { if (A.vista) { cam.position.copy(A.vista.p); ctrl.target.copy(A.vista.t); ctrl.update(); } }, 0);
       const asp = cam.aspect || 1, fov = asp < 1 ? 50 : 34, el = 58 * Math.PI / 180, largoX = (x1 - x0) > (z1 - z0), alargado = asp >= 1 && Math.max(x1 - x0, z1 - z0) > 2 * Math.min(x1 - x0, z1 - z0),
@@ -263,9 +265,38 @@ export default function MaquetaLigera() {
         az = alargado ? (largoX ? (mira[1] < 0 ? Math.PI : 0) : (mira[0] < 0 ? -Math.PI / 2 : Math.PI / 2)) + 0.18 : asp >= 1 ? Math.PI / 4 : largoX ? Math.PI / 2 : 0, d = alargado ? R * Math.max(1.9, 1.3 / (Math.tan(fov * Math.PI / 360) * asp)) /* que quepa a lo ancho */ : R / Math.sin(fov * Math.PI / 360 * Math.min(1, asp)) * (asp < 1 ? 0.7 : 0.9);
       if (asp >= 1) cam.setViewOffset(1000 * asp, 1000, 0, alargado ? 70 : 25, 1000 * asp, 1000); else cam.clearViewOffset();
       cam.fov = fov; cam.updateProjectionMatrix(); cam.position.set(c.x + Math.sin(az) * Math.cos(el) * d, Math.sin(el) * d, c.z + Math.cos(az) * Math.cos(el) * d);
-      ctrl.target.set(c.x, 0.3, c.z); ctrl.minDistance = d * 0.78; ctrl.maxDistance = d * 1.08; ctrl.minAzimuthAngle = -Infinity; ctrl.maxAzimuthAngle = Infinity; ctrl.minPolarAngle = Math.PI / 2 - el - 0.12; ctrl.maxPolarAngle = Math.PI / 2 - el + 0.12; ctrl.update();
+      ctrl.target.set(c.x, 0.3, c.z); ctrl.minDistance = Math.min(3, d * 0.2); ctrl.maxDistance = d * 1.15; ctrl.minAzimuthAngle = -Infinity; ctrl.maxAzimuthAngle = Infinity; ctrl.minPolarAngle = 0.15; ctrl.maxPolarAngle = 1.38; ctrl.update();
     };
-    let rafVuelo = 0, vistaAntes = null;
+    let rafVuelo = 0, vistaAntes = null, rafZoom = 0;
+    const entre = (n, a, b) => Math.max(a, Math.min(b, n));
+    // que al moverse no se pierda el edificio de vista
+    const sujeta = () => { const o = ctrl.target, x = entre(o.x, x0 * CM, x1 * CM), y = entre(o.y, 0, 4), z = entre(o.z, z0 * CM, z1 * CM); cam.position.x += x - o.x; cam.position.y += y - o.y; cam.position.z += z - o.z; o.set(x, y, z); };
+    // acercamiento suave: a «dist» metros del punto «hacia», con la inclinación «polar»
+    const acerca = (hacia, dist, polar) => {
+      if (!ctrl.enabled) return;
+      cancelAnimationFrame(rafZoom); A.vista = null;
+      const o0 = ctrl.target.clone(), s0 = new THREE.Spherical().setFromVector3(cam.position.clone().sub(o0)), o1 = hacia || o0, r1 = entre(dist(s0.radius), ctrl.minDistance, ctrl.maxDistance), p1 = polar ?? s0.phi, ini = performance.now();
+      const paso = ahora => {
+        const k = Math.max(0, Math.min(1, (ahora - ini) / 600)), e = k * k * (3 - 2 * k);
+        ctrl.target.lerpVectors(o0, o1, e);
+        cam.position.setFromSphericalCoords(s0.radius + (r1 - s0.radius) * e, s0.phi + (p1 - s0.phi) * e, s0.theta).add(ctrl.target);
+        cam.lookAt(ctrl.target); A.pide?.();
+        if (k < 1) rafZoom = requestAnimationFrame(paso);
+      };
+      rafZoom = requestAnimationFrame(paso);
+    };
+    A.masZoom = f => acerca(null, r => r * f);
+    A.vistaGeneral = () => { cancelAnimationFrame(rafZoom); A.vista = null; coloca(); A.pide?.(); };
+    const suelta = () => { cancelAnimationFrame(rafZoom); A.vista = null; };
+    renderer.domElement.addEventListener('pointerdown', suelta); renderer.domElement.addEventListener('wheel', suelta, { passive: true });
+    // doble clic (o doble toque) en un sitio: entra ahí
+    const entra = ev => {
+      if (!ctrl.enabled || colocar.current) return;
+      const r = renderer.domElement.getBoundingClientRect(); pt.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(pt, cam);
+      const ip = A.ipAct || 0, q = new THREE.Vector3(); if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -((datos.plantas[ip]?.z || 0) * CM + 0.8)), q)) return;
+      setSel(null); acerca(q, d => Math.min(d * 0.45, 12), 1.05);
+    };
+    renderer.domElement.addEventListener('dblclick', entra);
     A.coloca = () => {
       cancelAnimationFrame(rafVuelo);
       rafVuelo = 0;
@@ -321,7 +352,7 @@ export default function MaquetaLigera() {
     const bucle = () => {
       raf = requestAnimationFrame(bucle); const ahora = performance.now();
       // solo se dibuja si la cámara se mueve o algo ha cambiado (y de vez en cuando, por si acaso): parado no gasta
-      const movida = ctrl.enabled && ctrl.update(), cambio = rafVuelo !== 0 || ahora < dormir;
+      const movida = ctrl.enabled && ctrl.update(); if (movida) sujeta(); const cambio = rafVuelo !== 0 || ahora < dormir;
       if (!movida && !cambio && ahora - ultimo < 500) return;
       ultimo = ahora;
       if (cambio || ahora - sombra > 3000) { renderer.shadowMap.needsUpdate = true; sombra = ahora; }
@@ -345,7 +376,7 @@ export default function MaquetaLigera() {
     return () => {
       A.vista = vistaAntes || { p: cam.position.clone(), t: ctrl.target.clone() };
       cancelAnimationFrame(raf);
-      cancelAnimationFrame(rafVuelo);
+      cancelAnimationFrame(rafVuelo); cancelAnimationFrame(rafZoom);
       medidas.disconnect();
       ctrl.dispose();
       renderer.dispose();
@@ -526,7 +557,10 @@ export default function MaquetaLigera() {
         <div style={{ font: '400 clamp(13px, 1.6vw, 17px) ' + fuente, color: '#e6e2dc', marginTop: 14, maxWidth: 380, lineHeight: 1.5 }}>{pls[planta]?.nombre}: así se reparten las máquinas y las zonas de entrenamiento.</div>
         {listo && <button type="button" onClick={() => irPaso(0)} style={{ ...cap, pointerEvents: 'auto', marginTop: 18, border: '1px solid #f2eee7', borderRadius: 9999, background: 'transparent', color: '#f2eee7', padding: '12px 22px', cursor: 'pointer' }}>Cómo está pensado →</button>}
       </div>
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 18px)', textAlign: 'center', ...cap, fontSize: 9, letterSpacing: '.34em', color: GREIGE, pointerEvents: 'none', zIndex: 3 }}>Arrastra para girar · toca una máquina</div>
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 18px)', textAlign: 'center', ...cap, fontSize: 9, letterSpacing: '.34em', color: GREIGE, pointerEvents: 'none', zIndex: 3 }}>{movil ? 'Pellizca para acercar · dos dedos para moverte · doble toque para entrar' : 'Arrastra para girar · rueda para acercar · doble clic para entrar · botón derecho para moverte'}</div>
+      {listo && foto == null && !sel && <div style={{ position: 'absolute', zIndex: 4, right: movil ? 12 : 'max(24px, env(safe-area-inset-right, 0px))', top: movil ? '40%' : '48%', display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {[['+', 'Acercar', () => api3.current.masZoom?.(0.6)], ['−', 'Alejar', () => api3.current.masZoom?.(1.6)], ['⤢', 'Ver todo', () => api3.current.vistaGeneral?.()]].map(([s, n, f]) => <button key={n} type="button" aria-label={n} title={n} onClick={f} style={{ width: 38, height: 38, borderRadius: 999, border: '1px solid rgba(242,238,231,.35)', background: 'rgba(17,17,17,.72)', color: '#f2eee7', font: '500 18px Montserrat, system-ui, sans-serif', cursor: 'pointer' }}>{s}</button>)}
+      </div>}
       {!datos && <div style={{ position: 'absolute', left: 0, right: 0, top: '46%', textAlign: 'center', ...cap, color: GREIGE }}>Preparando la distribución…</div>}
       {/* leyenda por grupo muscular: líneas finas, sin píldoras */}
       {editar && movil && paso == null && usados.length > 0 && <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top, 0px) + 100px)', display: 'flex', gap: 6, overflowX: 'auto', padding: '0 16px', zIndex: 3, scrollbarWidth: 'none' }}>
