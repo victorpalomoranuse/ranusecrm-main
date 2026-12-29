@@ -1410,11 +1410,10 @@ function SortableAssignedItem({ item, onUnassign, onUpdate, type, productos = []
   const addImg=()=>{const url=newImg.trim();if(!url||extraImgs.includes(url))return;setExtraImgs(prev=>[...prev,url]);setNewImg('');};
   const removeImg=(url)=>setExtraImgs(prev=>prev.filter(u=>u!==url));
   return (
-    <div ref={setNodeRef} style={{...style,gridColumn:expanded?'1 / -1':undefined,display:'flex',flexDirection:'column',alignItems:'stretch',background:'rgba(255,255,255,0.035)',border:'1px solid rgba(255,255,255,0.09)',borderRadius:12,overflow:'hidden',padding:0}} className="ap-catalog-product ap-catalog-product--expand">
-      <div style={{position:'relative',aspectRatio:'4 / 3',background:'#fff',display:'flex',alignItems:'center',justifyContent:'center'}}>
-        {item.image_url?<img src={item.image_url} alt={item.name} style={{width:'100%',height:'100%',objectFit:'contain'}}/>:<span style={{color:'#999',fontSize:'0.72rem'}}>sin foto</span>}
+    <div ref={setNodeRef} style={{...style,gridColumn:expanded?'1 / -1':undefined,display:'flex',flexDirection:'column',flexWrap:'nowrap',gap:0,minWidth:0,alignItems:'stretch',background:'rgba(255,255,255,0.035)',border:'1px solid rgba(255,255,255,0.09)',borderRadius:12,overflow:'hidden',padding:0}} className="ap-catalog-product ap-catalog-product--expand">
+      <div style={{position:'relative',...(expanded?{height:220}:{aspectRatio:'4 / 3'}),flexShrink:0,background:'#fff',display:'flex',alignItems:'center',justifyContent:'center'}}>
+        {item.image_url?<img src={item.image_url} alt={item.name} style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'contain'}}/>:<span style={{color:'#999',fontSize:'0.72rem'}}>sin foto</span>}
         <button {...attributes} {...listeners} title="Arrastra para cambiar el orden" style={{position:'absolute',top:6,left:6,background:'rgba(0,0,0,0.55)',border:'none',borderRadius:6,cursor:'grab',color:'#fff',padding:'3px 4px',display:'flex'}} type="button"><GripVertical size={13}/></button>
-        <button className="ap-btn-icon" title="Quitar del listado" onClick={()=>onUnassign(item.id,type)} style={{position:'absolute',top:6,right:6,background:'rgba(0,0,0,0.7)',borderRadius:6,color:'#fff',padding:'4px 5px'}}><X size={14}/></button>
         {isMob&&<span style={{position:'absolute',bottom:6,right:6,background:'rgba(0,0,0,0.75)',color:'#fff',borderRadius:12,padding:'1px 9px',fontSize:'0.74rem',fontWeight:700}}>×{qty}</span>}
       </div>
       <div style={{padding:'10px 12px',display:'flex',flexDirection:'column',gap:3,flex:1}}>
@@ -1423,7 +1422,7 @@ function SortableAssignedItem({ item, onUnassign, onUpdate, type, productos = []
         {item.color&&<span style={{fontSize:'0.72rem',color:'rgba(255,255,255,0.75)'}}>Color: {item.color}</span>}
         {item.notes&&<span style={{fontSize:'0.72rem',color:'rgba(255,255,255,0.55)',display:'-webkit-box',WebkitLineClamp:2,WebkitBoxOrient:'vertical',overflow:'hidden'}}>{item.notes}</span>}
         <span style={{fontSize:'0.68rem',color:'rgba(255,255,255,0.4)'}}>{item.location?`→ ${item.location}`:''}{showLink&&purchaseLink?' · 🔗':''}{!item.catalog_product_id?<span style={{color:'#f5b748'}} title="No está enlazado con ningún producto del catálogo"> · suelto</span>:null}</span>
-        <div style={{marginTop:'auto',paddingTop:6,display:'flex',gap:6}}><button className="ap-btn ap-btn-ghost ap-btn-sm" style={{fontSize:'0.72rem',flex:1}} onClick={()=>setExpanded(v=>!v)} type="button"><Pencil size={11}/> {expanded?'Cerrar':'Editar ficha'}</button><button className="ap-btn ap-btn-ghost ap-btn-sm" style={{fontSize:'0.72rem',color:'#ff8a8a'}} onClick={()=>{ if (window.confirm('¿Quitar «'+item.name+'» del listado de este proyecto?')) onUnassign(item.id,type); }} type="button" title="Quitar del listado"><Trash2 size={11}/> Quitar</button></div>
+        <div style={{marginTop:'auto',paddingTop:6,display:'flex',gap:6}}><button className="ap-btn ap-btn-ghost ap-btn-sm" style={{fontSize:'0.72rem',flex:1,minWidth:0,gap:6}} onClick={()=>setExpanded(v=>!v)} type="button"><Pencil size={11}/>{expanded?'Cerrar':'Editar ficha'}</button><button className="ap-btn ap-btn-ghost ap-btn-sm" style={{color:'#ff8a8a',flexShrink:0,padding:'0.35rem 0.6rem'}} onClick={()=>{ if (window.confirm('¿Quitar «'+item.name+'» del listado de este proyecto?')) onUnassign(item.id,type); }} type="button" title="Quitar del listado" aria-label={'Quitar '+item.name+' del listado'}><Trash2 size={14}/></button></div>
       </div>
       {expanded&&(
         <div className="ap-eq-detail-panel">
