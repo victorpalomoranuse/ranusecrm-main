@@ -10413,7 +10413,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                   const area = Math.abs(pts.reduce((s, p, i) => { const q = pts[(i + 1) % pts.length]; return s + (p[0] * q[1] - q[0] * p[1]); }, 0)) / 2 / 1e4;
                   const nPuertas = (sel.pl.muros || []).reduce((s, mu) => s + (mu.ab || []).filter(o => /puerta/i.test((o.nm || '') + ' ' + (o.tip || ''))).length, 0);
                   const d = (await api.get('/biblioteca3d')).data || {};
-                  const piezas = [...(d.modelos || []), ...(d.mios || [])].filter(m => m.url && m.w > 0 && m.d > 0 && !/^Camas$/i.test(m.categoria || '')).map(m => ({ id: m.id, nombre: m.nombre, categoria: m.categoria || '', w: m.w, d: m.d, alto: m.alto }));
+                  const piezas = [...(d.modelos || []).filter(m => !(d.matOcultos || []).includes('g-' + m.id)), ...(d.mios || [])].filter(m => m.url && m.w > 0 && m.d > 0 && !/^Camas$/i.test(m.categoria || '')).map(m => ({ id: m.id, nombre: m.nombre, categoria: m.categoria || '', w: m.w, d: m.d, alto: m.alto }));
                   const ctx = (await contextoModelo()).texto;
                   const r = await api.post('/estudio-ideas/decoracion', { medicionId: id, objetivo: ideasAmbBrief, sala: { nombre: sel.sa.nombre || '', area: Math.round(area * 10) / 10, largo: Math.max(...xs) - Math.min(...xs), ancho: Math.max(...ys) - Math.min(...ys), esquinas: pts.length, puertas: nPuertas, maquinas: (sel.pl.equipos || []).length }, piezas, contexto: ctx, previas: ideasDeco.map(x => x.titulo) }, { timeout: 180000 });
                   const mapa = new Map(piezas.map(p => [p.id, [...(d.modelos || []), ...(d.mios || [])].find(m => m.id === p.id)]));
@@ -10496,7 +10496,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                   tr.lado = lado; return { id: m1.id, largo: Math.round(tr.L), alto: Math.round(m1.h || api3d.current.modelo?.altura || 260), lado, aberturas: tr.segs.reduce((q, sg) => q + (sg.mu.ab || []).length, 0), cerca, curva: tr.curvo };
                 }) };
               };
-              const cargaPiezas = async () => { const d = (await api.get('/biblioteca3d')).data || {}, todas = [...(d.modelos || []), ...(d.mios || [])]; return { piezas: todas.filter(m => m.url && m.w > 0 && m.d > 0 && !/^Camas$/i.test(m.categoria || '')).map(m => ({ id: m.id, nombre: m.nombre, categoria: m.categoria || '', w: m.w, d: m.d, alto: m.alto })), todas }; };
+              const cargaPiezas = async () => { const d = (await api.get('/biblioteca3d')).data || {}, todas = [...(d.modelos || []).filter(m => !(d.matOcultos || []).includes('g-' + m.id)), ...(d.mios || [])]; return { piezas: todas.filter(m => m.url && m.w > 0 && m.d > 0 && !/^Camas$/i.test(m.categoria || '')).map(m => ({ id: m.id, nombre: m.nombre, categoria: m.categoria || '', w: m.w, d: m.d, alto: m.alto })), todas }; };
               const pideIdeasSala = async (auto) => {
                 const sel = salaSel(); if (!sel) { setIdeasSalaErr('No encuentro la sala de esta superficie.'); return; }
                 setIdeasSalaCarga(true); setIdeasSalaErr(''); setIdeasSalaAplic({});
@@ -11103,15 +11103,19 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         param('libre', 'Racks y jaulas', Object.entries(TIPOS_RACK).map(([k, v]) => [k, v.n]), crearRack);
         param('estructura', 'Cortinas', Object.entries(TIPOS_CORTINA).map(([k, v]) => [k, v.n]), crearCortina);
         param('funcional', 'Rocódromo', Object.entries(TIPOS_ESCALADA).map(([k, v]) => [k, v.n]), crearEscalada);
-        (b3d?.modelos || []).concat(b3d?.mios || []).forEach(m => items.push({ id: 'm' + m.id, nombre: m.nombre, cat: m.categoria, marca: (m.marca || '').trim() || (m.mio ? 'Mis modelos' : 'Genérico'), mod: { url: m.url, tipo: m.tipo || 'gltf' }, dim: m.w + '×' + m.d + ' cm', add: () => anadirModelo3d(m) }));
+        const fueraBib = new Set(b3d?.matOcultos || []), nFueraBib = (b3d?.modelos || []).filter(m => fueraBib.has('g-' + m.id)).length; // muebles genéricos escondidos: se recuperan con ↺
+        const verFueraBib = verQuitados && nFueraBib > 0;
+        const escondeMod = (id, ocultar) => { const k = 'g-' + id; setB3d(b => ({ ...(b || {}), matOcultos: ocultar ? [...new Set([...(b?.matOcultos || []), k])] : (b?.matOcultos || []).filter(x => x !== k) })); api.post('/biblioteca3d/materiales-ocultos', { k, ocultar }).catch(() => setAviso('No se pudo guardar')); };
+        if (verFueraBib) items.length = 0;
+        (b3d?.modelos || []).filter(m => fueraBib.has('g-' + m.id) === verFueraBib).concat(verFueraBib ? [] : b3d?.mios || []).forEach(m => items.push({ id: 'm' + m.id, gen: m.mio ? undefined : m.id, nombre: m.nombre, cat: m.categoria, marca: (m.marca || '').trim() || (m.mio ? 'Mis modelos' : 'Genérico'), mod: { url: m.url, tipo: m.tipo || 'gltf' }, dim: m.w + '×' + m.d + ' cm', add: () => anadirModelo3d(m) }));
         const con3d = (biblioteca || []).filter(m => m.modelo3d);
-        (solo3d ? con3d : (biblioteca || [])).forEach(m => items.push({ id: 'c' + m.id, nombre: m.nombre, cat: m.categoria, marca: (m.marca || '').trim() || 'Sin marca', mod: m.modelo3d, foto: m.foto, dim: Math.round(m.w) + '×' + Math.round(m.d) + ' cm', add: () => anadirBloque(m) }));
+        (verFueraBib ? [] : solo3d ? con3d : (biblioteca || [])).forEach(m => items.push({ id: 'c' + m.id, nombre: m.nombre, cat: m.categoria, marca: (m.marca || '').trim() || 'Sin marca', mod: m.modelo3d, foto: m.foto, dim: Math.round(m.w) + '×' + Math.round(m.d) + ' cm', add: () => anadirBloque(m) }));
         const q = filtro.trim().toLowerCase();
         const marcas = [...new Set(items.map(i => i.marca))].sort((a, b) => (a === 'Sin marca') - (b === 'Sin marca') || a.localeCompare(b, 'es'));
         const vis = items.filter(i => (!marcaSel || i.marca === marcaSel) && (!q || (i.nombre + ' ' + i.cat + ' ' + i.marca).toLowerCase().includes(q)));
         const etiqueta = {}; items.forEach(i => { const c = canon(i.cat) || 'sin categoria'; if (!etiqueta[c]) etiqueta[c] = (String(i.cat || '').trim() || 'Sin categoría'); });
         const porGrupo = {}; vis.forEach(i => { const g = grupoDe(i), c = canon(i.cat) || 'sin categoria'; ((porGrupo[g] = porGrupo[g] || {})[c] = porGrupo[g][c] || []).push(i); });
-        const forzada = !!q || !!marcaSel;
+        const forzada = !!q || !!marcaSel || verFueraBib;
         const alt = k => setMarcasAbiertas(a => ({ ...a, [k]: !a[k] }));
         return (
           <div style={{ position: 'absolute', left: railW, top: 56, bottom: 12, width: 300, background: 'rgba(22,20,18,0.94)', color: '#fff', borderRadius: 8, padding: 10, display: 'flex', flexDirection: 'column', fontSize: 13 }}>
@@ -11123,6 +11127,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             </div>
             <div style={{ overflow: 'auto', flex: 1 }}>
               {(!biblioteca || !b3d) && <p style={{ opacity: 0.6 }}>Cargando…</p>}
+              {(nFueraBib > 0) && <div onClick={() => setVerQuitados(v => !v)} style={{ cursor: 'pointer', fontSize: 11, opacity: 0.75, margin: '2px 0 6px', textDecoration: 'underline' }}>{verFueraBib ? '← Volver a la biblioteca' : '↺ Ver genéricos escondidos (' + nFueraBib + ')'}</div>}
               {biblioteca && b3d && !vis.length && <p style={{ opacity: 0.6, fontSize: 12 }}>Sin resultados.</p>}
               {GRUPOS.filter(([g]) => porGrupo[g]).map(([g, ico, nombreG]) => {
                 const subs = Object.keys(porGrupo[g]).sort((a, b) => (a === 'sin categoria') - (b === 'sin categoria') || etiqueta[a].localeCompare(etiqueta[b], 'es')), total = subs.reduce((n, c) => n + porGrupo[g][c].length, 0);
@@ -11149,7 +11154,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                                   <div style={{ minWidth: 0, flex: 1 }}>
                                     <div style={{ fontSize: 12.5, lineHeight: 1.25 }}>{i.nombre}</div>
                                     <div style={{ opacity: 0.5, fontSize: 10.5 }}>{mks.length > 1 ? '' : mk + ' · '}{i.dim}</div>
-                                  </div>
+                                  </div>{i.gen && <span onClick={e => { e.stopPropagation(); escondeMod(i.gen, !verFueraBib); }} title={verFueraBib ? 'Recuperar' : 'Esconder de la biblioteca (se puede recuperar)'} style={{ padding: '0 6px', opacity: 0.6 }}>{verFueraBib ? '↺' : '✕'}</span>}
                                 </div>
                               ))}
                             </div>
