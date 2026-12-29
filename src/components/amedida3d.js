@@ -238,6 +238,7 @@ const PIEZAS = {
     tira(g, W, z0 + 1, D + 0.4, luz);
   },
   cort(g, am, W, D, z0, H, luz) {
+    if (am.chapa) { caja(g, W, H, D, 0, z0, 0, mat(am.chapa, { roughness: 0.7, metalness: 0.15 })); tira(g, W, z0 + 1, D + 0.4, luz); return; } // chapa lacada: las letras son un objeto aparte de la escena
     const oxido = corten(); oxido.repeat.set(W / 240, 1);
     tinta(caja(g, W, H, D, 0, z0, 0, mat(0xffffff, { map: oxido, roughness: 0.9, metalness: 0.1 })), [W, H]);
     tira(g, W, z0 + 1, D + 0.4, luz);
