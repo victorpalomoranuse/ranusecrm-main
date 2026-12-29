@@ -5860,7 +5860,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
     if (!fmtPop) return; const fuera = e => { if (!e.target.closest?.('[data-fmtpop]')) setFmtPop(null); };
     document.addEventListener('pointerdown', fuera, true); return () => document.removeEventListener('pointerdown', fuera, true);
   }, [fmtPop]);
-  const [busMat, setBusMat] = useState(''), [catMat, setCatMat] = useState('Suelos'), [subMat, setSubMat] = useState(''), [marcaMat, setMarcaMat] = useState('');
+  const [busMat, setBusMat] = useState(''), [catMat, setCatMat] = useState('Suelos'), [subMat, setSubMat] = useState(''), [marcaMat, setMarcaMat] = useState(''), [gamaMat, setGamaMat] = useState(0); // gama de precio: 1 hasta 15 €/m², 2 de 15 a 45, 3 más de 45
   const [upCat, setUpCat] = useState(''), [upSub, setUpSub] = useState(''), [upMarca, setUpMarca] = useState(''), [edTex, setEdTex] = useState(null), [subirAb, setSubirAb] = useState(false);
   const [texContinua, setTexContinua] = useState(false);
   const [texTam, setTexTam] = useState(60), [texAlto, setTexAlto] = useState(0); // alto 0 = igual que el ancho (baldosa cuadrada)
@@ -10198,7 +10198,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           (matsRanuse || []).forEach(m => { const [c, sc] = clasificaMat(m.nombre, m.categoria || ''); items.push({ k: 'r-' + m.id, nombre: m.nombre, cat: c, sub: sc, url: m.url, fn: () => usarMatRanuse(m) }); });
           matsCat.forEach(mc => { const [c, sc] = clasificaMat(mc.n, mc.cat || ''); items.push({ k: 'c-' + mc.id, nombre: mc.n, cat: c, sub: sc, url: mc.url, fn: () => usarMatCatalogo(mc) }); });
           (b3d?.texturas || []).forEach(t => { const [c, sc] = clasificaMat(t.nombre, t.categoria || ''); items.push({ k: 'p-' + t.id, nombre: t.nombre, cat: c, sub: sc, url: t.url, sel: matSel?.id === 'b_' + t.id, fn: () => usarTexturaB3d(t) }); });
-          (b3d?.mistex || []).forEach(t => { const [c0, s0] = clasificaMat(t.nombre, t.categoria && t.categoria !== 'Mis texturas' ? t.categoria : ''); items.push({ k: 'm-' + t.id, nombre: t.nombre, cat: t.cat3 || c0, sub: t.cat3 ? (t.sub3 || '') : s0, marca: t.marca || '', url: t.url, mini: t.mini, mia: t, sel: matSel?.id === 'b_' + t.id, fn: () => usarTexturaB3d(t) }); });
+          (b3d?.mistex || []).forEach(t => { const [c0, s0] = clasificaMat(t.nombre, t.categoria && t.categoria !== 'Mis texturas' ? t.categoria : ''); items.push({ k: 'm-' + t.id, nombre: t.nombre, cat: t.cat3 || c0, sub: t.cat3 ? (t.sub3 || '') : s0, marca: t.marca || '', gama: t.gama || 0, eurm2: t.eurm2, url: t.url, mini: t.mini, mia: t, sel: matSel?.id === 'b_' + t.id, fn: () => usarTexturaB3d(t) }); });
           const quitados = new Set(b3d?.matOcultos || []), nQuitados = items.filter(i => quitados.has(i.k)).length;
           for (let n = items.length - 1; n >= 0; n--) if (quitados.has(items[n].k) !== verQuitados) items.splice(n, 1);
           const ocultaMat = (k, ocultar) => {
@@ -10206,19 +10206,19 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             api.post('/biblioteca3d/materiales-ocultos', { k, ocultar }).catch(() => setSubiendoTex('No se pudo guardar'));
           };
           const q = normMat(busMat.trim()), marcas = [...new Set(items.map(i => i.marca).filter(Boolean))].sort();
-          const vis = items.filter(i => (!q || normMat(i.nombre + ' ' + i.cat + ' ' + i.sub + ' ' + (i.marca || '')).includes(q)) && (!marcaMat || i.marca === marcaMat));
+          const vis = items.filter(i => (!q || normMat(i.nombre + ' ' + i.cat + ' ' + i.sub + ' ' + (i.marca || '')).includes(q)) && (!marcaMat || i.marca === marcaMat) && (!gamaMat || i.gama === gamaMat));
           const hayOtras = vis.some(i => i.cat === 'Sin clasificar');
           const subsDe = c => [...new Set([...(CATS_MAT.find(x => x[0] === c)?.[2] || []), ...items.filter(i => i.cat === c && i.sub).map(i => i.sub)])];
           const base = i => (i.mia ? i.nombre.split(' · ')[0] : i.nombre);
           const tarjeta = (i, formatos = [i]) => (
-            <div key={i.k} data-fmtpop={formatos.length > 1 ? '' : undefined} onClick={e => { i.fn(); if (formatos.length < 2) { setFmtPop(null); return; } const g = e.currentTarget.parentElement.getBoundingClientRect(), c = e.currentTarget.getBoundingClientRect(), alto = formatos.length * 34 + 40; setFmtPop({ b: base(i), x: g.right + 190 < window.innerWidth ? g.right + 18 : Math.max(8, g.left - 180), y: Math.max(8, Math.min(c.top, window.innerHeight - alto - 8)) }); }} title={i.nombre + ' · ' + i.cat + (i.sub ? ' › ' + i.sub : '') + (i.marca ? ' · ' + i.marca : '')} style={{ cursor: 'pointer', outline: i.sel ? '2px solid #e3d5bf' : undefined, border: '1px solid #555', borderRadius: 4, overflow: 'hidden', position: 'relative' }}>
+            <div key={i.k} data-fmtpop={formatos.length > 1 ? '' : undefined} onClick={e => { i.fn(); if (formatos.length < 2) { setFmtPop(null); return; } const g = e.currentTarget.parentElement.getBoundingClientRect(), c = e.currentTarget.getBoundingClientRect(), alto = formatos.length * 34 + 40; setFmtPop({ b: base(i), x: g.right + 190 < window.innerWidth ? g.right + 18 : Math.max(8, g.left - 180), y: Math.max(8, Math.min(c.top, window.innerHeight - alto - 8)) }); }} title={i.nombre + ' · ' + i.cat + (i.sub ? ' › ' + i.sub : '') + (i.marca ? ' · ' + i.marca : '') + (i.eurm2 ? ' · unos ' + String(i.eurm2).replace('.', ',') + ' €/m²' : '')} style={{ cursor: 'pointer', outline: i.sel ? '2px solid #e3d5bf' : undefined, border: '1px solid #555', borderRadius: 4, overflow: 'hidden', position: 'relative' }}>
               {i.url ? <img src={i.mini || i.url} alt={i.nombre} loading="lazy" style={{ width: '100%', height: 52, objectFit: 'cover', display: 'block' }} /> : <div style={{ height: 52, background: i.hex || '#777' }} />}
               <div style={{ fontSize: 10, padding: '1px 3px', background: '#111', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatos.length > 1 ? base(i) : i.nombre}</div>
               {formatos.length > 1 && fmtPop?.b === base(i) && createPortal(<div data-fmtpop="" onClick={e => e.stopPropagation()} style={{ position: 'fixed', left: fmtPop.x, top: fmtPop.y, width: 170, maxHeight: '80vh', overflowY: 'auto', zIndex: 100000, background: '#1f1c1a', border: '1px solid #6b6159', borderRadius: 8, padding: 6, boxShadow: '0 8px 30px #000a', color: '#fff', cursor: 'default' }}>
                 <div style={{ fontSize: 11, opacity: 0.65, padding: '2px 4px 6px' }}>Formato</div>
                 {formatos.map(v => <button key={v.k} type="button" onClick={() => { setFmtMat(f => ({ ...f, [base(i)]: v.k })); v.fn(); setFmtPop(null); }} style={{ display: 'block', width: '100%', textAlign: 'left', marginTop: 4, padding: '6px 8px', borderRadius: 5, cursor: 'pointer', fontSize: 12.5, color: '#fff', border: '1px solid ' + (v.k === i.k ? '#e3d5bf' : '#4f4842'), background: v.k === i.k ? '#6b6159' : '#2a2724' }}>{v.nombre.split(' · ').slice(1).join(' · ') || 'Original'}</button>)}
               </div>, document.body)}
-              {i.marca && <span style={{ position: 'absolute', top: 37, left: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 9 }}>{i.marca}</span>}
+              {i.marca && <span style={{ position: 'absolute', top: 37, left: 1, maxWidth: 'calc(100% - 26px)', boxSizing: 'border-box', background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 9, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{i.gama > 0 && <b style={{ color: '#f0cf95' }}>{'€'.repeat(i.gama)} </b>}{i.marca}</span>}
               {i.mia && <>
                 <span onClick={e => { e.stopPropagation(); setSubiendoTex('Haciendo continua «' + i.nombre + '»…'); api.post('/biblioteca3d/mis-texturas/' + i.mia.id + '/continua', {}, { timeout: 120000 }).then(r => { setB3d(b => ({ ...b, mistex: [r.data.textura, ...(b.mistex || [])] })); setSubiendoTex('Copia continua creada ✓ («' + r.data.textura.nombre + '»)'); }).catch(er => setSubiendoTex(er.response?.data?.error || 'No se pudo hacer continua')); }} title="Crear una copia continua (sin juntas)" style={{ position: 'absolute', top: 37, right: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>∞</span>
                 <span onClick={e => { e.stopPropagation(); setEdTex({ id: i.mia.id, nombre: i.mia.nombre, tam: i.mia.tam || 60, cat: i.cat === 'Sin clasificar' ? '' : i.cat, sub: i.sub || '', marca: i.marca || '' }); }} title="Cambiar nombre, tamaño, categoría y marca" style={{ position: 'absolute', top: 1, left: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>✎</span>
@@ -10235,6 +10235,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
             <div style={{ marginBottom: 8 }}>
               <input value={busMat} onChange={e => setBusMat(e.target.value)} placeholder="Buscar material, categoría o marca…" style={{ ...btn, width: '100%', boxSizing: 'border-box', marginBottom: 6 }} />
               {marcas.length > 0 && <select value={marcaMat} onChange={e => setMarcaMat(e.target.value)} style={{ ...btn, width: '100%', boxSizing: 'border-box', marginBottom: 6 }}><option value="">Todas las marcas</option>{marcas.map(m => <option key={m} value={m}>{m}</option>)}</select>}
+              <div style={{ display: 'flex', gap: 4, marginBottom: 6 }} title="Precio orientativo por m². De momento lo tienen los papeles y murales">{[[0, 'Todos'], [1, '€ <15'], [2, '€€ 15–45'], [3, '€€€ >45']].map(([g, n]) => <button key={g} onClick={() => setGamaMat(g)} style={{ ...btn, flex: 1, padding: '3px 2px', fontSize: 11, background: gamaMat === g ? '#6b6159' : btn.background }}>{n}</button>)}</div>
               <details open={subirAb} onToggle={e => setSubirAb(e.currentTarget.open)} style={{ marginBottom: 8, border: '1px solid #4f4842', borderRadius: 6, padding: '4px 8px' }}>
                 <summary style={{ cursor: 'pointer', padding: '3px 0' }}>⬆ Subir mis texturas</summary>
                 {selCat(CATS_MAT.map(c => c[0]), upCat, v => { setUpCat(v); setUpSub(''); }, 'Categoría (obligatoria)…')}
@@ -10263,7 +10264,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                 </div>
               </div>}
               {(nQuitados > 0 || verQuitados) && <div onClick={() => setVerQuitados(v => !v)} style={{ cursor: 'pointer', fontSize: 11, opacity: 0.75, margin: '2px 0 6px', textDecoration: 'underline' }}>{verQuitados ? '← Volver al catálogo' : '↺ Ver quitados (' + nQuitados + ')'}</div>}
-              {q || marcaMat || verQuitados
+              {q || marcaMat || gamaMat || verQuitados
                 ? <>{vis.length === 0 && <div style={{ opacity: 0.6, fontSize: 12 }}>No hay nada que coincida.</div>}{rejilla(agrupa(vis).slice(0, 400).flat())}</>
                 : [...CATS_MAT, ...(hayOtras ? [['Sin clasificar', '❔', []]] : [])].map(([c, ic]) => {
                   const dentro = vis.filter(i => i.cat === c), abierta = catMat === c;
