@@ -1569,19 +1569,21 @@ function ExportarPorProveedor({ projectId, tipo, categoryId, lineas }) {
   const bajar = async (formato, p) => {
     setBajando(formato + (p?.clave || ''));
     try {
-      const { data } = await api.get(`/client-projects/${projectId}/${formato === 'pdf' ? 'pdf-presupuesto' : 'xlsx-proveedores'}`, { params: { ...params, ...(p ? { proveedor: p.clave } : { por: 'proveedor' }) }, responseType: 'blob', timeout: 180000 });
+      const excel = formato === 'excel', ruta = excel ? 'xlsx-proveedores' : p ? 'pdf-presupuesto' : 'zip-proveedores';
+      const { data } = await api.get(`/client-projects/${projectId}/${ruta}`, { params: { ...params, ...(p ? { proveedor: p.clave } : {}), ...(formato === 'pedido' ? { modo: 'pedido' } : {}) }, responseType: 'blob', timeout: 180000 });
       const url = URL.createObjectURL(data), a = document.createElement('a');
-      a.href = url; a.download = `Listado - ${(p ? p.proveedor : 'Todos los proveedores').replace(/[\\/:*?"<>|]/g, ' ')}.${formato}`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+      a.href = url; a.download = `${{ pedido: 'Pedido', presupuesto: 'Presupuesto', excel: 'Listado' }[formato]} - ${(p ? p.proveedor : 'Todos los proveedores').replace(/[\\/:*?"<>|]/g, ' ')}.${excel ? 'xlsx' : p ? 'pdf' : 'zip'}`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
     } catch { toast.error('No se pudo exportar'); } finally { setBajando(''); }
   };
-  const botones = (p) => ['pdf', 'xlsx'].map(f => (<button key={f} type="button" className="ap-btn ap-btn-ghost ap-btn-sm" disabled={!!bajando} onClick={() => bajar(f, p)}>{bajando === f + (p?.clave || '') ? 'Preparando…' : f === 'pdf' ? 'PDF' : 'Excel'}</button>));
-  const fila = { display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.07)' };
+  const FORMATOS = [['pedido', 'Pedido', 'PDF para el cliente: qué comprar, sin huecos de precio'], ['presupuesto', 'Presupuesto', 'PDF para pedir precio y plazo al proveedor'], ['excel', 'Excel', 'Excel con precio y total']];
+  const botones = (p) => FORMATOS.map(([f, texto, ayuda]) => (<button key={f} type="button" title={ayuda} className="ap-btn ap-btn-ghost ap-btn-sm" disabled={!!bajando} onClick={() => bajar(f, p)}>{bajando === f + (p?.clave || '') ? 'Preparando…' : texto}</button>));
+  const fila = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.07)' };
   return (
     <div style={{ marginBottom: '1rem' }}>
       <button type="button" className="ap-btn ap-btn-primary ap-btn-sm" onClick={() => setAbierto(v => !v)}>{abierto ? '▾' : '▸'} Exportar por proveedor</button>
       {abierto && (<div style={{ marginTop: 8, maxWidth: 520, border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '6px 14px', fontSize: '0.82rem' }}>
         {error ? <p>No se pudieron leer los proveedores.</p> : !provs ? <p>Cargando…</p> : (<>
-          <div style={fila}><strong style={{ flex: 1 }}>Todos, separados</strong>{botones(null)}</div>
+          <div style={fila}><span style={{ flex: 1 }}><strong>Todos de una vez</strong><br /><span style={{ fontSize: '0.7rem', opacity: 0.5 }}>Un PDF por proveedor, en un ZIP</span></span>{botones(null)}</div>
           {provs.map(p => (<div key={p.clave} style={fila}><span style={{ flex: 1, color: p.clave === 'sin-proveedor' ? '#f5b748' : undefined }}>{p.proveedor} <span style={{ opacity: 0.5 }}>({p.productos})</span></span>{botones(p)}</div>))}
           {tipo !== 'material' && provs.some(p => p.clave === 'sin-proveedor') && <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.45)', margin: '8px 0' }}>Para asignar proveedor a un producto: «Editar ficha» → «Marca».</p>}
         </>)}

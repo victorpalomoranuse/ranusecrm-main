@@ -2185,39 +2185,21 @@ router.get('/:id/xlsx-proveedores', authenticateToken, requireProyectos, async (
   }
 });
 
-/**
- * GET /api/client-projects/:id/pdf-presupuesto?tipo=<slug de la sección>|todo
- * Con por=proveedor, cada proveedor empieza en página nueva; con proveedor=<clave>, solo sale ese.
- * Listado con fichas (foto, nombre, marca, color, especificaciones, enlace y unidades) y huecos para que el proveedor ponga precio y plazo.
- */
-router.get('/:id/pdf-presupuesto', authenticateToken, requireProyectos, async (req, res) => {
-  try {
-    const { data: project } = await supabase.from('client_projects').select('project_name, client_name, listados_title').eq('id', req.params.id).single();
-    if (!project) return res.status(404).json({ error: 'Proyecto no encontrado' });
-    let items = await lineasListado(req.params.id, req.query), grupos = null;
-    if (req.query.por === 'proveedor' || req.query.proveedor) {
-      grupos = await gruposProveedor(items);
-      if (req.query.proveedor) grupos = grupos.filter(g => g.clave === req.query.proveedor);
-      items = grupos.flatMap(g => g.items);
-    }
-    if (!items.length) return res.status(400).json({ error: 'No hay nada en esta sección para exportar' });
+// PDF con fichas (foto, nombre, marca, color, especificaciones, enlace y unidades). Devuelve el Buffer.
+// pedido: lista de compra para el cliente; si no, solicitud de presupuesto con huecos para que el proveedor ponga precio y plazo.
+async function pdfListado({ project, items, proveedor, fotos, pedido }) {
     const PDFDocument = (await import('pdfkit')).default;
-    const fotos = await fotosListado(items);
-    const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', 'attachment; filename="listado-presupuesto.pdf"');
-    doc.pipe(res);
+    const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true }), trozos = [];
+    const hecho = new Promise((ok, mal) => { doc.on('data', t => trozos.push(t)); doc.on('end', () => ok(Buffer.concat(trozos))); doc.on('error', mal); });
     const W = doc.page.width, M = 36, ancho = W - M * 2, norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
-    const cabecera = (proveedor) => {
-      doc.font('Helvetica-Bold').fontSize(18).fillColor('#111').text('Solicitud de presupuesto' + (proveedor ? ' · ' + norm(proveedor) : ''), M, M, { width: ancho });
-      doc.font('Helvetica').fontSize(10).fillColor('#555').text(norm(project.listados_title || project.project_name || '') + (project.client_name ? '  ·  ' + norm(project.client_name) : '') + '  ·  ' + new Date().toLocaleDateString('es-ES'), M, doc.y + 2);
-      doc.moveDown(0.6).fontSize(9).fillColor('#333').text('Rogamos nos remitan su oferta con precio unitario, plazo de entrega, condiciones de pago y garantía para los siguientes artículos. Si algún artículo no está disponible, indiquen la alternativa equivalente.', M, doc.y, { width: ancho });
-      return doc.y + 12;
-    };
-    const inicioDe = new Map((grupos || []).map(g => [g.items[0], g.proveedor])); // primera línea de cada proveedor
-    let y = grupos ? 0 : cabecera();
-    items.forEach((it, i) => {
-      if (inicioDe.has(it)) { if (i) doc.addPage(); y = cabecera(req.query.proveedor === 'sin-proveedor' ? '' : inicioDe.get(it)); }
+    doc.font('Helvetica-Bold').fontSize(18).fillColor('#111').text((pedido ? 'Pedido' : 'Solicitud de presupuesto') + (proveedor ? ' · ' + norm(proveedor) : ''), M, M, { width: ancho });
+    doc.font('Helvetica').fontSize(10).fillColor('#555').text(norm(project.listados_title || project.project_name || '') + (project.client_name ? '  ·  ' + norm(project.client_name) : '') + '  ·  ' + new Date().toLocaleDateString('es-ES'), M, doc.y + 2);
+    const uds = items.reduce((s, it) => s + (Number(it.quantity ?? 1) || 0), 0);
+    doc.moveDown(0.6).fontSize(9).fillColor('#333').text(pedido
+      ? `${items.length} ${items.length === 1 ? 'producto' : 'productos'}  ·  ${uds} ${uds === 1 ? 'unidad' : 'unidades'} en total`
+      : 'Rogamos nos remitan su oferta con precio unitario, plazo de entrega, condiciones de pago y garantía para los siguientes artículos. Si algún artículo no está disponible, indiquen la alternativa equivalente.', M, doc.y, { width: ancho });
+    let y = doc.y + 12;
+    items.forEach((it) => {
       const tw0 = ancho - 108 - 118;
       doc.font('Helvetica-Bold').fontSize(11);
       const nameH = doc.heightOfString(norm(it.name), { width: tw0 });
@@ -2239,17 +2221,61 @@ router.get('/:id/pdf-presupuesto', authenticateToken, requireProyectos, async (r
       const rx = M + ancho - 110;
       doc.moveTo(rx - 6, y + 8).lineTo(rx - 6, y + H - 8).lineWidth(0.5).strokeColor('#ddd').stroke();
       doc.font('Helvetica-Bold').fontSize(9).fillColor('#111').text('Cantidad', rx, y + 9, { width: 104 }).fontSize(15).text(String(it.quantity ?? 1) + ' ud', rx, y + 20, { width: 104 });
-      doc.font('Helvetica').fontSize(8).fillColor('#555').text('Precio unitario:', rx, y + 46).text('Plazo (días):', rx, y + 72);
-      doc.moveTo(rx, y + 66).lineTo(rx + 100, y + 66).lineWidth(0.5).strokeColor('#999').stroke(); doc.moveTo(rx, y + 92).lineTo(rx + 100, y + 92).stroke();
+      if (!pedido) {
+        doc.font('Helvetica').fontSize(8).fillColor('#555').text('Precio unitario:', rx, y + 46).text('Plazo (días):', rx, y + 72);
+        doc.moveTo(rx, y + 66).lineTo(rx + 100, y + 66).lineWidth(0.5).strokeColor('#999').stroke(); doc.moveTo(rx, y + 92).lineTo(rx + 100, y + 92).stroke();
+      }
       y += H + 8;
     });
     const n = doc.bufferedPageRange().count;
     // sin margen inferior: si no, el pie salta a una página nueva en blanco
     for (let p = 0; p < n; p++) { doc.switchToPage(p); doc.page.margins.bottom = 0; doc.font('Helvetica').fontSize(8).fillColor('#999').text('Ranuse Design · ' + (p + 1) + '/' + n, M, doc.page.height - 30, { width: ancho, align: 'right', lineBreak: false }); }
     doc.end();
+    return hecho;
+}
+
+/**
+ * GET /api/client-projects/:id/pdf-presupuesto?tipo=<slug de la sección>|todo&categoria=&modo=pedido&proveedor=<clave>
+ * modo=pedido: lista de compra para el cliente; sin modo: solicitud de presupuesto. Con proveedor solo sale lo de ese proveedor.
+ */
+router.get('/:id/pdf-presupuesto', authenticateToken, requireProyectos, async (req, res) => {
+  try {
+    const { data: project } = await supabase.from('client_projects').select('project_name, client_name, listados_title').eq('id', req.params.id).single();
+    if (!project) return res.status(404).json({ error: 'Proyecto no encontrado' });
+    let items = await lineasListado(req.params.id, req.query), proveedor = '';
+    if (req.query.proveedor) {
+      const g = (await gruposProveedor(items)).find(x => x.clave === req.query.proveedor);
+      items = g?.items || []; proveedor = g && g.clave !== 'sin-proveedor' ? g.proveedor : '';
+    }
+    if (!items.length) return res.status(400).json({ error: 'No hay nada en esta sección para exportar' });
+    const pdf = await pdfListado({ project, items, proveedor, fotos: await fotosListado(items), pedido: req.query.modo === 'pedido' });
+    res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="listado.pdf"' }).send(pdf);
   } catch (error) {
-    console.error('Error al generar el PDF de presupuesto:', error);
-    if (!res.headersSent) res.status(500).json({ error: 'No se pudo generar el PDF' });
+    console.error('Error al generar el PDF del listado:', error);
+    res.status(500).json({ error: 'No se pudo generar el PDF' });
+  }
+});
+
+/**
+ * GET /api/client-projects/:id/zip-proveedores?tipo=&categoria=&modo=pedido
+ * ZIP con un PDF por proveedor
+ */
+router.get('/:id/zip-proveedores', authenticateToken, requireProyectos, async (req, res) => {
+  try {
+    const { data: project } = await supabase.from('client_projects').select('project_name, client_name, listados_title').eq('id', req.params.id).single();
+    if (!project) return res.status(404).json({ error: 'Proyecto no encontrado' });
+    const grupos = await gruposProveedor(await lineasListado(req.params.id, req.query));
+    if (!grupos.length) return res.status(400).json({ error: 'No hay nada en esta sección para exportar' });
+    const JSZip = (await import('jszip')).default, zip = new JSZip(), pedido = req.query.modo === 'pedido';
+    const fotos = await fotosListado(grupos.flatMap(g => g.items));
+    for (const g of grupos) {
+      const pdf = await pdfListado({ project, items: g.items, proveedor: g.clave === 'sin-proveedor' ? '' : g.proveedor, fotos, pedido });
+      zip.file((pedido ? 'Pedido - ' : 'Presupuesto - ') + g.proveedor.replace(/[\\/:*?"<>|]/g, ' ') + '.pdf', pdf);
+    }
+    res.set({ 'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="proveedores.zip"' }).send(await zip.generateAsync({ type: 'nodebuffer' }));
+  } catch (error) {
+    console.error('Error al generar el ZIP por proveedor:', error);
+    res.status(500).json({ error: 'No se pudo generar el ZIP' });
   }
 });
 router.get('/:id/pdf-materiales', authenticateToken, requireProyectos, async (req, res) => {
