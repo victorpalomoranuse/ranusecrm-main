@@ -1037,14 +1037,14 @@ router.post('/:id/textura-biblioteca', async (req, res) => {
     let t = (ind?.texturas || []).find(x => x.id === req.body?.texId) || (await leerTexturasMias()).find(x => x.id === req.body?.texId);
     // una de «Mis texturas» recién subida: si la lista aún no la trae, vale la que manda el visor siempre que la imagen esté en nuestra carpeta
     const urlMia = String(req.body?.url || '');
-    if (!t && /^mt-[a-z0-9]+$/.test(String(req.body?.texId || '')) && urlMia.startsWith(supabase.storage.from('project-documents').getPublicUrl('biblioteca3d/mis-texturas/x').data.publicUrl.slice(0, -1))) t = { id: req.body.texId, nombre: String(req.body?.nombre || 'Mi textura').slice(0, 60), url: urlMia, tam: req.body?.tam };
+    if (!t && /^mt-[a-z0-9]+$/.test(String(req.body?.texId || '')) && urlMia.startsWith(supabase.storage.from('project-documents').getPublicUrl('biblioteca3d/mis-texturas/x').data.publicUrl.slice(0, -1))) t = { id: req.body.texId, nombre: String(req.body?.nombre || 'Mi textura').slice(0, 60), url: urlMia, tam: req.body?.tam, tamH: parseFloat(req.body?.tamH) };
     if (!t) return res.status(404).json({ error: 'Esa textura no está en la biblioteca' });
     const { data: fila } = await supabase.from('mediciones').select('data').eq('id', req.params.id).maybeSingle();
     if (!fila) return res.status(404).json({ error: 'Plano no encontrado' });
     const esc = fila.data?.escena3d || { objetos: [] };
     const idTex = 'b_' + t.id;
     if ((esc.texturas || []).some(x => x.id === idTex)) return res.json({ textura: esc.texturas.find(x => x.id === idTex) });
-    const tex = { id: idTex, nombre: t.nombre, url: t.url, tam: Math.max(5, Math.min(1000, parseFloat(req.body?.tam) || t.tam || 100)) };
+    const tex = { id: idTex, nombre: t.nombre, url: t.url, tam: Math.max(5, Math.min(1000, parseFloat(req.body?.tam) || t.tam || 100)), ...(t.tamH >= 5 && t.tamH !== t.tam ? { tamH: Math.min(1000, t.tamH) } : {}) };
     const data = { ...fila.data, escena3d: { ...esc, texturas: recortaTex([...(esc.texturas || []), tex], esc), updated: Date.now() } };
     const { error } = await supabase.from('mediciones').update({ data }).eq('id', req.params.id);
     if (error) throw error;
