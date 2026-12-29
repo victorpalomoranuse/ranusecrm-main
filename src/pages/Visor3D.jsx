@@ -1515,8 +1515,10 @@ const ACABADOS_COMBI = {
 };
 // Materiales: categorías y subcategorías (todo en un solo panel). El clasificador reparte por palabras lo que ya existe; lo que se sube lo clasifica quien lo sube
 const CATS_MAT = [
-  ['Suelos', '🟫', ['Caucho deportivo', 'Césped artificial', 'Parquet y madera', 'Microcemento y cemento', 'Vinilo y PVC', 'Baldosa lisa y de color', 'Cerámica imitación madera', 'Cerámica imitación piedra y mármol', 'Cerámica imitación cemento', 'Terracota', 'Mosaico y espiga', 'Terrazo', 'Adoquín y pavimento']],
+  ['Suelos', '🟫', ['Caucho deportivo', 'Césped artificial', 'Parquet y madera', 'Laminado y tarima', 'Microcemento y cemento', 'Vinilo y PVC', 'Baldosa lisa y de color', 'Cerámica imitación madera', 'Cerámica imitación piedra y mármol', 'Cerámica imitación cemento', 'Terracota', 'Mosaico y espiga', 'Terrazo', 'Adoquín y pavimento']],
   ['Paredes y revestimientos', '🧱', ['Pintura lisa mate', 'Pintura satinada', 'Esmalte / lacado', 'Microcemento', 'Paneles lacados / melamina', 'Papel y vinilo', 'Ladrillo y piedra', 'Azulejos y mosaico', 'Cerámica y porcelánico']],
+  ['Melaminas y tableros', '🗄️', ['Roble y claros', 'Nogal y oscuros', 'Color liso', 'Piedra, metal y textil']],
+  ['Encimeras y mármol', '🪨', ['Mármol', 'Piedra y cemento', 'Color y madera']],
   ['Madera y derivados', '🪵', ['Roble y claros', 'Nogal y oscuros', 'Lamas y listones', 'Tableros / DM']],
   ['Metales', '⚙️', ['Lacado', 'Cepillado', 'Aluminio anodizado', 'Bronce / latón', 'Acero negro', 'Cromado']],
   ['Espejos y cristales', '🪞', ['Espejos', 'Cristal']],
@@ -10196,7 +10198,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           (matsRanuse || []).forEach(m => { const [c, sc] = clasificaMat(m.nombre, m.categoria || ''); items.push({ k: 'r-' + m.id, nombre: m.nombre, cat: c, sub: sc, url: m.url, fn: () => usarMatRanuse(m) }); });
           matsCat.forEach(mc => { const [c, sc] = clasificaMat(mc.n, mc.cat || ''); items.push({ k: 'c-' + mc.id, nombre: mc.n, cat: c, sub: sc, url: mc.url, fn: () => usarMatCatalogo(mc) }); });
           (b3d?.texturas || []).forEach(t => { const [c, sc] = clasificaMat(t.nombre, t.categoria || ''); items.push({ k: 'p-' + t.id, nombre: t.nombre, cat: c, sub: sc, url: t.url, sel: matSel?.id === 'b_' + t.id, fn: () => usarTexturaB3d(t) }); });
-          (b3d?.mistex || []).forEach(t => { const [c0, s0] = clasificaMat(t.nombre, t.categoria && t.categoria !== 'Mis texturas' ? t.categoria : ''); items.push({ k: 'm-' + t.id, nombre: t.nombre, cat: t.cat3 || c0, sub: t.cat3 ? (t.sub3 || '') : s0, marca: t.marca || '', url: t.url, mia: t, sel: matSel?.id === 'b_' + t.id, fn: () => usarTexturaB3d(t) }); });
+          (b3d?.mistex || []).forEach(t => { const [c0, s0] = clasificaMat(t.nombre, t.categoria && t.categoria !== 'Mis texturas' ? t.categoria : ''); items.push({ k: 'm-' + t.id, nombre: t.nombre, cat: t.cat3 || c0, sub: t.cat3 ? (t.sub3 || '') : s0, marca: t.marca || '', url: t.url, mini: t.mini, mia: t, sel: matSel?.id === 'b_' + t.id, fn: () => usarTexturaB3d(t) }); });
           const quitados = new Set(b3d?.matOcultos || []), nQuitados = items.filter(i => quitados.has(i.k)).length;
           for (let n = items.length - 1; n >= 0; n--) if (quitados.has(items[n].k) !== verQuitados) items.splice(n, 1);
           const ocultaMat = (k, ocultar) => {
@@ -10210,7 +10212,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
           const base = i => (i.mia ? i.nombre.split(' · ')[0] : i.nombre);
           const tarjeta = (i, formatos = [i]) => (
             <div key={i.k} data-fmtpop={formatos.length > 1 ? '' : undefined} onClick={e => { i.fn(); if (formatos.length < 2) { setFmtPop(null); return; } const g = e.currentTarget.parentElement.getBoundingClientRect(), c = e.currentTarget.getBoundingClientRect(), alto = formatos.length * 34 + 40; setFmtPop({ b: base(i), x: g.right + 190 < window.innerWidth ? g.right + 18 : Math.max(8, g.left - 180), y: Math.max(8, Math.min(c.top, window.innerHeight - alto - 8)) }); }} title={i.nombre + ' · ' + i.cat + (i.sub ? ' › ' + i.sub : '') + (i.marca ? ' · ' + i.marca : '')} style={{ cursor: 'pointer', outline: i.sel ? '2px solid #e3d5bf' : undefined, border: '1px solid #555', borderRadius: 4, overflow: 'hidden', position: 'relative' }}>
-              {i.url ? <img src={i.url} alt={i.nombre} loading="lazy" style={{ width: '100%', height: 52, objectFit: 'cover', display: 'block' }} /> : <div style={{ height: 52, background: i.hex || '#777' }} />}
+              {i.url ? <img src={i.mini || i.url} alt={i.nombre} loading="lazy" style={{ width: '100%', height: 52, objectFit: 'cover', display: 'block' }} /> : <div style={{ height: 52, background: i.hex || '#777' }} />}
               <div style={{ fontSize: 10, padding: '1px 3px', background: '#111', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{formatos.length > 1 ? base(i) : i.nombre}</div>
               {formatos.length > 1 && fmtPop?.b === base(i) && createPortal(<div data-fmtpop="" onClick={e => e.stopPropagation()} style={{ position: 'fixed', left: fmtPop.x, top: fmtPop.y, width: 170, maxHeight: '80vh', overflowY: 'auto', zIndex: 100000, background: '#1f1c1a', border: '1px solid #6b6159', borderRadius: 8, padding: 6, boxShadow: '0 8px 30px #000a', color: '#fff', cursor: 'default' }}>
                 <div style={{ fontSize: 11, opacity: 0.65, padding: '2px 4px 6px' }}>Formato</div>
@@ -10262,7 +10264,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
               </div>}
               {(nQuitados > 0 || verQuitados) && <div onClick={() => setVerQuitados(v => !v)} style={{ cursor: 'pointer', fontSize: 11, opacity: 0.75, margin: '2px 0 6px', textDecoration: 'underline' }}>{verQuitados ? '← Volver al catálogo' : '↺ Ver quitados (' + nQuitados + ')'}</div>}
               {q || marcaMat || verQuitados
-                ? <>{vis.length === 0 && <div style={{ opacity: 0.6, fontSize: 12 }}>No hay nada que coincida.</div>}{rejilla(agrupa(vis).slice(0, 90).flat())}</>
+                ? <>{vis.length === 0 && <div style={{ opacity: 0.6, fontSize: 12 }}>No hay nada que coincida.</div>}{rejilla(agrupa(vis).slice(0, 400).flat())}</>
                 : [...CATS_MAT, ...(hayOtras ? [['Sin clasificar', '❔', []]] : [])].map(([c, ic]) => {
                   const dentro = vis.filter(i => i.cat === c), abierta = catMat === c;
                   const subs = [...subsDe(c), ...(dentro.some(i => !i.sub) && c !== 'Sin clasificar' ? ['Otros'] : [])];
@@ -10991,7 +10993,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
               )}
               {(b3dTab === 'modelos' || b3dTab === 'mios') && lista.map(m => (
                 <div key={m.id} onClick={() => anadirModelo3d(m)} style={{ padding: '6px 4px', borderTop: '1px solid #333', cursor: 'pointer', display: 'flex', gap: 8, alignItems: 'center' }} title="Clic para colocarlo en el centro de la vista">
-                  <Miniatura mod={{ url: m.url, tipo: m.tipo || 'gltf' }} size={64} />
+                  <Miniatura mod={m.mini ? undefined : { url: m.url, tipo: m.tipo || 'gltf' }} foto={m.mini} size={64} />
                   <div style={{ minWidth: 0, flex: 1 }}><div>{m.nombre}</div><div style={{ opacity: 0.55, fontSize: 11 }}>{m.categoria} · {m.w}×{m.d}×{m.alto} cm</div>{m.autor && <div style={{ opacity: 0.45, fontSize: 10 }}>{m.autor}{m.licencia ? ' · ' + m.licencia : ''}</div>}</div>
                   {m.mio && <select value={m.categoria} title="Mover a otra categoría" onClick={e => e.stopPropagation()} onChange={async e => {
                     const c = e.target.value; try { const r = await api.put('/biblioteca3d/mios/' + m.id, { categoria: c }); setB3d(b => ({ ...b, mios: (b.mios || []).map(x => (x.id === m.id ? r.data.modelo : x)) })); } catch { setAviso('No se pudo mover el modelo'); }
@@ -11061,7 +11063,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
                     {lista.map(t => (
                       <div key={t.id} onClick={() => usarTexturaB3d(t)} title={t.nombre + ' · ' + t.categoria + (t.tam ? ' · ' + t.tam + ' cm' : '')} style={{ cursor: 'pointer', outline: matSel?.id === 'b_' + t.id ? '2px solid #e3d5bf' : undefined, border: '1px solid #555', borderRadius: 4, overflow: 'hidden', position: 'relative' }}>
-                        <img src={t.url} alt={t.nombre} loading="lazy" style={{ width: '100%', height: 56, objectFit: 'cover', display: 'block' }} />
+                        <img src={t.mini || t.url} alt={t.nombre} loading="lazy" style={{ width: '100%', height: 56, objectFit: 'cover', display: 'block' }} />
                         <div style={{ fontSize: 10, padding: '1px 3px', background: '#111', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.nombre}</div>
                         {t.mia && <span onClick={e => { e.stopPropagation(); setSubiendoTex('Haciendo continua «' + t.nombre + '»…'); api.post('/biblioteca3d/mis-texturas/' + t.id + '/continua', {}, { timeout: 120000 }).then(r => { setB3d(b => ({ ...b, mistex: [r.data.textura, ...(b.mistex || [])] })); setSubiendoTex('Copia continua creada ✓ («' + r.data.textura.nombre + '»)'); }).catch(er => setSubiendoTex(er.response?.data?.error || 'No se pudo hacer continua')); }} title="Crear una copia continua (sin juntas) de esta textura" style={{ position: 'absolute', bottom: 14, right: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>∞</span>}
                         {t.mia && <span onClick={e => { e.stopPropagation(); if (window.confirm('¿Quitar «' + t.nombre + '» de Mis texturas? Los planos que ya la usan la conservan.')) api.delete('/biblioteca3d/mis-texturas/' + t.id).then(() => setB3d(b => ({ ...b, mistex: (b.mistex || []).filter(x => x.id !== t.id) }))).catch(() => setSubiendoTex('No se pudo quitar')); }} title="Quitar de Mis texturas" style={{ position: 'absolute', top: 1, right: 1, background: '#000b', borderRadius: 8, padding: '0 5px', fontSize: 10 }}>✕</span>}
@@ -11107,7 +11109,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         const verFueraBib = verQuitados && nFueraBib > 0;
         const escondeMod = (id, ocultar) => { const k = 'g-' + id; setB3d(b => ({ ...(b || {}), matOcultos: ocultar ? [...new Set([...(b?.matOcultos || []), k])] : (b?.matOcultos || []).filter(x => x !== k) })); api.post('/biblioteca3d/materiales-ocultos', { k, ocultar }).catch(() => setAviso('No se pudo guardar')); };
         if (verFueraBib) items.length = 0;
-        (b3d?.modelos || []).filter(m => fueraBib.has('g-' + m.id) === verFueraBib).concat(verFueraBib ? [] : b3d?.mios || []).forEach(m => items.push({ id: 'm' + m.id, gen: m.mio ? undefined : m.id, nombre: m.nombre, cat: m.categoria, marca: (m.marca || '').trim() || (m.mio ? 'Mis modelos' : 'Genérico'), mod: { url: m.url, tipo: m.tipo || 'gltf' }, dim: m.w + '×' + m.d + ' cm', add: () => anadirModelo3d(m) }));
+        (b3d?.modelos || []).filter(m => fueraBib.has('g-' + m.id) === verFueraBib).concat(verFueraBib ? [] : b3d?.mios || []).forEach(m => items.push({ id: 'm' + m.id, gen: m.mio ? undefined : m.id, nombre: m.nombre, cat: m.categoria, marca: (m.marca || '').trim() || (m.mio ? 'Mis modelos' : 'Genérico'), mod: m.mini ? undefined : { url: m.url, tipo: m.tipo || 'gltf' }, foto: m.mini, dim: m.w + '×' + m.d + ' cm', add: () => anadirModelo3d(m) }));
         const con3d = (biblioteca || []).filter(m => m.modelo3d);
         (verFueraBib ? [] : solo3d ? con3d : (biblioteca || [])).forEach(m => items.push({ id: 'c' + m.id, nombre: m.nombre, cat: m.categoria, marca: (m.marca || '').trim() || 'Sin marca', mod: m.modelo3d, foto: m.foto, dim: Math.round(m.w) + '×' + Math.round(m.d) + ' cm', add: () => anadirBloque(m) }));
         const q = filtro.trim().toLowerCase();
