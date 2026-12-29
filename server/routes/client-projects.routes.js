@@ -13,7 +13,7 @@ import { crearHistoria, getHistoriaPublica, TIPOS_PROYECTO } from '../utils/hist
 import { puedeDescargar } from '../utils/portal.js';
 
 import { TIPOS_REFERENCIA } from '../utils/moodboard-notas.js';
-import { lineasListado, gruposProveedor, fotosListado, excelPorProveedor } from '../utils/proveedor-listado.js';
+import { lineasListado, gruposProveedor, fotosListado, excelPorProveedor, moverAProveedor, enlaceOrientativo, claveProveedor } from '../utils/proveedor-listado.js';
 const router = express.Router();
 
 function generateCode() {
@@ -2153,15 +2153,40 @@ router.put('/:id/equipment/:selId', authenticateToken, requireProyectos, async (
 });
 /**
  * GET /api/client-projects/:id/listado-proveedores?tipo=&categoria=
- * Proveedores que hay en el listado y cuántos productos tiene cada uno
+ * Proveedores que hay en el listado con sus productos, y los demás proveedores del CRM (otros) para poder mover a ellos
  */
+async function listadoProveedores(projectId, q) {
+  const [grupos, contactos] = await Promise.all([lineasListado(projectId, q).then(gruposProveedor), supabase.from('contacts').select('name').order('name')]);
+  const ya = new Set(grupos.map(g => g.clave));
+  return {
+    proveedores: grupos.map(g => ({ clave: g.clave, proveedor: g.proveedor, productos: g.items.length, items: g.items.map(x => ({ id: x.id, name: x.name, quantity: x.quantity ?? 1, image_url: x.image_url, manual: x._prov !== undefined })) })),
+    otros: (contactos.data || []).map(c => c.name).filter(n => n && !ya.has(claveProveedor(n))),
+  };
+}
 router.get('/:id/listado-proveedores', authenticateToken, requireProyectos, async (req, res) => {
   try {
-    const grupos = await gruposProveedor(await lineasListado(req.params.id, req.query));
-    res.json({ proveedores: grupos.map(g => ({ clave: g.clave, proveedor: g.proveedor, productos: g.items.length })) });
+    res.json(await listadoProveedores(req.params.id, req.query));
   } catch (error) {
     console.error('Error al agrupar por proveedor:', error);
     res.status(500).json({ error: 'No se pudieron leer los proveedores' });
+  }
+});
+
+/**
+ * PUT /api/client-projects/:id/listado-proveedores?tipo=&categoria=   { ids: [...], proveedor: 'TZFIT' | '' | null }
+ * Mueve productos a otro proveedor. '' = sin proveedor · null = volver a deducirlo solo. Devuelve el listado actualizado.
+ */
+router.put('/:id/listado-proveedores', authenticateToken, requireProyectos, async (req, res) => {
+  try {
+    const { ids, proveedor } = req.body || {};
+    if (!Array.isArray(ids) || !(proveedor === null || typeof proveedor === 'string')) return res.status(400).json({ error: 'Datos no válidos' });
+    const delProyecto = new Set((await lineasListado(req.params.id)).map(x => x.id)), validos = ids.filter(id => delProyecto.has(id));
+    if (!validos.length) return res.status(400).json({ error: 'Esos productos no están en el listado' });
+    await moverAProveedor(req.params.id, validos, proveedor);
+    res.json(await listadoProveedores(req.params.id, req.query));
+  } catch (error) {
+    console.error('Error al mover de proveedor:', error);
+    res.status(500).json({ error: 'No se pudo mover' });
   }
 });
 
@@ -2217,7 +2242,8 @@ async function pdfListado({ project, items, proveedor, fotos, pedido }) {
       if (specs) doc.fontSize(8.5).fillColor('#333').text(specs, tx, doc.y + 3, { width: tw, height: 11, ellipsis: true });
       if (it.notes) doc.fontSize(8.5).fillColor('#333').text(norm(it.notes), tx, doc.y + 3, { width: tw, height: 60, ellipsis: true });
       const link = /^https?:\/\//i.test(it.purchase_link || '') ? it.purchase_link : (/^https?:\/\//i.test(it.datasheet_url || '') ? it.datasheet_url : '');
-      if (link) doc.fontSize(7.5).fillColor('#1a56db').text(norm(link).slice(0, 70) + (link.length > 70 ? '…' : ''), tx, y + H - 15, { width: tw, link, underline: true, lineBreak: false });
+      const pre = link && enlaceOrientativo(it, link) ? 'Orientativo: ' : '', cabe = 70 - pre.length;
+      if (link) doc.fontSize(7.5).fillColor('#1a56db').text(pre + norm(link).slice(0, cabe) + (link.length > cabe ? '…' : ''), tx, y + H - 15, { width: tw, link, underline: true, lineBreak: false });
       const rx = M + ancho - 110;
       doc.moveTo(rx - 6, y + 8).lineTo(rx - 6, y + H - 8).lineWidth(0.5).strokeColor('#ddd').stroke();
       doc.font('Helvetica-Bold').fontSize(9).fillColor('#111').text('Cantidad', rx, y + 9, { width: 104 }).fontSize(15).text(String(it.quantity ?? 1) + ' ud', rx, y + 20, { width: 104 });

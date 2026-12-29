@@ -1563,7 +1563,7 @@ function ExportarPorProveedor({ projectId, tipo, categoryId, lineas }) {
   const params = useMemo(() => ({ tipo, ...(categoryId != null ? { categoria: categoryId } : {}) }), [tipo, categoryId]);
   useEffect(() => {
     if (!abierto) return; let vivo = true; setError(false);
-    api.get(`/client-projects/${projectId}/listado-proveedores`, { params }).then(r => { if (vivo) setProvs(r.data.proveedores || []); }).catch(() => { if (vivo) setError(true); });
+    api.get(`/client-projects/${projectId}/listado-proveedores`, { params }).then(r => { if (vivo) { setProvs(r.data.proveedores || []); setOtros(r.data.otros || []); } }).catch(() => { if (vivo) setError(true); });
     return () => { vivo = false; };
   }, [abierto, projectId, params, lineas]);
   const bajar = async (formato, p) => {
@@ -1575,17 +1575,50 @@ function ExportarPorProveedor({ projectId, tipo, categoryId, lineas }) {
       a.href = url; a.download = `${{ pedido: 'Pedido', presupuesto: 'Presupuesto', excel: 'Listado' }[formato]} - ${(p ? p.proveedor : 'Todos los proveedores').replace(/[\\/:*?"<>|]/g, ' ')}.${excel ? 'xlsx' : p ? 'pdf' : 'zip'}`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
     } catch { toast.error('No se pudo exportar'); } finally { setBajando(''); }
   };
+  const [otros, setOtros] = useState([]); const [verDe, setVerDe] = useState(null); const [moviendo, setMoviendo] = useState(false);
+  const mover = async (items, valor) => {
+    let proveedor = valor === 'auto' ? null : valor === 'sin' ? '' : valor.slice(2);
+    if (valor === 'nuevo') { proveedor = (window.prompt('Nombre del proveedor') || '').trim(); if (!proveedor) return; }
+    setMoviendo(true);
+    try {
+      const { data } = await api.put(`/client-projects/${projectId}/listado-proveedores`, { ids: items.map(i => i.id), proveedor }, { params });
+      setProvs(data.proveedores || []); setOtros(data.otros || []);
+    } catch { toast.error('No se pudo mover'); } finally { setMoviendo(false); }
+  };
+  const selectorMover = (p, items, texto) => (
+    <select className="ap-field-input ap-select" aria-label={texto} style={{ width: 'auto', maxWidth: 170, padding: '4px 6px', fontSize: '0.74rem' }} value="" disabled={moviendo} onChange={e => mover(items, e.target.value)}>
+      <option value="" disabled>{texto}</option>
+      {provs.filter(x => x.clave !== p.clave && x.clave !== 'sin-proveedor').map(x => <option key={x.clave} value={'p:' + x.proveedor}>{x.proveedor}</option>)}
+      <option value="nuevo">Otro proveedor…</option>
+      {p.clave !== 'sin-proveedor' && <option value="sin">Sin proveedor</option>}
+      {items.some(i => i.manual) && <option value="auto">Volver al automático</option>}
+      {otros.length > 0 && <optgroup label="Tus proveedores">{otros.map(n => <option key={n} value={'p:' + n}>{n}</option>)}</optgroup>}
+    </select>
+  );
   const FORMATOS = [['pedido', 'Pedido', 'PDF para el cliente: qué comprar, sin huecos de precio'], ['presupuesto', 'Presupuesto', 'PDF para pedir precio y plazo al proveedor'], ['excel', 'Excel', 'Excel con precio y total']];
   const botones = (p) => FORMATOS.map(([f, texto, ayuda]) => (<button key={f} type="button" title={ayuda} className="ap-btn ap-btn-ghost ap-btn-sm" disabled={!!bajando} onClick={() => bajar(f, p)}>{bajando === f + (p?.clave || '') ? 'Preparando…' : texto}</button>));
   const fila = { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.07)' };
   return (
     <div style={{ marginBottom: '1rem' }}>
       <button type="button" className="ap-btn ap-btn-primary ap-btn-sm" onClick={() => setAbierto(v => !v)}>{abierto ? '▾' : '▸'} Exportar por proveedor</button>
-      {abierto && (<div style={{ marginTop: 8, maxWidth: 520, border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '6px 14px', fontSize: '0.82rem' }}>
+      {abierto && (<div style={{ marginTop: 8, maxWidth: 600, border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '6px 14px', fontSize: '0.82rem' }}>
         {error ? <p>No se pudieron leer los proveedores.</p> : !provs ? <p>Cargando…</p> : (<>
           <div style={fila}><span style={{ flex: 1 }}><strong>Todos de una vez</strong><br /><span style={{ fontSize: '0.7rem', opacity: 0.5 }}>Un PDF por proveedor, en un ZIP</span></span>{botones(null)}</div>
-          {provs.map(p => (<div key={p.clave} style={fila}><span style={{ flex: 1, color: p.clave === 'sin-proveedor' ? '#f5b748' : undefined }}>{p.proveedor} <span style={{ opacity: 0.5 }}>({p.productos})</span></span>{botones(p)}</div>))}
-          {tipo !== 'material' && provs.some(p => p.clave === 'sin-proveedor') && <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.45)', margin: '8px 0' }}>Para asignar proveedor a un producto: «Editar ficha» → «Marca».</p>}
+          {provs.map(p => (<div key={p.clave}>
+            <div style={fila}>
+              <button type="button" aria-expanded={verDe === p.clave} onClick={() => setVerDe(v => v === p.clave ? null : p.clave)} style={{ flex: 1, minWidth: 130, textAlign: 'left', background: 'none', border: 'none', padding: '4px 0', font: 'inherit', cursor: 'pointer', color: p.clave === 'sin-proveedor' ? '#f5b748' : '#fff' }}>{verDe === p.clave ? '▾' : '▸'} {p.proveedor} <span style={{ opacity: 0.5 }}>({p.productos})</span></button>
+              {botones(p)}
+            </div>
+            {verDe === p.clave && (<div style={{ padding: '6px 0 10px 14px', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+              {p.items.length > 1 && <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>{selectorMover(p, p.items, `Mover los ${p.items.length} a…`)}</div>}
+              {p.items.map(i => (<div key={i.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 0' }}>
+                {i.image_url ? <img src={i.image_url} alt="" style={{ width: 34, height: 34, objectFit: 'contain', background: '#fff', borderRadius: 5, flexShrink: 0 }} /> : <span style={{ width: 34, height: 34, background: 'rgba(255,255,255,0.08)', borderRadius: 5, flexShrink: 0 }} />}
+                <span style={{ flex: 1, minWidth: 0, fontSize: '0.76rem', lineHeight: 1.3 }}>{i.name} <span style={{ opacity: 0.5 }}>×{i.quantity}</span></span>
+                {selectorMover(p, [i], 'Mover a…')}
+              </div>))}
+            </div>)}
+          </div>))}
+          <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.45)', margin: '8px 0' }}>Pulsa un proveedor para ver sus productos y moverlos a otro.</p>
         </>)}
       </div>)}
     </div>

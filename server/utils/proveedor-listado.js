@@ -1,6 +1,7 @@
 // De qué proveedor es cada línea del listado de un proyecto, y el Excel con una pestaña por proveedor.
 // Muchas líneas no tienen la marca rellena, así que se busca por este orden: marca de la ficha, marca del producto
 // del catálogo, un proveedor conocido escrito en el nombre, la web del enlace de compra y un final tipo «… - TZFIT».
+// Lo que se elige a mano en «Exportar por proveedor» manda sobre todo eso.
 
 import { supabase } from '../config/supabase.js';
 
@@ -35,6 +36,7 @@ export function agruparPorProveedor(items, marcaCatalogo = {}, conocidos = []) {
   const lista = [...nombres.values()].filter(n => claveProveedor(n).length >= 3).sort((a, b) => b.length - a.length);
 
   const claveDe = (it) => {
+    if (it._prov !== undefined) return apuntar(it._prov); // elegido a mano: manda sobre todo lo demás
     const marca = claveProveedor(it.brand) || apuntar(marcaCatalogo[it.catalog_product_id]);
     if (marca) return marca;
     const enNombre = lista.find(n => apareceEn(limpio(it.name), n));
@@ -66,7 +68,49 @@ export async function lineasListado(projectId, q = {}) {
   return items;
 }
 
-export async function gruposProveedor(items) {
+// — Proveedor elegido a mano —
+// Un JSON por proyecto en el almacenamiento, { "<id de la línea>": "TZFIT" }, así no hace falta tocar la base de datos.
+// '' = «Sin proveedor» a propósito; si la línea no está, el proveedor se deduce solo.
+const BUCKET = 'project-documents', CARPETA = 'crm/proveedores', guardados = new Map(), colas = new Map();
+
+export async function leerManuales(projectId) {
+  if (guardados.has(projectId)) return guardados.get(projectId);
+  const { data: hay, error } = await supabase.storage.from(BUCKET).list(CARPETA, { search: `${projectId}.json` });
+  if (error) throw error;
+  let mapa = {};
+  if (hay?.length) {
+    // si existe pero no se puede leer, se avisa: seguir con {} borraría lo guardado al siguiente cambio
+    const { data, error: e2 } = await supabase.storage.from(BUCKET).download(`${CARPETA}/${projectId}.json`);
+    if (e2) throw e2;
+    mapa = JSON.parse(await data.text());
+  }
+  guardados.set(projectId, mapa);
+  return mapa;
+}
+
+/** proveedor: nombre, '' (sin proveedor) o null (volver al automático). Los cambios de un proyecto se guardan de uno en uno. */
+export function moverAProveedor(projectId, ids, proveedor) {
+  const tarea = (colas.get(projectId) || Promise.resolve()).catch(() => {}).then(async () => {
+    const mapa = { ...(await leerManuales(projectId)) };
+    for (const id of ids) { if (proveedor === null) delete mapa[id]; else mapa[id] = limpio(proveedor).slice(0, 80); }
+    const { error } = await supabase.storage.from(BUCKET).upload(`${CARPETA}/${projectId}.json`, Buffer.from(JSON.stringify(mapa)), { contentType: 'application/json', upsert: true, cacheControl: '0' });
+    if (error) throw error;
+    guardados.set(projectId, mapa);
+  });
+  colas.set(projectId, tarea);
+  return tarea;
+}
+
+// El enlace de un producto movido a mano a otro proveedor es solo una referencia, no dónde se compra
+export const enlaceOrientativo = (it, enlace) => {
+  if (!it._prov) return it._prov === '';
+  const web = claveProveedor(webDe(enlace)), prov = claveProveedor(it._prov);
+  return !!web && !web.includes(prov) && !prov.includes(web);
+};
+
+export async function gruposProveedor(lineas) {
+  const manuales = lineas.length ? await leerManuales(lineas[0].project_id) : {};
+  const items = lineas.map(x => (x.id in manuales ? { ...x, _prov: manuales[x.id] } : x));
   const ids = [...new Set(items.map(x => x.catalog_product_id).filter(Boolean))];
   const [contactos, marcas, enlazados] = await Promise.all([
     supabase.from('contacts').select('name'),
@@ -113,7 +157,7 @@ export async function excelPorProveedor({ grupos, fotos, titulo }) {
       const row = ws.getRow(r), foto = fotos.get(it), enlace = [it.purchase_link, it.datasheet_url].find(u => /^https?:\/\//i.test(u || ''));
       row.height = foto ? 66 : 34;
       const specs = [it.notes && limpio(it.notes), it.lumens && it.lumens + ' lm', it.watts && it.watts + ' W', limpio(it.color_temperature)].filter(Boolean).join(' · ');
-      row.values = ['', limpio(it.code), limpio(it.name), limpio(it.color), specs, limpio(it.location), Number(it.quantity ?? 1), enlace ? { text: 'Ver producto', hyperlink: enlace } : ''];
+      row.values = ['', limpio(it.code), limpio(it.name), limpio(it.color), specs, limpio(it.location), Number(it.quantity ?? 1), enlace ? { text: enlaceOrientativo(it, enlace) ? 'Orientativo' : 'Ver producto', hyperlink: enlace } : ''];
       row.getCell(10).value = { formula: `IF(I${r}="","",G${r}*I${r})` };
       for (let c = 1; c <= cols.length; c++) { const cel = row.getCell(c); cel.alignment = { vertical: 'middle', wrapText: true, horizontal: c === 7 ? 'center' : undefined }; cel.border = { bottom: { style: 'thin', color: { argb: LIN } } }; cel.font = { size: 10, bold: c === 3, color: { argb: c === 8 ? 'FF1A56DB' : OSC }, underline: c === 8 && !!enlace }; }
       for (const c of [9, 11]) row.getCell(c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: RELLENAR } };
