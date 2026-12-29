@@ -6,10 +6,12 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { matAcabado, uvMetros, ACABADOS } from './acabadosRanuse3d.js';
 import { fusionaSegura } from '../utils/fusionSegura.js';
 import { LOGO_RANUSE } from './logoRanuse.js';
+import { FRASE_RANUSE } from './fraseRanuse.js';
 
 const LUZ = '#ffcf8f';
 const N = (k, n, def, min, max, st = 1) => ({ k, n, def, min, max, st });
 const LED = { k: 'led', n: 'Luz escondida', def: true, si: true };
+const FRASE = [{ k: 'txt', n: 'Palabra grande', def: 'DISCIPLINA', texto: 30, frase: true }, { k: 'txt2', n: 'Resto de la frase', def: 'ES CUMPLIRTE|AUNQUE NADIE TE MIRE.', texto: 90, frase: true }];
 const G = { arq: 'Muros, arcos y celosías', techo: 'Techos', marca: 'Marca en la pared', luz: 'Espejos y lámparas', mob: 'Mobiliario', verde: 'Plantas y jardín', agua: 'Agua', deco: 'Decoración' };
 export const GRUPOS_RANUSE = Object.values(G);
 
@@ -43,6 +45,9 @@ export const PIEZAS_RANUSE = {
   pared_numero: { n: 'Pared con número gigante', g: G.marca, m: [300, 10, 260], c: '#17171a', c2: '#f1ede4', op: [{ k: 'txt', n: 'Número o palabra grande', def: '01', texto: 12 }, { k: 'txt2', n: 'Palabra pequeña', def: 'studio', texto: 24 }], como: 'Pintura mate y vinilo de corte o plantilla. Es lo más barato y fácil de cambiar. Pide el vinilo en mate para que no brille.' },
   relieve_logo: { n: 'Logo gigante en relieve', g: G.marca, m: [500, 4, 300], c: '#b9a58c', a: 'microcemento', op: [N('escala', 'Tamaño del logo (%)', 170, 40, 500), N('dx', 'Mover a los lados (cm)', 60, -500, 500), N('dy', 'Mover en altura (cm)', 40, -500, 500)], como: 'PVC espumado o poliuretano denso cortado por CNC, pegado y atornillado. Malla en juntas y el mismo microcemento. Canto redondeado de 5 mm. Pide una muestra de 50 × 50 cm.' },
   letras_vaciadas: { n: 'Nombre o frase vaciada en la pared', g: G.marca, m: [400, 6, 280], c: '#cbbba4', c2: '#b5694a', a: 'mortero', op: [{ k: 'txt', n: 'Texto', def: 'RANUSE', texto: 80, letra: true }, N('alto', 'Alto del conjunto (cm)', 70, 5, 400), N('dx', 'Mover a los lados (cm)', 0, -500, 500), N('dy', 'Mover en altura (cm)', 20, -300, 300), LED], como: 'Trasdosado de 5–6 cm: tablero cortado por CNC con las letras, y detrás el fondo del color elegido. Se remata con el mismo mortero. Los huecos de la O o la A van pegados al fondo. Trazo mínimo: 3 cm. La barra | cambia de línea.' },
+  frase_dos: { n: 'Frase: palabra grande y resto al lado', g: G.marca, m: [360, 2, 44], c: '#4c3021', z: 290, op: [...FRASE, { k: 'disp', n: 'Colocación', def: 'lado', ops: [['lado', 'Al lado, cuadrada'], ['pila', 'Debajo, mismo ancho'], ['linea', 'Todo en una línea']] }], como: 'Letras de PVC espumado de 1–2 cm cortadas y pintadas en el color del tapizado, pegadas con plantilla. Más barato: vinilo mate. Las hace el rotulista. La barra | cambia de línea; las líneas pequeñas salen siempre del mismo ancho.' },
+  espejo_frase: { n: 'Espejo con la frase encima', g: G.marca, m: [355, 6, 300], c: '#4c3021', z: 40, op: [...FRASE, N('sep', 'Separación hasta el espejo (cm)', 17, 5, 100), LED], como: 'La frase mide justo lo mismo que el espejo. Espejo de 5–6 mm con lámina de seguridad, en 2 o 3 paños y sobre bastidor de 4 cm para la tira. Letras de PVC pintado. Necesita toma de corriente detrás. Para dos espejos gemelos, coloca otro «Espejo con luz detrás» recto a la misma altura.' },
+  bloque_color: { n: 'Bloque de color con borde en diagonal o curva', g: G.marca, m: [540, 2, 360], c: '#4c3021', a: 'microcemento', op: [{ k: 'borde', n: 'Borde', def: 'diagonal', ops: [['diagonal', 'Diagonal'], ['curva', 'Curva'], ['recto', 'Recto']] }, { k: 'lado', n: 'Lado del borde', def: 'der', ops: [['der', 'Derecha'], ['izq', 'Izquierda']] }, N('ancho', 'Cuánto entra el borde (cm)', 120, 0, 500), N('baja', 'Hasta qué altura baja (cm)', 212, 0, 600), N('hw', 'Hueco de ventana: ancho (cm)', 0, 0, 1000), N('hh', 'Hueco: alto (cm)', 210, 0, 600), N('hx', 'Hueco: distancia al otro extremo (cm)', 0, 0, 1000), N('hy', 'Hueco: altura desde el suelo (cm)', 0, 0, 400), { ...LED, n: 'Baño de luz desde arriba', def: false }], como: 'Pintura mate o microcemento del color del tapizado. El borde se marca con láser y cinta (diagonal) o con plantilla (curva de radio redondo). Pon la altura del borde a ras del dintel para que no tape la puerta. Lo hace el pintor; pide una muestra de color con la luz puesta.' },
   carteles: { n: 'Tres carteles tipográficos', g: G.marca, m: [270, 4, 110], c: '#a8432f', c2: '#e6dcc6', z: 110, op: [{ k: 'txt', n: 'Cartel 1', def: 'UNA|MÁS', texto: 40 }, { k: 'txt2', n: 'Cartel 2', def: 'HOY|TAM|BIÉN', texto: 40 }, { k: 'txt3', n: 'Cartel 3', def: 'SIGUE', texto: 40 }], como: 'Impresión en papel mate con marco negro fino. Alinea los tres por abajo y deja la misma separación. La barra | cambia de línea.' },
 
   espejo_luz: { n: 'Espejo con luz detrás', g: G.luz, m: [180, 6, 180], c: '#cbbba4', z: 50, op: [{ k: 'forma', n: 'Forma', def: 'circulo', ops: [['circulo', 'Círculo u óvalo'], ['arco', 'Arco'], ['pildora', 'Píldora'], ['organico', 'Orgánico'], ['recto', 'Recto']] }, LED], como: 'Espejo de 5–6 mm con lámina de seguridad sobre bastidor separado 4 cm. En zona de peso, súbelo 40–50 cm del suelo.' },
@@ -63,7 +68,9 @@ export const PIEZAS_RANUSE = {
   tornos: { n: 'Tornos de entrada', g: G.mob, m: [260, 120, 100], c: '#eceae5', op: [N('n', 'Pasos', 2, 1, 6)], como: 'De proveedor de control de accesos. Un paso debe medir al menos 90 cm. Lleva corriente y datos por el suelo, y se abre solo en emergencia.' },
 
   olivo: { n: 'Olivo grande', g: G.verde, m: [220, 220, 290], c: '#cbbba4', c2: '#66744f', a: 'microcemento', op: [N('dens', 'Densidad de hoja (%)', 100, 30, 160)], como: 'En interior con poca luz, mejor preservado o artificial de calidad. Natural solo junto a un gran ventanal. Jardinera con bandeja y desagüe.' },
-  platanera: { n: 'Platanera en macetón', g: G.verde, m: [130, 130, 220], c: '#a8654a', c2: '#3f6b3a', a: 'mortero', op: [N('n', 'Hojas', 13, 5, 26)], como: 'Strelitzia nicolai natural con luz, o artificial. Macetón de unos 45–50 cm. Una grande vale más que cinco pequeñas.' },
+  platanera: { n: 'Platanera (strelitzia) en macetón', g: G.verde, m: [130, 130, 220], c: '#a8654a', c2: '#3f6b3a', a: 'mortero', op: [N('n', 'Hojas', 13, 5, 26)], como: 'Strelitzia nicolai natural con luz, o artificial. Macetón de unos 45–50 cm. Una grande vale más que cinco pequeñas.' },
+  strelitzia_media: { n: 'Strelitzia mediana 1,80 m', g: G.verde, m: [85, 85, 180], c: '#2b2a29', c2: '#3f6b3a', a: 'mortero', op: [N('n', 'Hojas', 10, 5, 20)], como: 'Strelitzia nicolai de 1,80 m, natural con luz o artificial de calidad. Copa de unos 85 cm: déjala en esquina, nunca donde se cargan discos ni junto a la multipower.' },
+  monstera: { n: 'Monstera en maceta', g: G.verde, m: [90, 90, 95], c: '#2b2a29', c2: '#2f5a33', a: 'mortero', op: [N('n', 'Hojas', 15, 6, 30)], como: 'Monstera deliciosa de unos 80–95 cm. Aguanta luz media. Maceta mate de 35 cm. Riego semanal si es natural.' },
   gramineas: { n: 'Gramíneas', g: G.verde, m: [120, 45, 90], c: '#7a6a5c', c2: '#8d9a5b', op: [N('dens', 'Densidad (%)', 100, 30, 200)], como: 'Artificial en interior; natural en exterior (stipa o pennisetum). Jardinera metálica de cerrajero o de catálogo.' },
   jardinera_curva: { n: 'Jardinera curva con luz', g: G.verde, m: [300, 80, 170], c: '#b08c64', c2: '#3f6b3a', a: 'roble', op: [N('dens', 'Cantidad de plantas (%)', 100, 30, 200), LED], como: 'MDF curvable hidrófugo con cubeta interior. Base retranqueada para la luz. Mezcla tres alturas de planta.' },
   jardin_seco: { n: 'Jardín seco con rocas', g: G.verde, m: [300, 100, 160], c: '#3b3a38', c2: '#4e6b43', op: [N('rocas', 'Rocas grandes', 3, 0, 12), { k: 'plantas', n: 'Plantas', def: true, si: true }], como: 'Geotextil, grava de 2–4 cm y rocas de un almacén de piedra. Un perfil metálico contiene el borde. Comprueba el peso si no es planta baja.' },
@@ -187,7 +194,7 @@ const pts3 = (pts, y) => pts.map(p => [p[0], y, p[1]]);
 
 /* ── plantas ── */
 // hoja larga con nervio: sale del origen hacia +z y cae; largo 1
-let hojaGrande = null, hojaFina = null, brizna = null;
+let hojaFina = null, brizna = null;
 function geoHoja(anchoMax, cae, filas = 9, punta = 0.62, pliegue = 0.32) {
   const pos = [], idx = [];
   for (let i = 0; i <= filas; i++) {
@@ -199,18 +206,72 @@ function geoHoja(anchoMax, cae, filas = 9, punta = 0.62, pliegue = 0.32) {
 }
 const matHoja = (rough = 0.55) => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: rough, side: THREE.DoubleSide });
 const tono = (T, base, v = 0.1) => new THREE.Color(base).offsetHSL((T.r() - 0.5) * 0.03, (T.r() - 0.5) * 0.12, (T.r() - 0.5) * v);
-// mata de platanera: tallos que se abren y una hoja grande en cada punta
-function platanera(T, x, y, z, alto, radio, n, verde) {
-  hojaGrande = hojaGrande || geoHoja(0.2, 0.62);
-  const tallos = [], hojas = [];
-  for (let i = 0; i < n; i++) {
-    const a = i * 2.4 + T.r() * 0.6, f = (i + 0.5) / n, h = alto * (0.42 + 0.36 * T.r() + 0.1 * (1 - f)), ab = radio * (0.12 + 0.34 * f), px = x + Math.sin(a) * ab, pz = z + Math.cos(a) * ab, L = Math.min(alto * 0.42, radio * 1.05) * (0.8 + T.r() * 0.35);
-    const tg = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(x + Math.sin(a) * radio * 0.05, y, z + Math.cos(a) * radio * 0.05), new THREE.Vector3(x + Math.sin(a) * ab * 0.4, y + h * 0.6, z + Math.cos(a) * ab * 0.4), new THREE.Vector3(px, y + h, pz)), 8, 0.009, 5); tallos.push(tg);
-    hojas.push({ p: [px, y + h, pz], r: [-0.75 + f * 0.75 + (T.r() - 0.5) * 0.3, a, (T.r() - 0.5) * 0.6], s: [L * 1.05, L, L], c: tono(T, verde) });
+// lámina de hoja con textura: el contorno, los nervios, las rajas y los agujeros van dibujados (con transparencia); aquí solo se curva
+function geoLamina(ancho, { filas = 14, cols = 8, sube = 0.55, cae = 0.6, pliegue = 0.3, onda = 0.02, z0 = 0 } = {}) {
+  const pos = [], uv = [], idx = [], n = cols + 1;
+  for (let i = 0; i <= filas; i++) for (let k = 0; k <= cols; k++) {
+    const t = i / filas, u = k / cols * 2 - 1, q = Math.max(0, t - z0), a = Math.abs(u);
+    pos.push(u * ancho, q * sube - cae * q * q + a * ancho * pliegue * (1 - 0.55 * a) + onda * a * Math.sin(t * 17 + (u > 0 ? 1.3 : 0)), (t - z0) * (1 - 0.18 * t)); uv.push((u + 1) / 2, t);
   }
-  const u = fusionaSegura(tallos); if (u) T.pon(u, T.liso(new THREE.Color(verde).offsetHSL(0, -0.05, 0.04), 0.7));
-  T.varios(hojaGrande, matHoja(0.42), hojas);
+  for (let i = 0; i < filas; i++) for (let k = 0; k < cols; k++) { const a = i * n + k; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
 }
+const HOJAS = {
+  // pala larga con nervio claro, nervios laterales y rajas en el borde
+  strelitzia(x, W, H, r) {
+    const an = t => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), 0.62) * 0.485, Y = t => H * (1 - t), con = () => { x.beginPath(); for (let i = 0; i <= 60; i++) { const t = i / 60; x.lineTo(W * (0.5 - an(t)), Y(t)); } for (let i = 60; i >= 0; i--) { const t = i / 60; x.lineTo(W * (0.5 + an(t)), Y(t)); } x.closePath(); };
+    con(); x.fillStyle = '#c9d2bf'; x.fill(); x.save(); con(); x.clip();
+    for (let i = 0; i < 150; i++) { const t = i / 150, y = Y(t); for (const sg of [-1, 1]) { x.strokeStyle = i % 2 ? 'rgba(255,255,240,.20)' : 'rgba(20,45,20,.20)'; x.lineWidth = 1 + r() * 1.6; x.beginPath(); x.moveTo(W / 2, y); x.quadraticCurveTo(W * (0.5 + sg * 0.25), y - H * 0.022, W * (0.5 + sg * 0.5), y - H * 0.062); x.stroke(); } }
+    const g = x.createLinearGradient(0, 0, W, 0); g.addColorStop(0, 'rgba(15,40,15,.28)'); g.addColorStop(0.42, 'rgba(255,255,235,.10)'); g.addColorStop(0.58, 'rgba(255,255,235,.10)'); g.addColorStop(1, 'rgba(15,40,15,.28)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.fillStyle = 'rgba(250,250,205,.85)'; x.beginPath(); x.moveTo(W * 0.482, H); x.lineTo(W * 0.518, H); x.lineTo(W * 0.502, 0); x.closePath(); x.fill(); x.restore();
+    x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; for (let i = 0; i < 9; i++) { const t = 0.16 + 0.74 * r(), sg = i % 2 ? 1 : -1, l = 0.1 + 0.27 * r(), y = Y(t), b = 0.5 + sg * 0.5, a = 0.5 + sg * Math.max(0.05, an(t) - l); x.beginPath(); x.moveTo(W * b, y - H * 0.07); x.lineTo(W * a, y - H * 0.02); x.lineTo(W * b, y - H * (0.052 - 0.012 * r())); x.closePath(); x.fill(); }
+    x.globalCompositeOperation = 'source-over';
+  },
+  // corazón con entrantes entre los nervios y agujeros junto al central
+  monstera(x, W, H, r) {
+    const P = (a, b) => [W * (0.5 + a), H * (1 - b)]; x.beginPath(); x.moveTo(...P(0, 0.24));
+    x.bezierCurveTo(...P(0.05, 0.02), ...P(0.3, 0), ...P(0.42, 0.18)); x.bezierCurveTo(...P(0.55, 0.42), ...P(0.36, 0.78), ...P(0, 1)); x.bezierCurveTo(...P(-0.36, 0.78), ...P(-0.55, 0.42), ...P(-0.42, 0.18)); x.bezierCurveTo(...P(-0.3, 0), ...P(-0.05, 0.02), ...P(0, 0.24)); x.closePath();
+    x.fillStyle = '#c6d0bd'; x.fill(); x.globalCompositeOperation = 'source-atop';
+    const g = x.createRadialGradient(W / 2, H * 0.62, W * 0.05, W / 2, H * 0.55, W * 0.62); g.addColorStop(0, 'rgba(255,255,230,.22)'); g.addColorStop(1, 'rgba(10,35,15,.32)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const nv = [0.2, 0.31, 0.42, 0.53, 0.64, 0.75, 0.85]; x.strokeStyle = 'rgba(248,250,205,.7)'; x.lineCap = 'round'; nv.forEach((b, i) => [-1, 1].forEach(sg => { x.lineWidth = W * 0.007; x.beginPath(); x.moveTo(...P(0, b + 0.03)); x.quadraticCurveTo(...P(sg * 0.2, b + 0.05), ...P(sg * 0.48, b + (i - 2) * 0.045)); x.stroke(); }));
+    x.lineWidth = W * 0.016; x.beginPath(); x.moveTo(...P(0, 0.22)); x.lineTo(...P(0, 0.98)); x.stroke();
+    x.globalCompositeOperation = 'destination-out'; x.fillStyle = '#000'; nv.slice(0, -1).forEach((b, i) => [-1, 1].forEach(sg => {
+      const m = b + 0.06, k = (i - 1.5) * 0.045, w = 0.03 + 0.008 * r(), hondo = 0.15 + 0.05 * r(); x.beginPath(); x.moveTo(...P(sg * 0.56, m + k * 1.15 - w * 1.5)); x.quadraticCurveTo(...P(sg * (hondo - 0.03), m + k * 0.3 + 0.01), ...P(sg * 0.56, m + k * 1.15 + w * 1.5)); x.closePath(); x.fill();
+      if (i > 0 && i < 5) { const [cx, cy] = P(sg * (0.085 + 0.02 * r()), m + 0.018); x.beginPath(); x.ellipse(cx, cy, W * 0.034, H * 0.012, -sg * 0.25, 0, 7); x.fill(); }
+    })); x.globalCompositeOperation = 'source-over';
+  },
+};
+const matHojas = new Map();
+function matHojaDibujada(tipo, v, rough) {
+  if (typeof document === 'undefined') return matHoja(rough); const k = tipo + v; if (!matHojas.has(k)) {
+    const cv = document.createElement('canvas'); cv.width = tipo === 'monstera' ? 512 : 384; cv.height = tipo === 'monstera' ? 512 : 1024; const x = cv.getContext('2d'); HOJAS[tipo](x, cv.width, cv.height, azar(101 + v * 57)); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; matHojas.set(k, t);
+  }
+  const m = matHoja(rough); m.map = matHojas.get(k); m.alphaTest = 0.45; return m;
+}
+let hojasStr = null, hojasMon = null;
+// mata de strelitzia: pecíolos largos que salen juntos de la base, casi derechos en el centro y abiertos fuera, con una pala grande en cada punta
+function platanera(T, x, y, z, alto, radio, n, verde) {
+  hojasStr = hojasStr || [geoLamina(0.21, { cae: 0.42, sube: 0.5 }), geoLamina(0.23, { cae: 0.75, sube: 0.62, pliegue: 0.22 }), geoLamina(0.19, { cae: 0.25, sube: 0.35, pliegue: 0.5 })];
+  const tallos = [], hojas = [[], [], []];
+  for (let i = 0; i < n; i++) {
+    const f = (i + 0.5) / n, a = i * 2.4 + T.r() * 0.5, h = alto * (0.66 - 0.36 * f + 0.1 * T.r()), ab = radio * (0.05 + 0.36 * f), sx = Math.sin(a), cz = Math.cos(a), px = x + sx * ab, pz = z + cz * ab, L = Math.min(alto * 0.47, radio * 1.3) * (0.85 + T.r() * 0.3), b = radio * 0.05;
+    const c = new THREE.QuadraticBezierCurve3(new THREE.Vector3(x + sx * b, y, z + cz * b), new THREE.Vector3(x + sx * ab * 0.35, y + h * 0.62, z + cz * ab * 0.35), new THREE.Vector3(px, y + h, pz)), gr = Math.max(0.006, alto * 0.0075), tg = new THREE.TubeGeometry(c, 10, gr, 7), tp = tg.attributes.position, v = new THREE.Vector3();
+    for (let q = 0; q <= 10; q++) { const ce = c.getPoint(q / 10), k = 1.5 - 0.95 * q / 10; for (let e = 0; e <= 7; e++) { const id = q * 8 + e; v.fromBufferAttribute(tp, id).sub(ce).multiplyScalar(k).add(ce); tp.setXYZ(id, v.x, v.y, v.z); } } // más grueso abajo
+    tallos.push(tg); hojas[i % 3].push({ p: [px, y + h, pz], r: [-1.02 + f * 0.8 + (T.r() - 0.5) * 0.22, a + (T.r() - 0.5) * 0.5, (T.r() - 0.5) * 0.5], s: [L, L, L], c: tono(T, new THREE.Color(verde).offsetHSL(0, 0, 0.05 + 0.05 * (1 - f)), 0.07) });
+  }
+  const u = fusionaSegura(tallos); if (u) T.pon(u, T.liso(new THREE.Color(verde).offsetHSL(-0.03, -0.04, 0), 0.6)); hojas.forEach((l, v) => { if (l.length) T.varios(hojasStr[v], matHojaDibujada('strelitzia', v, 0.38), l); });
+}
+function monstera(T, x, y, z, alto, radio, n, verde) {
+  hojasMon = hojasMon || [geoLamina(0.46, { filas: 10, cae: 0.5, sube: 0.1, pliegue: 0.14, onda: 0.03, z0: 0.22 }), geoLamina(0.46, { filas: 10, cae: 0.8, sube: 0.25, pliegue: 0.2, onda: 0.02, z0: 0.22 })];
+  const tallos = [], hojas = [[], []];
+  for (let i = 0; i < n; i++) {
+    const f = (i + 0.5) / n, a = i * 2.4 + T.r() * 0.4, h = alto * (0.86 - 0.62 * f + 0.1 * T.r()), ab = radio * (0.1 + 0.6 * Math.sqrt(f)), px = x + Math.sin(a) * ab, pz = z + Math.cos(a) * ab, L = Math.min(radio * 0.72, alto * 0.42) * (0.78 + T.r() * 0.35);
+    tallos.push(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(x + Math.sin(a) * radio * 0.06, y, z + Math.cos(a) * radio * 0.06), new THREE.Vector3(x + Math.sin(a) * ab * 0.45, y + h * 0.95, z + Math.cos(a) * ab * 0.45), new THREE.Vector3(px, y + h, pz)), 10, 0.0055, 6));
+    hojas[i % 2].push({ p: [px, y + h, pz], r: [0.5 + f * 0.45 + (T.r() - 0.5) * 0.3, a + (T.r() - 0.5) * 0.4, (T.r() - 0.5) * 0.4], s: [L, L, L], c: tono(T, new THREE.Color(verde).offsetHSL(0, 0, 0.06), 0.06) });
+  }
+  const u = fusionaSegura(tallos); if (u) T.pon(u, T.liso(new THREE.Color(verde).offsetHSL(-0.03, 0, 0.02), 0.6)); hojas.forEach((l, v) => { if (l.length) T.varios(hojasMon[v], matHojaDibujada('monstera', v, 0.35), l); });
+}
+function maceta(T, mh, mr) { T.pon(vasija([[0, 0], [0.74, 0], [0.8, 0.03], [0.97, 0.94], [1, 0.97], [1, 1], [0.93, 1], [0.91, 0.92], [0, 0.92]], mh, mr), T.m1); T.pon(new THREE.CylinderGeometry(mr * 0.91, mr * 0.91, 0.01, 28), T.liso('#2c211a', 1), 0, mh * 0.94, 0); }
 function matas(T, x0, x1, z0, z1, y, alto, n, verde, ancho = 0.02) {
   brizna = brizna || geoHoja(0.5, 0.42, 7, 0.4, 0); const l = [];
   for (let i = 0; i < n; i++) { const a = T.r() * 6.283, h = alto * (0.65 + T.r() * 0.5); l.push({ p: [x0 + T.r() * (x1 - x0), y, z0 + T.r() * (z1 - z0)], r: [-0.95 + T.r() * 0.5, a, 0], s: [ancho * (0.6 + T.r() * 0.7), h * 1.15, h * 0.8], c: tono(T, verde, 0.16) }); }
@@ -251,7 +312,43 @@ function dibujoDe(o) {
   // lado mayor (o alto, si se da) en metros y centro en (dx, dy)
   return { F, W, H, trans: (lado, alto, dx, dy) => { const k = alto ? alto / H : lado / Math.max(W, H); return p => [(p[0] - (x0 + x1) / 2) * k + dx, (p[1] - (y0 + y1) / 2) * k + dy]; } };
 }
+// espejo con contorno f separado de la pared y tira escondida detrás
+function espejoConLuz(T, f, w, d, h) {
+  const z0 = -d / 2, sep = d - 0.008, e = T.pon(enPared(f, 0.006), new THREE.MeshStandardMaterial({ color: '#dfe6ea', roughness: 0.04, metalness: 1, envMapIntensity: 1.6 }), 0, 0, z0 + sep); e.userData.espejoDeco = true;
+  T.pon(enPared(desplaza(f, -0.05), sep - 0.004), T.liso('#2a2826', 0.9), 0, 0, z0); T.tira(desplaza(f, -0.035).map(p => [p[0], p[1], z0 + sep * 0.55])); T.brillo(f, 0.38, 'pared', z0 + 0.003, true, 1, 0.04); T.luz(0, h, z0 + 0.03, [0, 1, 0], w * 0.6, 0.04, w);
+}
+// frase en varias líneas: la primera manda y el resto se cuadra con ella. Devuelve los contornos ya colocados con la esquina inferior izquierda en (0, 0)
+function componeFrase(o, D, W, H) {
+  const L = Array.isArray(o.deco.lineas) && o.deco.lineas.length ? o.deco.lineas : FRASE_RANUSE, m = L.map(F => dibujoDe({ deco: { formas: F } })), r = m.map(q => q.W / q.H), n = m.length, sitio = [];
+  const pon = (i, x, y, alto) => { const t = m[i].trans(0, alto, x + alto * r[i] / 2, y + alto / 2); m[i].F.forEach(f => sitio.push({ pts: f.pts.map(t), holes: (f.holes || []).map(q => q.map(t)) })); };
+  let w = W, h = H;
+  if (n > 1 && D === 'lado') {
+    const g = 0.125, inv = r.slice(1).reduce((s, v) => s + 1 / v, 0), b = Math.max(0.1, 1 - (n - 2) * g) / inv; h = Math.min(H, W / (r[0] + 0.33 + b)); w = h * (r[0] + 0.33 + b); pon(0, 0, 0, h);
+    let y = h; for (let i = 1; i < n; i++) { const a = b * h / r[i]; y -= a; pon(i, h * (r[0] + 0.33), Math.max(0, y), a); y -= g * h; }
+  } else if (n > 1 && D === 'linea') { const k = r.reduce((s, v) => s + v, 0) + 0.95 * (n - 1); h = Math.min(H, W / k); w = h * k; let x = 0; r.forEach((v, i) => { pon(i, x, 0, h); x += h * (v + 0.95); }); }
+  else { const k = r.reduce((s, v) => s + 1 / v, 0) + 0.045 * (n - 1); w = Math.min(W, H / k); h = w * k; let y = h; r.forEach((v, i) => { y -= w / v; pon(i, 0, y, w / v); y -= w * 0.045; }); }
+  return { sitio, w, h };
+}
+function ponFrase(T, f, x, y, z, grueso, mat) {
+  const u = fusionaSegura(f.sitio.filter(q => q.pts.length > 2 && areaDe(q.pts) > 1e-7).map(q => enPared(q.pts, grueso, q.holes.filter(a => a.length > 2)))); if (u) T.pon(u, mat, x, y, z);
+}
 const HACE = {
+  frase_dos(T, w, d, h, o) { const f = componeFrase(o, T.D.disp, w, h); ponFrase(T, f, -f.w / 2, (h - f.h) / 2, -d / 2, d, T.m1); },
+  espejo_frase(T, w, d, h, o) {
+    const f = componeFrase(o, 'lado', w, h * 0.45), sep = Math.min(h * 0.2, T.D.sep / 100), eh = Math.max(0.1, h - f.h - sep), g = Math.min(0.015, d * 0.4); ponFrase(T, f, -f.w / 2, h - f.h, -d / 2, g, T.m1); espejoConLuz(T, formaPared('recto', w, eh), w, d, eh);
+  },
+  bloque_color(T, w, d, h) {
+    const b = Math.min(w * 0.95, T.D.ancho / 100), y = Math.min(h * 0.98, T.D.baja / 100), x1 = w / 2, x0 = x1 - b, k = 28, R = Math.min(b, h - y); let borde = [[x1, h]];
+    if (T.D.borde === 'recto' || b < 0.01) borde = [[x1, 0], [x1, h]];
+    else if (T.D.borde === 'curva') borde = [[x0, 0], ...(b - R > 0.001 ? [[x0, y], [x1 - R, y]] : []), ...Array.from({ length: k + 1 }, (_, i) => { const a = -Math.PI / 2 + i / k * Math.PI / 2; return [x1 - R + R * Math.cos(a), y + R + R * Math.sin(a)]; }), [x1, h]];
+    else borde = [[x0, 0], [x0, y], [x1, h]];
+    let c = [[-w / 2, 0], ...borde, [-w / 2, h]].filter((p, i, l) => { const q = l[(i + 1) % l.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > 1e-4; }), hs = [];
+    const hw = T.D.hw / 100, hh = T.D.hh / 100; if (hw > 0.01 && hh > 0.01) { const e = 0.004, a0 = Math.max(-w / 2 + e, -w / 2 + T.D.hx / 100), a1 = Math.min(x0 - e, a0 + hw), b0 = Math.max(e, T.D.hy / 100), b1 = Math.min(h - e, b0 + hh); if (a1 - a0 > 0.02 && b1 - b0 > 0.02 && T.D.hx < 1) { // pegado al extremo: se recorta del contorno, sin dejar un filo
+      const suelo = T.D.hy < 1; c = [...(suelo ? [[a1, 0]] : [[-w / 2, 0]]), ...c.slice(1), [-w / 2, b1], [a1, b1], ...(suelo ? [] : [[a1, b0], [-w / 2, b0]])];
+    } else if (a1 - a0 > 0.02 && b1 - b0 > 0.02) hs = [[[a0, b0], [a0, b1], [a1, b1], [a1, b0]]]; }
+    if (T.D.lado === 'izq') { const m = l => l.map(p => [-p[0], p[1]]).reverse(); c = m(c); hs = hs.map(m); }
+    T.pon(enPared(c, d, hs), T.m1, 0, 0, -d / 2); if (T.on) { T.bano(-w / 2, w / 2, h, h - Math.min(1.1, h * 0.5), d / 2 + 0.003, 0.22); T.luz(0, h - 0.01, d / 2 + 0.08, [0, -1, 0], w * 0.95, 0.05, w); }
+  },
   esquina_curva(T, w, d, h) { const k = 40; T.pon(enPlanta([[-w / 2, -d / 2], [w / 2, -d / 2], ...Array.from({ length: k + 1 }, (_, i) => { const a = -Math.PI / 2 - i / k * Math.PI / 2; return [w / 2 + w * Math.cos(a) * 0.9999, d / 2 + d * Math.sin(a) * 0.9999]; }), [-w / 2, d / 2]], h), T.m1); },
   hornacinas_rejilla(T, w, d, h) {
     const n = Math.round(T.D.n), fl = Math.round(T.D.filas), zoc = Math.min(0.2, h * 0.08), a = w / n, b = (h - zoc) / fl, m = Math.min(a, b) * 0.09, aw = a - 2 * m, ah = b - 2 * m, z0 = -d / 2, f = formaPared('arco', aw, ah), hs = [];
@@ -410,8 +507,7 @@ const HACE = {
   },
 
   espejo_luz(T, w, d, h) {
-    const f = formaPared(T.D.forma, w, h), z0 = -d / 2, sep = d - 0.008; const e = T.pon(enPared(f, 0.006), new THREE.MeshStandardMaterial({ color: '#dfe6ea', roughness: 0.04, metalness: 1, envMapIntensity: 1.6 }), 0, 0, z0 + sep); e.userData.espejoDeco = true;
-    T.pon(enPared(desplaza(f, -0.05), sep - 0.004), T.liso('#2a2826', 0.9), 0, 0, z0); T.tira(desplaza(f, -0.035).map(p => [p[0], p[1], z0 + sep * 0.55])); T.brillo(f, 0.38, 'pared', z0 + 0.003, true, 1, 0.04); T.luz(0, h, z0 + 0.03, [0, 1, 0], w * 0.6, 0.04, w);
+    espejoConLuz(T, formaPared(T.D.forma, w, h), w, d, h);
   },
   lampara_globos(T, w, d, h) {
     const n = Math.round(T.D.n), lat = T.liso(T.c2, 0.35, 0.9), gl = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }); T.pon(new THREE.CylinderGeometry(Math.min(w, d) * 0.22, Math.min(w, d) * 0.22, 0.025, 32), lat, 0, h - 0.0125, 0);
@@ -469,6 +565,8 @@ const HACE = {
     T.varios(hojaFina, matHoja(0.7), l);
   },
   platanera(T, w, d, h) { const mh = Math.min(0.62, h * 0.29), mr = Math.min(w, d) * 0.19; T.pon(vasija([[0, 0], [0.66, 0], [0.86, 0.4], [1, 0.92], [1, 1], [0.92, 1], [0.9, 0.9], [0, 0.9]], mh, mr), T.m1); T.pon(new THREE.CylinderGeometry(mr * 0.9, mr * 0.9, 0.01, 28), T.liso('#2c211a', 1), 0, mh * 0.93, 0); platanera(T, 0, mh * 0.92, 0, (h - mh) * 1.12, Math.min(w, d) * 0.62, Math.round(T.D.n), T.c2); },
+  strelitzia_media(T, w, d, h) { const mh = Math.min(0.42, h * 0.22), mr = Math.min(0.2, Math.min(w, d) * 0.23); maceta(T, mh, mr); platanera(T, 0, mh * 0.94, 0, (h - mh) * 1.1, Math.min(w, d) * 0.66, Math.round(T.D.n), T.c2); },
+  monstera(T, w, d, h) { const mh = Math.min(0.36, h * 0.36), mr = Math.min(0.19, Math.min(w, d) * 0.21); maceta(T, mh, mr); monstera(T, 0, mh * 0.94, 0, h - mh, Math.min(w, d) * 0.52, Math.round(T.D.n), T.c2); },
   gramineas(T, w, d, h) { const mh = h * 0.32; T.caja(w, mh, d, 0, 0, 0, T.m1, 0.01); T.caja(w - 0.03, 0.01, d - 0.03, 0, mh - 0.004, 0, T.liso('#2c211a', 1)); matas(T, -w / 2 + 0.05, w / 2 - 0.05, -d / 2 + 0.05, d / 2 - 0.05, mh, h - mh, Math.round(620 * w * T.D.dens / 100), T.c2, 0.012); },
   jardinera_curva(T, w, d, h) {
     const mh = Math.min(0.45, h * 0.32), c = redondeado(w, d, Math.min(w, d) / 2, 22); cuerpoConLuz(T, c, mh, T.m1, { zoc: 0.05, ret: 0.05 }); T.pon(enPlanta(desplaza(c, -0.03), 0.012), T.liso('#2c211a', 1), 0, mh - 0.004, 0); const n = Math.max(1, Math.round(w / 0.75 * T.D.dens / 100)), L = w - d * 0.8;
@@ -544,7 +642,8 @@ export function miniaturaPieza(kind) {
         const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(240, 180); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; const s = new THREE.Scene(); s.background = new THREE.Color('#4a443e');
         s.add(new THREE.HemisphereLight('#fff4e4', '#6b6058', 2.1)); const l = new THREE.DirectionalLight('#fff0da', 2.4); l.position.set(3, 5, 6); s.add(l); foto = { r, s, c: new THREE.PerspectiveCamera(30, 240 / 180, 0.01, 60) };
       }
-      const P = PIEZAS_RANUSE[kind], g = construirPiezaRanuse({ id: kind, w: P.m[0], d: P.m[1], alto: P.m[2], color: P.c, deco: { ...decoInicial(kind), ...(kind === 'letras_vaciadas' ? { alto: 190, dy: 0 } : {}) } }), b = new THREE.Box3(new THREE.Vector3(-P.m[0] / 200, 0, -P.m[1] / 200), new THREE.Vector3(P.m[0] / 200, P.m[2] / 100, P.m[1] / 200)), c = b.getCenter(new THREE.Vector3()), t = b.getSize(new THREE.Vector3()).length();
+      const P = PIEZAS_RANUSE[kind], g = construirPiezaRanuse({ id: kind, w: P.m[0], d: P.m[1], alto: P.m[2], color: P.op.some(q => q.frase) ? '#e8d3b4' : P.c, deco: { ...decoInicial(kind), ...(kind === 'letras_vaciadas' ? { alto: 190, dy: 0 } : {}) } }), b = new THREE.Box3(new THREE.Vector3(-P.m[0] / 200, 0, -P.m[1] / 200), new THREE.Vector3(P.m[0] / 200, P.m[2] / 100, P.m[1] / 200)), c = b.getCenter(new THREE.Vector3()), t = b.getSize(new THREE.Vector3()).length();
+      if (P.m[2] < P.m[0] / 5) foto.c.zoom = 1.5; else foto.c.zoom = 1; foto.c.updateProjectionMatrix(); // piezas muy apaisadas: más cerca
       g.traverse(q => { if (q.userData.espejoDeco) q.material = new THREE.MeshBasicMaterial({ color: '#aeb9bd' }); });
       foto.s.add(g); const abajo = P.g === 'Techos' ? -0.55 : 0.28; foto.c.position.set(c.x + t * 0.75, c.y + t * abajo, c.z + t * 1.75); foto.c.lookAt(c); foto.r.render(foto.s, foto.c); const u = foto.r.domElement.toDataURL('image/jpeg', 0.85); foto.s.remove(g); g.traverse(q => q.geometry?.dispose()); ok(u);
     } catch (e) { console.warn('miniatura', kind, e); ok(null); }

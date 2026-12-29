@@ -12,3 +12,13 @@ for (const [k, P] of Object.entries(PIEZAS_RANUSE)) test(k, () => {
   }
   assert.ok(P.como.length > 40 && P.n);
 });
+test('bloque de color: el borde y el hueco quitan justo su superficie', () => {
+  const area = (deco) => { const g = construirPiezaRanuse({ id: 'b', w: 500, d: 2, alto: 300, color: '#4c3021', deco: { ...decoInicial('bloque_color'), ancho: 100, baja: 200, ...deco } }, false); let s = 0; const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    g.traverse(m => { if (!m.isMesh) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2); const n = b.sub(a).cross(c.sub(a)); if (n.z > 0) s += n.z / 2; } }); return s; };
+  const ok = (deco, m2) => assert.ok(Math.abs(area(deco) - m2) < 0.02, JSON.stringify(deco) + ' ' + area(deco) + ' frente a ' + m2);
+  ok({ borde: 'recto' }, 15); ok({}, 12.5); ok({ lado: 'izq' }, 12.5); ok({ borde: 'curva' }, 12 + Math.PI / 4);
+  ok({ hw: 100, hh: 200 }, 10.5); ok({ hw: 100, hh: 150, hy: 50 }, 11); ok({ hw: 100, hh: 150, hx: 50, hy: 50 }, 11); ok({ hw: 100, hh: 200, lado: 'izq' }, 10.5);
+});
+test('frase: las líneas pequeñas miden lo mismo entre sí y la frase llena su ancho', () => {
+  for (const disp of ['lado', 'pila', 'linea']) { const g = construirPiezaRanuse({ id: 'f', w: 400, d: 2, alto: 300, color: '#4c3021', deco: { ...decoInicial('frase_dos'), disp } }, false), s = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3()); assert.ok(Math.abs(s.x - 4) < 0.02, disp + ' ' + s.x); }
+});

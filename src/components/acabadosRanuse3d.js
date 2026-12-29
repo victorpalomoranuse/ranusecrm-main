@@ -14,9 +14,12 @@ export const ACABADOS = {
   roble: { n: 'Roble claro', c: '#b08c64', tam: 1.2, rough: 0.6 },
   ladrillo: { n: 'Ladrillo', c: '#a5563a', tam: 1, rough: 0.95, bump: 2 },
   bucle: { n: 'Tejido bucle', c: '#e4dccf', tam: 0.35, rough: 1, bump: 2.5 },
+  cuero: { n: 'Tapizado chocolate', c: '#5a3826', tam: 0.5, rough: 0.5, bump: 0.8 },
+  caucho: { n: 'Caucho negro mate', c: '#232324', tam: 1, rough: 0.95, bump: 0.8 },
+  ceramica: { n: 'Cerámica artesana', c: '#cdbfa9', tam: 0.8, rough: 0.28, bump: 1.2 },
 };
 // Colores que se repiten en las fotos de referencia de Víctor
-export const PALETA = [['Arena', '#cbbba4'], ['Crema', '#e8dfd0'], ['Terracota', '#b5694a'], ['Óxido', '#7a452f'], ['Burdeos', '#5a1f2a'], ['Topo', '#7a6a5c'], ['Nogal', '#6b4630'], ['Verde oliva', '#4d5340'], ['Antracita', '#33343a'], ['Negro', '#17171a']];
+export const PALETA = [['Arena', '#cbbba4'], ['Crema', '#e8dfd0'], ['Terracota', '#b5694a'], ['Óxido', '#7a452f'], ['Burdeos', '#5a1f2a'], ['Chocolate', '#4c3021'], ['Topo', '#7a6a5c'], ['Nogal', '#6b4630'], ['Verde oliva', '#4d5340'], ['Antracita', '#33343a'], ['Negro', '#17171a']];
 
 const S = 512;
 const azar = (sem) => { let s = sem >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -40,7 +43,10 @@ function grano(x, r, fuerza) {
 }
 const CLARO = a => '255,250,240,' + a, OSCURO = a => '30,20,12,' + a;
 const DIBUJA = {
-  microcemento: (x, r) => { manchas(x, r, 70, 40, 190, [CLARO(0.055), OSCURO(0.045)]); manchas(x, r, 160, 6, 40, [CLARO(0.05), OSCURO(0.05)]); grano(x, r, 7); },
+  microcemento: (x, r) => {
+    const h = String(x.baseColor || '').slice(1), lum = h.length === 6 ? (parseInt(h.slice(0, 2), 16) * 0.3 + parseInt(h.slice(2, 4), 16) * 0.59 + parseInt(h.slice(4, 6), 16) * 0.11) / 255 : 1, f = Math.max(0.22, Math.min(1, lum * 1.6)); // en colores oscuros el velo claro se nota mucho más
+    manchas(x, r, 70, 40, 190, [CLARO(0.055 * f), OSCURO(0.045)]); manchas(x, r, 160, 6, 40, [CLARO(0.05 * f), OSCURO(0.05)]); grano(x, r, 7 * Math.max(0.5, f));
+  },
   mortero: (x, r) => {
     manchas(x, r, 60, 40, 170, [CLARO(0.07), OSCURO(0.07)]);
     for (let i = 0; i < 420; i++) { // llanazos
@@ -67,6 +73,13 @@ const DIBUJA = {
       x.fillStyle = base; x.fillRect(px + 2, j * a + 2, l - 4, a - 4); x.fillStyle = k > 0.5 ? 'rgba(255,220,190,' + (k - 0.5) * 0.4 + ')' : 'rgba(30,10,5,' + (0.5 - k) * 0.5 + ')'; x.fillRect(px + 2, j * a + 2, l - 4, a - 4);
     }
     grano(x, r, 26);
+  },
+  cuero: (x, r) => { manchas(x, r, 60, 40, 170, [CLARO(0.012), OSCURO(0.05)]); for (let i = 0; i < 5200; i++) { x.strokeStyle = 'rgba(' + (i % 2 ? CLARO(0.05) : OSCURO(0.11)) + ')'; x.lineWidth = 0.8; x.beginPath(); x.arc(r() * S, r() * S, 2 + r() * 4, r() * 6, r() * 6 + 2.4); x.stroke(); } grano(x, r, 5); },
+  caucho: (x, r) => { for (let i = 0; i < 7000; i++) { x.fillStyle = 'rgba(' + (i % 3 ? OSCURO(0.35) : '150,150,150,.16') + ')'; x.fillRect(r() * S, r() * S, 1 + r() * 2.4, 1 + r() * 2.4); } grano(x, r, 12); },
+  ceramica: (x, r) => { // azulejo de 10 × 10 cm hecho a mano: cada pieza con su tono y su brillo
+    const n = 8, a = S / n, base = x.baseColor; x.fillStyle = 'rgba(70,62,52,.55)'; x.fillRect(0, 0, S, S);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = r() - 0.5, g = x.createLinearGradient(i * a, j * a, (i + 1) * a, (j + 1) * a); x.fillStyle = base; x.fillRect(i * a + 1.5, j * a + 1.5, a - 3, a - 3); g.addColorStop(0, 'rgba(' + (k > 0 ? CLARO(0.1 + k * 0.4) : OSCURO(0.04 - k * 0.3)) + ')'); g.addColorStop(1, 'rgba(' + OSCURO(0.03 + r() * 0.1) + ')'); x.fillStyle = g; x.fillRect(i * a + 1.5, j * a + 1.5, a - 3, a - 3); }
+    grano(x, r, 6);
   },
   bucle: (x, r) => { for (let i = 0; i < 2600; i++) { x.strokeStyle = 'rgba(' + (i % 2 ? CLARO(0.35) : OSCURO(0.13)) + ')'; x.lineWidth = 2; x.beginPath(); x.arc(r() * S, r() * S, 3 + r() * 5, r() * 6, r() * 6 + 3); x.stroke(); } },
 };
