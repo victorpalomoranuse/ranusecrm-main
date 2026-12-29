@@ -1557,6 +1557,40 @@ function ProductoSuelto({ projectId, categoryType, categoryId, onCreado }) {
   );
 }
 
+// Exportar el listado separado por proveedor: PDF o Excel de cada uno, o todos juntos
+function ExportarPorProveedor({ projectId, tipo, categoryId, lineas }) {
+  const [abierto, setAbierto] = useState(false); const [provs, setProvs] = useState(null); const [error, setError] = useState(false); const [bajando, setBajando] = useState('');
+  const { toast } = useToast();
+  const params = useMemo(() => ({ tipo, ...(categoryId != null ? { categoria: categoryId } : {}) }), [tipo, categoryId]);
+  useEffect(() => {
+    if (!abierto) return; let vivo = true; setError(false);
+    api.get(`/client-projects/${projectId}/listado-proveedores`, { params }).then(r => { if (vivo) setProvs(r.data.proveedores || []); }).catch(() => { if (vivo) setError(true); });
+    return () => { vivo = false; };
+  }, [abierto, projectId, params, lineas]);
+  const bajar = async (formato, p) => {
+    setBajando(formato + (p?.clave || ''));
+    try {
+      const { data } = await api.get(`/client-projects/${projectId}/${formato === 'pdf' ? 'pdf-presupuesto' : 'xlsx-proveedores'}`, { params: { ...params, ...(p ? { proveedor: p.clave } : { por: 'proveedor' }) }, responseType: 'blob', timeout: 180000 });
+      const url = URL.createObjectURL(data), a = document.createElement('a');
+      a.href = url; a.download = `Listado - ${(p ? p.proveedor : 'Todos los proveedores').replace(/[\\/:*?"<>|]/g, ' ')}.${formato}`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch { toast.error('No se pudo exportar'); } finally { setBajando(''); }
+  };
+  const botones = (p) => ['pdf', 'xlsx'].map(f => (<button key={f} type="button" className="ap-btn ap-btn-ghost ap-btn-sm" disabled={!!bajando} onClick={() => bajar(f, p)}>{bajando === f + (p?.clave || '') ? 'Preparando…' : f === 'pdf' ? 'PDF' : 'Excel'}</button>));
+  const fila = { display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.07)' };
+  return (
+    <div style={{ marginBottom: '1rem' }}>
+      <button type="button" className="ap-btn ap-btn-primary ap-btn-sm" onClick={() => setAbierto(v => !v)}>{abierto ? '▾' : '▸'} Exportar por proveedor</button>
+      {abierto && (<div style={{ marginTop: 8, maxWidth: 520, border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, padding: '6px 14px', fontSize: '0.82rem' }}>
+        {error ? <p>No se pudieron leer los proveedores.</p> : !provs ? <p>Cargando…</p> : (<>
+          <div style={fila}><strong style={{ flex: 1 }}>Todos, separados</strong>{botones(null)}</div>
+          {provs.map(p => (<div key={p.clave} style={fila}><span style={{ flex: 1, color: p.clave === 'sin-proveedor' ? '#f5b748' : undefined }}>{p.proveedor} <span style={{ opacity: 0.5 }}>({p.productos})</span></span>{botones(p)}</div>))}
+          {tipo !== 'material' && provs.some(p => p.clave === 'sin-proveedor') && <p style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.45)', margin: '8px 0' }}>Para asignar proveedor a un producto: «Editar ficha» → «Marca».</p>}
+        </>)}
+      </div>)}
+    </div>
+  );
+}
+
 function TabAsignaciones({ projectId, categoryId, listadosIntro, listadosTitle, onIntroUpdated }) {
   const [tab,setTab]=useState('material'); const [categories,setCategories]=useState([]); const [products,setProducts]=useState([]); const [types,setTypes]=useState([]); const [assigned,setAssigned]=useState({materials:[],equipment:[]}); const [loading,setLoading]=useState(true); const [expandedCat,setExpandedCat]=useState(null);
   const [intro,setIntro]=useState(listadosIntro||''); const [title,setTitle]=useState(listadosTitle||''); const [savingIntro,setSavingIntro]=useState(false);
@@ -1604,6 +1638,7 @@ function TabAsignaciones({ projectId, categoryId, listadosIntro, listadosTitle, 
         <button type="button" className="ap-btn ap-btn-ghost ap-btn-sm" onClick={()=>descargarPdf('todo')}>PDF de todo el listado</button>
         <span style={{fontSize:'0.72rem',color:'rgba(255,255,255,0.45)'}}>Con foto, color, especificaciones, enlace y huecos para precio y plazo.</span>
       </div>)}
+      {assignedList.length>0&&<ExportarPorProveedor key={tab} projectId={projectId} tipo={tab} categoryId={categoryId} lineas={assigned}/>}
       {tab!=='material'&&<ProductoSuelto projectId={projectId} categoryType={tab} categoryId={categoryId} onCreado={(eq)=>setAssigned(prev=>({...prev,equipment:[eq,...prev.equipment]}))}/>}
       <p style={{fontSize:'0.7rem',fontWeight:600,textTransform:'uppercase',letterSpacing:'0.08em',color:'rgba(255,255,255,0.3)',marginBottom:'0.75rem'}}>Tu catálogo</p>
       {filteredCats.length===0&&<p className="ap-empty-sm">No hay categorías en el catálogo todavía.</p>}
