@@ -11300,7 +11300,26 @@ function pintaFoto(p,k,x,y,w,h,centro){var r=fotoDe(k);if(!r||h<8)return 0;var s
     o.sh='<g transform="translate(0 '+f2(60*o.s)+')">'+o.sh+'</g>';o.bw=270;o.bh=H+70;
   }
   /* bloque de color con el borde en diagonal y la frase encima, acotados para el pintor y el rotulista */
+  /* pared entera de un color con la esquina del ventanal cortada en diagonal (fBlo.esq = lado del corte; fBlo.sr = hasta dónde se dibuja) */
+  function frBloqueEsq(P,o,m,b){
+    var HT=b.zv||(b.y0||0)+b.h,e=b.esq,s1=b.sv||b.s1,sr=b.sr||b.s0,iz=50,ox=520,oy=430,x0=ox+iz*10,X=function(q){return x0+(s1-q)*10},Y=function(z){return oy+(HT-z)*10},fin=X(sr),n=function(v){return String(Math.round(v*10))},col=bloqCol(b);
+    var pu=(st.v.ops||[]).filter(function(q){return q.wall===m.wall&&q.t==='door'})[0]||{p:0,w:200,h:210},es=mmId('mEsp'),ar=m.colP||'#dccdb2';
+    o.box(ox,oy,fin-ox,HT*10,ar,INK,0.2);o.box(ox,Y(300),iz*10,3000,'#cfe3ea',INK,0.25);
+    o.polyS([[X(s1),Y(0)],[X(s1),Y(HT-e)],[X(s1-e),Y(HT)],[fin,Y(HT)],[fin,Y(0)]],col,INK,0.3);
+    o.box(X(pu.p+pu.w),Y(pu.h),pu.w*10,pu.h*10,'#17181a',INK,0.3);[0,1].forEach(function(k){o.box(X(pu.p+pu.w)+70+k*(pu.w*5-35),Y(pu.h-7),pu.w*5-105,(pu.h-14)*10,'#cfe3ea',INK,0.2)});
+    if(es&&es.s1>sr)o.box(X(es.s1),Y(es.y0+es.h),(es.s1-sr)*10,es.h*10,'#dfe7ea',INK,0.25);
+    var cx=X((m.s0+m.s1)/2),bz=Y(m.y0);(m.trz.f||[]).forEach(function(q){o.poly(q.map(function(p){return [cx+p[0]*10,bz-p[1]*10]}),ar)});(m.trz.g||[]).forEach(function(q){o.poly(q.map(function(p){return [cx+p[0]*10,bz-p[1]*10]}),col)});
+    o.line(ox-150,Y(0),fin+150,Y(0),0.5);
+    o.dimH(X(s1),X(s1-e),oy-110,n(e));o.dimH(X(s1),X(m.s1),oy-270,n(s1-m.s1));o.dimH(X(m.s1),X(m.s0),oy-270,n(m.s1-m.s0));
+    o.dimH(X(s1),X(pu.p+pu.w),Y(0)+170,n(s1-pu.p-pu.w));o.dimH(X(pu.p+pu.w),X(pu.p),Y(0)+170,n(pu.w));if(es)o.dimH(X(pu.p),X(es.s1),Y(0)+170,n(pu.p-es.s1));
+    o.dimV(ox-190,Y(HT),Y(HT-e),n(e));o.dimV(ox-190,Y(HT-e),Y(0),n(HT-e));
+    o.dimV(fin+210,Y(HT),Y(m.y0+m.h),n(HT-m.y0-m.h));o.dimV(fin+210,Y(m.y0+m.h),Y(m.y0),n(m.h));o.dimV(fin+210,Y(m.y0),Y(0),n(m.y0));
+    o.call(1,X(s1)+900,Y(70),0,0.1,'Pared chocolate: '+(b.ref||''));o.call(2,X(s1-e/2),Y(HT-e/2),9,5,b.txtD||'Esquina cortada en diagonal recta, a 45°, con láser y cinta');o.call(3,X(m.s0+60),bz+10,0,12,'Letras de PVC espumado de 10 mm, pintadas en arena, sin luz');o.call(4,X(s1-50),Y(HT-60),0,0.1,'Esquina junto al ventanal en arena, igual que encima del cristal');
+    if(es)o.call(5,fin-200,Y(HT-25),0,0.1,'El chocolate sigue alrededor del espejo hasta el rincón con la pared del logo');
+    o.bw=fin+330;o.bh=Y(0)+250;
+  }
   function frBloque(P,o,m){
+    var be=mmId('fBlo');if(be&&be.esq)return frBloqueEsq(P,o,m,be);
     var b=mmId('fBlo')||{s0:m.s0-50,s1:m.s1+50,y0:0,h:360},HT=b.zv||(b.y0||0)+b.h,ox=520,oy=430,iz=50,de=150,s1=b.sv||b.s1,pp=bloqPts(b).map(function(p){return [Math.min(p[0],s1+50),Math.min(p[1],HT)]}),x0=ox+iz*10,X=function(q){return x0+(s1-q)*10},Y=function(z){return oy+(HT-z)*10},g=wg(wl(m.wall)),pu=(st.v.ops||[]).filter(function(q){return q.w===m.wall&&q.t==='door'}),i;
     var fin=X(b.s0)+de*10;o.box(ox,oy,fin-ox,HT*10,m.colP||'#dccdb2',INK,0.2);o.box(ox,Y(300),iz*10,3000,'#cfe3ea',INK,0.25);
     o.polyS(pp.map(function(p){return [X(p[0]),Y(p[1])]}),bloqCol(b),INK,0.3);
@@ -11424,9 +11443,9 @@ function pintaFoto(p,k,x,y,w,h,centro){var r=fotoDe(k);if(!r||h<8)return 0;var s
       o.poly([[375,205],[420,100],[82,100],[82,560],[190,560]],LUZ);o.rect(0,0,75,560,'board');o.box(75,100,9,460,B,INK,0.15);
       o.rect(75,82,375,18,'board');o.box(84,100,351,6,A,INK,0.1);o.rect(435,100,15,85,'board');o.rect(375,185,330,15,'board');o.box(375,200,330,7,A,INK,0.1);o.rect(375,155,12,30,'board');o.rect(400,168,24,17,'metal');o.box(404,163,16,5,LED,INK,0.12);
       o.dimV(330,106,207,'100');o.txt(545*o.s,240*o.s,'techo a 3,60 m',2);o.txt(560*o.s,140*o.s,'',2);o.bw=710;o.bh=570});
-    uno(1,15,'2 · En el rincón del ventanal','El cambio cae justo en el rincón. Sobre el cristal sigue el chocolate, con el canto de abajo también pintado.',function(o){
+    var esq=(mmId('fBlo')||{}).esq;uno(1,15,esq?'2 · En el rincón del logo':'2 · En el rincón del ventanal',esq?'El cambio cae justo en el rincón entre la pared del espejo, en chocolate, y la del logo, en arena.':'El cambio cae justo en el rincón. Sobre el cristal sigue el chocolate, con el canto de abajo también pintado.',function(o){
       o.rect(0,0,75,520,'board');o.rect(75,0,600,75,'board');o.box(75,84,8,436,A,INK,0.15);o.box(75,75,600,9,B,INK,0.15);
-      o.txt(100*o.s,330*o.s,'arena',2.2,'start');o.txt(400*o.s,125*o.s,'chocolate',2.2);o.circ(79,80,26,'none','#c0392b',0.35);o.line(100,100,190,195,0.18);o.txt(200*o.s,215*o.s,'cambio en el rincón',2,'start');o.txt(130*o.s,480*o.s,'visto desde arriba, a 3,30 m',1.9,'start');o.bw=680;o.bh=530});
+      o.txt(100*o.s,330*o.s,'arena',2.2,'start');o.txt(400*o.s,125*o.s,'chocolate',2.2);o.circ(79,80,26,'none','#c0392b',0.35);o.line(100,100,190,195,0.18);o.txt(200*o.s,215*o.s,'cambio en el rincón',2,'start');o.txt(130*o.s,480*o.s,esq?'visto desde arriba':'visto desde arriba, a 3,30 m',1.9,'start');o.bw=680;o.bh=530});
     uno(2,1,'3 · En la diagonal','1º arena, 5 cm más allá de la línea. 2º cinta. 3º una mano fina de arena que sella la cinta. 4º chocolate, y se quita la cinta en fresco.',function(o){
       var W=cw-6;o.rect(0,20,W,9,'board');o.box(0,18,W,2,'#ffffff',INK,0.12);o.box(W*0.3,15,W*0.7,3,A,INK,0.15);o.polyS([[0,18],[0,12],[W*0.52,12],[W*0.52,15],[W*0.3,15],[W*0.3,18]],B,INK,0.15);
       o.line(W*0.52,4,W*0.52,14.5,0.3,'1 .8','#c0392b');o.txt(W*0.52,3,'línea del láser',2);o.txt(W*0.24,9.5,'chocolate',2.2);o.txt(W*0.78,12.5,'arena',2.2);o.line(W*0.3,31,W*0.52,31,0.18);o.line(W*0.3,30,W*0.3,32,0.18);o.line(W*0.52,30,W*0.52,32,0.18);o.txt(W*0.41,34.4,'solape 5 cm',2);o.bw=W;o.bh=36});
