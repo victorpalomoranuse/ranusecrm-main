@@ -5151,6 +5151,8 @@ function scene0(C,k,view,o){
     var Lmm='',Leq='';
     if(distr){var mmr=mmSvg(C,px,sel,o,function(){return true});Lmm=mmr.h;zlab+=mmr.z}
     var paso=num(v.paso)||80,eqs=eqV(view),bad={},gl='';
+    /* leyenda numerada de la distribución: punto junto a cada pieza (it: {id de la pieza, ox, oy} o {x, y}) */
+    if(distr&&o.flat)(v.leyDist||[]).forEach(function(L){(L.it||[]).forEach(function(q){var ed=q.id?by(eqs,q.id):null,rd=ed?eqRect(ed):null;if(q.id&&!rd)return;var lx=(rd?rd.cx:0)+(+(rd?q.ox:q.x)||0),ly=(rd?rd.cy:0)+(+(rd?q.oy:q.y)||0);zlab+=bola(C,px*(q.k||0.92),lx,ly,L.n,L.c)})});
     if(distr&&sel&&sel.t==='eq'){
       var se=by(eqs,sel.id);
       var pI=se?(pasoLado(se,-1,0)||0):0,pD=se?(pasoLado(se,1,0)||0):0,pT=se?(pasoLado(se,0,-1)||0):0,pF=se?(pasoLado(se,0,1)||0):0,pso=Math.max(pI,pD,pT,pF);
@@ -12169,6 +12171,15 @@ function sheetPage(doc,view,idx,total,o){
     p.svg('<g transform="translate('+f2(xL+4.5)+' '+f2(y+2.6*f)+')">'+ptSym('altavoz',ptColor(LIGHT,qA[0]),0.42)+'</g>');p.text(xL+11.5,y+3.6*f,'Altavoz empotrado en techo',body,{bold:true,col:INK});p.text(xR,y+3.6*f,'× '+qA.length,body,{bold:true,col:INK,anchor:'end'});y+=6*f;
     if(carrilesDe().length){p.line(xL,y+2.6*f,xL+9,y+2.6*f,'#1b1917',1.3);p.line(xL,y+2.6*f,xL+9,y+2.6*f,'#ffffff',0.45);p.text(xL+11.5,y+3.6*f,'Carril de luz (ver Iluminación)',body,{col:INK});y+=6*f}
     wrapTxt('Cotas en cm, al centro de cada altavoz. Dejar el cable pasado y marcar el hueco antes de cerrar el techo.'+(v.musica?' Ver su ficha.':''),pw,(body-0.4)*25.4/72,4).forEach(function(t){p.text(xL,y+3*f,t,body-0.4,{col:INK});y+=3.8*f});y+=3*f}}
+  if(view==='distrib'&&(v.leyDist||[]).length&&sect('Qué es cada número')){
+    v.leyDist.forEach(function(L){
+      var dl=wrapTxt(L.d||'',pw-9,(body-0.4)*25.4/72,3),al=5.4*f+dl.length*3.6*f+2.2*f;if(!room(al))return;
+      p.svg('<circle cx="'+f2(xL+2.8)+'" cy="'+f2(y+2.5*f)+'" r="2.7" style="fill:'+L.c+';stroke:none"/>');p.text(xL+2.8,y+3.5*f,String(L.n),body+0.4,{bold:true,col:'#ffffff',anchor:'middle'});
+      p.text(xL+9,y+3.7*f,L.nm,body+0.6,{bold:true,col:INK});p.text(xR,y+3.7*f,'× '+(L.it||[]).length,body+0.6,{bold:true,col:INK,anchor:'end'});
+      dl.forEach(function(t,i){p.text(xL+9,y+7.6*f+i*3.6*f,t,body-0.4,{col:INK})});y+=al;
+    });
+    y+=2*f;
+  }
   if(view==='elec'&&v.limpio&&(v.usos||[]).length&&sect('Qué es cada número')){
     v.usos.forEach(function(u){
       var qs=v.pts.filter(function(q){return q.us===u.n&&q.v==='elec'&&q.s!=='dem'});if(!qs.length)return;

@@ -4997,7 +4997,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         mm.userData.tri = triMm;
         setMtick(v => v + 1);
         sobrescribirModelo(mm, {}, texturas); mm.userData.modeloEq = true; instalarSeleccionRapida(mm); mm.rotation.y = -(rotE * Math.PI) / 180;
-        if (acabRef.current?.serie?.on && !/armario|mostrador|mueble/i.test((prod && prod.nombre) || e.nombre || '') && !aplicaSerie(mm, ((prod && prod.marca) || '').trim() || 'Sin marca', acabRef.current.serie, !/cinta|escaladora|el[ií]ptica|mancuerna/i.test((prod && prod.nombre) || e.nombre || ''))) a.serieFallos = (a.serieFallos || 0) + 1;
+        if (acabRef.current?.serie?.on && !/armario|mostrador|mueble|maceta|strelitzia/i.test((prod && prod.nombre) || e.nombre || '') && !aplicaSerie(mm, ((prod && prod.marca) || '').trim() || 'Sin marca', acabRef.current.serie, !/cinta|escaladora|el[ií]ptica|mancuerna/i.test((prod && prod.nombre) || e.nombre || ''))) a.serieFallos = (a.serieFallos || 0) + 1;
         { // posición, elevación y espejo propios del modelo (solo esta copia): el bloque del plano no se mueve
           const me2 = modosEq[e.id] || {}, phi = g.rotation.y;
           if (me2.pos || me2.zM) { const dxw = me2.pos ? (me2.pos.x - e.cx) * CM : 0, dzw = me2.pos ? (me2.pos.y - e.cy) * CM : 0; mm.position.x += dxw * Math.cos(phi) - dzw * Math.sin(phi); mm.position.z += dxw * Math.sin(phi) + dzw * Math.cos(phi); mm.position.y += (me2.zM || 0) * CM; }
@@ -5313,7 +5313,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         const geo = fusionaSegura(geos); if (!geo) return;
         if (o.plano === 'horizontal') geo.rotateX(-Math.PI / 2);
         const val = o.color, tx = val && String(val).startsWith('tex:') ? texturas.find(x => 'tex:' + x.id === val) : null;
-        const mt = new THREE.MeshStandardMaterial({ color: color(/^#/.test(val || '') ? val.slice(0, 7) : null, '#222222'), roughness: 0.5, metalness: 0.1, emissive: selIdsRef.current.has(o.id) ? 0x335577 : 0x000000 });
+        const mt = new THREE.MeshStandardMaterial({ color: color(/^#/.test(val || '') ? val.slice(0, 7) : null, '#222222'), roughness: 0.5, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, emissive: selIdsRef.current.has(o.id) ? 0x335577 : 0x000000 });
         if (tx) { mt.map = texturaDe(tx, false); mt.color.setHex(0xffffff); }
         else if (!selIdsRef.current.has(o.id)) ledEm(mt, val); // un color con «!» al final es un neón: brilla
         const mesh = new THREE.Mesh(geo, mt); mesh.castShadow = mesh.receiveShadow = !esLed(val); mesh.position.y = (o.z0 || 0) * CM;
