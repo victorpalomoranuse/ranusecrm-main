@@ -647,10 +647,11 @@ function aplicaSerie(mm, marca, serie, tapizar) {
   try {
     const serieMats = matsSerie(marca, serie), clases = (serie && serie.clases) || null;
     mm.updateMatrixWorld(true);
-    const inv = new THREE.Matrix4().copy(mm.matrixWorld).invert(), M = new THREE.Matrix4(), Mi = new THREE.Matrix4(), grupos = {}, orig = [];
+    const inv = new THREE.Matrix4().copy(mm.matrixWorld).invert(), M = new THREE.Matrix4(), Mi = new THREE.Matrix4(), grupos = {}, orig = []; let fijas = 0;
     mm.traverse(x => {
       if (!x.isMesh || x.userData.hit || x.userData.overlay || x.isSkinnedMesh || !x.geometry?.attributes?.position || x.visible === false) return;
       const mt = Array.isArray(x.material) ? x.material[0] : x.material; if (!mt || mt.visible === false || (mt.transparent && (mt.opacity ?? 1) < 0.9)) return; // cristales y similares se dejan como están
+      if (/^fijo\b/i.test(mt.name || '')) { fijas++; return; } // piezas con color propio (logo del cliente en discos y mancuernas): no entran en la serie
       const nom = String(x.name || mt.name || 'sin nombre').slice(0, 80), slot = clasificaPieza(mt, nom, clases), k = slot + '|' + nom;
       // los modelos que vienen de SketchUp traen las piezas repetidas como instancias: se despliegan una a una para poder unirlas
       const mats = []; if (x.isInstancedMesh) { for (let i = 0; i < x.count; i++) { x.getMatrixAt(i, Mi); mats.push(new THREE.Matrix4().multiplyMatrices(x.matrixWorld, Mi)); } } else mats.push(x.matrixWorld);
@@ -668,7 +669,7 @@ function aplicaSerie(mm, marca, serie, tapizar) {
       orig.push(x);
       const reg = seriePiezas.get(nom) || { hex: mt.color ? mt.color.getHexString() : '808080', tri: 0, slot, n: 0 }; reg.slot = slot; reg.tri += tri; reg.n++; seriePiezas.set(nom, reg);
     });
-    if (orig.length < 1) return false;
+    if (orig.length < 1) return fijas > 0;
     const nuevos = [];
     for (const { slot, nom, geos } of Object.values(grupos)) {
       if (!geos.length) continue;
