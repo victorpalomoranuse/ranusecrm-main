@@ -228,4 +228,21 @@ router.get('/estado', async (req, res) => {
   res.json(out);
 });
 
+// Reconectar el número desde el CRM (sección Asistente personal), sin claves en la dirección del navegador.
+async function meta(ruta, cuerpo) {
+  const r = await fetch(GRAPH + '/' + PHONE_ID + ruta, { method: cuerpo ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' }, ...(cuerpo ? { body: JSON.stringify(cuerpo) } : {}), signal: AbortSignal.timeout(20000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j.error?.error_user_msg || j.error?.message || 'Meta respondió ' + r.status) + (j.error?.code ? ' (código ' + j.error.code + (j.error.error_subcode ? '/' + j.error.error_subcode : '') + ')' : ''));
+  return j;
+}
+export const estadoNumero = () => meta('?fields=status,platform_type,code_verification_status,display_phone_number');
+export const pedirCodigo = (metodo) => meta('/request_code', { code_method: metodo === 'VOICE' ? 'VOICE' : 'SMS', language: 'es' });
+export async function conectarNumero(codigo) {
+  if (PIN.length !== 6) throw new Error('Falta WA_ASIST_PIN (6 cifras) en Railway.');
+  const antes = await estadoNumero();
+  if (antes.code_verification_status !== 'VERIFIED') await meta('/verify_code', { code: codigo });
+  await meta('/register', { messaging_product: 'whatsapp', pin: PIN });
+  return estadoNumero();
+}
+
 export default router;

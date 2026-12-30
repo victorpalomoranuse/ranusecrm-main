@@ -50,6 +50,15 @@ router.get('/whatsapp/adjunto/:id', async (req, res) => {
   res.set('Cache-Control', 'no-store').json(estadoAdjuntoWhatsApp(req.params.id));
 });
 
+// Conexión del número de WhatsApp del asistente: ver estado, pedir el código por SMS o llamada y conectar.
+const conWhatsApp = (fn) => async (req, res) => {
+  try { res.set('Cache-Control', 'no-store').json(await fn(await import('./whatsapp-asistente.routes.js'), req)); }
+  catch (e) { res.status(502).json({ error: String(e.message || 'No se pudo hablar con Meta').slice(0, 300) }); }
+};
+router.get('/whatsapp/conexion', conWhatsApp(w => w.estadoNumero()));
+router.post('/whatsapp/conexion/codigo', conWhatsApp((w, req) => w.pedirCodigo(req.body?.metodo)));
+router.post('/whatsapp/conexion/conectar', conWhatsApp((w, req) => w.conectarNumero(String(req.body?.codigo || '').replace(/\D/g, ''))));
+
 router.get('/memoria', async (req, res) => {
   try { const m = await leerJson(RUTA_MEM, { hechos: [] }); res.json({ hechos: (m.hechos || []).slice().reverse() }); }
   catch { res.status(500).json({ error: 'No se pudo leer la memoria' }); }

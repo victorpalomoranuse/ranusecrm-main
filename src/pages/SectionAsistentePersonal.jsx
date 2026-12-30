@@ -6,6 +6,30 @@ const card = { background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255
 const mut = { color: 'rgba(255,255,255,0.45)', fontSize: '0.78rem' };
 const fmtCuando = (c) => { const [f, h] = String(c || '').split('T'); return (f || '').split('-').reverse().join('/') + (h ? ' · ' + h : ''); };
 
+function ConexionWhatsApp() {
+  const [n, setN] = useState(null), [codigo, setCodigo] = useState(''), [msg, setMsg] = useState(''), [trabaja, setTrabaja] = useState(false);
+  const cargar = useCallback(() => api.get('/asistente-personal/whatsapp/conexion').then(r => setN(r.data)).catch(e => setMsg(e.response?.data?.error || 'No se ha podido consultar WhatsApp')), []);
+  useEffect(() => { cargar(); }, [cargar]);
+  const hacer = async (ruta, cuerpo, ok) => { setTrabaja(true); setMsg('Un momento…'); try { await api.post('/asistente-personal/whatsapp/conexion/' + ruta, cuerpo, { timeout: 60000 }); setMsg(ok); await cargar(); } catch (e) { setMsg(e.response?.data?.error || 'No se ha podido'); } finally { setTrabaja(false); } };
+  const conectado = n?.status === 'CONNECTED';
+  return (
+    <div style={{ ...card, marginBottom: 14 }}>
+      <div style={{ fontWeight: 700 }}>{conectado ? '🟢 WhatsApp conectado' : n ? '🔴 WhatsApp desconectado' : 'WhatsApp…'} <span style={mut}>{n?.display_phone_number}</span></div>
+      {n && !conectado && <>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+          <button className="ap-btn ap-btn-sm ap-btn-primary" disabled={trabaja} onClick={() => hacer('codigo', { metodo: 'SMS' }, 'Código enviado por SMS al número.')}>1. Enviar SMS</button>
+          <button className="ap-btn ap-btn-sm" disabled={trabaja} onClick={() => hacer('codigo', { metodo: 'VOICE' }, 'Te van a llamar al número con el código.')}>o que me llamen</button>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+          <input className="ap-field-input" inputMode="numeric" value={codigo} onChange={e => setCodigo(e.target.value)} placeholder="Código de 6 cifras" />
+          <button className="ap-btn ap-btn-sm ap-btn-primary" disabled={trabaja || (codigo.replace(/\D/g, '').length !== 6 && n.code_verification_status !== 'VERIFIED')} onClick={() => hacer('conectar', { codigo }, 'Listo. Escríbele un WhatsApp para probar.')}>2. Conectar</button>
+        </div>
+      </>}
+      {msg && <div style={{ ...mut, marginTop: 8 }}>{msg}</div>}
+    </div>
+  );
+}
+
 function Memoria() {
   const [hechos, setHechos] = useState(null), [nuevo, setNuevo] = useState(''), [edit, setEdit] = useState(null), [txt, setTxt] = useState(''), [error, setError] = useState('');
   const cargar = useCallback(() => api.get('/asistente-personal/memoria').then(r => setHechos(r.data.hechos || [])).catch(() => setError('No se ha podido cargar la memoria')), []);
@@ -336,7 +360,7 @@ function AdjuntosWhatsApp() {
   </form>;
 }
 
-const PESTANAS = [['whatsapp', 'Enviar archivos', MessageSquare], ['salud', 'Salud', Dumbbell], ['memoria', 'Memoria', Brain], ['recordatorios', 'Recordatorios', Bell], ['diario', 'Diario', BookOpen], ['historias', 'Historias', Film], ['informes', 'Informes', FileText], ['conversacion', 'Conversación', MessageSquare]];
+const PESTANAS = [['whatsapp', 'WhatsApp', MessageSquare], ['salud', 'Salud', Dumbbell], ['memoria', 'Memoria', Brain], ['recordatorios', 'Recordatorios', Bell], ['diario', 'Diario', BookOpen], ['historias', 'Historias', Film], ['informes', 'Informes', FileText], ['conversacion', 'Conversación', MessageSquare]];
 export function SectionAsistentePersonal() {
   const [tab, setTab] = useState('memoria');
   return (
@@ -346,7 +370,7 @@ export function SectionAsistentePersonal() {
       <div style={{ display: 'flex', gap: 6, marginBottom: 16, flexWrap: 'wrap' }}>
         {PESTANAS.map(([id, nombre, Icono]) => <button key={id} className={'ap-btn ap-btn-sm' + (tab === id ? ' ap-btn-primary' : '')} onClick={() => setTab(id)}><Icono size={13} /> {nombre}</button>)}
       </div>
-      {tab === 'whatsapp' && <AdjuntosWhatsApp />}{tab === 'salud' && <Salud />}{tab === 'memoria' && <Memoria />}{tab === 'recordatorios' && <Recordatorios />}{tab === 'historias' && <Historias />}{tab === 'diario' && <Diario />}{tab === 'informes' && <Informes />}{tab === 'conversacion' && <Conversacion />}
+      {tab === 'whatsapp' && <><ConexionWhatsApp /><AdjuntosWhatsApp /></>}{tab === 'salud' && <Salud />}{tab === 'memoria' && <Memoria />}{tab === 'recordatorios' && <Recordatorios />}{tab === 'historias' && <Historias />}{tab === 'diario' && <Diario />}{tab === 'informes' && <Informes />}{tab === 'conversacion' && <Conversacion />}
     </div>
   );
 }
