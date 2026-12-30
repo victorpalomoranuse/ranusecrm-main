@@ -5494,7 +5494,7 @@ export default function Visor3D({ cliente = false, zonasPub = false, maquetaPub 
         const planaE = Math.abs(o.dist || 0) < 0.05;
         if (planaE && (!val || val === '#9aa3ad')) mt.color.set('#8fc3f0');
         const tx = val && String(val).startsWith('tex:') ? texturas.find(x => 'tex:' + x.id === val) : null;
-        if (tx) { const mp = texturaDe(tx, true).clone(); mp.needsUpdate = true; mp.repeat.set(1 / Math.max(10, tx.tam), 1 / Math.max(10, tx.tamH || tx.tam)); mt.map = mp; mt.color.setHex(0xffffff); }
+        if (tx) { const mp = texturaDe(tx, true).clone(); mp.needsUpdate = true; mp.repeat.set(1 / (Math.max(10, tx.tam) * CM), 1 / (Math.max(10, tx.tamH || tx.tam) * CM)); mt.map = mp; mt.color.setHex(0xffffff); } // las UV de geometriaExtr van en metros
         ledEm(mt, val);
         // emisivo por la casilla de color («!») o por el ajuste «Que el material emita luz» del panel de material (textura con emisión)
         const emisP = tx && tx.pbr && tx.pbr.emis > 0 ? tx.pbr : null, intE = Number.isFinite(o.emis) ? o.emis : 5, kEmis = emisP ? Math.max(0.2, emisP.emis) : Math.max(0.1, intE / 5); // «Intensidad» como en D5 (5 por defecto)
