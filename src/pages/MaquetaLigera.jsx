@@ -179,7 +179,7 @@ export default function MaquetaLigera() {
         const [ax, ay] = w.a, [bx, by] = w.b, L = Math.hypot(bx - ax, by - ay); if (L < 1) continue;
         const g = new THREE.Group(), nx = -(by - ay) / L, ny = (bx - ax) / L, md = [(ax + bx) / 2, (ay + by) / 2], sep = (w.t || 12) / 2 + 25, d1 = dentro(p, md[0] + nx * sep, md[1] + ny * sep), d2 = dentro(p, md[0] - nx * sep, md[1] - ny * sep), hacia = nx * (md[0] - c.x / CM) + ny * (md[1] - c.z / CM) > 0; gp.add(g); if (!(d1 && d2)) muros3d.push({ g, n: (d1 !== d2 ? d1 : !hacia) ? [-nx, -ny] : [nx, ny], a: w.a, b: w.b, L, sobre: [] });
         const H = w.h || 260, ang = Math.atan2(by - ay, bx - ax), tr = []; let cur = 0;
-        for (const o of [...w.ab].sort((u, v) => u.p - v.p)) { const p0 = Math.max(0, o.p), p1 = Math.min(L, o.p + o.w); if (p0 > cur) tr.push([cur, p0, 0, H]); if (o.k === 'win' && o.s > 0) tr.push([p0, p1, 0, Math.min(o.s, H)]); if (o.k === 'win') tr.push([p0, p1, Math.min(o.s, H), Math.min(o.s + o.h, H), 1]); cur = Math.max(cur, p1); }
+        for (const o of [...w.ab].sort((u, v) => u.p - v.p)) { const p0 = Math.max(0, o.p), p1 = Math.min(L, o.p + o.w); if (p0 > cur) tr.push([cur, p0, 0, H]); if (o.k === 'win' && o.s > 0) tr.push([p0, p1, 0, Math.min(o.s, H)]); if (o.k === 'win') tr.push([p0, p1, Math.min(o.s, H), Math.min(o.s + o.h, H), 1]); if (o.dt && o.h < H) tr.push([p0, p1, o.h, H]); cur = Math.max(cur, p1); }
         if (cur < L) tr.push([cur, L, 0, H]);
         for (const [d0, d1, h0, h1, vid] of tr) {
           if (d1 - d0 < 0.5 || h1 - h0 < 0.5) continue;
