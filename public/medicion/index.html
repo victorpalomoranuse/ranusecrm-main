@@ -5152,7 +5152,7 @@ function scene0(C,k,view,o){
     if(distr){var mmr=mmSvg(C,px,sel,o,function(){return true});Lmm=mmr.h;zlab+=mmr.z}
     var paso=num(v.paso)||80,eqs=eqV(view),bad={},gl='';
     /* leyenda numerada de la distribución: punto junto a cada pieza (it: {id de la pieza, ox, oy} o {x, y}) */
-    if(distr&&o.flat)(v.leyDist||[]).forEach(function(L){(L.it||[]).forEach(function(q){var ed=q.id?by(eqs,q.id):null,rd=ed?eqRect(ed):null;if(q.id&&!rd)return;var lx=(rd?rd.cx:0)+(+(rd?q.ox:q.x)||0),ly=(rd?rd.cy:0)+(+(rd?q.oy:q.y)||0);zlab+=bola(C,px*(q.k||0.92),lx,ly,L.n,L.c)})});
+    if(distr&&o.flat&&!o.sinNum)(v.leyDist||[]).forEach(function(L){(L.it||[]).forEach(function(q){var ed=q.id?by(eqs,q.id):null,rd=ed?eqRect(ed):null;if(q.id&&!rd)return;var lx=(rd?rd.cx:0)+(+(rd?q.ox:q.x)||0),ly=(rd?rd.cy:0)+(+(rd?q.oy:q.y)||0);zlab+=bola(C,px*(q.k||0.92),lx,ly,L.n,L.c)})});
     if(distr&&sel&&sel.t==='eq'){
       var se=by(eqs,sel.id);
       var pI=se?(pasoLado(se,-1,0)||0):0,pD=se?(pasoLado(se,1,0)||0):0,pT=se?(pasoLado(se,0,-1)||0):0,pF=se?(pasoLado(se,0,1)||0):0,pso=Math.max(pI,pD,pT,pF);
@@ -11888,7 +11888,7 @@ function sheetPage(doc,view,idx,total,o){
     PAGE_ROT=gira?-90:0;
     TXTK=(o.txk&&o.txk!=='auto'&&+o.txk>0)?+o.txk:(S<=60?1.3:S<=100?1.1:S<=150?0.95:S<=250?0.82:0.7); /* automático: cuanto más pequeña sale la escala (planos grandes), más contenidos los textos */
     ESTR=o.estr||'todo';
-    var inner;try{inner=scene(LIGHT,40/S,view,{sel:null,nodes:false,tags:tags,noctl:true,dims:o.dims,flat:true,marks:o.marks!==false&&!o.ante,ldim:o.ldim!==false&&!o.ante,eqloc:!!o.eqloc&&!o.ante,eqgap:!!o.eqgap&&!o.ante,eqsuelo:o.eqsuelo!==false,sinMM:view==='distrib'&&v.eq.length>0&&eqTipos().lista.length>12,ante:!!o.ante,nonum:!!o.ante})}finally{TXTK=1;ESTR='todo'}
+    var inner;try{inner=scene(LIGHT,40/S,view,{sel:null,nodes:false,tags:tags,noctl:true,dims:o.dims,flat:true,sinNum:NUM_EN_DIST&&!o.ante,marks:o.marks!==false&&!o.ante,ldim:o.ldim!==false&&!o.ante,eqloc:!!o.eqloc&&!o.ante,eqgap:!!o.eqgap&&!o.ante,eqsuelo:o.eqsuelo!==false,sinMM:view==='distrib'&&v.eq.length>0&&eqTipos().lista.length>12,ante:!!o.ante,nonum:!!o.ante})}finally{TXTK=1;ESTR='todo'}
     demCapa=null;PAGE_ROT=0;if(gira)inner=contraGiro(inner);
     p.raw('q '+pn(mg+1)+' '+pn(mg+28)+' '+pn(cx-mg-2)+' '+pn(PH-2*mg-28-bandH)+' re W n');
     p.svg('<g transform="translate('+f2(ox)+' '+f2(oy)+') scale('+km+')'+(gira?' matrix(0 -1 1 0 0 0)':'')+'">'+inner+'</g>',{hatchStep:1.75,dem:LIGHT.dem,demBg:LIGHT.demBg});
@@ -12190,7 +12190,7 @@ function sheetPage(doc,view,idx,total,o){
     p.svg('<g transform="translate('+f2(xL+4.5)+' '+f2(y+2.6*f)+')">'+ptSym('altavoz',ptColor(LIGHT,qA[0]),0.42)+'</g>');p.text(xL+11.5,y+3.6*f,'Altavoz empotrado en techo',body,{bold:true,col:INK});p.text(xR,y+3.6*f,'× '+qA.length,body,{bold:true,col:INK,anchor:'end'});y+=6*f;
     if(carrilesDe().length){p.line(xL,y+2.6*f,xL+9,y+2.6*f,'#1b1917',1.3);p.line(xL,y+2.6*f,xL+9,y+2.6*f,'#ffffff',0.45);p.text(xL+11.5,y+3.6*f,'Carril de luz (ver Iluminación)',body,{col:INK});y+=6*f}
     wrapTxt('Cotas en cm, al centro de cada altavoz. Dejar el cable pasado y marcar el hueco antes de cerrar el techo.'+(v.musica?' Ver su ficha.':''),pw,(body-0.4)*25.4/72,4).forEach(function(t){p.text(xL,y+3*f,t,body-0.4,{col:INK});y+=3.8*f});y+=3*f}}
-  if(view==='distrib'&&(v.leyDist||[]).length&&sect('Qué es cada número')){
+  if(view==='distrib'&&!(NUM_EN_DIST&&!o.ante)&&(v.leyDist||[]).length&&sect('Qué es cada número')){
     v.leyDist.forEach(function(L){
       var dl=wrapTxt(L.d||'',pw-9,(body-0.4)*25.4/72,3),al=5.4*f+dl.length*3.6*f+2.2*f;if(!room(al))return;
       p.svg('<circle cx="'+f2(xL+2.8)+'" cy="'+f2(y+2.5*f)+'" r="2.7" style="fill:'+L.c+';stroke:none"/>');p.text(xL+2.8,y+3.5*f,String(L.n),body+0.4,{bold:true,col:'#ffffff',anchor:'middle'});
@@ -12505,6 +12505,7 @@ function sheetPage(doc,view,idx,total,o){
 }
 function buildPDF(mode,opt,lista,Doc){if(!(lista&&lista.length)&&mode==='all'&&pisosOn())lista=pisosVisitas(st.v);var d0=DECIMALES;DECIMALES=!(opt&&opt.dec===false); /* los decimales de las cotas se ven (se pueden redondear en el panel de exportar) */
   try{return buildPDF0(mode,opt,lista,Doc)}finally{DECIMALES=d0;PAGE_ROT=0}}
+var NUM_EN_DIST=false; /* con lámina de Distribución, los números van solo ahí y la de equipamiento lista todos los equipos */
 function buildPDF0(mode,opt,lista,Doc){
   var orig=st.v,vs=(lista&&lista.length)?lista:[st.v];
   var doc=new (Doc||PdfDoc)('Ranuse · '+(st.v.nombre||'Visita')),li=0;
@@ -12540,6 +12541,7 @@ function buildPDF0(mode,opt,lista,Doc){
   });
   st.v=orig;
   if(!plan.length)throw new Error('vacío');
+  NUM_EN_DIST=plan.some(function(q){return q.ante});
   try{plan.forEach(function(pp,i){st.v=pp.v||orig;if(pp.view==='carp'){var oo={paper:opt.paper,logo:LOGO,logoIdx:li,calIdx:calIdx,lumIdx:lumIdx,esqIdx:esqIdx};if(pp.kind==='lum')lumPage(doc,i+1,plan.length,oo,pp);else if(pp.kind==='rend')rendPage(doc,i+1,plan.length,oo,pp);else if(pp.kind==='presu')presuPage(doc,i+1,plan.length,oo,pp);else if(pp.kind==='det2')detPage(doc,i+1,plan.length,oo,pp);else if(pp.kind==='cal')calPage(doc,i+1,plan.length,oo,pp);else carpPage(doc,i+1,plan.length,oo,pp);return}sheetPage(doc,pp.view,i+1,plan.length,{orient:opt.orient,ante:pp.ante,capa:pp.capa,capaN:pp.capaN,paper:opt.paper,scale:opt.scale,dims:opt.dims,alz:pp.alz,logo:LOGO,logoIdx:li,txIdx:txIdx,marks:opt.marks,lumIdx:lumIdx,ldim:opt.ldim,eqloc:opt.eqloc,eqgap:opt.eqgap,eqsuelo:opt.eqsuelo})});}finally{st.v=orig}
   return doc.bytes();
 }
